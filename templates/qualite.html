@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-24
-Date de modification : 2026-11-27 (moteur V2.2 : criticité tronçon, orphelins, export MOA/MOE)
+Date de modification : 2026-11-28 (guides KPI : infobulles + bandeau « Comment lire cet écran »)
 Objet : Cockpit Contrôle Qualité Réseau V2.2 — audit, file d'anomalies,
         fiche actionnable et couche volatile de contexte réseau
 ================================================================================
@@ -26,7 +26,7 @@ Objet : Cockpit Contrôle Qualité Réseau V2.2 — audit, file d'anomalies,
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
 
-    <link rel="stylesheet" href="/static/css/qualite_layout.css?v=5.2.24" />
+    <link rel="stylesheet" href="/static/css/qualite_layout.css?v=5.2.25" />
     <link rel="stylesheet" href="/static/css/qualite_fiche.css?v=5.2.24" />
     <link rel="stylesheet" href="/static/css/qualite_overlays.css?v=5.2.24" />
     </style>
@@ -57,27 +57,27 @@ Objet : Cockpit Contrôle Qualité Réseau V2.2 — audit, file d'anomalies,
     <div class="kpi-bar">
         <div class="kpi-group">
             <div class="kpi-item">
-                <span class="kpi-label">Verdict Simulation</span>
+                <span class="kpi-label">Verdict Réseau <i class="fa-solid fa-circle-info kpi-info" title="Note globale = le plus faible score parmi toutes les dimensions (topologie, hydraulique, altimétrie…). ≥ 95 % : conforme · ≥ 80 % : à surveiller · sinon : action requise."></i></span>
                 <div class="kpi-value-row">
                     <span id="kpi-verdict" class="kpi-pill pill-neutral">Analyse...</span>
                 </div>
             </div>
             <div class="kpi-item">
-                <span class="kpi-label">Qualité Topologique</span>
+                <span class="kpi-label">Qualité Topologique <i class="fa-solid fa-circle-info kpi-info" title="Part des tronçons sans anomalie de connexion (inversions de sens, déconnexions, orphelins), pondérée par gravité. « Extrémités résolues » = % des extrémités de conduites rattachées à un nœud du réseau."></i></span>
                 <div class="kpi-value-row">
                     <span id="kpi-score-topo" class="kpi-value">-- %</span>
                     <span id="kpi-topo-detail" class="kpi-pill pill-success">Extrémités: -- %</span>
                 </div>
             </div>
             <div class="kpi-item">
-                <span class="kpi-label">Complétude Altimétrique</span>
+                <span class="kpi-label">Complétude Altimétrique <i class="fa-solid fa-circle-info kpi-info" title="Part des tronçons dont la pente peut être vérifiée (cotes de radier ou points topo proches). Sans altimétrie, la pente est invérifiable — voir la couche « tronçons sans altimétrie »."></i></span>
                 <div class="kpi-value-row">
                     <span id="kpi-score-alti" class="kpi-value">-- %</span>
                     <span id="kpi-alti-detail" class="kpi-pill pill-neutral">À compléter: --</span>
                 </div>
             </div>
             <div class="kpi-item">
-                <span class="kpi-label">Anomalies Actives</span>
+                <span class="kpi-label">Anomalies Actives <i class="fa-solid fa-circle-info kpi-info" title="Anomalies « à traiter » hors informatifs. « Total » inclut les informatifs (données manquantes) et les anomalies déjà revues ou corrigées."></i></span>
                 <div class="kpi-value-row">
                     <span id="kpi-anom-ouvertes" class="kpi-value" style="color:var(--sev-majeure)">--</span>
                     <span id="kpi-anom-total" class="kpi-pill pill-neutral">Total: --</span>
@@ -90,6 +90,19 @@ Objet : Cockpit Contrôle Qualité Réseau V2.2 — audit, file d'anomalies,
             </div>
         </div>
     </div>
+
+    <!-- Guide de lecture repliable -->
+    <details class="guide-lire">
+        <summary>Comment lire cet écran</summary>
+        <div class="guide-corps">
+            <div><strong>Verdict</strong> : note la plus basse parmi les dimensions (topologie, hydraulique, altimétrie…). ≥ 95 % conforme · ≥ 80 % à surveiller · sinon action requise.</div>
+            <div><strong>Scores</strong> : % de tronçons sans anomalie dans chaque dimension, pondéré par gravité (une inversion de sens pèse plus qu'un champ manquant).</div>
+            <div><strong>« Extrémités résolues »</strong> : % des extrémités de conduites rattachées à un nœud du réseau — mesure la connectivité déclarée, pas les anomalies.</div>
+            <div><strong>File d'inspection</strong> : anomalies filtrables par catégorie, sévérité et statut. Le compteur « Anomalie X sur Y » reflète les filtres actifs — « Majeure » est sélectionné par défaut.</div>
+            <div><strong>Carte</strong> : points colorés = anomalies (rouge critique → gris informatif). Cochez « Afficher tronçons sans altimétrie » pour voir les tronçons dont la pente est invérifiable.</div>
+            <div><strong>Isolés (orphelins)</strong> : nœuds et tronçons sans aucune connexion au réseau — couche complémentaire calculée sur la topologie, indépendante du moteur d'anomalies.</div>
+        </div>
+    </details>
 
     <!-- Workspace Split : Carte (Gauche) / Audit (Droite) -->
     <div class="workspace-split">

@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-11-24
- * Date de modification : 2026-11-24
+ * Date de modification : 2026-11-28 (infobulles KPI + bandeau « Comment lire cet écran »)
  * Objet : Layout cockpit qualité (en-tête, synthèse, split-screen, panneaux, filtres, file) — extrait de templates/qualite.html (découpage 600 lignes)
  * ================================================================================
  */
@@ -167,6 +167,48 @@ body {
     font-weight: 600;
     padding: 2px 8px;
     border-radius: 999px;
+}
+
+.kpi-info {
+    font-size: 10px;
+    color: var(--text-muted);
+    margin-left: 4px;
+    cursor: help;
+    vertical-align: middle;
+}
+
+/* Bandeau « Comment lire cet écran » (repliable, natif <details>) */
+.guide-lire {
+    background: #f0f9ff;
+    border-bottom: 1px solid #bae6fd;
+    font-size: 12px;
+    color: #334155;
+}
+.guide-lire summary {
+    cursor: pointer;
+    padding: 6px 16px;
+    font-weight: 600;
+    color: #0369a1;
+    list-style: none;
+    user-select: none;
+}
+.guide-lire summary::before {
+    content: "▸ ";
+}
+.guide-lire[open] summary::before {
+    content: "▾ ";
+}
+.guide-lire summary:hover {
+    background: #e0f2fe;
+}
+.guide-lire .guide-corps {
+    padding: 4px 16px 10px 34px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 4px 24px;
+}
+.guide-lire .guide-corps div {
+    line-height: 1.45;
 }
 
 .pill-success { background: #dcfce7; color: #15803d; }
