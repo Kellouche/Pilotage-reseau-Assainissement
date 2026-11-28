@@ -144,7 +144,8 @@ function remplirInfoProximiteOrphelin(data) {
     const proche = data.noeud_proche;
     const nb = data.nb_conduites_voisines ?? 0;
     const nbN = data.nb_noeuds_riverains ?? 0;
-    const suffixe = ` · ${nb} conduite(s), ${nbN} nœud(s) dans un rayon de ${data.rayon_m} m`;
+    const nbEcartees = data.nb_conduites_ecartees_pente ?? 0;
+    const suffixe = ` · ${nb} tronçon(s) à pente compatible, ${nbN} nœud(s) dans un rayon de ${data.rayon_m} m${nbEcartees ? ` (${nbEcartees} écarté(s) : pente incompatible)` : ''}`;
     if (proche) {
         el.innerHTML = `<i class="fa-solid fa-ruler-combined"></i> Nœud connecté le plus proche : <strong>${proche.id}</strong> à <strong>${proche.distance_m} m</strong>${suffixe}`;
         el.style.color = proche.distance_m <= (data.rayon_m || 30) ? '#b45309' : 'var(--text-muted)';
@@ -169,8 +170,21 @@ function afficherContexteOrphelin(data) {
             return;
         }
         if (p.type_feature === 'conduite') {
-            const info = `Conduite ${p.id_conduite || '?'}${p.id_amont ? ' · ' + p.id_amont + ' → ' + p.id_aval : ''}${p.distance_m != null ? '<br>À ' + p.distance_m + ' m du nœud isolé' : ''}`;
-            const layer = L.geoJSON(f, { style: { color: '#f59e0b', weight: 3.5, opacity: 0.95 } }).addTo(fineNetworkGroup);
+            const verifiable = p.pente_compatible !== null && p.pente_compatible !== undefined;
+            const compatible = p.pente_compatible === true;
+            const couleur = verifiable ? (compatible ? '#f59e0b' : '#94a3b8') : '#94a3b8';
+            const poids = verifiable && compatible ? 3.5 : 2;
+            let infoPente = '';
+            if (verifiable && compatible) {
+                const roleLbl = { amont: 'en amont', aval: 'en aval', insertion: 'en insertion', pente_inversee: '' }[p.pente_role] || '';
+                infoPente = `<br><span style="color:#b45309;"><b>Pente compatible</b>${roleLbl ? ' — raccord possible ' + roleLbl : ''}</span>`;
+            } else if (verifiable && !compatible) {
+                infoPente = `<br><span style="color:#64748b;">Pente non compatible (écartée)</span>`;
+            } else {
+                infoPente = `<br><span style="color:#64748b;">Pente non vérifiable (cotes manquantes${p.pente_source ? '' : ' ou sources mixtes'})</span>`;
+            }
+            const info = `Conduite ${p.id_conduite || '?'}${p.id_amont ? ' · ' + p.id_amont + ' → ' + p.id_aval : ''}${p.distance_m != null ? '<br>À ' + p.distance_m + ' m du nœud isolé' : ''}${infoPente}`;
+            const layer = L.geoJSON(f, { style: { color: couleur, weight: poids, opacity: 0.95 } }).addTo(fineNetworkGroup);
             layer.eachLayer(l => { if (l.bindPopup) l.bindPopup(`<div style="font-size:12px;">${info}</div>`); });
             return;
         }

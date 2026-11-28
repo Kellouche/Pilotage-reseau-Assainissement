@@ -424,7 +424,9 @@ def contexte_noeud_orphelin(
         Project.org_id == ctx.org_id,
         Project.is_archived.is_(False)
     ).first()
-    gpkg_path = resoudre_gpkg_effectif_pour_projet(db, project) if project else None
+    from api.services.simulation_service import resoudre_gpkg_effectif_pour_projet_avec_meta
+    gpkg_path, meta_v = (resoudre_gpkg_effectif_pour_projet_avec_meta(db, project)
+                         if project else (None, None))
 
     if not gpkg_path or not gpkg_path.exists():
         raise HTTPException(status_code=404, detail="Ressource introuvable")
@@ -487,9 +489,128 @@ def contexte_noeud_orphelin(
     point = Point(float(x), float(y))
     point_wgs = _wgs(point, transformer_node or transformer)
 
+    # --- Arêtes du graphe indexées par géométrie (STRtree) ---
+    # Les arêtes n'ont pas d'id exploitable (colonne 'id' vide côté GPKG
+    # → id='None') ; on apparie donc par géométrie.
+    import math
+    from shapely.strtree import STRtree
+    aretes = [(u, v, d.get('geometry')) for u, v, d in G.edges(data=True)
+              if d.get('geometry') is not None and not d['geometry'].is_empty]
+    tree_aretes = STRtree([g for _, _, g in aretes]) if aretes else None
+
+    def _z_noeud(nd):
+        if nd is None:
+            return None
+        for k in ('z_radier', 'cote_radier', 'z'):
+            try:
+                f = float(nd.get(k))
+                if math.isfinite(f):
+                    return f
+            except (TypeError, ValueError):
+                continue
+        return None
+
+    # --- Cotes terrain (artefact regards_terrain) en repli des cotes radier ---
+    # Le GPKG ne porte souvent aucune cote de regard (z_radier absent) ;
+    # la couche altimétrie fournit alors la cote de surface IDW, utilisée
+    # comme proxy pour évaluer la compatibilité de pente.
+    z_terrain = {}
+    try:
+        from api.models import ProjectAuxLayer
+        from api.services.aux_altimetrie_regards import charger_regards_terrain
+        sha_courant = (meta_v or {}).get("sha256")
+        if project is not None and sha_courant:
+            couche_alti = db.query(ProjectAuxLayer).filter(
+                ProjectAuxLayer.project_id == project.id,
+                ProjectAuxLayer.org_id == ctx.org_id,
+                ProjectAuxLayer.type == "altimetrie_points",
+                ProjectAuxLayer.statut == "ok",
+            ).first()
+            if couche_alti is not None:
+                art = charger_regards_terrain(ctx.org_id, project.id, str(couche_alti.id))
+                sha_art = ((art or {}).get("meta") or {}).get("gpkg_sha256")
+                if art and sha_art in (None, sha_courant):
+                    for code, info in (art.get("regards") or {}).items():
+                        zt = (info or {}).get("z_terrain_m")
+                        if zt is not None:
+                            try:
+                                z_terrain[str(code)] = float(zt)
+                            except (TypeError, ValueError):
+                                continue
+    except Exception:
+        z_terrain = {}
+
+    def _z_effectif(nid, nd):
+        """(cote, source) — radier prioritaire, terrain en repli."""
+        z = _z_noeud(nd)
+        if z is not None:
+            return z, "radier"
+        zt = z_terrain.get(str(nid))
+        return (zt, "terrain") if zt is not None else (None, None)
+
+    z_orphelin, src_orphelin = _z_effectif(noeud_id, data)
+    TOL_PENTE = {"radier": 1.0, "terrain": 3.0}  # m — terrain = proxy surface
+
+    def _apparier_arete(geom):
+        if tree_aretes is None or geom is None or geom.is_empty:
+            return None
+        try:
+            for ci in tree_aretes.query(geom):
+                eg = aretes[int(ci)][2]
+                if eg is not None and (geom.equals(eg) or geom.distance(eg) < 0.05):
+                    return (aretes[int(ci)][0], aretes[int(ci)][1])
+        except Exception:
+            return None
+        return None
+
+    def _evaluer_pente(uv):
+        """La pente du tronçon peut-elle recevoir le nœud isolé ?
+
+        Le nœud peut jouer trois rôles : amont (il alimente le tronçon par
+        le haut), aval (il reçoit le tronçon par le bas) ou insertion au
+        milieu. On retient le rôle compatible le plus proche : le regard
+        doit pouvoir se raccorder SANS écoulement montant.
+        Retourne (compatible: True/False/None, role, z_u, z_v).
+        None = non vérifiable (cotes manquantes ou pente du tronçon inversée).
+        """
+        if uv is None:
+            return None, None, None, None, None
+        nd_u = G.nodes.get(uv[0])
+        nd_v = G.nodes.get(uv[1])
+        z_u, src_u = _z_effectif(uv[0], nd_u)
+        z_v, src_v = _z_effectif(uv[1], nd_v)
+        src = src_orphelin
+        # Comparaison cohérente uniquement : même source de cote partout.
+        if (z_orphelin is None or z_u is None or z_v is None
+                or src_u != src or src_v != src):
+            return None, None, z_u, z_v, src if (src_u == src == src_v) else None
+        tol = TOL_PENTE.get(src, 2.0)
+        if z_u < z_v - tol:
+            return None, 'pente_inversee', z_u, z_v, src
+        try:
+            d_u = math.hypot(float(nd_u.get('x')) - float(x),
+                             float(nd_u.get('y')) - float(y))
+            d_v = math.hypot(float(nd_v.get('x')) - float(x),
+                             float(nd_v.get('y')) - float(y))
+        except (TypeError, ValueError):
+            d_u = d_v = None
+        role = 'aval' if (d_u is not None and d_v is not None and d_v < d_u) else 'amont'
+        # Bande d'insertion : la cote du nœud entre radier aval et radier amont
+        bande = (z_v - tol) <= z_orphelin <= (z_u + tol)
+        if role == 'amont':
+            compat = bande or (z_orphelin >= z_u - tol)
+        else:
+            compat = bande or (z_orphelin <= z_v + tol)
+        if compat and bande and role == 'amont' and z_orphelin < z_u - tol:
+            role = 'insertion'
+        elif compat and bande and role == 'aval' and z_orphelin > z_v + tol:
+            role = 'insertion'
+        return compat, role, z_u, z_v, src
+
     features = []
     nb_conduites = 0
-    _lignes_proches = []  # (row, dist_m) pour l'enrichissement nœuds
+    nb_ecartees_pente = 0
+    _lignes_proches = []  # (uv,) des tronçons retenus, pour les nœuds riverains
     if pipes_m is not None and not pipes_m.empty:
         dists = pipes_m.geometry.distance(point_dist)
         labels = dists[dists <= rayon_m].index.tolist()
@@ -500,7 +621,14 @@ def contexte_noeud_orphelin(
             if geom is None or geom.is_empty:
                 continue
             dist_m = round(float(dists.loc[lab]), 1)
-            _lignes_proches.append((row, dist_m))
+            uv = _apparier_arete(geom)
+            compat, role_pente, zu, zv, src_pente = _evaluer_pente(uv)
+            # On n'affiche QUE les tronçons dont la pente peut recevoir
+            # le nœud — les incompatibles avérés sont écartés.
+            if compat is False:
+                nb_ecartees_pente += 1
+                continue
+            _lignes_proches.append(uv)
             geom_w = _wgs(geom)
             features.append({
                 "type": "Feature",
@@ -512,6 +640,12 @@ def contexte_noeud_orphelin(
                     "id_aval": str(_col_val(row, "ID_AVAL", "id_aval", "aval", "AVAL") or ""),
                     "longueur_m": round(float(geom.length), 1) if geom.length else None,
                     "distance_m": dist_m,
+                    "pente_compatible": compat,
+                    "pente_role": role_pente,
+                    "pente_source": src_pente,
+                    "z_noeud": z_orphelin,
+                    "z_amont": zu,
+                    "z_aval": zv,
                 },
             })
             nb_conduites += 1
@@ -519,32 +653,10 @@ def contexte_noeud_orphelin(
     # --- Nœuds riverains des tronçons proches (amont/aval) ---
     # Donne la topologie locale : on voit quels regards les conduites
     # proches raccordent réellement, et lequel manque pour l'orphelin.
-    # NB : les arêtes du graphe n'ont pas d'id exploitable (colonne 'id'
-    # vide côté GPKG → id='None') ; on apparie donc par géométrie.
     nb_noeuds = 0
     try:
-        from shapely.strtree import STRtree
-        aretes = [(u, v, d.get('geometry')) for u, v, d in G.edges(data=True)
-                  if d.get('geometry') is not None and not d['geometry'].is_empty]
-        if aretes:
-            tree = STRtree([g for _, _, g in aretes])
-
         noeuds_riverains = {}  # id -> {x, y, type, roles:set}
-        for row, _dm in _lignes_proches:
-            geom = getattr(row, "geometry", None)
-            if geom is None or geom.is_empty or not aretes:
-                continue
-            uv = None
-            try:
-                for ci in tree.query(geom):
-                    eg = aretes[int(ci)][2]
-                    if eg is None:
-                        continue
-                    if geom.equals(eg) or geom.distance(eg) < 0.05:
-                        uv = (aretes[int(ci)][0], aretes[int(ci)][1])
-                        break
-            except Exception:
-                continue
+        for uv in _lignes_proches:
             if uv is None:
                 continue
             for role, nid in (("amont", uv[0]), ("aval", uv[1])):
@@ -647,6 +759,7 @@ def contexte_noeud_orphelin(
         "noeud_id": str(noeud_id),
         "noeud_proche": noeud_proche,
         "nb_conduites_voisines": nb_conduites,
+        "nb_conduites_ecartees_pente": nb_ecartees_pente,
         "nb_noeuds_riverains": nb_noeuds,
         "features": features,
     }
