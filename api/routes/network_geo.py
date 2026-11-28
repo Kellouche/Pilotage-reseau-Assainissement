@@ -4,7 +4,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-11-27
+Date de modification : 2026-11-28 (endpoint contexte nœud orphelin : conduites rayon + nœud connecté proche)
 Objet : Sous-bassins, detection des orphelins et export INP du reseau (extrait de routes/network.py)
 ================================================================================
 """
@@ -394,6 +394,261 @@ def get_network_orphelins(
             "aretes_orphelines_composante": nb_aretes_orphelines,
             "composantes_sans_exutoire": nb_composantes,
         },
+    }
+
+
+@router.get("/orphelins/noeud/{noeud_id}/contexte")
+def contexte_noeud_orphelin(
+    noeud_id: str,
+    rayon_m: float = Query(30.0, ge=5.0, le=200.0,
+                           description="Rayon du périmètre local autour du nœud isolé (m)"),
+    ctx: TenantContext = Depends(require_role("viewer")),
+    db: Session = Depends(get_db)
+):
+    """
+    « Fine réseau » pour un nœud isolé : retourne en GeoJSON (EPSG:4326)
+    le nœud orphelin, les conduites situées à moins de `rayon_m` de lui,
+    le nœud connecté le plus proche (avec distance) et le périmètre de
+    recherche. Permet de distinguer une quasi-connexion (< rayon) d'une
+    isolation réelle. Lecture seule.
+    """
+    import numpy as np
+    import pyproj
+    from shapely.geometry import Point, mapping
+    from api.routes.clusters import _get_graph
+    from api.services.simulation_service import resoudre_gpkg_effectif_pour_projet
+    from api.routes.qualite_conduites import _obtenir_couches_metriques
+    from src.analyse_qualite_gpkg import _col_val
+
+    project = db.query(Project).filter(
+        Project.org_id == ctx.org_id,
+        Project.is_archived.is_(False)
+    ).first()
+    gpkg_path = resoudre_gpkg_effectif_pour_projet(db, project) if project else None
+
+    if not gpkg_path or not gpkg_path.exists():
+        raise HTTPException(status_code=404, detail="Ressource introuvable")
+
+    G = _get_graph(str(gpkg_path))
+    if G is None or len(G.nodes) == 0:
+        raise HTTPException(status_code=404, detail="Réseau introuvable")
+
+    data = G.nodes.get(noeud_id)
+    if data is None:
+        for n, d in G.nodes(data=True):
+            if str(n) == noeud_id:
+                data = d
+                break
+    if data is None:
+        raise HTTPException(status_code=404, detail="Nœud introuvable")
+
+    x, y = data.get('x'), data.get('y')
+    if x is None or y is None:
+        raise HTTPException(status_code=404, detail="Nœud sans géométrie")
+
+    crs_src = str(G.graph.get('crs') or "EPSG:32631")
+
+    # --- Conduites dans le rayon (couches métriques mutualisées) ---
+    pipes_m, _regards_m, _rejets_m = _obtenir_couches_metriques(Path(gpkg_path))
+
+    # Le point du graphe est en crs_src ; les conduites métriques sont en
+    # TARGET_CRS (32631). On aligne explicitement pour les distances.
+    crs_pipes = str(getattr(pipes_m, "crs", None) or crs_src) if pipes_m is not None else crs_src
+    point_dist = Point(float(x), float(y))
+    if crs_pipes != crs_src:
+        try:
+            t_align = pyproj.Transformer.from_crs(crs_src, crs_pipes, always_xy=True)
+            from shapely.ops import transform as _shp_t
+            point_dist = _shp_t(t_align.transform, point_dist)
+        except Exception:
+            point_dist = Point(float(x), float(y))
+
+    transformer = None
+    try:
+        transformer = pyproj.Transformer.from_crs(crs_pipes, "EPSG:4326", always_xy=True)
+    except Exception:
+        pass
+    transformer_node = None
+    try:
+        transformer_node = pyproj.Transformer.from_crs(crs_src, "EPSG:4326", always_xy=True)
+    except Exception:
+        pass
+
+    def _wgs(geom, trans=None):
+        trans = trans or transformer
+        if trans is None:
+            return geom
+        try:
+            from shapely.ops import transform as shp_transform
+            return shp_transform(trans.transform, geom)
+        except Exception:
+            return geom
+
+    point = Point(float(x), float(y))
+    point_wgs = _wgs(point, transformer_node or transformer)
+
+    features = []
+    nb_conduites = 0
+    _lignes_proches = []  # (row, dist_m) pour l'enrichissement nœuds
+    if pipes_m is not None and not pipes_m.empty:
+        dists = pipes_m.geometry.distance(point_dist)
+        labels = dists[dists <= rayon_m].index.tolist()
+        labels = sorted(labels, key=lambda i: float(dists.loc[i]))[:200]
+        for lab in labels:
+            row = pipes_m.loc[lab]
+            geom = getattr(row, "geometry", None)
+            if geom is None or geom.is_empty:
+                continue
+            dist_m = round(float(dists.loc[lab]), 1)
+            _lignes_proches.append((row, dist_m))
+            geom_w = _wgs(geom)
+            features.append({
+                "type": "Feature",
+                "geometry": mapping(geom_w),
+                "properties": {
+                    "type_feature": "conduite",
+                    "id_conduite": str(_col_val(row, "id", "ID", "Code", "CODE", "fid", "FID") or lab),
+                    "id_amont": str(_col_val(row, "ID_AMONT", "id_amont", "amont", "AMONT") or ""),
+                    "id_aval": str(_col_val(row, "ID_AVAL", "id_aval", "aval", "AVAL") or ""),
+                    "longueur_m": round(float(geom.length), 1) if geom.length else None,
+                    "distance_m": dist_m,
+                },
+            })
+            nb_conduites += 1
+
+    # --- Nœuds riverains des tronçons proches (amont/aval) ---
+    # Donne la topologie locale : on voit quels regards les conduites
+    # proches raccordent réellement, et lequel manque pour l'orphelin.
+    # NB : les arêtes du graphe n'ont pas d'id exploitable (colonne 'id'
+    # vide côté GPKG → id='None') ; on apparie donc par géométrie.
+    nb_noeuds = 0
+    try:
+        from shapely.strtree import STRtree
+        aretes = [(u, v, d.get('geometry')) for u, v, d in G.edges(data=True)
+                  if d.get('geometry') is not None and not d['geometry'].is_empty]
+        if aretes:
+            tree = STRtree([g for _, _, g in aretes])
+
+        noeuds_riverains = {}  # id -> {x, y, type, roles:set}
+        for row, _dm in _lignes_proches:
+            geom = getattr(row, "geometry", None)
+            if geom is None or geom.is_empty or not aretes:
+                continue
+            uv = None
+            try:
+                for ci in tree.query(geom):
+                    eg = aretes[int(ci)][2]
+                    if eg is None:
+                        continue
+                    if geom.equals(eg) or geom.distance(eg) < 0.05:
+                        uv = (aretes[int(ci)][0], aretes[int(ci)][1])
+                        break
+            except Exception:
+                continue
+            if uv is None:
+                continue
+            for role, nid in (("amont", uv[0]), ("aval", uv[1])):
+                nd = G.nodes.get(nid)
+                if nd is None:
+                    continue
+                nx_, ny_ = nd.get('x'), nd.get('y')
+                if nx_ is None or ny_ is None:
+                    continue
+                cle = str(nid)
+                entree = noeuds_riverains.setdefault(cle, {
+                    "x": float(nx_), "y": float(ny_),
+                    "type": str(nd.get('type') or 'noeud'),
+                    "roles": set(),
+                })
+                entree["roles"].add(role)
+
+        for cle, nd in list(noeuds_riverains.items())[:150]:
+            t = nd["type"].lower()
+            kind = "rejet" if ("rejet" in t or "exutoire" in t or "outfall" in t) else "regard"
+            roles = "+".join(sorted(nd["roles"]))
+            features.append({
+                "type": "Feature",
+                "geometry": mapping(_wgs(Point(nd["x"], nd["y"]), transformer_node or transformer)),
+                "properties": {
+                    "type_feature": "noeud",
+                    "kind_noeud": kind,
+                    "id_noeud": cle,
+                    "role": roles,
+                },
+            })
+            nb_noeuds += 1
+    except Exception:
+        pass
+
+    # --- Nœud connecté le plus proche (degré > 0) ---
+    noeud_proche = None
+    try:
+        ids_conn, coords_conn = [], []
+        for n, d in G.nodes(data=True):
+            if G.degree(n) == 0:
+                continue
+            nx_, ny_ = d.get('x'), d.get('y')
+            if nx_ is None or ny_ is None:
+                continue
+            ids_conn.append(n)
+            coords_conn.append((float(nx_), float(ny_)))
+        if coords_conn:
+            arr = np.asarray(coords_conn)
+            d2 = (arr[:, 0] - float(x)) ** 2 + (arr[:, 1] - float(y)) ** 2
+            idx = int(np.argmin(d2))
+            dist_m = round(float(np.sqrt(d2[idx])), 1)
+            dn = G.nodes[ids_conn[idx]]
+            noeud_proche = {
+                "id": str(ids_conn[idx]),
+                "type_noeud": str(dn.get('type') or 'noeud'),
+                "distance_m": dist_m,
+            }
+            gp = Point(coords_conn[idx])
+            features.append({
+                "type": "Feature",
+                "geometry": mapping(_wgs(gp, transformer_node or transformer)),
+                "properties": {
+                    "type_feature": "noeud_proche",
+                    "id_noeud": noeud_proche["id"],
+                    "type_noeud": noeud_proche["type_noeud"],
+                    "distance_m": dist_m,
+                },
+            })
+    except Exception:
+        pass
+
+    # --- Le nœud isolé lui-même (mis en évidence côté client) ---
+    features.append({
+        "type": "Feature",
+        "geometry": mapping(point_wgs),
+        "properties": {
+            "type_feature": "noeud_isole",
+            "id_noeud": str(noeud_id),
+            "type_noeud": str(data.get('type') or 'noeud'),
+            "nom": str(data.get('nom') or '') or None,
+        },
+    })
+
+    # --- Périmètre de recherche (buffer métrique dans le CRS des conduites) ---
+    try:
+        zone = point_dist.buffer(rayon_m)
+        zone_wgs = _wgs(zone)
+        features.append({
+            "type": "Feature",
+            "geometry": mapping(zone_wgs),
+            "properties": {"type_feature": "zone_recherche", "rayon_m": rayon_m},
+        })
+    except Exception:
+        pass
+
+    return {
+        "type": "FeatureCollection",
+        "rayon_m": rayon_m,
+        "noeud_id": str(noeud_id),
+        "noeud_proche": noeud_proche,
+        "nb_conduites_voisines": nb_conduites,
+        "nb_noeuds_riverains": nb_noeuds,
+        "features": features,
     }
 
 

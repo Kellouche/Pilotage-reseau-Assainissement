@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-11-24
- * Date de modification : 2026-11-27 (V2.2 : criticité tronçon en fiche, orphelins, compteur informatif)
+ * Date de modification : 2026-11-28 (contexte proximité nœud isolé : conduites 30 m + nœud connecté le plus proche)
  * Objet : File de navigation, contexte réseau fin, fiche anomalie, zoom, changement de statut — extrait de templates/qualite.html (découpage 600 lignes)
  * ================================================================================
  */
@@ -116,6 +116,94 @@ function afficherContexteReseau(data) {
     });
 }
 
+// 6bis. « Fine réseau » pour un nœud isolé : conduites dans un rayon de
+// 30 m + nœud connecté le plus proche — distingue quasi-connexion et
+// isolation réelle. Couche volatile, même contrat que le contexte conduite.
+let _orphelinReq = 0;
+
+async function chargerContexteOrphelinFin(noeudId) {
+    const reqId = ++_orphelinReq;
+    if (!noeudId) return;
+    try {
+        const token = localStorage.getItem('swmm_access_token');
+        const headers = token ? { 'Authorization': `Bearer ${token}` } : {};
+        const resp = await fetch(`/api/v1/network/orphelins/noeud/${encodeURIComponent(noeudId)}/contexte?rayon_m=30`, { headers, credentials: 'include' });
+        if (!resp.ok) return;
+        const data = await resp.json();
+        if (reqId !== _orphelinReq) return;
+        afficherContexteOrphelin(data);
+        remplirInfoProximiteOrphelin(data);
+    } catch (e) {
+        // Couche volatile : un échec réseau ne doit jamais casser la fiche
+    }
+}
+
+function remplirInfoProximiteOrphelin(data) {
+    const el = document.getElementById('orphelin-proximite-info');
+    if (!el || !data) return;
+    const proche = data.noeud_proche;
+    const nb = data.nb_conduites_voisines ?? 0;
+    const nbN = data.nb_noeuds_riverains ?? 0;
+    const suffixe = ` · ${nb} conduite(s), ${nbN} nœud(s) dans un rayon de ${data.rayon_m} m`;
+    if (proche) {
+        el.innerHTML = `<i class="fa-solid fa-ruler-combined"></i> Nœud connecté le plus proche : <strong>${proche.id}</strong> à <strong>${proche.distance_m} m</strong>${suffixe}`;
+        el.style.color = proche.distance_m <= (data.rayon_m || 30) ? '#b45309' : 'var(--text-muted)';
+    } else {
+        el.innerHTML = `<i class="fa-solid fa-circle-info"></i> Aucun nœud connecté trouvé à proximité${suffixe}`;
+    }
+}
+
+function afficherContexteOrphelin(data) {
+    if (!fineNetworkGroup || !data || !Array.isArray(data.features)) return;
+
+    data.features.forEach(f => {
+        const p = f.properties || {};
+        const coords = f.geometry && f.geometry.coordinates;
+        if (!coords) return;
+
+        if (p.type_feature === 'zone_recherche') {
+            L.geoJSON(f, {
+                style: { color: '#94a3b8', weight: 1, dashArray: '4 4', fillOpacity: 0.04, opacity: 0.7 },
+                interactive: false
+            }).addTo(fineNetworkGroup);
+            return;
+        }
+        if (p.type_feature === 'conduite') {
+            const info = `Conduite ${p.id_conduite || '?'}${p.id_amont ? ' · ' + p.id_amont + ' → ' + p.id_aval : ''}${p.distance_m != null ? '<br>À ' + p.distance_m + ' m du nœud isolé' : ''}`;
+            const layer = L.geoJSON(f, { style: { color: '#f59e0b', weight: 3.5, opacity: 0.95 } }).addTo(fineNetworkGroup);
+            layer.eachLayer(l => { if (l.bindPopup) l.bindPopup(`<div style="font-size:12px;">${info}</div>`); });
+            return;
+        }
+        if (p.type_feature === 'noeud') {
+            if (coords.length < 2) return;
+            const col = p.kind_noeud === 'rejet' ? '#22c55e' : '#3b82f6';
+            const label = p.kind_noeud === 'rejet' ? 'Rejet / Exutoire' : 'Regard';
+            L.circleMarker([coords[1], coords[0]], {
+                radius: 5, fillColor: col, color: '#ffffff', weight: 1.2, fillOpacity: 0.95
+            }).bindPopup(`<div style="font-size:12px;"><b>${label}</b> ${p.id_noeud || ''}<br><em>${p.role === 'aval+amont' ? 'Extrémité partagée' : (p.role === 'amont' ? 'Extrémité amont' : 'Extrémité aval')}</em></div>`)
+              .addTo(fineNetworkGroup);
+            return;
+        }
+        if (p.type_feature === 'noeud_proche') {
+            if (coords.length < 2) return;
+            L.circleMarker([coords[1], coords[0]], {
+                radius: 6, fillColor: '#3b82f6', color: '#ffffff', weight: 1.5, fillOpacity: 0.95
+            }).bindPopup(`<div style="font-size:12px;"><b>Nœud connecté le plus proche</b><br>${p.id_noeud || ''}<br><em>À ${p.distance_m ?? '?'} m</em></div>`)
+              .addTo(fineNetworkGroup);
+            return;
+        }
+        if (p.type_feature === 'noeud_isole') {
+            if (coords.length < 2) return;
+            const proche = data.noeud_proche;
+            const infoProche = proche ? `<br>Nœud connecté le plus proche : <b>${proche.id}</b> à ${proche.distance_m} m` : '';
+            L.circleMarker([coords[1], coords[0]], {
+                radius: 8, fillColor: '#ef4444', color: '#ffffff', weight: 2, fillOpacity: 0.95
+            }).bindPopup(`<div style="font-size:12px;"><b>Nœud isolé</b> ${p.id_noeud || ''}<br>${p.type_noeud || ''}${p.nom ? ' · ' + p.nom : ''}<br><em>${data.nb_conduites_voisines ?? 0} conduite(s) à moins de ${data.rayon_m} m</em>${infoProche}</div>`)
+              .addTo(fineNetworkGroup);
+        }
+    });
+}
+
 // 7. Affichage détaillé de la fiche actionnable (Panneau de Résolution Unifié)
 function afficherFicheAnomalie(item, centrerCarte = false) {
     if (!item) return;
@@ -124,8 +212,12 @@ function afficherFicheAnomalie(item, centrerCarte = false) {
 
     // « Fine réseau » : recharger le contexte local du tronçon
     // (volatile — disparaît dès que l'anomalie change ou n'a pas de
-    // conduite associée).
+    // conduite associée). Pour les nœuds isolés, contexte centré sur le
+    // nœud : conduites dans un rayon de 30 m + nœud connecté le plus proche.
     chargerContexteReseauFin(p.id_conduite || null);
+    if (p._orphelin && p._orphelin.genre === 'regard') {
+        chargerContexteOrphelinFin(p._orphelin.id);
+    }
 
     // Hint contextuel : l'action recommandée suit la catégorie de
     // l'anomalie affichée (le top global ne doit pas masquer les autres).
@@ -263,6 +355,10 @@ function afficherFicheAnomalie(item, centrerCarte = false) {
                     ${metricsHtml ? `
                     <div class="metrics-list">
                         <ul>${metricsHtml}</ul>
+                    </div>` : ''}
+                    ${p._orphelin && p._orphelin.genre === 'regard' ? `
+                    <div id="orphelin-proximite-info" style="margin-top:8px; font-size:12px; color:var(--text-muted);">
+                        <i class="fa-solid fa-spinner fa-spin"></i> Calcul du contexte de proximité (30 m)…
                     </div>` : ''}
                 </div>
 
