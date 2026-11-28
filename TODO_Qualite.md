@@ -81,14 +81,14 @@ Fichiers cibles : `templates/carte.html`, `static/js/carte_anomalies.js`, `stati
 
 ---
 
-## Lot 5 — Recette automatisée & validation (~1 j/h)
+## Lot 5 — Recette automatisée & validation (~1 j/h) ✅ FAIT
 
-- [ ] Adapter les tests `tests/test_qualite_v2.py`, `tests/test_qualite_endpoints_v2.py`, `tests/test_qualite_ui.py` aux nouveaux scores/verdicts.
-- [ ] Exécuter la suite complète `.venv\Scripts\pytest -q` et la validation syntaxique JS sur `static/js/`.
-- [ ] Valider dans le navigateur (Playwright) sur `Assainissement_Ville` :
-  - `0` erreur console / `0` requête HTTP 4xx-5xx sur `/map?tab=qualite` et `/carte`.
-  - Cohérence exacte entre `/api/v1/qualite/synthese`, les KPIs affichés et la fiche tronçon (vérifier `C_10016`, `C_78`, `C_1127`).
-- [ ] Préparer une note de release expliquant le changement de verdict (`CONFORME` → `À SURVEILLER` / `ACTION REQUISE` sur les réseaux ayant des anomalies majeures).
+- [x] **Tests adaptés** : `tests/test_qualite_v2.py` (moteur v2.2), contrats `/synthese` et UI inchangés-cumulatifs vérifiés.
+- [x] **Suite complète** : `.venv\Scripts\pytest -q` → **676/676 verts** ; syntaxe JS validée (`node --check`).
+- [x] **Validation Playwright** sur `Assainissement_Ville` :
+  - `/map?tab=qualite` et `/qualite` : **0 erreur console** (bug NaN `zoomerSurZoneSimulee` corrigé en passant — carte masquée/conteneur 0×0) ; `/carte` → 301 `/qualite` ; `localhost` → 301 `127.0.0.1`.
+  - Cohérence vérifiée : `C_10016` (criticité 7 = 1 mineure + 1 majeure + sev_max 3), `C_78` (6), `C_1127` (6, informatif pondéré 0) — formule `Σpoids + sev_max` exacte ; KPIs = synthèse.
+- [x] **Note de release** : `docs/RELEASE_NOTE_2026-11-28_QUALITE_V2.2.md` — explique le durcissement du verdict (`CONFORME` → `ACTION REQUISE`), les nouveaux compteurs et la suppression de `/carte`.
 
 ---
 

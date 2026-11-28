@@ -357,7 +357,17 @@ window.addEventListener('DOMContentLoaded', initSaaSNavbar);
                 }
             }
 
-            if (bounds && bounds.isValid()) {
+            // Garde-fou : isValid() ne suffit pas — des bounds construites
+            // depuis des couches contenant des coords NaN passent le test
+            // mais font échouer flyToBounds (« Invalid LatLng (NaN, NaN) »).
+            const _coinsFinis = bounds && bounds.isValid() &&
+                [bounds.getSouth(), bounds.getWest(), bounds.getNorth(), bounds.getEast()]
+                    .every(v => typeof v === 'number' && isFinite(v));
+            // Conteneur masqué (onglet qualité, panneau replié) : taille 0×0
+            // → le calcul de zoom de flyToBounds produit des LatLng NaN.
+            const _taille = (map.getSize && map.getSize()) || null;
+            const _carteVisible = _taille && _taille.x > 0 && _taille.y > 0;
+            if (_coinsFinis && _carteVisible) {
                 window._lastSimBounds = bounds;
                 map.invalidateSize(true);
                 // Effet de zoom fluide cinématographique (flyToBounds) à grande échelle sur la zone simulée
