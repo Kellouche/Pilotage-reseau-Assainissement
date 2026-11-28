@@ -396,6 +396,21 @@
             const fiabBadge = fiab
                 ? `<span title="Fiabilité du modèle : ${_esc(verdict)}" style="font-size:0.68rem;background:${fiab.bg};color:${fiab.color};border:1px solid ${fiab.border};padding:1px 7px;border-radius:9999px;font-weight:700;">${fiab.icon} ${fiab.label}</span>`
                 : '';
+
+            // Badge adéquation de la durée de calcul (pluie + décrue terminées ?) —
+            // summary_kpis.duree_adequation, calculé post-simulation.
+            const _da = rs.duree_adequation || null;
+            let dureeBadge = '';
+            if (_da && _da.statut && _da.statut !== 'non_evaluable') {
+                const _dc = {
+                    'insuffisante': { col: '#ef4444', bg: 'rgba(239,68,68,0.15)', icone: 'fa-hourglass-end', label: 'Durée insuffisante' },
+                    'limite':       { col: '#f59e0b', bg: 'rgba(245,158,11,0.15)', icone: 'fa-hourglass-half', label: 'Durée limite' },
+                    'suffisante':   { col: '#34d399', bg: 'rgba(52,211,153,0.12)', icone: 'fa-check', label: 'Durée OK' },
+                }[_da.statut];
+                if (_dc) {
+                    dureeBadge = `<span title="${_esc(_da.message || '')}" style="font-size:0.68rem;background:${_dc.bg};color:${_dc.col};border:1px solid ${_dc.col}66;padding:1px 7px;border-radius:9999px;font-weight:700;"><i class="fas ${_dc.icone} me-1"></i>${_dc.label}</span>`;
+                }
+            }
             const actions = s.status === 'completed' ? `
                 <button onclick="executerSimulationHistorique('${_esc(s.id)}')" title="Afficher les résultats sauvegardés (instantané, sans recalcul)" style="padding:5px 10px;background:linear-gradient(135deg,#0284c7,#0369a1);border:none;color:#fff;border-radius:7px;font-size:0.76rem;font-weight:700;cursor:pointer;">
                     <i class="fas fa-eye"></i> Afficher
@@ -427,7 +442,7 @@
                         </div>
                     </div>
                     <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-                        ${activeBadge}${etatBadge}${dwfBadge}${fiabBadge}${statutBadge}
+                        ${activeBadge}${etatBadge}${dwfBadge}${fiabBadge}${dureeBadge}${statutBadge}
                     </div>
                 </div>
                 ${actions ? `<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">${actions}</div>` : ''}

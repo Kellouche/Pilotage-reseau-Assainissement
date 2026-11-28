@@ -36,6 +36,7 @@ from api.routes.simulations_profil_etapes import (
 from api.routes.simulations_profil_etapes_suite import (
     _etape_alertes, _etape_anomalies_resume, _etape_defs_hydraulique,
     _etape_hgl_altimetrie, _etape_sim_data_hydraulique,
+    _etape_terrain_interpole,
 )
 
 logger = logging.getLogger(__name__)
@@ -537,18 +538,10 @@ def get_profil_en_long(
             "conduites_en_charge": conduites_en_charge,
             "simulation_active": bool(sim_valide),
             "terrain_disponible": any(s.get("z_terrain") is not None for s in segments),
-            "terrain_interpole": ({
-                "disponible": True,
-                "source": "topo_idw",
-                "layer_id": terrain_aux["layer"].id,
-                "layer_nom": terrain_aux["layer"].nom,
-                "resolution_m": (terrain_aux.get("meta") or {}).get("resolution_m"),
-                "nb_regards_couverts": sum(
-                    1 for s in segments if s.get("z_terrain_interp") is not None),
-                "nb_regards": len(segments),
-                "avertissement": "Terrain interpolé (IDW sur points cotés) — "
-                                 "cote du terrain, pas le fond de regard.",
-            } if terrain_aux else {"disponible": False}),
+            "terrain_interpole": _etape_terrain_interpole({
+                "segments": segments,
+                "terrain_aux": terrain_aux,
+            }),
             "hgl_source": hgl_source_global,
             "hgl_base": base,
             "hgl_base_label": (

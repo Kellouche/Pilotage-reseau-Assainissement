@@ -8,6 +8,36 @@
  * ================================================================================
  */
 
+        // Nettoie les identifiants techniques SIG (« 76_rejets_350040 » →
+        // « Exutoire 350040 ») — même règle que nom_affiche du dropdown.
+        function _nettoyerNomTechniqueBassin(nom) {
+            return String(nom || '').trim()
+                .replace(/^(\d+)_rejets_(\w+)/i, 'Exutoire $2')
+                .replace(/^(\d+)_ouvrages_speciaux_(\w+)/i, 'Ouvrage $2')
+                .trim();
+        }
+
+        // Vrai si le nom est un identifiant nu ou un nom technique non
+        // présentable (« 459 », « Bassin 459 », « 76_rejets_350040 »).
+        function _estNomTechniqueOuId(nom) {
+            const s = String(nom || '').trim();
+            if (!s) return true;
+            if (/^\d+$/.test(s) || /^Bassin\s+\d+$/i.test(s)) return true;
+            return /^\d+_(rejets|ouvrages_speciaux)_/i.test(s);
+        }
+
+        // Nom d'affichage prioritaire : le nom métier du bassin sélectionné
+        // (_bassinNoms, déjà nettoyé) l'emporte sur le nom des métadonnées de
+        // simulation — qui peut être le nom technique de l'EXUTOIRE
+        // (ex. « 76_rejets_350040 » pour le bassin « CITE 500 LOGTS »).
+        function _resoudreNomAffichageBassin(meta, cidStr, nomBassin) {
+            const fb = _nettoyerNomTechniqueBassin(nomBassin);
+            if (fb && !_estNomTechniqueOuId(fb)) return fb;
+            const mNom = _nettoyerNomTechniqueBassin(meta && (meta.bassin_nom || meta.cluster_nom));
+            if (mNom && !_estNomTechniqueOuId(mNom)) return mNom;
+            return fb || mNom || String(cidStr || '');
+        }
+
         // GESTION AUTOMATIQUE DE L'AFFICHAGE DE SIMULATION PAR BASSIN
         // Garantit la cohérence stricte : n'affiche jamais la simulation d'un autre bassin
         window.gererAffichageSimulationPourBassin = function(clusterId) {
@@ -34,8 +64,7 @@
             //    (identité stable : cluster_id / exutoire / bassin_ref — jamais le nom)
             if (window._dernierResultatSimulation && _simCorrespondAuBassin(window._dernierResultatSimulation, cidStr)) {
                 const m = window._dernierResultatSimulation.meta || {};
-                const _rawMNom = String(m.bassin_nom || m.cluster_nom || '').trim();
-                const mNom = (_rawMNom && !/^\d+$/.test(_rawMNom)) ? _rawMNom : (nomBassin || _rawMNom);
+                const mNom = _resoudreNomAffichageBassin(m, cidStr, nomBassin);
                 if (leg) {
                     leg.classList.add('active-legend');
                     leg.style.display = 'block';
@@ -85,8 +114,7 @@
                     leg.style.display = 'block';
                 }
                 if (legTitle) {
-                    const _rawDisp = String((cached.meta && (cached.meta.cluster_nom || cached.meta.bassin_nom)) || '').trim();
-                    const dispNom = (_rawDisp && !/^\d+$/.test(_rawDisp)) ? _rawDisp : (nomBassin || _rawDisp);
+                    const dispNom = _resoudreNomAffichageBassin(cached.meta, cidStr, nomBassin);
                     legTitle.innerHTML = `<i class="fas fa-layer-group me-1"></i> SWMM 5.2 — ${dispNom}`;
                 }
                 if (typeof window.actualiserLegendeDwf === 'function') {
@@ -123,8 +151,7 @@
                             leg.style.display = 'block';
                         }
                         if (legTitle) {
-                            const _rawDisp = String((d.meta && (d.meta.cluster_nom || d.meta.bassin_nom)) || '').trim();
-                            const dispNom = (_rawDisp && !/^\d+$/.test(_rawDisp)) ? _rawDisp : (nomBassin || _rawDisp);
+                            const dispNom = _resoudreNomAffichageBassin(d.meta, cidStr, nomBassin);
                             legTitle.innerHTML = `<i class="fas fa-layer-group me-1"></i> SWMM 5.2 — ${dispNom}`;
                         }
                         if (typeof window.actualiserLegendeDwf === 'function') {

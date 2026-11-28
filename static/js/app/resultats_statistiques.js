@@ -50,6 +50,37 @@ window.mettreAJourIndicateursEtKpisSimulation = function(data) {
                 const surchPctEl = document.getElementById('kpi-surcharge-pct');
                 if (surchPctEl) surchPctEl.innerText = `${window.formaterNombre(k.surcharged_length_pct || 0, 1)} % (${window.formaterNombre(k.surcharged_length_m || 0, 1)} m)`;
 
+                // Adéquation de la durée de calcul : la pluie et/ou la
+                // décrue doivent être terminées dans la fenêtre simulée.
+                const _durBanner = document.getElementById('sim-duree-alert-banner');
+                if (_durBanner) {
+                    const _da = k.duree_adequation;
+                    if (_da && _da.statut && _da.statut !== 'non_evaluable') {
+                        const _conf = {
+                            'insuffisante': { col: '#ef4444', bg: 'rgba(239,68,68,0.12)', icone: 'fa-exclamation-triangle', titre: 'Durée de calcul insuffisante' },
+                            'limite':       { col: '#f59e0b', bg: 'rgba(245,158,11,0.12)', icone: 'fa-exclamation-circle',   titre: 'Durée de calcul limite' },
+                            'suffisante':   { col: '#10b981', bg: 'rgba(16,185,129,0.10)', icone: 'fa-check-circle',        titre: 'Durée de calcul suffisante' },
+                        }[_da.statut] || { col: '#38bdf8', bg: 'rgba(56,189,248,0.10)', icone: 'fa-info-circle', titre: 'Adéquation de la durée' };
+                        _durBanner.style.display = 'flex';
+                        _durBanner.style.borderColor = _conf.col;
+                        _durBanner.style.background = _conf.bg;
+                        const _i = document.getElementById('duree-banner-icon');
+                        if (_i) { _i.className = `fas ${_conf.icone}`; _i.style.color = _conf.col; }
+                        const _t = document.getElementById('duree-banner-title');
+                        if (_t) { _t.style.color = _conf.col; _t.textContent = _conf.titre; }
+                        const _d = document.getElementById('duree-banner-desc');
+                        if (_d) _d.textContent = _da.message || '';
+                        const _r = document.getElementById('duree-banner-reco');
+                        if (_r) {
+                            _r.textContent = _da.recommandation
+                                ? `💡 ${_da.recommandation}` : '';
+                            _r.style.display = _da.recommandation ? 'block' : 'none';
+                        }
+                    } else {
+                        _durBanner.style.display = 'none';
+                    }
+                }
+
                 // Contrôle de cohérence Pluie-Débit (Méthode Rationnelle)
                 const coh = k.coherence_pluie_debit;
                 if (coh) {

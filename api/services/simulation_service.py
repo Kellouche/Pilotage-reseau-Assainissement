@@ -31,6 +31,7 @@ from sqlalchemy.orm import Session
 # (règle modularité ≤600 lignes) ; tous les noms historiques restent
 # importables depuis `api.services.simulation_service`.
 # ---------------------------------------------------------------------------
+from api.services.duree_adequation_service import evaluer_duree_adequation as _evaluer_duree_adequation
 from api.services.simulation_cache_service import (  # noqa: F401
     MOTEUR_VERSION_INP,
     _cle_cache_gpkg,
@@ -407,6 +408,7 @@ def executer_en_async(
         "provenance": resultat.get("provenance"),
         "execution_mode": "celery",
         "job_id": sim.id,
+        "duree_adequation": _evaluer_duree_adequation(resultat),
         "cached_at": datetime.now(timezone.utc).isoformat(),
     }
     sim.status = "completed"

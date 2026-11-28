@@ -119,9 +119,20 @@ function afficherProfilLong(data) {
     const alertContainer = document.getElementById('profil-alertes-container');
     const alertList = document.getElementById('profil-alertes-list');
     if (alertContainer && alertList) {
-        if (data.alertes && data.alertes.length > 0) {
+        // Fiabilité du terrain interpolé : extrapolation IDW > 50 m du
+        // point cotée → cotes (et radiers « Altimétrie terrain ») non fiables.
+        let _alertes = (data.alertes || []).slice();
+        const _ti = data.terrain_interpole || {};
+        if (_ti.disponible && _ti.fiabilite_terrain === 'faible') {
+            _alertes.unshift({
+                type: 'info',
+                message: _ti.avertissement_fiabilite || 'Terrain interpolé peu fiable sur ce profil.',
+                recommandation: 'Ajoutez des points topographiques à proximité du tracé, ou relancez la simulation sans le mode « Altimétrie terrain ».',
+            });
+        }
+        if (_alertes.length > 0) {
             alertContainer.style.display = 'flex';
-            alertList.innerHTML = data.alertes.map(a => `
+            alertList.innerHTML = _alertes.map(a => `
                 <div class="alerte-card ${a.type}">
                     <div class="alerte-msg">${a.message}</div>
                     ${a.observations ? `<div class="alerte-obs" style="font-size: 0.72rem; color: #cbd5e1; margin: 2px 0;">• ${a.observations}</div>` : ''}

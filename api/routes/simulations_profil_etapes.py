@@ -142,6 +142,7 @@ def _etape_segments_profil(ctx):
         # P3 — terrain interpolé satellite (affichage seul)
         z_terrain_interp = None
         terrain_confiance = None
+        terrain_dist_topo = None
         if terrain_par_code:
             _rk = (terrain_par_code.get(nid)
                    or terrain_par_code.get(_clean_node_id(nid) or "")
@@ -149,6 +150,12 @@ def _etape_segments_profil(ctx):
             if _rk and _rk.get("z_terrain_m") is not None:
                 z_terrain_interp = float(_rk["z_terrain_m"])
                 terrain_confiance = _rk.get("confiance")
+                _dt = _rk.get("distance_topo_m")
+                if _dt is not None:
+                    try:
+                        terrain_dist_topo = float(_dt)
+                    except (TypeError, ValueError):
+                        terrain_dist_topo = None
 
         # Sommet de regard SWMM = radier + MaxDepth (.inp) — plan de
         # rupture du modèle, distinct du terrain naturel.
@@ -321,6 +328,8 @@ def _etape_segments_profil(ctx):
             "z_terrain": round(z_terrain, 3) if z_terrain is not None else None,
             "z_terrain_interp": round(z_terrain_interp, 3) if z_terrain_interp is not None else None,
             "terrain_confiance": terrain_confiance,
+            "terrain_distance_topo_m": (round(terrain_dist_topo, 1)
+                                        if terrain_dist_topo is not None else None),
             "z_sommet_regard": round(z_sommet, 3) if z_sommet is not None else None,
             "terrain_reel": bool(terrain_reel),
             "terrain_source": terrain_source,

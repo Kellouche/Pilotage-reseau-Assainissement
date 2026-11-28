@@ -328,7 +328,14 @@ window.dessinerRaccordementsOrphelinsSurCarte = function() {
             const noteText = document.getElementById('sim-pluvio-note-text');
             if (noteText) noteText.innerHTML = info.note;
             const dureeSel = document.getElementById('sim-select-duree');
-            if (dureeSel && info.duree) dureeSel.value = String(info.duree);
+            if (dureeSel && info.duree) {
+                // Comparaison numérique : String(4) === "4" ne correspond pas
+                // à <option value="4.0"> et viderait le select.
+                const nD = parseFloat(info.duree);
+                const optD = Array.from(dureeSel.options)
+                    .find(o => Math.abs(parseFloat(o.value) - nD) < 1e-6);
+                if (optD) dureeSel.value = optD.value;
+            }
         };
 
         window.onChangementIntensitePluie = function(valStr) {

@@ -557,3 +557,48 @@ def _etape_defs_hydraulique(ctx):
             return float(rpt_f), "rpt_node_flooding_summary"
         return float(nh.get("flooding_max_m3s") or 0.0), "out_report_step"
     return _hydrau_noeud, _head_reel, _flood_reel
+
+
+def _etape_terrain_interpole(ctx):
+    """Bloc `terrain_interpole` de la réponse profil : couverture +
+    fiabilité (distance au point topo / niveau de confiance IDW)."""
+    segments = ctx["segments"]
+    terrain_aux = ctx["terrain_aux"]
+    if not terrain_aux:
+        return {"disponible": False}
+    nb_couverts = sum(1 for s in segments if s.get("z_terrain_interp") is not None)
+    dists = [s.get("terrain_distance_topo_m") for s in segments
+             if s.get("terrain_distance_topo_m") is not None]
+    confs = [s.get("terrain_confiance") for s in segments
+             if s.get("z_terrain_interp") is not None]
+    nb_faible = sum(1 for c in confs if c in ("faible", "aucune"))
+    dist_max = max(dists) if dists else None
+    dist_moy = (sum(dists) / len(dists)) if dists else None
+    # Fiabilité dégradée dès qu'un regard du profil repose sur une
+    # extrapolation IDW > 50 m du point cotée le plus proche (seuil
+    # « confiance faible » de la couche altimétrie).
+    fiabilite = "faible" if (nb_faible > 0 or (dist_max or 0.0) > 50.0) else "correcte"
+    avertissement_fiabilite = None
+    if fiabilite == "faible":
+        avertissement_fiabilite = (
+            f"Terrain interpolé peu fiable sur ce profil : {nb_faible}/{nb_couverts} "
+            f"regard(s) à plus de 50 m du point topographique le plus proche"
+            + (f" (max {dist_max:.0f} m)" if dist_max is not None else "")
+            + ". Les cotes — et les radiers du mode « Altimétrie terrain » — "
+              "sont des extrapolations IDW, pas des mesures.")
+    return {
+        "disponible": True,
+        "source": "topo_idw",
+        "layer_id": terrain_aux["layer"].id,
+        "layer_nom": terrain_aux["layer"].nom,
+        "resolution_m": (terrain_aux.get("meta") or {}).get("resolution_m"),
+        "nb_regards_couverts": nb_couverts,
+        "nb_regards": len(segments),
+        "fiabilite_terrain": fiabilite,
+        "nb_regards_faible_confiance": nb_faible,
+        "distance_topo_max_m": (round(dist_max, 1) if dist_max is not None else None),
+        "distance_topo_moy_m": (round(dist_moy, 1) if dist_moy is not None else None),
+        "avertissement": "Terrain interpolé (IDW sur points cotés) — "
+                         "cote du terrain, pas le fond de regard.",
+        "avertissement_fiabilite": avertissement_fiabilite,
+    }

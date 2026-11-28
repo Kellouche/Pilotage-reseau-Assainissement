@@ -20,6 +20,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from sqlalchemy.orm import Session
 
+from api.services.duree_adequation_service import evaluer_duree_adequation as _evaluer_duree_adequation
 from api.services.simulation_cache_service import (
     est_simulation_valide,
     get_cache_simulation_file,
@@ -89,6 +90,7 @@ def sauvegarder_simulation(
             "provenance": resultat.get("provenance"),
             "fiabilite_modele": _gf.get("fiabilite_modele"),
             "fiabilite_anomalies": _gf.get("nb_anomalies", 0),
+            "duree_adequation": _evaluer_duree_adequation(resultat),
             "cached_at": datetime.now(timezone.utc).isoformat(),
         }
 
@@ -508,6 +510,7 @@ def construire_reponse_simulation(resultat: Dict[str, Any], cached: bool = False
             "pluvio_p24_mm": resultat.get("meta", {}).get("pluvio_p24_mm"),
             "pluvio_source": resultat.get("meta", {}).get("pluvio_source"),
             "bms_info": resultat.get("meta", {}).get("bms_info"),
+            "duree_adequation": _evaluer_duree_adequation(resultat),
             "flooded_nodes_count": resultat.get("flooded_nodes_count"),
             "surcharged_nodes_count": resultat.get("surcharged_nodes_count", 0),
             "flooded_nodes": resultat.get("flooded_nodes", [])[:15],
