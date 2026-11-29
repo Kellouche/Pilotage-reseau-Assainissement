@@ -130,3 +130,8 @@ des constantes enfouillées dans le code :
   par `org_id` (stealth 404).
 - Migration : colonne `projects.qualite_config` (douce + alembic
   `a3b4c5d6e7f8`).
+
+**Côté interface** : badge « Seuils : défauts / personnalisés » dans
+l'en-tête du cockpit, ouvrant une modale de paramétrage (seuils
+détecteurs + verdict, grille de poids) avec sauvegarde et
+réinitialisation — le recalcul de l'audit est automatique.

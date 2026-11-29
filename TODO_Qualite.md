@@ -120,6 +120,7 @@ Suite de la décision « choisir les seuils en expert et attaquer le code » (29
 - [x] **Endpoints** `GET/PUT /api/v1/qualite/config` (nouveau `api/routes/qualite_config.py`) — catalogue + config effective ; PUT `engineer`, clés inconnues filtrées.
 - [x] **Invalidation de cache** : empreinte SHA-1 de la config effective comparée dans les caches mémoire **et** disque (`_empreinte_config`) — un changement de seuil force le recalcul.
 - [x] **Tests** : `tests/test_qualite_config.py` (7 tests — fusion, filtrage, empreinte, moteur avec/sans config).
+- [x] **UI cockpit** : badge « Seuils : défauts / personnalisés » dans l'en-tête de `/qualite` + modale de paramétrage (`qualite_config.js`) — 11 seuils + 4 poids éditables, sauvegarde PUT, réinitialisation, recalcul automatique de l'audit. Bug corrigé : double-merge de la config effective (source erronée) + empreinte salée `v2` pour purger le cache obsolète.
 
 > **Choix d'expert actés** : poids `4/3/1/0` conservés (normalisation par poids max → seul le ratio compte ; `10` n'aurait rien changé) ; verdict `95/80` conservés (seuils usuels d'audit, verrou critique/déconnexions maintenu) ; seuils détecteurs repris de la spec V2.1 — tous surchargeables sans redéploiement.
 

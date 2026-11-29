@@ -52,19 +52,25 @@ def resoudre_projet_qualite(db: Session, ctx: TenantContext):
 def config_pour_contexte(db: Session, ctx: TenantContext
                          ) -> Tuple[Optional[Any], Dict[str, Any]]:
     """
-    (project, config_effective) du projet actif. Sans projet, retourne
-    (None, config par défaut) — le moteur reste utilisable hors contexte.
+    (project, qualite_config BRUTE) du projet actif — la config effective
+    est calculée par le moteur (`analyser_qualite_gpkg`) et par
+    `config_effective` côté API. Retourner le brut évite le double-merge
+    qui marquerait toutes les clés comme surcharges (`source` erronée).
+    Sans projet : (None, {}).
     """
     project, _vid = resoudre_projet_qualite(db, ctx)
     if project is None:
-        return None, config_effective(None)
-    return project, config_effective(getattr(project, "qualite_config", None))
+        return None, {}
+    return project, (getattr(project, "qualite_config", None) or {})
 
 
 def empreinte_config(cfg: Optional[Dict[str, Any]]) -> str:
     """
     Empreinte stable (SHA-1) de la config effective : tout changement de
-    seuil ou de poids invalide le cache d'audit persisté.
+    seuil ou de poids invalide le cache d'audit persisté. Le marqueur
+    « v2 » sale le hash : les empreintes antérieures (calculées sur une
+    config déjà fusionnée — bug de double-merge) sont rejetées une fois.
     """
-    brut = json.dumps(cfg or {}, sort_keys=True, separators=(",", ":"))
+    payload = {"v": 2, "cfg": cfg or {}}
+    brut = json.dumps(payload, sort_keys=True, separators=(",", ":"))
     return hashlib.sha1(brut.encode("utf-8")).hexdigest()

@@ -182,7 +182,7 @@ async def analyser_qualite_reseau(
     maintenant = datetime.now().timestamp()
     empreinte_aux = _empreinte_couches_aux(db, ctx)
     _proj_q, cfg_qualite = config_pour_contexte(db, ctx)
-    emp_config = empreinte_config(cfg_qualite)
+    emp_config = empreinte_config(config_qualite_effective(cfg_qualite))
 
     # Déduplication des rafales : le frontend « Recalculer l'audit » appelle
     # /synthese puis /anomalies.geojson à la suite avec force_refresh=true ;
@@ -287,7 +287,7 @@ async def _assurer_rapport(db: Session, ctx: TenantContext, force_refresh: bool 
     maintenant = datetime.now().timestamp()
     empreinte_aux = _empreinte_couches_aux(db, ctx)
     _proj_q, cfg_qualite = config_pour_contexte(db, ctx)
-    emp_config = empreinte_config(cfg_qualite)
+    emp_config = empreinte_config(config_qualite_effective(cfg_qualite))
 
     # Déduplication des rafales force_refresh (même justification que
     # _assurer_rapport : /synthese + /anomalies.geojson appelés à la suite).

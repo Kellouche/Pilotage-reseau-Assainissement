@@ -190,6 +190,7 @@ async function chargerDonneesQualite(forceRefresh = false) {
         }
         currentSynthese = await respSyn.json();
         afficherSynthese(currentSynthese);
+        if (typeof majBadgeConfigQualite === 'function') majBadgeConfigQualite();
 
         // B. GeoJSON ciblé (par défaut ~180 Ko au lieu de 5 Mo si N3 désactivé)
         const inclureN3 = document.getElementById('chk-toggle-n3')?.checked || false;
