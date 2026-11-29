@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from api.core.security import TenantContext, get_tenant_context
+from api.core.watermark import watermark_label
 from api.database import get_db
 from api.services import extraction_pochoir_service as svc
 
@@ -49,6 +50,7 @@ def extraire_par_pochoir(
             geojson_geom=payload.geojson,
             inclure_reseau=payload.inclure_reseau,
             aux_layer_ids=payload.aux_layer_ids or [],
+            filigrane=watermark_label(tenant_ctx.org),
         )
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))

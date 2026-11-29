@@ -4,7 +4,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-10
-Date de modification : 2026-11-27
+Date de modification : 2026-11-29
 Objet : Générateur PDF du Rapport d'Expertise Hydraulique Complet (ReportLab)
 ================================================================================
 """
@@ -12,6 +12,7 @@ Objet : Générateur PDF du Rapport d'Expertise Hydraulique Complet (ReportLab)
 import io
 import re
 from datetime import datetime
+from functools import partial
 from pathlib import Path
 from typing import Dict, Any, List, Optional
 from reportlab.lib import colors
@@ -20,6 +21,7 @@ from reportlab.lib.units import cm
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib.utils import ImageReader
 
+from src.domain.pdf_filigrane import dessiner_filigrane
 from src.domain.rapport_carte_reseau import _generer_carte_reseau_png  # noqa: F401
 from reportlab.platypus import (
     SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, HRFlowable,
@@ -41,9 +43,10 @@ _COULEUR_NOIR = '#1a1a1a'
 class _CanvasNumerote(pdf_canvas.Canvas):
     """Canvas ReportLab : en-tête courant, pied de page et pagination « Page X / Y »."""
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, watermark: Optional[str] = None, **kwargs):
         super().__init__(*args, **kwargs)
         self._etats_sauvegardes = []
+        self._watermark = watermark
 
     def showPage(self):
         self._etats_sauvegardes.append(dict(self.__dict__))
@@ -76,6 +79,8 @@ class _CanvasNumerote(pdf_canvas.Canvas):
         self.setFillColor(colors.HexColor(_COULEUR_GRIS))
         self.drawCentredString(w_page / 2.0, 0.9 * cm, f"Page {self._pageNumber} / {total_pages}")
         self.restoreState()
+        if self._watermark:
+            dessiner_filigrane(self, self._watermark)
 
 
 class _MarqueurSection(Flowable):
@@ -182,7 +187,8 @@ def _flowable_carte_reseau(simulation_data: Dict[str, Any]) -> Optional[Image]:
 
 def generer_pdf_rapport_diagnostic(
     simulation_data: Dict[str, Any],
-    project_name: Optional[str] = None
+    project_name: Optional[str] = None,
+    watermark: Optional[str] = None
 ) -> bytes:
     """
     Génère le rapport d'expertise hydraulique complet (PDF ReportLab) conforme
@@ -296,7 +302,8 @@ def generer_pdf_rapport_diagnostic(
     # ======================================================================
     buffer_mesure = io.BytesIO()
     doc_mesure = _creer_document_pdf(buffer_mesure)
-    doc_mesure.build(story_mesure, canvasmaker=_CanvasNumerote)
+    canvasmaker = partial(_CanvasNumerote, watermark=watermark)
+    doc_mesure.build(story_mesure, canvasmaker=canvasmaker)
     buffer_mesure.close()
 
     style_toc_titre = ParagraphStyle(
@@ -335,7 +342,7 @@ def generer_pdf_rapport_diagnostic(
         + [PageBreak()]
         + story_final[idx_apres_garde:]
     )
-    doc.build(story_final, canvasmaker=_CanvasNumerote)
+    doc.build(story_final, canvasmaker=canvasmaker)
     pdf_bytes = buffer.getvalue()
     buffer.close()
     return pdf_bytes

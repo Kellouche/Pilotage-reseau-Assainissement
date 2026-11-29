@@ -4,7 +4,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-09
+Date de modification : 2026-11-29
 Objet : Générateur PDF d'ordre de mission terrain et fiche réflexe de crise (BMS)
 ================================================================================
 """
@@ -17,6 +17,8 @@ from reportlab.lib.pagesizes import A4
 from reportlab.lib.units import cm
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, HRFlowable
+
+from src.domain.pdf_filigrane import dessiner_filigrane
 
 
 def _detecter_adresse_intervention(
@@ -61,7 +63,8 @@ def _detecter_adresse_intervention(
 def generer_pdf_ordre_mission_bms(
     simulation_data: Dict[str, Any],
     bms_info: Optional[Dict[str, Any]] = None,
-    nom_bassin: Optional[str] = None
+    nom_bassin: Optional[str] = None,
+    watermark: Optional[str] = None
 ) -> bytes:
     """
     Génère un ordre de mission terrain officiel (PDF) pour les équipes d'astreinte de l'ONA
@@ -78,6 +81,11 @@ def generer_pdf_ordre_mission_bms(
         bottomMargin=1.5 * cm,
         title="Ordre de mission terrain - Prévention inondation BMS"
     )
+    if watermark:
+        def _page_avec_filigrane(canv, _doc):
+            dessiner_filigrane(canv, watermark)
+        doc.onFirstPage = _page_avec_filigrane
+        doc.onLaterPages = _page_avec_filigrane
 
     styles = getSampleStyleSheet()
 

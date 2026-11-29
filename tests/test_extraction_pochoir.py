@@ -56,9 +56,10 @@ def _creer_gpkg_reseau(chemin: Path):
     canas.to_file(str(chemin), layer="canalisations", driver="GPKG", mode="a")
 
 
-def _creer_contexte(db, gpkg: Path, sfx: str):
+def _creer_contexte(db, gpkg: Path, sfx: str, billing_plan: str = "demo"):
     """Org + user admin + projet pointant sur le gpkg donné."""
-    org = Organization(id=f"pox_{sfx}", name="Org Pochoir", slug=f"org-pox-{sfx}")
+    org = Organization(id=f"pox_{sfx}", name="Org Pochoir", slug=f"org-pox-{sfx}",
+                       billing_plan=billing_plan)
     user = User(id=f"pou_{sfx}", email=f"pox_{sfx}@test.dz",
                 password_hash=hash_password("PoxPass2026!"),
                 full_name="User Pochoir", email_verified=True)
@@ -164,6 +165,58 @@ def test_extraction_reseau_shp_gpkg(db, org_projet_reseau):
         n = conn.execute(f'SELECT COUNT(*) FROM "{t}"').fetchone()[0]
         assert n > 0, f"couche gpkg vide : {t}"
     conn.close()
+
+
+def test_extraction_filigrane_selon_plan(db, tmp_path):
+    """P0-11 : le ZIP pochoir porte le filigrane pour les plans sans
+    rapports certifiés (demo/education) et aucun pour BET."""
+    from api.core.watermark import WATERMARK_EVALUATION
+
+    client = TestClient(app)
+
+    # Plan demo (défaut) → filigrane attendu
+    sfx = _uid()
+    gpkg = tmp_path / f"reseau_{sfx}.gpkg"
+    _creer_gpkg_reseau(gpkg)
+    ctx = _creer_contexte(db, gpkg, sfx, billing_plan="demo")
+    try:
+        r = client.post(
+            f"/api/v1/projets/{ctx['proj'].id}/extraction-pochoir",
+            json={"nom": "Filigrane_Test", "geojson": POLYGONE,
+                  "inclure_reseau": True, "aux_layer_ids": []},
+            headers=_h(ctx["token"]),
+        )
+        assert r.status_code == 200, r.text
+        ex = r.json()["extraction"]
+        zf = _lire_zip(ex["url_download"], ctx["token"])
+        noms = zf.namelist()
+        assert "LISEZMOI.txt" in noms
+        manifeste = json.loads(zf.read("manifeste.json").decode("utf-8"))
+        assert manifeste["filigrane"] == WATERMARK_EVALUATION
+        assert WATERMARK_EVALUATION in zf.read("LISEZMOI.txt").decode("utf-8")
+    finally:
+        _supprimer_contexte(db, ctx)
+
+    # Plan bet → aucun filigrane
+    sfx2 = _uid()
+    gpkg2 = tmp_path / f"reseau_{sfx2}.gpkg"
+    _creer_gpkg_reseau(gpkg2)
+    ctx2 = _creer_contexte(db, gpkg2, sfx2, billing_plan="bet")
+    try:
+        r = client.post(
+            f"/api/v1/projets/{ctx2['proj'].id}/extraction-pochoir",
+            json={"nom": "Filigrane_BET", "geojson": POLYGONE,
+                  "inclure_reseau": True, "aux_layer_ids": []},
+            headers=_h(ctx2["token"]),
+        )
+        assert r.status_code == 200, r.text
+        ex = r.json()["extraction"]
+        zf = _lire_zip(ex["url_download"], ctx2["token"])
+        assert "LISEZMOI.txt" not in zf.namelist()
+        manifeste = json.loads(zf.read("manifeste.json").decode("utf-8"))
+        assert "filigrane" not in manifeste
+    finally:
+        _supprimer_contexte(db, ctx2)
 
 
 def test_extraction_geometrie_invalide(db, org_projet_reseau):

@@ -4,7 +4,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-11-27
+Date de modification : 2026-11-29
 Objet : Endpoints d'export et de génération de documents : INP, RPT, PDF diagnostic, ordre de mission BMS, réconciliation (extraits de simulations.py).
 ================================================================================
 """
@@ -20,6 +20,7 @@ from fastapi.responses import PlainTextResponse
 from sqlalchemy.orm import Session
 
 from api.core.security import get_tenant_context, TenantContext
+from api.core.watermark import apply_inp_watermark, apply_texte_watermark, watermark_label
 from api.database import get_db
 from api.routes.simulations_contexte import (
     _contexte_simulation_autorise,
@@ -133,6 +134,8 @@ def download_latest_inp(
         )
 
     filename = _formater_nom_fichier_export(nom_reseau, nom_bassin=bassin_nom, ext="inp")
+    # P0-11 : filigrane « non contractuel » pour les plans sans rapports certifiés
+    content = apply_inp_watermark(content, getattr(tenant, "org", None))
 
     return PlainTextResponse(
         content,
@@ -202,6 +205,8 @@ def download_latest_rpt(
         )
 
     filename = _formater_nom_fichier_export(nom_reseau, nom_bassin=bassin_nom, ext="rpt")
+    # P0-11 : filigrane « non contractuel » pour les plans sans rapports certifiés
+    content = apply_texte_watermark(content, getattr(tenant, "org", None))
 
     return PlainTextResponse(
         content,
@@ -282,7 +287,8 @@ def telecharger_ordre_mission_bms_pdf(
     pdf_bytes = generer_pdf_ordre_mission_bms(
         simulation_data=sim_data,
         bms_info=bms_info,
-        nom_bassin=nom_bassin
+        nom_bassin=nom_bassin,
+        watermark=watermark_label(getattr(tenant, "org", None)),
     )
 
     bassin_slug = re.sub(r'[^\w\-]+', '_', nom_bassin)[:30].strip('_') or "reseau"
@@ -339,7 +345,8 @@ def telecharger_rapport_diagnostic_pdf(
 
     pdf_bytes = generer_pdf_rapport_diagnostic(
         simulation_data=sim_data,
-        project_name=project_name
+        project_name=project_name,
+        watermark=watermark_label(getattr(tenant, "org", None)),
     )
 
     bassin_slug = re.sub(r'[^\w\-]+', '_', nom_bassin)[:30].strip('_') or "reseau"

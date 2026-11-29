@@ -99,8 +99,9 @@
   - Actions : format signé (Ed25519) contenant organisation, plan, échéance, modules ; clé privée côté opérateur uniquement, clé publique embarquée ; vérification hors-ligne ; révocation par liste.
   - Réalisé : `api/core/license_token.py` (format `SP-LIC2.<payload_b64url>.<sig_b64url>`, claims `{v,jti,org,plan,modules,iat,exp,iss}`) ; clé privée via `LICENSE_PRIVATE_KEY_B64` (opérateur, `.env` non versionné), publique via `LICENSE_PUBLIC_KEY_B64` avec fallback de développement embarqué ; `approve_purchase_order` émet un jeton signé quand la clé est configurée (sinon repli legacy) ; `activate_license_token` branche SP-LIC2 → signature hors-ligne + nominativité org + expiration + liste `license_revocations` (par jti et empreinte SHA-256) ; endpoint superadmin `POST /admin/licenses/revoke` ; `license_token` élargi à VARCHAR(512) (migration douce + alembic `c5d6e7f8a9b0`). 12 tests `test_p0_10_license_signed.py` — CA prouvés : caractère altéré → refus, expiré → refus, mauvaise org → refus, révoqué → refus, jeton hérité toujours accepté.
   - CA : jeton modifié d'un caractère → refusé hors-ligne ; jeton expiré → refusé. Test.
-- [ ] **P0-11 · P2 · S — Filigrane et plan Académique**
+- [x] **P0-11 · P2 · S — Filigrane et plan Académique** — livré 29/11
   - Actions : vérifier que le filigrane est appliqué sur tous les exports (`.inp`, PDF, ZIP pochoir) ; test par type d'export.
+  - Réalisé : `api/core/watermark.py` (`needs_watermark`/`watermark_label` via `has_custom_reports` ; libellé « Document Pédagogique Non Contractuel » pour education, « Version d'évaluation » pour demo) ; `.inp` → en-tête commentaires `;;`, `.rpt` → bannière ; PDFs (rapport diagnostic + ordre de mission BMS) → filigrane diagonal via `src/domain/pdf_filigrane.py` ; ZIP pochoir → `manifeste.filigrane` + `LISEZMOI.txt`. BET/exploitation inchangés. 12 tests unitaires + test d'intégration pochoir (demo filigrané / bet non) ; filigrane PDF prouvé par extraction du contenu stream.
 
 ### 2.3 Vérité documentaire
 

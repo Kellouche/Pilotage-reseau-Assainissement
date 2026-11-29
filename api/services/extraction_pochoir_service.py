@@ -219,6 +219,7 @@ def extraire_par_pochoir(
     geojson_geom: Dict[str, Any],
     inclure_reseau: bool = True,
     aux_layer_ids: Optional[List[str]] = None,
+    filigrane: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     Extrait le réseau projet et/ou des couches satellites par pochoir.
@@ -367,6 +368,16 @@ def extraire_par_pochoir(
             "stats": stats,
             "couches": [t for t, _ in themes],
         }
+        if filigrane:
+            # P0-11 : traçabilité du plan dans le livrable zip
+            manifeste["filigrane"] = filigrane
+            (td_path / "LISEZMOI.txt").write_text(
+                "Extraction par pochoir — DrainPilot 5.2\n"
+                f"Date : {manifeste['date']}\n"
+                f"Filigrane : {filigrane}\n"
+                "Document généré sous un plan sans rapports certifiés : "
+                "usage interne, non contractuel.\n",
+                encoding="utf-8")
         (td_path / "manifeste.json").write_text(
             json.dumps(manifeste, ensure_ascii=False, indent=2), encoding="utf-8")
 
@@ -377,7 +388,7 @@ def extraire_par_pochoir(
                 if not p.is_file() or p == zip_path:
                     continue
                 if p.suffix.lower() in (".shp", ".shx", ".dbf", ".prj", ".cpg", ".qix",
-                                        ".sbn", ".sbx", ".gpkg", ".json"):
+                                        ".sbn", ".sbx", ".gpkg", ".json", ".txt"):
                     zf.write(p, arcname=p.relative_to(td_path).as_posix())
 
         # Dépôt ArtifactStore : org/projet/gis/extractions/{eid}/{nom}.zip
