@@ -4,7 +4,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-11-27
+Date de modification : 2026-11-29
 Objet : Catalogue de jeux de donnees et chargement reseau (demo, master, benchmark) (extrait de routes/network.py)
 ================================================================================
 """
@@ -35,6 +35,17 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/network", tags=["Réseau"])
 
 from api.routes.network import _enregistrer_version_gpkg
+
+
+def _verifier_quotas_import(db: Session, org: Optional[Organization], nb_regards: int) -> None:
+    """Quotas plan (P0-09) : taille du réseau et nombre de projets, avant tout import."""
+    from api.core.quotas import check_network_size_quota, check_projects_count_quota
+    autorise, motif = check_network_size_quota(org, int(nb_regards or 0))
+    if not autorise:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=motif)
+    autorise, motif = check_projects_count_quota(db, org)
+    if not autorise:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=motif)
 
 
 AVAILABLE_DATASETS = [
@@ -196,6 +207,7 @@ def load_benchmark_dataset(
         raise HTTPException(status_code=403, detail="Seul un SuperAdmin peut charger le réseau réel complet de la ville.")
 
     org_id = ctx.org_id
+    _verifier_quotas_import(db, ctx.org, ds["nodes_count"])
 
     project = db.query(Project).filter(
         Project.org_id == org_id,
@@ -264,6 +276,8 @@ def load_demo_network(
     if not demo_path.exists():
         raise HTTPException(status_code=500, detail="Fichier démo introuvable sur le serveur.")
 
+    _verifier_quotas_import(db, tenant_ctx.org, 59)
+
     project = db.query(Project).filter(
         Project.org_id == tenant_ctx.org_id,
         Project.is_archived.is_(False)
@@ -331,6 +345,8 @@ def load_master_network(
     master_path = Path(r"D:\IA Water Data Analysis\Assainissement\Assainissement_Ville.gpkg")
     if not master_path.exists():
         raise HTTPException(status_code=500, detail="Fichier maître introuvable sur le serveur.")
+
+    _verifier_quotas_import(db, tenant_ctx.org, 11000)
 
     project = db.query(Project).filter(
         Project.org_id == tenant_ctx.org_id,

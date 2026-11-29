@@ -88,9 +88,10 @@
 
 ### 2.2 Monétisation & licences
 
-- [ ] **P0-09 · P1 · M — Brancher les quotas de plan**
+- [x] **P0-09 · P1 · M — Brancher les quotas de plan** _(fait 2026-11-29)_
   - Constat : `check_network_size_quota`, `check_projects_count_quota`, `check_concurrent_simulations_quota` (dans `api/core/quotas.py`) ne sont **jamais appelées**.
   - Actions : appeler la vérification de taille à l'import GPKG/`.inp` (`api/routes/network.py`), de projets à la création de projet, de simulations concurrentes et mensuelles au lancement (`api/routes/simulations.py`, `workers/swmm_tasks.py`) ; réponse HTTP 402/403 avec message métier exploitable par l'interface ; vérifier aussi `max_simulations_per_month` (déclaré dans `PLAN_PROFILES` mais non appliqué).
+  - Réalisé : taille réseau à l'upload GPKG/`.inp` (après parsing, avant commit → 403) et aux 3 chargements de datasets ; quotas projets+taille dans `network_datasets` ; concurrent+mensuel au lancement async `POST /simulations` ; mensuel sur `/simulations/run` synchrone (sinon contournement). Correctifs : `check_concurrent_simulations_quota` compte désormais `pending` (statut réel de `create_job`) et uniquement `job_type=simulation_swmm` ; `check_projects_count_quota` ignore les projets archivés ; nouvelle `check_simulations_per_month_quota` (mois calendaire UTC sur `simulations`). 23 tests `test_p0_09_quotas.py`. Effet de bord assumé : les organisations de dev passées en `bet` (les datasets « Ville » à 11 000 nœuds dépassaient le plafond demo de 2 000).
   - CA : un test par quota et par plan (demo / education / bet / exploitation) prouvant le refus au-delà de la limite et l'acceptation en deçà.
 - [ ] **P0-10 · P1 · M — Licences signées**
   - Fichier : `api/core/licensing.py` (jeton `SP-LIC-…` aléatoire non signé).
@@ -568,6 +569,8 @@ Test « 72 h hors-ligne » sans perte ; 0 jeton en clair ; conflits tous arbitra
 | 2026-11-29 | P1-64/65/15/66 | `pytest.ini` portable ; `.python-version`=3.12 ; `src/qualite_reseau.py` sur l'engine unique `api/database.py` (identifiants en dur retirés) — **rotation du mot de passe DB recommandée** (présent dans `.env` local et historique git) | commit dédié |
 | 2026-11-29 | P0-01/02/03 | JWT sans secret par défaut (éphémère en dev, obligatoire ≥32 car. en prod) ; cookies `Secure`/`SameSite` pilotés ; CORS liste blanche `CORS_ALLOWED_ORIGINS` — 10 tests `test_p0_auth_security.py` | commit dédié |
 | 2026-11-29 | P0-05 | Code email : empreinte HMAC (colonne VARCHAR(64) + `verification_attempts`, alembic `b4c5d6e7f8a9`), `compare_digest`, invalidation après 5 échecs, resend 429 + `Retry-After` (1/min, 5/h — fenêtre en mémoire, Redis en P1-44) — 5 tests `test_p0_05_email_code.py` | commit dédié |
+| 2026-11-29 | — | Garde de session frontend : interception globale des 401 (refresh transparent puis redirect `/login`) — corrige l'« Erreur 401 » de la modale historique simulations | commit `11c5e5a` |
+| 2026-11-29 | P0-09 | Quotas de plan branchés : taille réseau à l'upload/datasets (403 avant commit), projets+taille dans `network_datasets`, concurrent+mensuel au lancement async, mensuel sur `/run` ; `check_simulations_per_month_quota` créé ; correctif statuts `pending`/`job_type` et archives — 23 tests `test_p0_09_quotas.py` ; orgs de devpassées en `bet` (Ville = 11 000 nœuds > plafond demo) | commit dédié |
 
 ### Mesures de référence à renseigner (`P1-02`)
 

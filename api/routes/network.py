@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-27
+Date de modification : 2026-11-29
 Objet : Endpoints de gestion du réseau physique (nœuds, conduites, regards, exutoires)
 ================================================================================
 """
@@ -455,11 +455,21 @@ async def upload_network_gpkg(
         created_by_id=getattr(tenant_ctx.user, "id", None) if tenant_ctx else None,
         strict=True,
     )
+
+    # Quota plan (P0-09) : la taille réelle du réseau est connue après
+    # validation du GPKG — refus 403 AVANT commit si le plan est dépassé.
+    from api.core.quotas import check_network_size_quota
+    inventaire = getattr(version, "_inventaire_meta", None) or {}
+    nb_regards = inventaire.get("nb_regards") or getattr(project, "nodes_count", 0) or 0
+    autorise, motif_quota = check_network_size_quota(tenant_ctx.org, int(nb_regards))
+    if not autorise:
+        db.rollback()
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=motif_quota)
+
     db.commit()
 
     # Inventaire réel de détection (couches reconnues + comptages) issu de la
     # validation du GPKG — verdict d'import exposé à l'utilisateur.
-    inventaire = getattr(version, "_inventaire_meta", None) or {}
     rapport_inventaire = {
         "couches_detectees": inventaire.get("couches", []),
         "couche_regards": inventaire.get("couche_regards"),

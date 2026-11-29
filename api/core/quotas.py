@@ -4,7 +4,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-08
+Date de modification : 2026-11-29
 Objet : Vérification et respect des quotas de calculs et stockage multi-tenant
 ================================================================================
 """
@@ -15,7 +15,7 @@ from typing import Dict, Any, Optional, Tuple, List
 from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 
-from api.models import Organization, Network, Job, Membership
+from api.models import Organization, Network, Job, Membership, Simulation
 
 logger = logging.getLogger(__name__)
 
@@ -250,7 +250,10 @@ def check_projects_count_quota(session: Session, org: Optional[Organization]) ->
 
     if max_projects is not None:
         current_count = session.execute(
-            select(func.count(Network.id)).where(Network.org_id == org.id)
+            select(func.count(Network.id)).where(
+                Network.org_id == org.id,
+                Network.is_archived.is_(False),
+            )
         ).scalar() or 0
 
         if current_count >= max_projects:
@@ -273,10 +276,13 @@ def check_concurrent_simulations_quota(session: Session, org: Optional[Organizat
     plan = get_plan_limits(org.billing_plan)
     max_concurrent = plan.get("max_concurrent_simulations", 1)
 
+    # create_job() positionne status="pending" : sans lui dans la liste,
+    # le quota ne verrait jamais les calculs en file d'attente.
     active_jobs = session.execute(
         select(func.count(Job.id)).where(
             Job.org_id == org.id,
-            Job.status.in_(["queued", "running"]),
+            Job.job_type == "simulation_swmm",
+            Job.status.in_(["pending", "queued", "running"]),
         )
     ).scalar() or 0
 
@@ -286,6 +292,38 @@ def check_concurrent_simulations_quota(session: Session, org: Optional[Organizat
             f"Veuillez patienter pendant la finalisation des calculs en cours ou passer à la formule supérieure."
         )
         return False, msg
+
+    return True, None
+
+
+def check_simulations_per_month_quota(session: Session, org: Optional[Organization]) -> Tuple[bool, Optional[str]]:
+    """
+    Vérifie le quota mensuel de simulations SWMM de l'organisation
+    (mois calendaire UTC). `max_simulations_per_month = None` → illimité.
+    """
+    if not org:
+        return True, None
+
+    plan = get_plan_limits(org.billing_plan)
+    max_monthly = plan.get("max_simulations_per_month")
+
+    if max_monthly is not None:
+        now = datetime.now(timezone.utc)
+        debut_mois = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        current_count = session.execute(
+            select(func.count(Simulation.id)).where(
+                Simulation.org_id == org.id,
+                Simulation.created_at >= debut_mois,
+            )
+        ).scalar() or 0
+
+        if current_count >= max_monthly:
+            msg = (
+                f"Quota mensuel de simulations atteint pour la formule « {plan['name']} » "
+                f"({current_count}/{max_monthly} ce mois-ci). "
+                f"Veuillez patienter le mois prochain ou passer à la formule supérieure."
+            )
+            return False, msg
 
     return True, None
 

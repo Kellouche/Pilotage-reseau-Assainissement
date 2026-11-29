@@ -4,7 +4,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-11-27
+Date de modification : 2026-11-29
 Objet : Execution native SWMM (/simulations/run) et dernier resultat (/latest) (extrait de api/routes/simulations.py)
 ================================================================================
 """
@@ -129,6 +129,13 @@ def run_native_swmm_simulation(
     gpkg_path = contexte.gpkg_path
     proj = contexte.project
     project_name = contexte.project_name
+
+    # Quota mensuel plan (P0-09) : /run exécute le moteur en synchrone sans
+    # créer de Job — sans ce contrôle, le quota serait contournable.
+    from api.core.quotas import check_simulations_per_month_quota
+    autorise, motif_quota = check_simulations_per_month_quota(db, getattr(tenant, "org", None))
+    if not autorise:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=motif_quota)
 
     # Règle d'ingénierie hydraulique : la sectorisation préalable est obligatoire avant simulation
     # Étape 3A : `bassin_ref` est la référence métier prioritaire ; `cluster_id`

@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-27
+Date de modification : 2026-11-29
 Objet : Endpoints de lancement de simulation SWMM 5.2 et restitution des résultats
 ================================================================================
 """
@@ -76,6 +76,21 @@ def launch_simulation(
     project = db.get(Project, project_id)
     if project is None or getattr(project, "org_id", None) != org_id:
         raise HTTPException(status_code=404, detail="Projet introuvable pour ce cluster.")
+
+    # Quotas plan (P0-09) : calculs simultanés et volume mensuel —
+    # refus 403 avec message métier avant toute création de job.
+    from api.core.quotas import (
+        check_concurrent_simulations_quota,
+        check_simulations_per_month_quota,
+    )
+    _org_quota = getattr(tenant, "org", None)
+    for verif_quota in (
+        lambda: check_concurrent_simulations_quota(db, _org_quota),
+        lambda: check_simulations_per_month_quota(db, _org_quota),
+    ):
+        autorise, motif_quota = verif_quota()
+        if not autorise:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=motif_quota)
 
     scenario_pluie = (simulation.parameters or {}).get("scenario_pluie", "pluie_decennale")
     duree_heures = float((simulation.parameters or {}).get("duree_heures", 24.0))
