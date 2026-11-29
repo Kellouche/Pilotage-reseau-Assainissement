@@ -172,10 +172,10 @@ Objet : Cockpit Contrôle Qualité Réseau V2.2 — audit, file d'anomalies,
                 <select id="filter-categorie" class="filter-select">
                     <option value="">Toutes les catégories</option>
                     <option value="inversions_sens_ecoulement">Contre-pentes / Inversions de sens</option>
-                    <option value="deconnexions_spatiales">Déconnexions spatiales</option>
+                    <option value="deconnexions_spatiales">Identifiants d'extrémités incohérents</option>
                     <option value="pentes_suspectes">Pentes suspectes</option>
                     <option value="champs_manquants">Attributs indispensables manquants</option>
-                    <option value="conduites_sans_regards">Conduites sans regards</option>
+                    <option value="conduites_sans_regards">Extrémités de tronçons non résolues</option>
                     <option value="troncons_orphelins,orphelins_troncons">Tronçons orphelins / hors graphe</option>
                     <option value="orphelins_regards">Nœuds isolés (éléments sans connexion)</option>
                     <option value="donnees_manquantes">Altimétrie incomplète (cotes/MNT)</option>
@@ -245,7 +245,7 @@ Objet : Cockpit Contrôle Qualité Réseau V2.2 — audit, file d'anomalies,
     </div>
 
     <!-- Scripts Logique Métier & Interaction -->
-    <script src="/static/js/qualite/qualite_etat_carte.js?v=5.2.27"></script>
+    <script src="/static/js/qualite/qualite_etat_carte.js?v=5.2.28"></script>
     <script src="/static/js/qualite/qualite_file_fiche.js?v=5.2.27"></script>
     <script src="/static/js/qualite/qualite_orphelin_raccordement.js?v=5.2.26"></script>
     <script src="/static/js/qualite/qualite_table_modals.js?v=5.2.25"></script>
@@ -293,7 +293,7 @@ Objet : Cockpit Contrôle Qualité Réseau V2.2 — audit, file d'anomalies,
         </div>
     </div>
 
-    <!-- Modale de raccordement topologique (Déconnexions spatiales, Conduites sans regards) -->
+    <!-- Modale de raccordement topologique (extrémités non résolues, ID incohérents) -->
     <div id="modal-raccordement-noeuds" class="modal-edit-overlay">
         <div class="modal-edit-card" style="max-width:500px;">
             <div class="modal-edit-header" style="background:#1e1b4b;">

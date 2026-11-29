@@ -30,9 +30,9 @@ function libelleCategorie(cat) {
     const mapLib = {
         'inversions_sens_ecoulement': 'Contre-pente / Inversion de sens',
         'pentes_suspectes': 'Pente suspecte',
-        'deconnexions_spatiales': 'Déconnexion spatiale',
+        'deconnexions_spatiales': 'Identifiant d\'extrémité incohérent',
         'champs_manquants': 'Attributs obligatoires manquants',
-        'conduites_sans_regards': 'Conduite sans regard',
+        'conduites_sans_regards': 'Extrémité non résolue',
         'troncons_orphelins': 'Tronçon orphelin (extrémité non résolue)',
         'orphelins_regards': 'Nœud isolé (hors graphe)',
         'orphelins_troncons': 'Tronçon hors graphe / sans exutoire',
@@ -45,7 +45,7 @@ function libelleCategorie(cat) {
 // de api/routes/qualite.py. Le hint « Action prioritaire » du bandeau
 // suit l'anomalie affichée au lieu de rester figé sur le top global.
 const ACTION_PAR_CATEGORIE = {
-    'conduites_sans_regards': 'Raccorder les conduites orphelines à un nœud',
+    'conduites_sans_regards': 'Raccorder les extrémités non résolues à un nœud',
     'troncons_orphelins': 'Vérifier l\'isolement des tronçons orphelins',
     'orphelins_regards': 'Vérifier le raccordement de l\'élément isolé (aucune conduite rattachée)',
     'orphelins_troncons': 'Rétablir l\'appartenance au graphe (extrémité non résolue ou sous-réseau sans exutoire)',
