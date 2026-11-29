@@ -34,7 +34,7 @@ function libelleCategorie(cat) {
         'champs_manquants': 'Attributs obligatoires manquants',
         'conduites_sans_regards': 'Conduite sans regard',
         'troncons_orphelins': 'Tronçon orphelin',
-        'orphelins_regards': 'Regard orphelin (isolé du graphe)',
+        'orphelins_regards': 'Élément isolé (nœud hors graphe)',
         'orphelins_troncons': 'Tronçon orphelin (hors graphe / sans exutoire)',
         'donnees_manquantes': 'Altimétrie incomplète (cotes/points topo)'
     };
@@ -47,7 +47,7 @@ function libelleCategorie(cat) {
 const ACTION_PAR_CATEGORIE = {
     'conduites_sans_regards': 'Raccorder les conduites orphelines à un nœud',
     'troncons_orphelins': 'Vérifier l\'isolement des tronçons orphelins',
-    'orphelins_regards': 'Vérifier la collecte du nœud isolé (regard sans conduite rattachée)',
+    'orphelins_regards': 'Vérifier le raccordement de l\'élément isolé (aucune conduite rattachée)',
     'orphelins_troncons': 'Rétablir l\'appartenance au graphe (extrémité non résolue ou sous-réseau sans exutoire)',
     'champs_manquants': 'Compléter les attributs manquants (diamètre, matériau, longueur)',
     'geometries_invalides': 'Réparer les géométries corrompues',
@@ -267,7 +267,7 @@ async function chargerEtFusionnerOrphelins(headers) {
                     statut: 'a_traiter',
                     cle_anomalie: `orphelin_regard:${n.id || i}`,
                     description: `Nœud ${String(n.type_noeud || 'noeud').toLowerCase()} « ${n.id} » isolé : aucune conduite ne s'y rattache${details.length ? ' — ' + details.join(' · ') : ''}`,
-                    _orphelin: { genre: 'regard', id: n.id, type_noeud: n.type_noeud }
+                    _orphelin: { genre: 'regard', id: n.id, type_noeud: n.type_noeud, resume: details.join(' · ') }
                 }
             });
         });
@@ -288,7 +288,7 @@ async function chargerEtFusionnerOrphelins(headers) {
                     cle_anomalie: `orphelin_troncon:${t.id || i}`,
                     distance_m: t.longueur_m,
                     description: `${t.detail || 'Tronçon orphelin'}${t.type_conduite ? ' · ' + t.type_conduite : ''}${t.longueur_m ? ' · ' + Math.round(t.longueur_m) + ' m' : ''}`,
-                    _orphelin: { genre: 'troncon', id: t.id, motif: t.motif }
+                    _orphelin: { genre: 'troncon', id: t.id, motif: t.motif, resume: [t.type_conduite, t.longueur_m ? Math.round(t.longueur_m) + ' m' : null].filter(Boolean).join(' · ') }
                 }
             });
         });
@@ -405,13 +405,30 @@ function filtrerEtMettreAJourCarte() {
             severite: p.severite
         });
 
-        // Popup rapide — pour les orphelins, l'identifiant du nœud/tronçon
-        // est mis en évidence (id_conduite est null pour les nœuds isolés).
-        const _idOrphelin = p._orphelin ? p._orphelin.id : null;
+        // Popup rapide — pour les orphelins, version compacte : titre +
+        // ID + une ligne de contexte (la description complète reste dans
+        // la fiche). Pour les autres anomalies, affichage standard.
+        if (p._orphelin) {
+            const _estRegard = p._orphelin.genre === 'regard';
+            const _typeLbl = _estRegard && p._orphelin.type_noeud
+                ? ` ${String(p._orphelin.type_noeud).toLowerCase()}` : '';
+            const _resume = p._orphelin.resume ? ` — ${p._orphelin.resume}` : '';
+            marker.bindPopup(`
+                <div style="font-size:12px; min-width:200px;">
+                    <div style="font-weight:700; margin-bottom:4px; color:${color};">${_estRegard ? 'Nœud' + _typeLbl + ' isolé' : 'Tronçon orphelin'}</div>
+                    <div><strong>ID :</strong> <span class="monospace-tag">${p._orphelin.id}</span></div>
+                    <div style="margin:4px 0; color:#334155;">Aucune connexion au réseau${_resume}</div>
+                    <div style="display:flex; justify-content:space-between; margin-top:6px; align-items:center;">
+                        <span class="badge-sev badge-${p.severite}">${p.severite}</span>
+                        <span style="font-size:11px; font-weight:600;">Statut: ${p.statut || 'a_traiter'}</span>
+                    </div>
+                </div>
+            `);
+        } else {
         marker.bindPopup(`
             <div style="font-size:12px; min-width:200px;">
                 <div style="font-weight:700; margin-bottom:4px; color:${color};">${libelleCategorie(p.categorie).toUpperCase()}</div>
-                <div><strong>${p._orphelin && p._orphelin.genre === 'regard' ? 'Nœud isolé' : 'Tronçon'}:</strong> <span class="monospace-tag">${p.id_conduite || _idOrphelin || p.cle_anomalie?.substring(0,8)}</span></div>
+                <div><strong>Tronçon:</strong> ${p.id_conduite || p.cle_anomalie?.substring(0,8)}</div>
                 <div style="margin:4px 0; color:#334155;">${p.description || ''}</div>
                 <div style="display:flex; justify-content:space-between; margin-top:6px; align-items:center;">
                     <span class="badge-sev badge-${p.severite}">${p.severite}</span>
@@ -419,6 +436,7 @@ function filtrerEtMettreAJourCarte() {
                 </div>
             </div>
         `);
+        }
 
         // Infobulle au survol : le numéro du nœud/tronçon sans ouvrir la fiche
         if (p._orphelin) {
