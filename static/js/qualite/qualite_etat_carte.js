@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-11-24
- * Date de modification : 2026-11-28 (infobulle ID nœud/tronçon orphelin + popup explicite)
+ * Date de modification : 2026-11-29 (filtre catégories multi-valeurs + fin auto-zoom rebuild)
  * Objet : État global, initialisation carte Leaflet, chargement données et synthèse — extrait de templates/qualite.html (découpage 600 lignes)
  * ================================================================================
  */
@@ -33,9 +33,9 @@ function libelleCategorie(cat) {
         'deconnexions_spatiales': 'Déconnexion spatiale',
         'champs_manquants': 'Attributs obligatoires manquants',
         'conduites_sans_regards': 'Conduite sans regard',
-        'troncons_orphelins': 'Tronçon orphelin',
-        'orphelins_regards': 'Élément isolé (nœud hors graphe)',
-        'orphelins_troncons': 'Tronçon orphelin (hors graphe / sans exutoire)',
+        'troncons_orphelins': 'Tronçon orphelin (extrémité non résolue)',
+        'orphelins_regards': 'Nœud isolé (hors graphe)',
+        'orphelins_troncons': 'Tronçon hors graphe / sans exutoire',
         'donnees_manquantes': 'Altimétrie incomplète (cotes/points topo)'
     };
     return mapLib[cat] || (cat || '').replace('_', ' ');
@@ -375,7 +375,9 @@ function filtrerEtMettreAJourCarte() {
         if (!coords || coords.length < 2) return;
 
         // Filtres
-        if (catFiltre && p.categorie !== catFiltre) return;
+        // catFiltre accepte une liste « a,b » pour regrouper des catégories
+        // homonymes (ex. tronçons orphelins moteur + hors graphe topologie)
+        if (catFiltre && !catFiltre.split(',').includes(p.categorie)) return;
         if (sevFiltre && p.severite !== sevFiltre) return;
         if (statFiltre && (p.statut || 'a_traiter') !== statFiltre) return;
 
@@ -481,10 +483,13 @@ function filtrerEtMettreAJourCarte() {
         map.fitBounds(bounds, { padding: [30, 30], maxZoom: 16 });
     }
 
-    // Réinitialiser la file navigable avec zoom direct sur l'anomalie
+    // Réinitialiser la file navigable — pas de zoomToShowLayer ici : les
+    // marqueurs viennent d'être recréés et un zoom en vol rendererait
+    // markercluster instable (Crash '_leaflet_id' interne). fitBounds
+    // ci-dessus recadre déjà sur l'ensemble filtré.
     currentQueueIndex = 0;
     if (currentQueueList.length > 0) {
-        afficherFicheAnomalie(currentQueueList[0], true);
+        afficherFicheAnomalie(currentQueueList[0], false);
     } else {
         if (highlightMarker) {
             map.removeLayer(highlightMarker);

@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-11-24
- * Date de modification : 2026-11-29 (suppression paragraphe redondant orphelin + hook candidats raccordement)
+ * Date de modification : 2026-11-29 (garde zoomToShowLayer anti-crash markercluster + hook candidats)
  * Objet : File de navigation, contexte réseau fin, fiche anomalie, zoom, changement de statut — extrait de templates/qualite.html (découpage 600 lignes)
  * ================================================================================
  */
@@ -451,11 +451,16 @@ function zoomerSurAnomalieActive() {
 
     mettreEnSurbrillance(item);
 
-    if (item.marker && clusterGroup) {
+    // Le marqueur peut avoir été recréé par un changement de filtre pendant
+    // qu'un zoom précédent animait : zoomToShowLayer sur une couche sortie
+    // du cluster provoque un crash interne markercluster — on vérifie.
+    const _marqueurDansCluster = item.marker && clusterGroup &&
+        (typeof clusterGroup.hasLayer !== 'function' || clusterGroup.hasLayer(item.marker));
+    if (item.marker && clusterGroup && _marqueurDansCluster) {
         try {
             clusterGroup.zoomToShowLayer(item.marker, () => {
                 map.flyTo(latLng, Math.max(map.getZoom(), 18), { duration: 0.6 });
-                item.marker.openPopup();
+                try { item.marker.openPopup(); } catch (e) { /* marqueur re-clus* */ }
             });
         } catch (e) {
             // Marqueur sorti du cluster (filtre changé pendant l'animation)
