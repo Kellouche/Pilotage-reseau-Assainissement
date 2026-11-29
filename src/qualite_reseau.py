@@ -3,63 +3,43 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-27
+Date de modification : 2026-11-29
 Objet : Audit de qualité topologique, détection d'inversions de pente et anomalies
 ================================================================================
 """
 
-import os
-import math
 from sqlalchemy import create_engine, text
-from sqlalchemy.orm import sessionmaker, Session
+from sqlalchemy.orm import sessionmaker
 from typing import Dict, List, Any, Tuple
-from pathlib import Path
 import pandas as pd
 from datetime import datetime
 
-import sys
 from src.validateurs.topologie import ValidateurTopologie
 
-_is_test = (
-    "pytest" in sys.modules
-    or any("pytest" in arg for arg in sys.argv)
-    or os.getenv("TESTING") == "true"
-    or os.getenv("PYTEST_CURRENT_TEST") is not None
-)
 
-if _is_test or os.getenv("DATABASE_URL", "").startswith("sqlite"):
-    DATABASE_URL = "sqlite:///./swmm_platform.db"
-    engine = create_engine(DATABASE_URL, echo=False, future=True, connect_args={"check_same_thread": False})
-    USE_POSTGRESQL = False
-else:
-    DATABASE_URL = os.getenv("DATABASE_URL", "postgresql+psycopg2://swmm_user:swmm_password_2026@localhost:5010/swmm_platform")
-    try:
-        engine = create_engine(DATABASE_URL, connect_args={"connect_timeout": 2} if "postgres" in DATABASE_URL else {})
-        with engine.connect() as conn:
-            conn.execute(text("SELECT 1"))
-        print("Connexion PostgreSQL etablie")
-        USE_POSTGRESQL = True
-    except Exception as e:
-        DATABASE_URL = "sqlite:///./swmm_platform.db"
-        engine = create_engine(DATABASE_URL, echo=False, future=True, connect_args={"check_same_thread": False})
-        USE_POSTGRESQL = False
+def _url_base_par_defaut() -> str:
+    """URL de la base applicative unique — voir api/database.py (P1-66).
 
-SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+    Plus aucun identifiant codé en dur : la chaîne provient de la
+    configuration effective (DATABASE_URL ou repli SQLite de l'app).
+    """
+    from api.database import engine as moteur_app
+    return str(moteur_app.url)
+
+
+from src.qualite_reseau_connectivite import QualiteReseauConnectivite
+from src.qualite_reseau_detecteurs import QualiteReseauDetecteursPhysiques
 
 _cache_report: dict | None = None
 _cache_timestamp: float = 0.0
 _cache_ttl = 300  # seconds
 
 
-from src.qualite_reseau_connectivite import QualiteReseauConnectivite
-from src.qualite_reseau_detecteurs import QualiteReseauDetecteursPhysiques
-
-
 class QualiteReseau(QualiteReseauConnectivite, QualiteReseauDetecteursPhysiques):
     """Module principal pour l'analyse de la qualité des données réseau."""
 
     def __init__(self, db_url: str = None):
-        self.db_url = db_url or DATABASE_URL
+        self.db_url = db_url or _url_base_par_defaut()
         self.engine = create_engine(self.db_url)
         self.SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=self.engine)
 

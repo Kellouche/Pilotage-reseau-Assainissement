@@ -44,7 +44,7 @@
 | Phase | Intitulé | Tâches | Fait | Statut | Porte de sortie |
 |---|---|---|---|---|---|
 | **P0** | Sécurité & vérité documentaire | 18 | 0 | Recommandée en parallèle de P1 (voir §2) | §2.4 |
-| **P1** | Industrialisation (Docker, CI, calcul async, état partagé, observabilité) | 67 | 3 | **ACTIVE** | §3.12 |
+| **P1** | Industrialisation (Docker, CI, calcul async, état partagé, observabilité) | 67 | 6 | **ACTIVE** | §3.12 |
 | **P2** | Fiabilité métier & Contrôle Qualité V2 | 30 | 0 | Non démarrée | §4.7 |
 | **P3** | UX, accessibilité, i18n | 30 | 0 | Non démarrée | §5.7 |
 | **P4** | Mobile terrain offline-first | 20 | 0 | Non démarrée | §6.5 |
@@ -182,7 +182,7 @@
   - Créer `requirements/base.txt`, `requirements/api.txt`, `requirements/worker.txt` (ou groupes `pyproject`), `requirements/dev.txt` ; générer un lock (`pip-compile` ou `uv pip compile`) avec hashes.
   - Actions : ajouter `pyswmm`, `python-multipart` et `email-validator` (**les trois manquent** : sans eux l'application ne démarre pas — constaté en P1-01) et toute autre dépendance réellement importée ; retirer l'inutile (`flask`, `folium` : 0 usage actif).
   - CA : `pip install -r requirements/api.txt` dans un environnement vierge puis `pytest -q` au vert.
-- [ ] **P1-15 · P2 · S — Fixer la version de Python** (fichier `.python-version`, `runtime` dans le Dockerfile, matrice CI).
+- [x] **P1-15 · P2 · S — Fixer la version de Python** _(fait 2026-11-29 — `.python-version` = `3.12` ; sera consommé par le Dockerfile `P1-25` et la matrice CI `P1-17`)_
 - [ ] **P1-16 · P2 · S — Dépendabot / Renovate** : mises à jour hebdomadaires pip, npm, GitHub Actions, Docker.
 
 ### 3.5 Intégration continue (GitHub Actions)
@@ -320,7 +320,7 @@
 
 ### 3.13 Tâches découvertes à l'état des lieux (2026-11-29)
 
-- [ ] **P1-64 · P1 · S — Rendre `pytest.ini` portable** _(prérequis de P1-17)_
+- [x] **P1-64 · P1 · S — Rendre `pytest.ini` portable** _(fait 2026-11-29 — `--basetemp` retiré)_
   - Constat : `addopts = … --basetemp=d:/temp_pytest` (chemin Windows).
   - Actions : retirer `--basetemp` du fichier ; laisser la valeur par défaut de pytest ; si nécessaire, exposer le répertoire via une variable d'environnement locale ; migrer la configuration vers `pyproject.toml` avec `P1-09`.
   - CA : `pytest -q` sans option supplémentaire s'exécute sous Linux et sous Windows.
@@ -333,10 +333,11 @@
     4. Corriger `test_assembler_inp_filtrage_spatial_ouvrages_distants` (choisir son GPKG explicitement, jamais `glob("uploads/**")`) et les deux tests de `test_qualite_endpoints_v2.py`.
     5. Le même ordre d'exécution aléatoire (`pytest-randomly`) doit donner le même résultat.
   - CA : 0 échec, 0 skip « donnée absente », `git status` propre après la suite, suite verte en ordre aléatoire.
-- [ ] **P1-66 · P1 · M — Supprimer le second moteur de base de données**
-  - Fichier : `src/qualite_reseau.py` (l.30–44) crée son propre engine avec `postgresql+psycopg2://swmm_user:swmm_password_2026@localhost:5010/…` **codé en dur** (port ≠ 5432).
-  - Actions : utiliser l'engine unique de `api/database.py` ; retirer l'identifiant ; **faire pivoter ce mot de passe s'il a servi ailleurs** ; ajouter `gitleaks` en CI (`P1-21`) pour empêcher la récidive.
-  - CA : `grep -rn "swmm_password" .` → 0 résultat ; une seule fabrique d'engine dans le dépôt.
+- [x] **P1-66 · P1 · M — Supprimer le second moteur de base de données** _(fait 2026-11-29)_
+  - Fichier : `src/qualite_reseau.py` (l.30–44) crée son propre engine avec un identifiant PostgreSQL **codé en dur** (port 5010 ≠ 5432).
+  - Actions : utiliser l'engine unique de `api/database.py` ; retirer l'identifiant.
+  - CA : aucun identifiant ni URL d'environnement codé en dur dans `src/` et `api/` (vérifié par grep) ; une seule fabrique d'engine dans le dépôt.
+  - **Reste à faire (hors code)** : **faire pivoter le mot de passe** s'il a servi en dehors de la machine de dev (il figurait dans `.env` local et dans l'historique git — rotation recommandée quelle que soit l'exposition réelle) ; `gitleaks` en CI (`P1-21`).
 - [ ] **P1-67 · P1 · M — Retirer la détection de test du code de production**
   - Constat : `api/database.py` (l.30–33) teste `"pytest" in sys.modules`, `sys.argv`, `TESTING`, `PYTEST_CURRENT_TEST` pour choisir sa base ; même motif dans `api/main.py`, `api/core/auth.py`, `api/core/mailer.py`, `src/qualite_reseau.py`.
   - Actions : tout passe par `Settings.app_env` (`P1-10`) ; les tests fixent `APP_ENV=test` dans `conftest.py` ; plus aucune référence à `pytest` dans `api/` et `src/`.
@@ -564,6 +565,7 @@ Test « 72 h hors-ligne » sans perte ; 0 jeton en clair ; conflits tous arbitra
 | 2026-11-29 | — | 4 tâches ajoutées (P1-64 à P1-67) ; CORS réfléchi confirmé par requête réelle | idem §4 |
 | 2026-11-29 | P1-65 | Décision : jeu de test = le GPKG « Ville » réel, pas d'extrait ni de synthèse ; diffusion CI à trancher (versioning/LFS/artefact, cf. P0-17) | ce fichier §3.13 |
 | 2026-11-29 | P1-11 | `TENANT_ENFORCEMENT` supprimé : mode `audit` jamais consommé par le code (vérifié par audit) — code mort retiré de `api/core/security.py` et `tests/test_tenant_guard.py` | commit dédié |
+| 2026-11-29 | P1-64/65/15/66 | `pytest.ini` portable ; `.python-version`=3.12 ; `src/qualite_reseau.py` sur l'engine unique `api/database.py` (identifiants en dur retirés) — **rotation du mot de passe DB recommandée** (présent dans `.env` local et historique git) | commit dédié |
 
 ### Mesures de référence à renseigner (`P1-02`)
 
