@@ -185,6 +185,8 @@ CRUD regards/conduites/rejets sur le GPKG actif ; données servies en WGS84.
 | `GET` | `/api/v1/network/subcatchments` | Sous-bassins Voronoï en GeoJSON |
 | `GET` | `/api/v1/network/orphelins/geojson` | Regards orphelins persistés (GeoJSON) |
 | **`GET`** | **`/api/v1/network/orphelins`** | **Inventaire orphelins : nœuds isolés (degré 0) + tronçons hors graphe/sans exutoire, coords WGS84 + stats — alimente la file qualité de `/qualite`** |
+| `GET` | `/api/v1/network/orphelins/noeud/{id}/contexte?rayon_m=` | « Fine réseau » d'un nœud isolé : conduites dans le rayon **filées par compatibilité de pente** (rôle amont/aval/insertion, cotes radier → repli terrain IDW), nœud connecté le plus proche, nœuds riverains — GeoJSON EPSG:4326 |
+| `POST` | `/api/v1/network/orphelins/noeud/{id}/raccordement` | **Raccordement manuel** (`engineer`) : `{conduite_id, role: amont\|aval\|insertion}` — insère un tronçon de liaison dans le GPKG (insertion = coupure du tronçon candidat) ; liaison < 0,5 m refusée (doublon) ; caches purgés |
 | `GET` | `/api/v1/network/export/inp` | Export `.inp` du réseau courant |
 
 ### 4.3 Qualité — `/api/v1/qualite`

@@ -217,6 +217,8 @@ L'endpoint `GET /api/v1/network/orphelins` (Doc 2 §4.2) expose trois catégorie
 
 À titre d'exemple, sur le réseau « Ville » : **242 nœuds isolés + 14 tronçons hors graphe** — chacun localisable en un clic depuis l'onglet Orphelins de `/carte`. Sur un autre projet, l'inventaire affiché est celui de **son** graphe, calculé à la demande.
 
+**Raccordement manuel** (cockpit `/qualite`, rôle `engineer`) : pour un nœud isolé, `GET /network/orphelins/noeud/{id}/contexte?rayon_m=10` retourne les tronçons proches **filés par compatibilité de pente** (radier prioritaire, repli surface terrain IDW, tolérances 1 m / 3 m) ; `POST .../raccordement` insère ensuite un **tronçon de liaison** dans le GeoPackage (`amont`/`aval`, ou `insertion` = coupure du tronçon candidat). Les nœuds quasi-confondu (< 0,5 m) sont refusés : ce sont des doublons de déclaration, à traiter par fusion/dérogation.
+
 ### 5.3 Garde-fous topologiques
 
 - `FONCTIONMT='Refoulement'` bloque toute inversion topologique artificielle du sens d'écoulement.

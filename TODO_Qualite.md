@@ -92,6 +92,27 @@ Fichiers cibles : `templates/carte.html`, `static/js/carte_anomalies.js`, `stati
 
 ---
 
+## Lot 6 — Exploitabilité UX & raccordement manuel des orphelins (~2 j/h) ✅ FAIT
+
+Suite de retours utilisateur sur `/qualite` (commits `66eecc3` → `586fce8`).
+
+- [x] **Guides de lecture** : infobulles `ⓘ` sur les 4 KPI + bandeau repliable « Comment lire cet écran » (`<details>` natif) — verdict = min des dimensions, « Résolu » = extrémités de conduites, d'où vient le compteur de file (filtre « Majeure » pré-sélectionné).
+- [x] **Contexte de proximité des nœuds isolés** : `GET /network/orphelins/noeud/{id}/contexte?rayon_m=10` — tronçons dans un rayon de **10 m**, filtrés par **compatibilité de pente** (rôle amont/aval/insertion ; source radier prioritaire, repli `regards_terrain` IDW avec tolérances 1 m / 3 m), nœud connecté le plus proche, nœuds riverains avec rôle. Incompatibles avérés écartés, non vérifiables en pointillé.
+- [x] **Raccordement manuel** : `POST /network/orphelins/noeud/{id}/raccordement` (nouveau `api/routes/network_raccordement.py`) — crée un **tronçon de liaison** dans le GPKG (rôles `amont`/`aval`/`insertion` avec coupure du tronçon candidat), blobs GPKG natifs + fonctions spatiales réelles pour les triggers rtree. **Garde-fou doublon** : liaison < 0,5 m refusée (dérogation conseillée). Fiche : bloc « Rattachement manuel » listant les tronçons à pente compatible.
+- [x] **Audit des 8 catégories du filtre** : chevauchements vérifiés (ensembles disjoints) + renommage exhaustif en libellés parlants ; fusion « Tronçons orphelins » (moteur, 2) + « hors graphe » (topologie, 14) en « Tronçons isolés du réseau » via valeur multi-catégories ; « Regards isolés » → « Ouvrages isolés » (inclut ouvrages spéciaux, rejets, station).
+- [x] **Popup orphelin compact** + ID du nœud visible sans ouvrir la fiche (infobulle marqueur).
+- [x] **Bug markercluster corrigé** : plus d'auto-`zoomToShowLayer` au rebuild des filtres + garde `hasLayer` — fin du crash `_leaflet_id`.
+
+> **Validation** : 676/676 tests à chaque commit, 0 erreur console, endpoint raccordement testé sur copie GPKG (degré 0→1, liaison créée, graphe reconstruit).
+
+### Ticket futur issu du Lot 6
+
+- [ ] **Doublons co-localisés** (~42 orphelins à <2 m d'un nœud connecté) : outil de fusion d'identifiants — le raccordement les refuse volontairement.
+- [ ] **Raccordement des extrémités non résolues** (catégorie « Extrémités sans nœud correspondant », 16 cas) : brancher `noeuds-candidats` + PATCH `id_amont`/`id_aval` dans la même fiche.
+- [ ] **Catégories moteur hors filtre** : `geometries_invalides`, `discontinuites_pose`, `incoherences_amont_aval`, `capacite_debit` (0 occurrence sur `Assainissement_Ville` — à ajouter au filtre si elles apparaissent).
+
+---
+
 ## Points à valider avec l'exploitant & les partenaires (MOA / Agence de l'eau)
 
 - [ ] **Grille de poids par défaut** (`4 / 3 / 1 / 0` vs `10 / 3 / 1 / 0`) et pondération éventuelle par diamètre/linéaire dans `score_criticite_troncon`.
