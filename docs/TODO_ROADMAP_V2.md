@@ -111,8 +111,8 @@
   - CA : chaque écart est soit corrigé dans le code, soit retiré/reformulé dans `docs/` avec la mention « cible ».
 - [x] **P0-13 · P2 · S — Résoudre les contradictions `TODO.md` ↔ `docs/`** — livré 29/11
   - Résolu : `TODO.md` §1.1/1.2 aligné sur `docs/03` §6 (`PUMPS` + conduit sous pression Manning ; `FORCE_MAIN` n'existe pas dans SWMM 5.2 — vérifié `MISSION_TOPOLOGIE_INP.md`) ; synthèse licences → `SP-LIC2` signé. P2-19 annoté (chantier hydraulique restant = tests de masse).
-- [ ] **P0-14 · P2 · S — Nettoyer la configuration**
-  - `requirements.txt` : retirer `flask`, `folium`, `matplotlib`, `contextily` s'ils ne sont plus utilisés (vérifier par `grep`/`vulture`) ; `.env.example` : retirer `LEGACY_FLASK_PORT`, `EXPO_WEB_PORT`, `MOBILE_API_BASE_URL` obsolète, le chemin Windows `GPKG_PATH` ; port documenté unique.
+- [x] **P0-14 · P2 · S — Nettoyer la configuration** — livré 29/11
+  - Réalisé : `flask` et `folium` retirés de `requirements.txt` (aucun import hors legacy/`.venv` ; `matplotlib`/`contextily` conservés — utilisés par `rapport_carte_reseau.py`) ; `LEGACY_FLASK_PORT`/`EXPO_WEB_PORT` supprimés de `config/settings.py` (variables mortes) ; défaut `GPKG_PATH` rendu portable (`data/demo_reseau.gpkg`) dans `settings.py` et `chargeur_geopackage.py` ; `.env.example` réécrit : variables obsolètes retirées, port unique 5002 documenté, nouvelles variables documentées (`JWT_SECRET_KEY`, `COOKIE_SAMESITE`, `PASSWORD_MIN_LENGTH`, TTL JWT, `LICENSE_*_KEY_B64`, `CORS_ALLOWED_ORIGINS`, `STORAGE_*`).
 - [ ] **P0-15 · P3 · S — Alléger la racine du dépôt** : déplacer `README_PLATFORM.md`, `SHP.md`, `Rapport_Methodologique_Clusters_Bassins.md`, `methodologie_partitionnement_hydraulique.md`, `Regles.txt` vers `docs/` ou `docs/_archive_historique/` ; archiver `2-ASS/`, `legacy/`, `appliquer_correctifs.py`, `migrate_gpkg_to_postgres.py` (listé comme « à archiver » en doc 04 §4.3).
 - [ ] **P0-16 · P3 · S — Documenter les données versionnées** : `data/*.gpkg` et `tests/data/golden_dataset/*` sont des jeux de démonstration ; l'écrire dans `docs/02` §3.3 et vérifier l'anonymisation.
 

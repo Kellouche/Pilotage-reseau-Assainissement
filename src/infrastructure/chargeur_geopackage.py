@@ -25,7 +25,7 @@ from src.infrastructure.labels_rues import construire_labels_rues
 GPKG_PATH = Path(
     os.getenv(
         "GPKG_PATH",
-        r"D:\IA Water Data Analysis\Assainissement\Assainissement_Ville.gpkg",
+        str(Path(__file__).resolve().parents[2] / "data" / "demo_reseau.gpkg"),
     )
 )
 WGS84 = "EPSG:4326"
