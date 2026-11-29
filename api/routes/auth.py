@@ -520,6 +520,18 @@ def refresh_token(
             detail="Utilisateur inactif ou introuvable.",
         )
 
+    # P0-08 : révocation des refresh tokens émis avant le dernier
+    # changement de mot de passe (comparaison avec le claim iat).
+    if user.password_changed_at is not None:
+        iat = decoded.get("iat") or 0
+        pwd_changed_ts = user.password_changed_at.replace(tzinfo=timezone.utc).timestamp() \
+            if user.password_changed_at.tzinfo is None else user.password_changed_at.timestamp()
+        if iat and float(iat) < pwd_changed_ts:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Session révoquée : le mot de passe a été modifié.",
+            )
+
     # Réémission d'un jeton d'accès court
     new_data = {
         "sub": user.id,

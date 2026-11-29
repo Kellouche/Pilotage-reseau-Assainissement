@@ -66,8 +66,35 @@ else:
         _APP_ENV,
     )
 JWT_ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 24 * 7  # 7 jours pour maintenir une session de travail fluide
-REFRESH_TOKEN_EXPIRE_DAYS = 30
+# P0-08 : durées de session configurables par environnement
+ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("JWT_ACCESS_TOKEN_TTL_MINUTES", str(60 * 24 * 7)))
+REFRESH_TOKEN_EXPIRE_DAYS = int(os.getenv("JWT_REFRESH_TOKEN_TTL_DAYS", "30"))
+
+# P0-08 : politique de mots de passe — longueur minimale configurable
+# (défaut 10) et refus des mots de passe courants.
+PASSWORD_MIN_LENGTH = int(os.getenv("PASSWORD_MIN_LENGTH", "10"))
+
+COMMON_PASSWORDS = frozenset({
+    "12345678", "123456789", "1234567890", "password", "password1", "password12",
+    "password123", "passw0rd", "p@ssw0rd", "azerty123", "azertyuiop", "qwerty123",
+    "qwertyuiop", "letmein", "welcome1", "admin1234", "iloveyou", "dragon123",
+    "monkey123", "shadow123", "master123", "hello1234", "freedom1", "whatever1",
+    "trustno1", "starwars", "football", "baseball", "sunshine1", "princess1",
+    "motdepasse", "motdepasse1", "soleil123", "algerie123", "dz12345678",
+    "assainissement", "swmm2026", "drainpilot", "swmm_password",
+})
+
+
+def validate_password_strength(password: str) -> None:
+    """Applique la politique P0-08. Leve ValueError si le mot de passe est refusé."""
+    if not password or len(password) < PASSWORD_MIN_LENGTH:
+        raise ValueError(
+            f"Le mot de passe doit comporter au moins {PASSWORD_MIN_LENGTH} caractères."
+        )
+    if password.strip().lower() in COMMON_PASSWORDS:
+        raise ValueError(
+            "Ce mot de passe est trop courant : choisissez-en un plus robuste."
+        )
 
 
 def hash_password(password: str) -> str:
@@ -267,6 +294,8 @@ def create_user_with_org(
     session.add(org)
     session.flush()
 
+    # P0-08 : politique de mot de passe avant hachage
+    validate_password_strength(password)
     pwd_hash = hash_password(password)
     user = User(
         email=email_clean,

@@ -4,13 +4,14 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-11-27
+Date de modification : 2026-11-29
 Objet : Profil utilisateur, changement de mot de passe, endpoint /me et gestion
         des cles API (extrait de routes/auth.py)
 ================================================================================
 """
 
 import logging
+from datetime import datetime, timezone
 from typing import List, Optional
 
 from pydantic import BaseModel
@@ -85,12 +86,16 @@ def change_user_password(
     user = ctx.user
     if not user:
         raise HTTPException(status_code=401, detail="Non authentifié.")
-    from api.core.auth import verify_password, hash_password
-    if not verify_password(payload.current_password, user.password_hash):
+    from api.core.auth import verify_password, hash_password, validate_password_strength
+    if not verify_password(user.password_hash, payload.current_password):
         raise HTTPException(status_code=400, detail="Le mot de passe actuel renseigné est incorrect.")
-    if len(payload.new_password) < 8:
-        raise HTTPException(status_code=400, detail="Le nouveau mot de passe doit comporter au moins 8 caractères.")
+    try:
+        validate_password_strength(payload.new_password)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
     user.password_hash = hash_password(payload.new_password)
+    # P0-08 : révoque les refresh tokens émis avant ce changement
+    user.password_changed_at = datetime.now(timezone.utc)
     db.commit()
     return {"status": "ok", "message": "Votre mot de passe a été modifié avec succès."}
 

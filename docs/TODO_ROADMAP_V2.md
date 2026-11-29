@@ -83,8 +83,9 @@
 - [x] **P0-07 · P2 · S — En-têtes de sécurité HTTP** — livré 29/11
   - Actions : middleware (ou Caddy) posant `Content-Security-Policy`, `Strict-Transport-Security`, `X-Content-Type-Options`, `X-Frame-Options`/`frame-ancestors`, `Referrer-Policy`, `Permissions-Policy`.
   - CA : scan securityheaders.com (ou `curl -I`) sans manque critique. CSP compatible avec la suppression des CDN prévue en P3.
-- [ ] **P0-08 · P2 · S — Politique de mots de passe & sessions**
+- [x] **P0-08 · P2 · S — Politique de mots de passe & sessions** — livré 29/11
   - Actions : longueur minimale, refus des mots de passe courants, révocation des refresh tokens au changement de mot de passe, durée de vie configurable.
+  - Réalisé : `validate_password_strength` dans `api/core/auth.py` (longueur min `PASSWORD_MIN_LENGTH` défaut 10, liste `COMMON_PASSWORDS` ~40 entrées) appliquée à l'inscription (`create_user_with_org`), au changement de mot de passe et au mot de passe temporaire d'invitation ; colonne `users.password_changed_at` (migration douce + alembic `d6e7f8a9b0c1`) — le endpoint `/auth/refresh` rejette les refresh tokens dont le `iat` précède le changement ; durées configurables `JWT_ACCESS_TOKEN_TTL_MINUTES` / `JWT_REFRESH_TOKEN_TTL_DAYS` ; frontend aligné (register minlength 10, profil). **Bug corrigé** : `change_user_password` appelait `verify_password` avec les arguments inversés — l'endpoint était inutilisable. 16 tests `test_p0_08_password_policy.py`.
 
 ### 2.2 Monétisation & licences
 

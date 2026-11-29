@@ -4,7 +4,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-08
+Date de modification : 2026-11-29
 Objet : Gestion multi-tenant des organisations et espaces de travail
 ================================================================================
 """
@@ -21,7 +21,7 @@ from api.database import get_db
 from api.models import Organization, Membership, User
 from api.core.security import get_tenant_context, require_role, TenantContext
 from api.core.quotas import get_plan_limits, check_members_count_quota, can_access_collaborators
-from api.core.auth import hash_password
+from api.core.auth import hash_password, validate_password_strength
 
 logger = logging.getLogger(__name__)
 
@@ -109,6 +109,10 @@ def add_collaborator(
     user = db.execute(select(User).where(User.email == clean_email)).scalar_one_or_none()
     if not user:
         initial_pwd = payload.temp_password or "SwmmPass2026!"
+        try:
+            validate_password_strength(initial_pwd)
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e))
         user = User(
             email=clean_email,
             password_hash=hash_password(initial_pwd),

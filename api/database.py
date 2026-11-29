@@ -168,6 +168,9 @@ def init_db():
             # P0-05 — code de vérification email : empreinte HMAC (64 car.)
             # + compteur de tentatives. SQLite ignore la précision VARCHAR.
             "ALTER TABLE users ADD COLUMN verification_attempts INTEGER NOT NULL DEFAULT 0",
+            # P0-08 — révocation des refresh tokens émis avant le changement
+            # de mot de passe (comparaison avec le claim iat).
+            "ALTER TABLE users ADD COLUMN password_changed_at TIMESTAMP",
             "ALTER TABLE users ALTER COLUMN verification_code TYPE VARCHAR(64)",
             # P0-10 — jetons de licence signés SP-LIC2 (payload + signature
             # dépassent 128 car.) + liste de révocation.

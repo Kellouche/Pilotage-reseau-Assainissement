@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-04-20
- * Date de modification : 2026-11-08
+ * Date de modification : 2026-11-29
  * Objet : Gestion du profil utilisateur, sécurité, changement de mot de passe et déconnexion
  * ================================================================================
  */
@@ -97,10 +97,10 @@ window.ouvrirModalProfil = function(onglet) {
                 fb.innerHTML = '<i class="fas fa-exclamation-triangle me-1"></i> Renseignez votre mot de passe actuel.';
                 return;
             }
-            if (nPass.length < 8) {
+            if (nPass.length < 10) {
                 fb.style.background = 'rgba(239, 68, 68, 0.15)';
                 fb.style.color = '#f87171';
-                fb.innerHTML = '<i class="fas fa-exclamation-triangle me-1"></i> Le nouveau mot de passe doit comporter au moins 8 caractères.';
+                fb.innerHTML = '<i class="fas fa-exclamation-triangle me-1"></i> Le nouveau mot de passe doit comporter au moins 10 caractères.';
                 return;
             }
             if (nPass !== cPass) {
