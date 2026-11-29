@@ -72,8 +72,40 @@
                 return [input, init2];
             }
 
+            function _csrfDepuisCookie() {
+                var m = document.cookie.match(/(?:^|;\s*)csrf_token=([^;]+)/);
+                return m ? decodeURIComponent(m[1]) : null;
+            }
+
+            function _injecterCsrf(input, init) {
+                // P0-06 : les requêtes mutantes /api/ renvoient le jeton CSRF
+                // (double-submit cookie) — exigé par le middleware quand
+                // l'auth passe par cookie. Sans effet pour les appels Bearer.
+                try {
+                    var url = _urlDe(input);
+                    var methode = ((init && init.method) ||
+                                   (input && input.method) || 'GET').toUpperCase();
+                    if (url.indexOf('/api/') === -1 ||
+                        ['GET', 'HEAD', 'OPTIONS'].indexOf(methode) !== -1) {
+                        return [input, init];
+                    }
+                    var jeton = _csrfDepuisCookie();
+                    if (!jeton) return [input, init];
+                    var init2 = {};
+                    if (init) { for (var k in init) init2[k] = init[k]; }
+                    var h = new Headers(init2.headers || (input && input.headers) || {});
+                    if (!h.has('X-CSRF-Token')) h.set('X-CSRF-Token', jeton);
+                    init2.headers = h;
+                    return [input, init2];
+                } catch (e) {
+                    return [input, init];
+                }
+            }
+
             window.fetch = function(input, init) {
-                return _fetchNatif.apply(this, arguments).then(function(reponse) {
+                var inj = _injecterCsrf(input, init);
+                input = inj[0]; init = inj[1];
+                return _fetchNatif.call(this, input, init).then(function(reponse) {
                     try {
                         var url = _urlDe(input);
                         if (reponse.status !== 401 ||

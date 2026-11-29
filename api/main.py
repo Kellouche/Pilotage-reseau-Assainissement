@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-24
+Date de modification : 2026-11-29
 Objet : Application FastAPI principale, middlewares, CORS et montage des routeurs
 ================================================================================
 """
@@ -17,10 +17,11 @@ os.environ.setdefault("MKL_NUM_THREADS", "1")
 os.environ.setdefault("OMP_NUM_THREADS", "1")
 
 import asyncio
+import secrets
 import jinja2
 from fastapi import FastAPI, Depends, HTTPException, status, WebSocket, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from fastapi.responses import HTMLResponse, RedirectResponse, Response, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -160,6 +161,75 @@ async def canonical_host_redirect_middleware(request: Request, call_next):
             target = request.url.replace(netloc=netloc)
             return RedirectResponse(url=str(target), status_code=301)
     return await call_next(request)
+
+
+# P0-06 — Protection CSRF (double-submit cookie). Une requête mutante /api/
+# authentifiée par COOKIE access_token (sans Bearer) doit renvoyer l'en-tête
+# X-CSRF-Token identique au cookie csrf_token posé à la connexion. Les appels
+# Bearer (mobile, clés API, fetch front) sont exemptés.
+_METHODES_MUTANTES = {"POST", "PUT", "PATCH", "DELETE"}
+
+
+@app.middleware("http")
+async def csrf_protection_middleware(request: Request, call_next):
+    # /api/v1/auth/ exempté : ce sont les endpoints qui ÉTABLISSENT la
+    # session (login, register, verify, refresh) — un cookie de session
+    # périmé ne doit pas empêcher la reconnexion (deadlock CSRF).
+    if (request.method in _METHODES_MUTANTES
+            and request.url.path.startswith("/api/")
+            and not request.url.path.startswith("/api/v1/auth/")
+            and not request.headers.get("authorization")
+            and "access_token" in request.cookies):
+        cookie_csrf = request.cookies.get("csrf_token", "")
+        header_csrf = request.headers.get("x-csrf-token", "")
+        if (not cookie_csrf or not header_csrf
+                or not secrets.compare_digest(cookie_csrf, header_csrf)):
+            return JSONResponse(
+                status_code=403,
+                content={"detail": "Jeton CSRF manquant ou invalide."},
+            )
+    return await call_next(request)
+
+
+# P0-07 — En-têtes de sécurité HTTP. La CSP autorise les CDN actuellement
+# utilisés (Leaflet/Chart.js/Bootstrap/KaTeX/fonts) et les tuiles SIG ;
+# 'unsafe-inline' reste requis tant que les gestionnaires onclick= inline
+# existent dans les templates (24 fichiers) — à durcir en P3 avec les CDN.
+_CSP = (
+    "default-src 'self'; "
+    "script-src 'self' 'unsafe-inline' "
+    "https://unpkg.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; "
+    "style-src 'self' 'unsafe-inline' "
+    "https://fonts.googleapis.com https://cdnjs.cloudflare.com "
+    "https://cdn.jsdelivr.net https://unpkg.com; "
+    "font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com; "
+    "img-src 'self' data: blob: https://unpkg.com "
+    "https://tile.openstreetmap.org https://*.tile.openstreetmap.org "
+    "https://server.arcgisonline.com; "
+    "connect-src 'self' ws: wss: "
+    "https://unpkg.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; "
+    "worker-src 'self' blob:; "
+    "frame-ancestors 'none'; "
+    "base-uri 'self'; "
+    "form-action 'self'"
+)
+
+
+@app.middleware("http")
+async def security_headers_middleware(request: Request, call_next):
+    """Pose les en-têtes de sécurité sur toutes les réponses (P0-07)."""
+    response = await call_next(request)
+    response.headers["Content-Security-Policy"] = _CSP
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+    # HSTS uniquement hors développement (inutile — voire gênant — en HTTP local)
+    if os.getenv("APP_ENV", "development") != "development":
+        response.headers["Strict-Transport-Security"] = (
+            "max-age=31536000; includeSubDomains"
+        )
+    return response
 
 
 # ============================================================

@@ -135,12 +135,24 @@ def _set_auth_cookies(response: Response, access_token: str, refresh_token: Opti
             secure=secure,
             path="/"
         )
+    # P0-06 — jeton CSRF double-submit : lisible par le JS (httponly=False),
+    # renvoyé dans l'en-tête X-CSRF-Token des requêtes mutantes.
+    response.set_cookie(
+        key="csrf_token",
+        value=secrets.token_urlsafe(32),
+        max_age=cookie_max_age,
+        httponly=False,
+        samesite=samesite,
+        secure=secure,
+        path="/"
+    )
 
 
 def _clear_auth_cookies(response: Response):
     """Supprime les cookies de session."""
     response.delete_cookie(key="access_token", path="/")
     response.delete_cookie(key="refresh_token", path="/")
+    response.delete_cookie(key="csrf_token", path="/")
 
 
 @router.get("/check-email")

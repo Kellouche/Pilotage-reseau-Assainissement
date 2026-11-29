@@ -77,10 +77,10 @@
   - Fichier : `api/routes/auth.py` (lignes ~128–330).
   - Actions : comparaison `hmac.compare_digest` ; 5 essais maximum puis invalidation du code ; stocker le code haché ; limiter `resend-code` (1 / minute, 5 / heure).
   - CA : 6 codes faux d'affilée → code invalidé, nouveau code requis. Test.
-- [ ] **P0-06 · P2 · M — Protection CSRF**
+- [x] **P0-06 · P2 · M — Protection CSRF** — livré 29/11
   - Actions : double-submit cookie ou en-tête `X-CSRF-Token` obligatoire pour toute requête mutante authentifiée par cookie ; exemption des appels Bearer (mobile/API).
   - CA : `POST` avec cookie sans token → 403 ; avec token → OK. Front adapté.
-- [ ] **P0-07 · P2 · S — En-têtes de sécurité HTTP**
+- [x] **P0-07 · P2 · S — En-têtes de sécurité HTTP** — livré 29/11
   - Actions : middleware (ou Caddy) posant `Content-Security-Policy`, `Strict-Transport-Security`, `X-Content-Type-Options`, `X-Frame-Options`/`frame-ancestors`, `Referrer-Policy`, `Permissions-Policy`.
   - CA : scan securityheaders.com (ou `curl -I`) sans manque critique. CSP compatible avec la suppression des CDN prévue en P3.
 - [ ] **P0-08 · P2 · S — Politique de mots de passe & sessions**
