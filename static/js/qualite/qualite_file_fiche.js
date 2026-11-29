@@ -127,7 +127,7 @@ async function chargerContexteOrphelinFin(noeudId) {
     try {
         const token = localStorage.getItem('swmm_access_token');
         const headers = token ? { 'Authorization': `Bearer ${token}` } : {};
-        const resp = await fetch(`/api/v1/network/orphelins/noeud/${encodeURIComponent(noeudId)}/contexte?rayon_m=30`, { headers, credentials: 'include' });
+        const resp = await fetch(`/api/v1/network/orphelins/noeud/${encodeURIComponent(noeudId)}/contexte?rayon_m=10`, { headers, credentials: 'include' });
         if (!resp.ok) return;
         const data = await resp.json();
         if (reqId !== _orphelinReq) return;
@@ -226,11 +226,15 @@ function afficherFicheAnomalie(item, centrerCarte = false) {
 
     // « Fine réseau » : recharger le contexte local du tronçon
     // (volatile — disparaît dès que l'anomalie change ou n'a pas de
-    // conduite associée). Pour les nœuds isolés, contexte centré sur le
-    // nœud : conduites dans un rayon de 30 m + nœud connecté le plus proche.
-    chargerContexteReseauFin(p.id_conduite || null);
-    if (p._orphelin && p._orphelin.genre === 'regard') {
-        chargerContexteOrphelinFin(p._orphelin.id);
+    // conduite associée). Les pseudo-anomalies orphelins ont leur propre
+    // contexte (nœud isolé : conduites 10 m + nœud connecté le plus proche)
+    // — leurs id (ligne_xxx) ne sont pas des conduites interrogeables.
+    if (p._orphelin) {
+        if (p._orphelin.genre === 'regard') {
+            chargerContexteOrphelinFin(p._orphelin.id);
+        }
+    } else {
+        chargerContexteReseauFin(p.id_conduite || null);
     }
 
     // Hint contextuel : l'action recommandée suit la catégorie de
@@ -349,15 +353,17 @@ function afficherFicheAnomalie(item, centrerCarte = false) {
                 <!-- Identité hydraulique -->
                 <div class="card-meta-grid">
                     <div>
-                        <div class="meta-cell-label">Tronçon / Conduite</div>
-                        <div class="meta-cell-val"><span class="monospace-tag">${p.id_conduite || 'N/A'}</span></div>
+                        <div class="meta-cell-label">${p._orphelin && p._orphelin.genre === 'regard' ? 'Nœud isolé' : 'Tronçon / Conduite'}</div>
+                        <div class="meta-cell-val"><span class="monospace-tag">${p.id_conduite || (p._orphelin ? p._orphelin.id : 'N/A')}</span></div>
                     </div>
                     <div>
-                        <div class="meta-cell-label">Sens de pose (Amont ➔ Aval)</div>
+                        <div class="meta-cell-label">${p._orphelin && p._orphelin.genre === 'regard' ? 'Type de nœud' : 'Sens de pose (Amont ➔ Aval)'}</div>
                         <div class="meta-cell-val" style="display:flex; align-items:center; gap:4px;">
-                            <span class="monospace-tag">${p.id_amont || '?'}</span>
-                            <i class="fa-solid fa-arrow-right-long" style="color:#64748b; font-size:12px;"></i>
-                            <span class="monospace-tag">${p.id_aval || '?'}</span>
+                            ${p._orphelin && p._orphelin.genre === 'regard'
+                                ? `<span class="monospace-tag">${p._orphelin.type_noeud || 'noeud'}</span>`
+                                : `<span class="monospace-tag">${p.id_amont || '?'}</span>
+                                   <i class="fa-solid fa-arrow-right-long" style="color:#64748b; font-size:12px;"></i>
+                                   <span class="monospace-tag">${p.id_aval || '?'}</span>`}
                         </div>
                     </div>
                 </div>
@@ -372,7 +378,7 @@ function afficherFicheAnomalie(item, centrerCarte = false) {
                     </div>` : ''}
                     ${p._orphelin && p._orphelin.genre === 'regard' ? `
                     <div id="orphelin-proximite-info" style="margin-top:8px; font-size:12px; color:var(--text-muted);">
-                        <i class="fa-solid fa-spinner fa-spin"></i> Calcul du contexte de proximité (30 m)…
+                        <i class="fa-solid fa-spinner fa-spin"></i> Calcul du contexte de proximité (10 m)…
                     </div>` : ''}
                 </div>
 
@@ -440,10 +446,15 @@ function zoomerSurAnomalieActive() {
     mettreEnSurbrillance(item);
 
     if (item.marker && clusterGroup) {
-        clusterGroup.zoomToShowLayer(item.marker, () => {
+        try {
+            clusterGroup.zoomToShowLayer(item.marker, () => {
+                map.flyTo(latLng, Math.max(map.getZoom(), 18), { duration: 0.6 });
+                item.marker.openPopup();
+            });
+        } catch (e) {
+            // Marqueur sorti du cluster (filtre changé pendant l'animation)
             map.flyTo(latLng, Math.max(map.getZoom(), 18), { duration: 0.6 });
-            item.marker.openPopup();
-        });
+        }
     } else {
         map.flyTo(latLng, Math.max(map.getZoom(), 18), { duration: 0.6 });
     }

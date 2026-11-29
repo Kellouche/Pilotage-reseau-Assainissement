@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-11-24
- * Date de modification : 2026-11-27 (V2.2 : fix KPI altimétrie, orphelins réseau, tri criticité tronçon)
+ * Date de modification : 2026-11-28 (infobulle ID nœud/tronçon orphelin + popup explicite)
  * Objet : État global, initialisation carte Leaflet, chargement données et synthèse — extrait de templates/qualite.html (découpage 600 lignes)
  * ================================================================================
  */
@@ -405,11 +405,13 @@ function filtrerEtMettreAJourCarte() {
             severite: p.severite
         });
 
-        // Popup rapide
+        // Popup rapide — pour les orphelins, l'identifiant du nœud/tronçon
+        // est mis en évidence (id_conduite est null pour les nœuds isolés).
+        const _idOrphelin = p._orphelin ? p._orphelin.id : null;
         marker.bindPopup(`
             <div style="font-size:12px; min-width:200px;">
                 <div style="font-weight:700; margin-bottom:4px; color:${color};">${libelleCategorie(p.categorie).toUpperCase()}</div>
-                <div><strong>Tronçon:</strong> ${p.id_conduite || p.cle_anomalie?.substring(0,8)}</div>
+                <div><strong>${p._orphelin && p._orphelin.genre === 'regard' ? 'Nœud isolé' : 'Tronçon'}:</strong> <span class="monospace-tag">${p.id_conduite || _idOrphelin || p.cle_anomalie?.substring(0,8)}</span></div>
                 <div style="margin:4px 0; color:#334155;">${p.description || ''}</div>
                 <div style="display:flex; justify-content:space-between; margin-top:6px; align-items:center;">
                     <span class="badge-sev badge-${p.severite}">${p.severite}</span>
@@ -417,6 +419,14 @@ function filtrerEtMettreAJourCarte() {
                 </div>
             </div>
         `);
+
+        // Infobulle au survol : le numéro du nœud/tronçon sans ouvrir la fiche
+        if (p._orphelin) {
+            const _tip = p._orphelin.genre === 'regard'
+                ? `Nœud isolé : ${p._orphelin.id}`
+                : `Tronçon orphelin : ${p._orphelin.id}`;
+            marker.bindTooltip(_tip, { permanent: false, direction: 'top', offset: [0, -6] });
+        }
 
         marker.on('click', () => {
             const idx = currentQueueList.findIndex(item => item.properties.cle_anomalie === p.cle_anomalie);
