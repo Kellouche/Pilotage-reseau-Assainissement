@@ -22,6 +22,7 @@ documents sources conservés pour traçabilité dans `_archive_historique/`
 | [03_INGENIERIE_HYDRAULIQUE_ET_SWMM.md](03_INGENIERIE_HYDRAULIQUE_ET_SWMM.md) | Saint-Venant 1D, Voronoï/Horton, pluviométrie Algérie, topologie adaptative, restitution `.inp`, réconciliation 1:1 | Ingénieur hydraulicien, modélisateur, hydrologue, chercheur, BET |
 | [04_EXPLOITATION_OPERATIONS_ET_ROADMAP.md](04_EXPLOITATION_OPERATIONS_ET_ROADMAP.md) | Démarrage, CI/CD, validation MCP, inventaire du dépôt, feuille de route 2026-2029 | Développeur, QA, chef de projet, responsable maintenance |
 | [05_CONTROLE_QUALITE_V2.md](05_CONTROLE_QUALITE_V2.md) | **Spec de refonte** du module Contrôle Qualité : taxonomie, cascade altimétrique 3 niveaux, UI carte, cibles de recette — issue de deux contre-expertises | Ingénieur hydraulicien, BET, développeur reprenant le module |
+| [06_CONFORMITE_DONNEES_PERSONNELLES.md](06_CONFORMITE_DONNEES_PERSONNELLES.md) | Registre des traitements, durées de conservation, droits d'accès/effacement, points ouverts loi 18-07 | DPO, juriste, responsable exploitation, auditeur |
 
 ## Matrice persona → document → sections utiles
 

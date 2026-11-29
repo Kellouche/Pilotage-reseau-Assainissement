@@ -4,7 +4,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-11-29
+Date de modification : 2026-11-29 (P0-18 : export/suppression compte)
 Objet : Profil utilisateur, changement de mot de passe, endpoint /me et gestion
         des cles API (extrait de routes/auth.py)
 ================================================================================
@@ -16,11 +16,12 @@ from typing import List, Optional
 
 from pydantic import BaseModel
 from fastapi import APIRouter, Depends, HTTPException, status, Response
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from api.database import get_db
-from api.models import User, Organization, Membership, ApiKey
+from api.models import User, Organization, Membership, ApiKey, AuditLog
+from api.models_simulation import Inspection, Incident
 from api.core.security import get_tenant_context, require_role, TenantContext
 from api.core.auth import generate_api_key
 from api.core.quotas import (
@@ -48,6 +49,190 @@ class ProfileUpdateRequest(BaseModel):
 class PasswordChangeRequest(BaseModel):
     current_password: str
     new_password: str
+
+
+class AccountDeletionRequest(BaseModel):
+    current_password: str
+
+
+def _identifiants_personnels(user: User) -> List[str]:
+    """Valeurs sous lesquelles l'utilisateur peut apparaître dans les fiches terrain."""
+    return [v for v in (user.id, user.email, user.full_name) if v]
+
+
+@router.get("/me/export")
+def export_personal_data(
+    ctx: TenantContext = Depends(get_tenant_context),
+    db: Session = Depends(get_db),
+):
+    """
+    Export des données personnelles de l'utilisateur connecté (droit d'accès,
+    P0-18). Retourne un JSON structuré : profil, adhésions, clés API (métadonnées
+    uniquement), journaux d'audit et fiches terrain rattachées au compte.
+    """
+    user = ctx.user
+    if not user:
+        raise HTTPException(status_code=401, detail="Non authentifié.")
+
+    memberships = []
+    for m in user.memberships:
+        org_rel = db.execute(
+            select(Organization).where(Organization.id == m.org_id)
+        ).scalar_one_or_none()
+        memberships.append({
+            "org_id": m.org_id,
+            "org_name": org_rel.name if org_rel else None,
+            "role": m.role,
+            "created_at": m.created_at.isoformat() if m.created_at else None,
+        })
+
+    api_keys = db.execute(
+        select(ApiKey).where(ApiKey.user_id == user.id)
+    ).scalars().all()
+
+    audit_logs = db.execute(
+        select(AuditLog).where(AuditLog.user_id == user.id)
+        .order_by(AuditLog.created_at.desc()).limit(1000)
+    ).scalars().all()
+
+    identifiants = _identifiants_personnels(user)
+    inspections = db.execute(
+        select(Inspection).where(Inspection.inspecteur.in_(identifiants))
+        .order_by(Inspection.date_inspection.desc()).limit(1000)
+    ).scalars().all()
+    incidents = db.execute(
+        select(Incident).where(Incident.signale_par.in_(identifiants))
+        .order_by(Incident.date_signalement.desc()).limit(1000)
+    ).scalars().all()
+
+    return {
+        "export_generated_at": datetime.now(timezone.utc).isoformat(),
+        "profile": {
+            "id": user.id,
+            "email": user.email,
+            "full_name": user.full_name,
+            "locale": user.locale,
+            "is_superadmin": user.is_superadmin,
+            "created_at": user.created_at.isoformat() if user.created_at else None,
+            "email_verified": user.email_verified,
+        },
+        "memberships": memberships,
+        "api_keys": [
+            {
+                "id": k.id,
+                "label": k.label,
+                "prefix": k.prefix,
+                "scopes": k.scopes,
+                "created_at": k.created_at.isoformat() if k.created_at else None,
+                "last_used_at": k.last_used_at.isoformat() if k.last_used_at else None,
+            }
+            for k in api_keys
+        ],
+        "audit_logs": [
+            {
+                "action": a.action,
+                "target_type": a.target_type,
+                "target_id": a.target_id,
+                "ip_address": a.ip_address,
+                "created_at": a.created_at.isoformat() if a.created_at else None,
+            }
+            for a in audit_logs
+        ],
+        "field_records": {
+            "inspections": [i.to_dict() for i in inspections],
+            "incidents": [i.to_dict() for i in incidents],
+        },
+        "note": (
+            "Les données des organisations (réseaux, simulations, projets) "
+            "appartiennent à l'organisation en tant que responsable de "
+            "traitement et ne sont pas couvertes par cet export personnel."
+        ),
+    }
+
+
+@router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)
+def delete_my_account(
+    payload: AccountDeletionRequest,
+    ctx: TenantContext = Depends(get_tenant_context),
+    db: Session = Depends(get_db),
+):
+    """
+    Suppression définitive du compte utilisateur (droit à l'effacement, P0-18).
+
+    - Mot de passe actuel requis ;
+    - refusé si l'utilisateur est le dernier « owner » d'une organisation
+      (transfert de propriété ou suppression de l'organisation préalables) ;
+    - anonymisation des journaux d'audit (user_id → NULL, conservés pour la
+      sécurité de l'organisation) et des fiches terrain (identité remplacée
+      par « [compte supprimé] ») ;
+    - suppression des adhésions et des clés API personnelles.
+    """
+    user = ctx.user
+    if not user:
+        raise HTTPException(status_code=401, detail="Non authentifié.")
+
+    from api.core.auth import verify_password
+    if not verify_password(user.password_hash, payload.current_password):
+        raise HTTPException(
+            status_code=400,
+            detail="Le mot de passe actuel renseigné est incorrect.")
+
+    # Garde-fou : dernier owner d'une organisation
+    for m in user.memberships:
+        if m.role != "owner":
+            continue
+        autres_owners = db.execute(
+            select(Membership).where(
+                Membership.org_id == m.org_id,
+                Membership.role == "owner",
+                Membership.user_id != user.id,
+            )
+        ).scalars().all()
+        if not autres_owners:
+            raise HTTPException(
+                status_code=409,
+                detail=(
+                    "Vous êtes le dernier propriétaire de l'organisation "
+                    "« %s ». Transférez la propriété ou supprimez "
+                    "l'organisation avant de supprimer votre compte."
+                ) % (ctx.org.name if ctx.org and ctx.org.id == m.org_id else m.org_id),
+            )
+
+    identifiants = _identifiants_personnels(user)
+
+    # Anonymisation des journaux d'audit (conservés pour sécurité, P0-18)
+    db.execute(
+        update(AuditLog).where(AuditLog.user_id == user.id)
+        .values(user_id=None)
+    )
+
+    # Anonymisation des fiches terrain rattachées au compte
+    if identifiants:
+        for model, colonne in ((Inspection, Inspection.inspecteur),
+                                (Incident, Incident.signale_par)):
+            db.execute(
+                update(model).where(colonne.in_(identifiants))
+                .values(**{colonne.key: "[compte supprimé]"})
+            )
+
+    # Clés API personnelles : détachées puis supprimées avec l'utilisateur
+    db.execute(
+        update(ApiKey).where(ApiKey.user_id == user.id)
+        .values(user_id=None)
+    )
+
+    # Journal de suppression : tracé sans identifiant direct (RGPD, P0-18)
+    org_ids = [m.org_id for m in user.memberships]
+    db.add(AuditLog(
+        org_id=org_ids[0] if org_ids else "",
+        user_id=None,
+        action="user.account_deleted",
+        details={"deleted_user_id": user.id, "nb_orgs": len(org_ids)},
+    ))
+
+    db.delete(user)
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.patch("/profile")

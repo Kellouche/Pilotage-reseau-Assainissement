@@ -122,8 +122,8 @@
 
 - [x] **P0-17 · P1 · S — Statut juridique des données de démonstration** — livré 29/11
   - Réalisé : autorisation d'usage **et** de diffusion du réseau « Ville » (données démo, golden_dataset, benchmarks) **confirmée par écrit par le propriétaire** (décision consignée dans cette roadmap, §2.4). Réserve : le dépôt Git reste privé ; toute ouverture publique exige une nouvelle confirmation écrite. Conséquence pour P1-65 : la diffusion CI du GPKG « Ville » est autorisée (versioning/LFS/artefact restent à trancher).
-- [ ] **P0-18 · P2 · M — Données personnelles**
-  - Actions : registre des traitements (emails, photos terrain, journaux d'audit) ; durée de conservation ; procédure d'export et de suppression d'un compte ; vérification avec un juriste de la conformité à la loi algérienne n° 18-07 et des règles d'hébergement.
+- [x] **P0-18 · P2 · M — Données personnelles** — livré 29/11
+  - Réalisé : `GET /auth/me/export` (export JSON : profil, adhésions, métadonnées clés API, audits, fiches terrain) ; `DELETE /auth/me` (mot de passe requis, garde-fou dernier owner, anonymisation audits/fiches terrain, journal `user.account_deleted`) ; document `docs/06_CONFORMITE_DONNEES_PERSONNELLES.md` (registre des traitements, durées, droits, points ouverts loi 18-07). 7 tests `test_p0_18_donnees_personnelles.py` ; validation E2E API (export 200, 409 dernier owner, 400 mauvais mot de passe).
 
 **Porte de sortie P0** : `P0-01` à `P0-12` terminées, CI verte avec les tests de sécurité correspondants.
 
