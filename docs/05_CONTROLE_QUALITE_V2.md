@@ -161,7 +161,7 @@ Affichage **disjoint** : `Qualité topologique : X %` et `Complétude altimétri
 - Multi-tenant `org_id`/`project_id` sur tout endpoint et table ; stealth 404.
 - Cache invalidé par mtime GPKG **et** version des couches auxiliaires.
 - **Aucune modification des calculs hydrauliques** — la qualité lit, ne calcule pas.
-- Compatibilité des 648 tests existants + nouveaux tests de non-régression chiffrés (§8).
+- Compatibilité des 771 tests existants + nouveaux tests de non-régression chiffrés (§8).
 - Gestion des verrous fichiers Windows (WinError 5) : context managers GDAL/SQLite stricts dans tout nouveau code lisant des GPKG.
 
 ## 10. Traçabilité des décisions

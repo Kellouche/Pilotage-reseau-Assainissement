@@ -105,10 +105,12 @@
 
 ### 2.3 Vérité documentaire
 
-- [ ] **P0-12 · P1 · S — Réaligner doc et code (tableau d'écarts)**
+- [x] **P0-12 · P1 · S — Réaligner doc et code (tableau d'écarts)** — livré 29/11
   - Écarts à résoudre : cookies `Secure`, quotas, licences « cryptographiques », mobile Drift/SecureStorage, Docker/CI, `check_quota` (nom inexistant), nombre de tests (641 / 648 / réel).
+  - Réalisé : `check_quota` → fonctions réelles de `api/core/quotas.py` (doc 01 §5.3, doc 04 §5.2) ; licences → format signé `SP-LIC2` Ed25519 + révocation (doc 01 §5.4, ADR-0006 doc 02) ; cookies → description exacte `Secure`/`APP_ENV`/`COOKIE_SAMESITE`/CSRF (ADR-0001) ; mobile Drift/SecureStorage → marqués « cible » (ADR-0007, §5.1) ; Docker/CI → marqués « cible » (doc 01 stack, doc 02 §1) ; nombre de tests → 771 (doc 01, 04, 05, README docs).
   - CA : chaque écart est soit corrigé dans le code, soit retiré/reformulé dans `docs/` avec la mention « cible ».
-- [ ] **P0-13 · P2 · S — Résoudre les contradictions `TODO.md` ↔ `docs/`** (ex. `FORCE_MAIN` demandé dans le TODO mais interdit par `docs/03` §6.1 ; refoulement marqué ✅ en doc 04 et à faire dans le TODO).
+- [x] **P0-13 · P2 · S — Résoudre les contradictions `TODO.md` ↔ `docs/`** — livré 29/11
+  - Résolu : `TODO.md` §1.1/1.2 aligné sur `docs/03` §6 (`PUMPS` + conduit sous pression Manning ; `FORCE_MAIN` n'existe pas dans SWMM 5.2 — vérifié `MISSION_TOPOLOGIE_INP.md`) ; synthèse licences → `SP-LIC2` signé. P2-19 annoté (chantier hydraulique restant = tests de masse).
 - [ ] **P0-14 · P2 · S — Nettoyer la configuration**
   - `requirements.txt` : retirer `flask`, `folium`, `matplotlib`, `contextily` s'ils ne sont plus utilisés (vérifier par `grep`/`vulture`) ; `.env.example` : retirer `LEGACY_FLASK_PORT`, `EXPO_WEB_PORT`, `MOBILE_API_BASE_URL` obsolète, le chemin Windows `GPKG_PATH` ; port documenté unique.
 - [ ] **P0-15 · P3 · S — Alléger la racine du dépôt** : déplacer `README_PLATFORM.md`, `SHP.md`, `Rapport_Methodologique_Clusters_Bassins.md`, `methodologie_partitionnement_hydraulique.md`, `Regles.txt` vers `docs/` ou `docs/_archive_historique/` ; archiver `2-ASS/`, `legacy/`, `appliquer_correctifs.py`, `migrate_gpkg_to_postgres.py` (listé comme « à archiver » en doc 04 §4.3).
@@ -392,7 +394,7 @@
 
 ### 4.4 Chantiers hydrauliques repris de `TODO.md`
 
-- [ ] **P2-19 · P2 · L — Refoulement & stations** : tranche entre `TODO.md` (FORCE_MAIN) et `docs/03` §6 (PUMP + conduit sous pression) ; mettre à jour la ou les deux sources ; tests de masse (< 0,5 %).
+- [ ] **P2-19 · P2 · L — Refoulement & stations** : ~~tranche documentaire~~ **faite 29/11 (P0-13)** — `TODO.md` aligné sur `docs/03` §6 (PUMP + conduit sous pression Manning ; `FORCE_MAIN` inexistant dans SWMM 5.2). Reste : tests de masse (< 0,5 %) sur cas canonique.
 - [ ] **P2-20 · P2 · L — État du réseau / sédimentation (`Geom3`)** et scénarios Avant/Après curage.
 - [ ] **P2-21 · P3 · L — Déconnexion manuelle d'exutoires** (outil ciseau, recalcul instantané, exutoires secondaires).
 

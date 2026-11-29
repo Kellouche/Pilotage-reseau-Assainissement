@@ -75,7 +75,7 @@ Les ADRs font foi — ils sont conservés intacts dans [`adr/`](adr/). Cette sec
 
 ### ADR 0001 — Authentification FastAPI, Argon2id & double session
 
-**Décision** : hachage **Argon2id** (`pwd_context`), double session selon le client — cookie HTTP-Only/Secure/SameSite=Lax pour le web (anti-XSS), JWT Bearer (access 60 min + refresh 30 jours révocable) pour mobile/intégrations. RBAC à 5 rôles + superadmin.
+**Décision** : hachage **Argon2id**, double session selon le client — cookie HTTP-Only pour le web, `Secure` piloté par `APP_ENV` (obligatoire en production), `SameSite` configurable via `COOKIE_SAMESITE` (`None` impose `Secure`), protection CSRF double-submit (`X-CSRF-Token`, exempté pour les appels Bearer — P0-06). JWT Bearer pour mobile/intégrations : access token durée configurable `JWT_ACCESS_TOKEN_TTL_MINUTES` (7 j par défaut), refresh `JWT_REFRESH_TOKEN_TTL_DAYS` (30 j, révoqué au changement de mot de passe — P0-08). Politique de mot de passe : 10 car. min + refus des mots courants (P0-08). RBAC à 5 rôles + superadmin.
 **Conséquences** : toutes les routes protégées par `Depends(get_current_active_user)` ; route non protégée = bug bloquant.
 → [adr/0001-authentification-fastapi-argon2-jwt.md](adr/0001-authentification-fastapi-argon2-jwt.md)
 
@@ -105,13 +105,14 @@ Les ADRs font foi — ils sont conservés intacts dans [`adr/`](adr/). Cette sec
 
 ### ADR 0006 — Facturation B2B/B2G & licences
 
-**Décision** : cycle documentaire réglementaire (devis proforma → bon de commande → validation SuperAdmin → clé `SP-LIC-YYYY-…`) au lieu du paiement CB ; licences vérifiables hors-ligne ; console `/admin/licenses`.
+**Décision** : cycle documentaire réglementaire (devis proforma → bon de commande → validation SuperAdmin → clé de licence) au lieu du paiement CB ; licences **signées Ed25519** (`SP-LIC2.<payload>.<signature>`, claims org/plan/échéance/jti, vérifiables hors-ligne, nominatives et révocables — P0-10 ; les jetons `SP-LIC-…` hérités restent acceptés) ; console `/admin/licenses` et `POST /admin/licenses/revoke`.
 **Conséquences** : commercialisable auprès des administrations sans friction ; feature gating piloté par les licences en base.
 → [adr/0006-facturation-b2b-licences.md](adr/0006-facturation-b2b-licences.md) — *détaillé aussi dans Doc 1 §5.4*
 
 ### ADR 0007 — Synchronisation terrain offline-first
 
 **Décision** : cache local SQLite/Drift sur le smartphone, mutations horodatées en file `pending_mutations`, **delta sync** (`/api/v1/sync/push` + `/api/v1/sync/delta`), conflits en *Last-Write-Wins* avec audit trail immuable ; incohérences majeures marquées `A_VALIDER_BUREAU`.
+**État** : décision d'architecture — *cible*. L'API `/api/v1/sync/*` est en place ; l'application mobile actuelle (`mobile/`) utilise `shared_preferences` pour le stockage local — Drift/chiffrement et `FlutterSecureStorage` relèvent du chantier mobile (phase ultérieure).
 → [adr/0007-synchronisation-terrain-mobile-offline.md](adr/0007-synchronisation-terrain-mobile-offline.md) — *détaillé aussi en §5*
 
 ### ADR 0008 — Périmètre du MVP SaaS
@@ -281,7 +282,7 @@ CRUD + `/{id}/geojson`, `/{id}/elevation` (IDW), `/{id}/regards-terrain[/recalcu
 
 ### 5.1 Application Flutter (`mobile/`)
 
-- Stack : Flutter, base locale SQLite/Drift chiffrée, `FlutterSecureStorage` pour le refresh token.
+- Stack : Flutter. **Cible** : base locale SQLite/Drift chiffrée, `FlutterSecureStorage` pour le refresh token — *non encore implémenté* : le stockage actuel repose sur `shared_preferences` (`mobile/lib/services/storage_service.dart`).
 - Lancement : `cd mobile && flutter pub get && flutter run` ; web de test `flutter run -d chrome`.
 - Configuration API : `--dart-define=API_BASE_URL=http://<hôte>:<API_PORT>` — pour un téléphone physique, utiliser l'IP locale de la machine FastAPI (pas `127.0.0.1`).
 - Hors-ligne : secteur synchronisé en cache avant intervention ; mutations en file `pending_mutations`.

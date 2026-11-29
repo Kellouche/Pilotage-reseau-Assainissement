@@ -11,7 +11,7 @@
 | Domaine / Module | Description | Statut |
 |---|---|---|
 | **Socle FastAPI & Multi-Tenant** | Architecture REST moderne, isolation stricte `org_id`, règle furtive 404, sessions et tokens JWT | ✅ Réalisé |
-| **Gouvernance & Licences B2B** | Quotas par plan, clés de licence cryptographiques `SP-LIC-...`, devis proforma DZD, console SuperAdmin | ✅ Réalisé |
+| **Gouvernance & Licences B2B** | Quotas par plan (`api/core/quotas.py`), licences signées Ed25519 `SP-LIC2` avec révocation, devis proforma DZD, console SuperAdmin | ✅ Réalisé |
 | **Stockage Sécurisé ArtifactStore** | Abstraction MinIO/S3 et stockage local partitionné par organisation | ✅ Réalisé |
 | **Import Multi-Formats & Versionnement GPKG** | Téléversement direct de GeoPackage (`.gpkg`) et de modèles EPA SWMM (`.inp` avec parser et conversion automatique), versionnement immuable (`_enregistrer_version_gpkg`), catalogue de benchmarks intégrés (EPA Ex 1/3/4/6, Quartier Démo, Master Ville) | ✅ Réalisé |
 | **Couches SIG Satellites Auxiliaires** | Import piloté de couches externes (`.shp` multi-fichiers/zip, `.gpkg`, `.geojson`), typage strict (`altimetrie_points`, `bv_officiel`, `metrologie`, `autre`), normalisation en GPKG mono-couche EPSG:4326, grille altimétrique IDW et artefact dérivé `regards_terrain.json` | ✅ Réalisé |
@@ -41,10 +41,10 @@
 - [ ] **1.1 Formalisation topologique du quadruplet SWMM :**
   - Bâche de pompage : Déclaration en nœud de type `[STORAGE]` avec loi hauteur-volume $V(h)$ et cotes de marnage (démarrage/arrêt).
   - Ouvrage de pompage : Déclaration en lien de type `[PUMPS]` avec courbe caractéristique de pompe Type 3 (HMT en fonction du débit $Q$).
-  - Conduite de refoulement : Déclaration en lien de type `[CONDUITS]` avec section `[XSECTIONS]` en conduite forcée `FORCE_MAIN` (diamètre, équation de perte de charge Hazen-Williams $C_{\text{HW}}$ ou Darcy-Weisbach $\epsilon$).
+  - Conduite de refoulement : tronçon `[CONDUITS]` sous pression avec rugosité Manning (conforme `docs/03` §6.1 — **pas de `FORCE_MAIN` ni Hazen-Williams** ; la mise en charge est portée par la `[PUMPS]` et le nœud `[STORAGE]` de la bâche, cf. `docs/03` §6.2).
   - Chambre de rupture gravitaire : Déclaration du nœud aval en `[JUNCTIONS]` avec cote de déversement à l'atmosphère.
 - [ ] **1.2 Paramétrage de stabilité du solveur hydrodynamique :**
-  - Réduction automatique du pas de temps de routage hydraulique ($\Delta t \le 1$ à 5 s) dès présence d'une `FORCE_MAIN`.
+  - Réduction automatique du pas de temps de routage hydraulique ($\Delta t \le 1$ à 5 s) dès présence d'une station de relevage (`[PUMPS]` + refoulement sous pression).
   - Activation de l'amortissement d'inertie `INERTIAL_DAMPING FULL`.
   - Pas de temps variable basé sur le critère de Courant (`VARIABLE_STEP 0.75`).
 - [ ] **1.3 Rendu cartographique & Profil en long HGL sous pression :**

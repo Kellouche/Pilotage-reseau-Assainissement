@@ -54,7 +54,7 @@ documents sources conservés pour traçabilité dans `_archive_historique/`
 
 ### Développeur / DevOps
 
-1. `04` §1-§2 Démarrage et règles de livraison (mode silencieux, 641 tests, Golden Master)
+1. `04` §1-§2 Démarrage et règles de livraison (mode silencieux, 771 tests, Golden Master)
 2. `02` §1-§3 Architecture, ADRs, modèle de données
 3. `02` §4 Référentiel exhaustif des endpoints
 4. `04` §3 Protocole de validation navigateur MCP obligatoire

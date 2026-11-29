@@ -123,7 +123,7 @@ La transformation en SaaS s'apparente au **déménagement d'une usine** dans un 
 ```
 
 1. **Golden Master** : avant tout chantier de transformation, l'intégralité des calculs est exécutée sur le réseau témoin réel et les résultats sont figés (anomalies, pentes au mm, clusters, hydrogrammes SWMM).
-2. **Tests de non-régression** : à chaque modification, une batterie de tests rejoue les calculs et compare point par point ; tout écart au-delà des tolérances (cote > 1 mm, débit > 0,01 %) bloque la mise à jour. Suite actuelle : **641 tests**.
+2. **Tests de non-régression** : à chaque modification, une batterie de tests rejoue les calculs et compare point par point ; tout écart au-delà des tolérances (cote > 1 mm, débit > 0,01 %) bloque la mise à jour. Suite actuelle : **771 tests**.
 3. **Validation humaine par jalon** : aucune phase n'est terminée sans démonstration et validation métier.
 4. **Traçabilité Git** : chaque modification est versionnée ; retour arrière instantané possible.
 5. **Audit trail** : toute modification (web ou mobile) est journalisée — auteur, date, ancienne/nouvelle valeur, motif.
@@ -159,7 +159,7 @@ La tarification est indexée sur la **valeur métier** délivrée, non sur des m
 
 ### 5.3 Quotas techniques (feature gating)
 
-Chaque organisation est rattachée à un code de plan (`demo`, `education`, `bet`, `exploitation`) vérifié par `check_quota` avant chaque calcul lourd :
+Chaque organisation est rattachée à un code de plan (`demo`, `education`, `bet`, `exploitation`) vérifié par les garde-fous de `api/core/quotas.py` (`check_network_size_quota`, `check_projects_count_quota`, `check_concurrent_simulations_quota`, `check_simulations_per_month_quota`, `check_members_count_quota`) avant chaque calcul ou création de ressource :
 
 | Quota | demo | education | bet | exploitation |
 |---|---|---|---|---|
@@ -179,7 +179,7 @@ Les clients publics et régies ne paient pas par carte bancaire : le cycle est *
 1. **Devis proforma** PDF officiel (`/organization/license/proforma`) en DZD ou EUR avec mentions fiscales.
 2. **Bon de commande** officiel déposé (`/organization/license/purchase-order`).
 3. **Validation opérateur** dans la console `/admin/licenses`.
-4. **Activation** par clé de licence `SP-LIC-2026-XXXX-XXXX-XXXX`, y compris sur installation hors-ligne.
+4. **Activation** par clé de licence `SP-LIC2.<payload>.<signature>` — jeton **signé Ed25519** (organisation, plan, échéance, identifiant unique), vérifiable hors-ligne et révocable, y compris sur installation hors-ligne ; les jetons hérités `SP-LIC-…` restent acceptés.
 
 **Anti-abus Académique** : email institutionnel obligatoire (domaines publics bloqués) + filigrane indélébile *« Document Pédagogique Non Contractuel »* sur les exports.
 
@@ -231,6 +231,6 @@ Décision structurante : le MVP est **strictement centré** sur la chaîne de va
 - **S3 / MinIO** : stockage objet des fichiers volumineux (MNT, `.inp`, `.out`, PDF).
 - **Argon2id & JWT** : hachage des mots de passe et sessions sécurisées.
 - **RBAC** : contrôle d'accès par rôles (Admin, Ingénieur, Opérateur terrain, Observateur).
-- **Docker / Compose** : conteneurs pour un déploiement reproductible.
+- **Docker / Compose** : conteneurs pour un déploiement reproductible *(cible — phase d'industrialisation P1, non encore livré)*.
 - **Golden Master** : jeu de résultats de référence figé garantissant la non-régression hydraulique.
 - **Audit trail** : journal infalsifiable de chaque modification et calcul.
