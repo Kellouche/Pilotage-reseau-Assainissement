@@ -120,8 +120,8 @@
 
 ### 2.4 Données & conformité
 
-- [ ] **P0-17 · P1 · S — Statut juridique des données de démonstration**
-  - Actions : confirmer par écrit l'autorisation d'usage et de diffusion des données du réseau « Ville » ; si non confirmée, remplacer le jeu de démo par des données synthétiques ou publiques.
+- [x] **P0-17 · P1 · S — Statut juridique des données de démonstration** — livré 29/11
+  - Réalisé : autorisation d'usage **et** de diffusion du réseau « Ville » (données démo, golden_dataset, benchmarks) **confirmée par écrit par le propriétaire** (décision consignée dans cette roadmap, §2.4). Réserve : le dépôt Git reste privé ; toute ouverture publique exige une nouvelle confirmation écrite. Conséquence pour P1-65 : la diffusion CI du GPKG « Ville » est autorisée (versioning/LFS/artefact restent à trancher).
 - [ ] **P0-18 · P2 · M — Données personnelles**
   - Actions : registre des traitements (emails, photos terrain, journaux d'audit) ; durée de conservation ; procédure d'export et de suppression d'un compte ; vérification avec un juriste de la conformité à la loi algérienne n° 18-07 et des règles d'hébergement.
 

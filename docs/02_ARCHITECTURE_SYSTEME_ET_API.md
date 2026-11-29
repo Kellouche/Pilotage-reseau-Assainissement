@@ -147,7 +147,7 @@ La donnée patrimoniale vit dans un **GeoPackage par projet** (snapshot versionn
 - **Données versionnées (exception assumée, P0-16)** :
   - `data/demo_reseau.gpkg` — réseau de démonstration réduit (59 regards), champs `COMMUNE` vides ;
   - `data/benchmarks/epa_example*.gpkg` — exemples officiels **publics** EPA SWMM (domaine public) ;
-  - `tests/data/golden_dataset/` — Golden Dataset de non-régression (`golden_network.gpkg/.db`, `golden_dem.tif`, références JSON). **Attention anonymisation** : le réseau golden est extrait du réseau réel « Ville » et contient des toponymes réels (commune « Chlef », voies « Hassania »…) — son statut juridique est traité en P0-17 ; en attendant, ne pas le diffuser hors du dépôt privé.
+  - `tests/data/golden_dataset/` — Golden Dataset de non-régression (`golden_network.gpkg/.db`, `golden_dem.tif`, références JSON). Le réseau golden est extrait du réseau réel « Ville » et contient des toponymes réels (commune « Chlef », voies « Hassania »…) — **autorisation d'usage et de diffusion confirmée par écrit le 29/11/2026 (P0-17)** ; le dépôt reste privé, toute diffusion publique ultérieure nécessite une nouvelle confirmation.
   - Le réseau patrimonial réel (`Assainissement_Ville.gpkg`) n'est **pas** versionné (archive `docs/_archive_historique/2-ASS/` non suivi pour les binaires).
 
 ### 3.4 Règles de qualité des données d'entrée
