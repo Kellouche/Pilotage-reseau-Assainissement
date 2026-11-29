@@ -43,7 +43,7 @@
 
 | Phase | Intitulé | Tâches | Fait | Statut | Porte de sortie |
 |---|---|---|---|---|---|
-| **P0** | Sécurité & vérité documentaire | 18 | 0 | Recommandée en parallèle de P1 (voir §2) | §2.4 |
+| **P0** | Sécurité & vérité documentaire | 18 | 3 | Recommandée en parallèle de P1 (voir §2) | §2.4 |
 | **P1** | Industrialisation (Docker, CI, calcul async, état partagé, observabilité) | 67 | 6 | **ACTIVE** | §3.12 |
 | **P2** | Fiabilité métier & Contrôle Qualité V2 | 30 | 0 | Non démarrée | §4.7 |
 | **P3** | UX, accessibilité, i18n | 30 | 0 | Non démarrée | §5.7 |
@@ -58,15 +58,15 @@
 
 ### 2.1 Authentification & session
 
-- [ ] **P0-01 · P1 · S — Secret JWT obligatoire**
+- [x] **P0-01 · P1 · S — Secret JWT obligatoire** _(fait 2026-11-29)_
   - Fichier : `api/core/auth.py` (ligne ~44, valeur par défaut codée en dur).
   - Actions : supprimer la valeur par défaut ; en `APP_ENV=production` lever une erreur au démarrage si `JWT_SECRET_KEY` absent ou < 32 caractères ; en dev générer un secret éphémère aléatoire avec un avertissement dans les logs.
   - CA : démarrage en production sans secret → échec explicite ; test pytest couvrant les 3 cas (absent / trop court / valide).
-- [ ] **P0-02 · P1 · S — Cookies sécurisés**
+- [x] **P0-02 · P1 · S — Cookies sécurisés** _(fait 2026-11-29 — `Secure` piloté par `APP_ENV`, `SameSite` via `COOKIE_SAMESITE`, `None` impose `Secure`)_
   - Fichier : `api/routes/auth.py` (lignes ~65–81, `secure=False`).
   - Actions : `secure` piloté par `APP_ENV` (vrai hors dev) ; `samesite` configurable ; `httponly` conservé.
   - CA : en `production`, la réponse `/login` contient `Secure; HttpOnly; SameSite`. Test.
-- [ ] **P0-03 · P1 · S — CORS en liste blanche**
+- [x] **P0-03 · P1 · S — CORS en liste blanche** _(fait 2026-11-29 — `CORS_ALLOWED_ORIGINS`, `"*"` supprimé, méthodes/headers restreints)_
   - Fichier : `api/main.py` (lignes ~102–112, présence de `"*"` avec `allow_credentials=True`).
   - Actions : lire les origines depuis `CORS_ALLOWED_ORIGINS` ; supprimer `"*"` ; restreindre `allow_methods` et `allow_headers` au nécessaire.
   - CA : requête avec `Origin` non listée → pas d'en-tête `Access-Control-Allow-Origin`. Test.
@@ -566,6 +566,7 @@ Test « 72 h hors-ligne » sans perte ; 0 jeton en clair ; conflits tous arbitra
 | 2026-11-29 | P1-65 | Décision : jeu de test = le GPKG « Ville » réel, pas d'extrait ni de synthèse ; diffusion CI à trancher (versioning/LFS/artefact, cf. P0-17) | ce fichier §3.13 |
 | 2026-11-29 | P1-11 | `TENANT_ENFORCEMENT` supprimé : mode `audit` jamais consommé par le code (vérifié par audit) — code mort retiré de `api/core/security.py` et `tests/test_tenant_guard.py` | commit dédié |
 | 2026-11-29 | P1-64/65/15/66 | `pytest.ini` portable ; `.python-version`=3.12 ; `src/qualite_reseau.py` sur l'engine unique `api/database.py` (identifiants en dur retirés) — **rotation du mot de passe DB recommandée** (présent dans `.env` local et historique git) | commit dédié |
+| 2026-11-29 | P0-01/02/03 | JWT sans secret par défaut (éphémère en dev, obligatoire ≥32 car. en prod) ; cookies `Secure`/`SameSite` pilotés ; CORS liste blanche `CORS_ALLOWED_ORIGINS` — 10 tests `test_p0_auth_security.py` | commit dédié |
 
 ### Mesures de référence à renseigner (`P1-02`)
 

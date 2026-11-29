@@ -4,7 +4,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-08
+Date de modification : 2026-11-29
 Objet : Logique d'authentification, hachage de mots de passe et gestion des tokens
 ================================================================================
 """
@@ -40,8 +40,30 @@ _ph = PasswordHasher(
     salt_len=16,
 )
 
-# Configuration JWT
-JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY", "swmm_platform_jwt_secret_dev_key_2026_super_secure")
+# Configuration JWT — P0-01 : aucun secret par défaut codé en dur.
+# Production : JWT_SECRET_KEY obligatoire (>= 32 caractères), sinon échec
+# au démarrage. Hors production : secret éphémère aléatoire (les sessions
+# sont invalidées à chaque redémarrage — comportement voulu).
+_APP_ENV = os.getenv("APP_ENV", "development").strip().lower()
+_JWT_SECRET = os.getenv("JWT_SECRET_KEY", "").strip()
+if _JWT_SECRET:
+    if len(_JWT_SECRET) < 32:
+        raise RuntimeError(
+            "[P0-01] JWT_SECRET_KEY trop court : 32 caractères minimum requis."
+        )
+    JWT_SECRET_KEY = _JWT_SECRET
+elif _APP_ENV == "production":
+    raise RuntimeError(
+        "[P0-01] JWT_SECRET_KEY absent : obligatoire en production "
+        "(générer avec `openssl rand -hex 32`)."
+    )
+else:
+    JWT_SECRET_KEY = secrets.token_urlsafe(48)
+    logger.warning(
+        "[P0-01] JWT_SECRET_KEY absent : secret éphémère généré (%s) — "
+        "les sessions seront invalidées à chaque redémarrage.",
+        _APP_ENV,
+    )
 JWT_ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 24 * 7  # 7 jours pour maintenir une session de travail fluide
 REFRESH_TOKEN_EXPIRE_DAYS = 30

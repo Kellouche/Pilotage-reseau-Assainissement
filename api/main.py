@@ -95,22 +95,24 @@ app = FastAPI(
 # Montage des fichiers statiques (JS, CSS, Images)
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
-# CORS
-origins = [
+# CORS — P0-03 : liste blanche explicite, plus de "*" avec credentials.
+# Origines lues depuis CORS_ALLOWED_ORIGINS (séparées par des virgules) ;
+# à défaut, les origines de développement locales.
+_cors_origines_env = os.getenv("CORS_ALLOWED_ORIGINS", "")
+origins = [o.strip() for o in _cors_origines_env.split(",") if o.strip()] or [
     "http://localhost:5000",
     "http://localhost:3000",
     "http://localhost:19006",
     "http://localhost:5002",
     "http://127.0.0.1:5002",
-    "*"
 ]
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=origins,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "X-Requested-With", "X-CSRF-Token", "Accept"],
 )
 
 @app.middleware("http")

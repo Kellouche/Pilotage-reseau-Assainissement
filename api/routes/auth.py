@@ -4,7 +4,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-27
+Date de modification : 2026-11-29
 Objet : Endpoints d'authentification JWT, inscription, connexion et sessions
 ================================================================================
 """
@@ -13,7 +13,7 @@ from datetime import datetime, timezone, timedelta
 import os
 import secrets
 import logging
-from typing import List, Optional
+from typing import List, Optional, Tuple
 from pydantic import BaseModel
 from fastapi import APIRouter, Depends, HTTPException, status, Response, Request, Query
 from sqlalchemy import select, delete
@@ -59,16 +59,30 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/auth", tags=["Authentification & Multi-Tenant"])
 
 
+def _parametres_cookies() -> Tuple[bool, str]:
+    """(secure, samesite) — P0-02 : Secure en production, SameSite configurable.
+
+    SameSite=None impose Secure=True (exigence navigateur).
+    """
+    prod = os.getenv("APP_ENV", "development").strip().lower() == "production"
+    samesite = os.getenv("COOKIE_SAMESITE", "lax").strip().lower()
+    if samesite not in ("lax", "strict", "none"):
+        samesite = "lax"
+    secure = prod or samesite == "none"
+    return secure, samesite
+
+
 def _set_auth_cookies(response: Response, access_token: str, refresh_token: Optional[str] = None):
     """Injecte les cookies de session sécurisés (valides 7 jours)."""
+    secure, samesite = _parametres_cookies()
     cookie_max_age = REFRESH_TOKEN_EXPIRE_DAYS * 24 * 3600
     response.set_cookie(
         key="access_token",
         value=access_token,
         max_age=cookie_max_age,
         httponly=False,  # Permet la synchronisation avec le JavaScript client
-        samesite="lax",
-        secure=False,
+        samesite=samesite,
+        secure=secure,
         path="/"
     )
     if refresh_token:
@@ -77,8 +91,8 @@ def _set_auth_cookies(response: Response, access_token: str, refresh_token: Opti
             value=refresh_token,
             max_age=cookie_max_age,
             httponly=True,
-            samesite="lax",
-            secure=False,
+            samesite=samesite,
+            secure=secure,
             path="/"
         )
 
