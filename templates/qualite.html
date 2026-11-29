@@ -171,13 +171,13 @@ Objet : Cockpit Contrôle Qualité Réseau V2.2 — audit, file d'anomalies,
             <div class="filter-toolbar">
                 <select id="filter-categorie" class="filter-select">
                     <option value="">Toutes les catégories</option>
-                    <option value="inversions_sens_ecoulement">Contre-pentes / Inversions de sens</option>
-                    <option value="deconnexions_spatiales">Identifiants d'extrémités incohérents</option>
-                    <option value="pentes_suspectes">Pentes suspectes</option>
-                    <option value="champs_manquants">Attributs indispensables manquants</option>
-                    <option value="conduites_sans_regards">Extrémités de tronçons non résolues</option>
-                    <option value="troncons_orphelins,orphelins_troncons">Tronçons orphelins / hors graphe</option>
-                    <option value="orphelins_regards">Nœuds isolés (éléments sans connexion)</option>
+                    <option value="inversions_sens_ecoulement">Sens d'écoulement suspect (vs terrain)</option>
+                    <option value="deconnexions_spatiales">Extrémités rattachées au mauvais nœud</option>
+                    <option value="pentes_suspectes">Pentes incohérentes (NGF ou terrain)</option>
+                    <option value="champs_manquants">Diamètre / matériau / longueur manquants</option>
+                    <option value="conduites_sans_regards">Extrémités sans nœud correspondant</option>
+                    <option value="troncons_orphelins,orphelins_troncons">Tronçons isolés du réseau</option>
+                    <option value="orphelins_regards">Ouvrages isolés (sans connexion)</option>
                     <option value="donnees_manquantes">Altimétrie incomplète (cotes/MNT)</option>
                 </select>
 
@@ -245,7 +245,7 @@ Objet : Cockpit Contrôle Qualité Réseau V2.2 — audit, file d'anomalies,
     </div>
 
     <!-- Scripts Logique Métier & Interaction -->
-    <script src="/static/js/qualite/qualite_etat_carte.js?v=5.2.28"></script>
+    <script src="/static/js/qualite/qualite_etat_carte.js?v=5.2.29"></script>
     <script src="/static/js/qualite/qualite_file_fiche.js?v=5.2.27"></script>
     <script src="/static/js/qualite/qualite_orphelin_raccordement.js?v=5.2.26"></script>
     <script src="/static/js/qualite/qualite_table_modals.js?v=5.2.25"></script>

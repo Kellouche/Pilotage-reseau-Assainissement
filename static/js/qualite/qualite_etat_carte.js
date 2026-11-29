@@ -28,14 +28,14 @@ let _orphelinsStats = null;
 // Libellés métier explicites (adieu codes techniques N2/N3)
 function libelleCategorie(cat) {
     const mapLib = {
-        'inversions_sens_ecoulement': 'Contre-pente / Inversion de sens',
-        'pentes_suspectes': 'Pente suspecte',
-        'deconnexions_spatiales': 'Identifiant d\'extrémité incohérent',
-        'champs_manquants': 'Attributs obligatoires manquants',
-        'conduites_sans_regards': 'Extrémité non résolue',
-        'troncons_orphelins': 'Tronçon orphelin (extrémité non résolue)',
-        'orphelins_regards': 'Nœud isolé (hors graphe)',
-        'orphelins_troncons': 'Tronçon hors graphe / sans exutoire',
+        'inversions_sens_ecoulement': 'Sens d\'écoulement suspect (terrain)',
+        'pentes_suspectes': 'Pente incohérente',
+        'deconnexions_spatiales': 'Extrémité rattachée au mauvais nœud',
+        'champs_manquants': 'Diamètre / matériau / longueur manquants',
+        'conduites_sans_regards': 'Extrémité sans nœud correspondant',
+        'troncons_orphelins': 'Tronçon isolé (extrémités non connectées)',
+        'orphelins_regards': 'Ouvrage isolé (sans connexion)',
+        'orphelins_troncons': 'Tronçon isolé (hors réseau / sans exutoire)',
         'donnees_manquantes': 'Altimétrie incomplète (cotes/points topo)'
     };
     return mapLib[cat] || (cat || '').replace('_', ' ');
