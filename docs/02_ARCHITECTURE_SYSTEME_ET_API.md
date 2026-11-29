@@ -143,7 +143,12 @@ La donnée patrimoniale vit dans un **GeoPackage par projet** (snapshot versionn
 
 - Filtre `org_id` sur chaque table métier (ADR 0002) ; stealth 404 inter-organisations.
 - Artefacts cloisonnés par `org_id`/`project_id` dans le store.
-- **Règles de non-versionnement Git** : `*.db`, `*.sqlite*`, `*.gpkg`, `*.tif`, `*.shp/.shx/.dbf/.prj/.cpg`, `output/` — le dépôt ne contient que code, doc et éventuel jeu de démonstration anonymisé.
+- **Règles de non-versionnement Git** : `*.db`, `*.sqlite*`, `*.gpkg`, `*.tif`, `*.shp/.shx/.dbf/.prj/.cpg`, `output/` — le dépôt ne contient que code, doc et les jeux de données explicitement versionnés ci-dessous.
+- **Données versionnées (exception assumée, P0-16)** :
+  - `data/demo_reseau.gpkg` — réseau de démonstration réduit (59 regards), champs `COMMUNE` vides ;
+  - `data/benchmarks/epa_example*.gpkg` — exemples officiels **publics** EPA SWMM (domaine public) ;
+  - `tests/data/golden_dataset/` — Golden Dataset de non-régression (`golden_network.gpkg/.db`, `golden_dem.tif`, références JSON). **Attention anonymisation** : le réseau golden est extrait du réseau réel « Ville » et contient des toponymes réels (commune « Chlef », voies « Hassania »…) — son statut juridique est traité en P0-17 ; en attendant, ne pas le diffuser hors du dépôt privé.
+  - Le réseau patrimonial réel (`Assainissement_Ville.gpkg`) n'est **pas** versionné (archive `docs/_archive_historique/2-ASS/` non suivi pour les binaires).
 
 ### 3.4 Règles de qualité des données d'entrée
 

@@ -115,7 +115,8 @@
   - Réalisé : `flask` et `folium` retirés de `requirements.txt` (aucun import hors legacy/`.venv` ; `matplotlib`/`contextily` conservés — utilisés par `rapport_carte_reseau.py`) ; `LEGACY_FLASK_PORT`/`EXPO_WEB_PORT` supprimés de `config/settings.py` (variables mortes) ; défaut `GPKG_PATH` rendu portable (`data/demo_reseau.gpkg`) dans `settings.py` et `chargeur_geopackage.py` ; `.env.example` réécrit : variables obsolètes retirées, port unique 5002 documenté, nouvelles variables documentées (`JWT_SECRET_KEY`, `COOKIE_SAMESITE`, `PASSWORD_MIN_LENGTH`, TTL JWT, `LICENSE_*_KEY_B64`, `CORS_ALLOWED_ORIGINS`, `STORAGE_*`).
 - [x] **P0-15 · P3 · S — Alléger la racine du dépôt** — livré 29/11 (commit `6b126c9`, groupé avec P0-14)
   - Réalisé : `SHP.md` → `docs/SHP.md` ; `README_PLATFORM.md`, `Rapport_Methodologique_Clusters_Bassins.md`, `methodologie_partitionnement_hydraulique.md`, `Regles.txt` → `docs/_archive_historique/` ; `2-ASS/`, `legacy/`, `src/controllers/`, `src/views/` (code mort Flask confirmé), `appliquer_correctifs.py`, `migrate_gpkg_to_postgres.py` → `docs/_archive_historique/` ; références mises à jour (README, doc 04 §4.3, commentaires `docs/SHP.md`, script d'en-têtes).
-- [ ] **P0-16 · P3 · S — Documenter les données versionnées** : `data/*.gpkg` et `tests/data/golden_dataset/*` sont des jeux de démonstration ; l'écrire dans `docs/02` §3.3 et vérifier l'anonymisation.
+- [x] **P0-16 · P3 · S — Documenter les données versionnées** — livré 29/11
+  - Réalisé : inventaire et statut écrits dans `docs/02` §3.3 — `data/demo_reseau.gpkg` (démo réduite), `data/benchmarks/epa_*` (domaine public EPA), `tests/data/golden_dataset/` (Golden Master). **Vérification anonymisation** : golden_network contient des toponymes réels (« Chlef », « Hassania »…) → non anonymisé, diffusion externe interdite en l'état ; traitement juridique renvoyé à P0-17.
 
 ### 2.4 Données & conformité
 
