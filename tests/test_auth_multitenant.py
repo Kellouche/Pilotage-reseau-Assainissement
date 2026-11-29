@@ -30,6 +30,7 @@ from api.core.auth import (
     decode_token,
     generate_api_key,
     check_user_credentials,
+    hacher_code_verification,
 )
 from api.core.security import (
     get_tenant_context,
@@ -447,7 +448,9 @@ def test_email_verification_flow(db):
 
     user = db.query(User).filter_by(email="nabil.ingenieur@alger-vrd.dz").first()
     assert user.email_verified is False
-    assert user.verification_code == reg_resp.dev_code
+    # P0-05 : le code n'est plus stocké en clair mais sous forme d'empreinte HMAC
+    assert user.verification_code == hacher_code_verification(reg_resp.dev_code)
+    assert user.verification_code != reg_resp.dev_code
 
     # 1. Échec avec code erroné
     bad_code_req = VerifyCodeRequest(email="nabil.ingenieur@alger-vrd.dz", code="000000")

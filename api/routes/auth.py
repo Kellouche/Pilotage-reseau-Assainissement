@@ -13,7 +13,10 @@ from datetime import datetime, timezone, timedelta
 import os
 import secrets
 import logging
-from typing import List, Optional, Tuple
+import threading
+import time
+from collections import deque
+from typing import Dict, List, Optional, Tuple
 from pydantic import BaseModel
 from fastapi import APIRouter, Depends, HTTPException, status, Response, Request, Query
 from sqlalchemy import select, delete
@@ -30,6 +33,8 @@ from api.core.auth import (
     decode_token,
     generate_api_key,
     is_academic_email,
+    hacher_code_verification,
+    code_verification_valide,
     ACCESS_TOKEN_EXPIRE_MINUTES,
     REFRESH_TOKEN_EXPIRE_DAYS,
 )
@@ -57,6 +62,41 @@ from api.schemas_auth import (
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/auth", tags=["Authentification & Multi-Tenant"])
+
+# ---------------------------------------------------------------------------
+# P0-05 — limitation de /resend-code : 1 demande / minute et 5 / heure
+# par adresse e-mail. Fenêtre glissante en mémoire (mono-worker ; le
+# limiteur Redis mutualisé arrive avec P1-44).
+# ---------------------------------------------------------------------------
+_RESEND_MIN_INTERVALLE_S = 60.0
+_RESEND_MAX_PAR_HEURE = 5
+_RESEND_FENETRE_S = 3600.0
+_resend_historique: Dict[str, deque] = {}
+_resend_verrou = threading.Lock()
+
+
+def _resend_autorise(email: str) -> Tuple[bool, int]:
+    """Retourne (autorisé, retry_after_secondes). Enregistre la demande si OK."""
+    now = time.monotonic()
+    with _resend_verrou:
+        historique = _resend_historique.setdefault(email, deque())
+        while historique and now - historique[0] > _RESEND_FENETRE_S:
+            historique.popleft()
+        if historique and now - historique[-1] < _RESEND_MIN_INTERVALLE_S:
+            return False, int(_RESEND_MIN_INTERVALLE_S - (now - historique[-1])) + 1
+        if len(historique) >= _RESEND_MAX_PAR_HEURE:
+            return False, int(_RESEND_FENETRE_S - (now - historique[0])) + 1
+        historique.append(now)
+        return True, 0
+
+
+def _code_dev_expose() -> bool:
+    """Le code d'activation n'est renvoyé en clair qu'hors production (P0-05).
+
+    En production, seul l'e-mail contient le code — sinon la vérification
+    serait contournable en lisant la réponse API.
+    """
+    return os.getenv("APP_ENV", "development").strip().lower() != "production"
 
 
 def _parametres_cookies() -> Tuple[bool, str]:
@@ -154,8 +194,9 @@ def register(
             is_active=True,
             email_verified=False,
         )
-        user.verification_code = code
+        user.verification_code = hacher_code_verification(code)
         user.verification_code_expires_at = datetime.now(timezone.utc) + timedelta(minutes=15)
+        user.verification_attempts = 0
         db.commit()
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
@@ -188,7 +229,7 @@ def register(
             role=membership.role,
         ),
         requires_verification=True,
-        dev_code=code,
+        dev_code=code if _code_dev_expose() else None,
     )
 
 
@@ -209,7 +250,24 @@ def verify_email_code(
 
     if not user.email_verified:
         now = datetime.now(timezone.utc)
-        if not user.verification_code or user.verification_code != payload.code.strip():
+        if not user.verification_code:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Aucun code d'activation en cours. Veuillez en demander un nouveau.",
+            )
+        if not code_verification_valide(user.verification_code, payload.code.strip()):
+            # P0-05 : 5 échecs maximum puis invalidation du code
+            user.verification_attempts = (user.verification_attempts or 0) + 1
+            if user.verification_attempts >= 5:
+                user.verification_code = None
+                user.verification_code_expires_at = None
+                user.verification_attempts = 0
+                db.commit()
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Trop de tentatives incorrectes : le code a été invalidé. Demandez un nouveau code.",
+                )
+            db.commit()
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Code d'activation incorrect. Veuillez vérifier votre boîte de réception.",
@@ -227,6 +285,7 @@ def verify_email_code(
         user.email_verified = True
         user.verification_code = None
         user.verification_code_expires_at = None
+        user.verification_attempts = 0
         db.commit()
 
     # Récupération de l'organisation
@@ -280,9 +339,18 @@ def resend_verification_code(
     if user.email_verified:
         return {"status": "already_verified", "message": "Cette adresse email est déjà validée."}
 
+    autorise, retry_after = _resend_autorise(clean_email)
+    if not autorise:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Trop de demandes de code. Veuillez patienter avant de réessayer.",
+            headers={"Retry-After": str(retry_after)},
+        )
+
     code = f"{secrets.randbelow(1000000):06d}"
-    user.verification_code = code
+    user.verification_code = hacher_code_verification(code)
     user.verification_code_expires_at = datetime.now(timezone.utc) + timedelta(minutes=15)
+    user.verification_attempts = 0
     db.commit()
 
     send_activation_email(user.email, code, user.full_name)
@@ -290,7 +358,7 @@ def resend_verification_code(
     return {
         "status": "ok",
         "message": "Un nouveau code d'activation a été envoyé par email.",
-        "dev_code": code,
+        "dev_code": code if _code_dev_expose() else None,
     }
 
 
@@ -336,8 +404,9 @@ def login(
     if not user.email_verified:
         now = datetime.now(timezone.utc)
         code = f"{secrets.randbelow(1000000):06d}"
-        user.verification_code = code
+        user.verification_code = hacher_code_verification(code)
         user.verification_code_expires_at = now + timedelta(minutes=15)
+        user.verification_attempts = 0
         db.commit()
         send_activation_email(user.email, code, user.full_name)
 
@@ -366,7 +435,7 @@ def login(
                 role=primary_membership.role,
             ),
             requires_verification=True,
-            dev_code=code,
+            dev_code=code if _code_dev_expose() else None,
         )
 
     # Utilisateur vérifié : émission des jetons de session et cookies sécurisés

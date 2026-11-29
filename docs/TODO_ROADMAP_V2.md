@@ -43,7 +43,7 @@
 
 | Phase | Intitulé | Tâches | Fait | Statut | Porte de sortie |
 |---|---|---|---|---|---|
-| **P0** | Sécurité & vérité documentaire | 18 | 3 | Recommandée en parallèle de P1 (voir §2) | §2.4 |
+| **P0** | Sécurité & vérité documentaire | 18 | 4 | Recommandée en parallèle de P1 (voir §2) | §2.4 |
 | **P1** | Industrialisation (Docker, CI, calcul async, état partagé, observabilité) | 67 | 6 | **ACTIVE** | §3.12 |
 | **P2** | Fiabilité métier & Contrôle Qualité V2 | 30 | 0 | Non démarrée | §4.7 |
 | **P3** | UX, accessibilité, i18n | 30 | 0 | Non démarrée | §5.7 |
@@ -73,7 +73,7 @@
 - [ ] **P0-04 · P1 · M — Anti-brute-force login**
   - Actions : compteur d'échecs par (email, IP) dans Redis ; blocage progressif (5 échecs → 15 min) ; message neutre (pas d'énumération de comptes) ; journalisation dans l'audit.
   - CA : 6e tentative erronée → HTTP 429 avec `Retry-After`. Test.
-- [ ] **P0-05 · P1 · S — Code de vérification email durci**
+- [x] **P0-05 · P1 · S — Code de vérification email durci** _(fait 2026-11-29 — empreinte HMAC-SHA256, 5 tentatives puis invalidation, resend limité 1/min + 5/h)_
   - Fichier : `api/routes/auth.py` (lignes ~128–330).
   - Actions : comparaison `hmac.compare_digest` ; 5 essais maximum puis invalidation du code ; stocker le code haché ; limiter `resend-code` (1 / minute, 5 / heure).
   - CA : 6 codes faux d'affilée → code invalidé, nouveau code requis. Test.
@@ -567,6 +567,7 @@ Test « 72 h hors-ligne » sans perte ; 0 jeton en clair ; conflits tous arbitra
 | 2026-11-29 | P1-11 | `TENANT_ENFORCEMENT` supprimé : mode `audit` jamais consommé par le code (vérifié par audit) — code mort retiré de `api/core/security.py` et `tests/test_tenant_guard.py` | commit dédié |
 | 2026-11-29 | P1-64/65/15/66 | `pytest.ini` portable ; `.python-version`=3.12 ; `src/qualite_reseau.py` sur l'engine unique `api/database.py` (identifiants en dur retirés) — **rotation du mot de passe DB recommandée** (présent dans `.env` local et historique git) | commit dédié |
 | 2026-11-29 | P0-01/02/03 | JWT sans secret par défaut (éphémère en dev, obligatoire ≥32 car. en prod) ; cookies `Secure`/`SameSite` pilotés ; CORS liste blanche `CORS_ALLOWED_ORIGINS` — 10 tests `test_p0_auth_security.py` | commit dédié |
+| 2026-11-29 | P0-05 | Code email : empreinte HMAC (colonne VARCHAR(64) + `verification_attempts`, alembic `b4c5d6e7f8a9`), `compare_digest`, invalidation après 5 échecs, resend 429 + `Retry-After` (1/min, 5/h — fenêtre en mémoire, Redis en P1-44) — 5 tests `test_p0_05_email_code.py` | commit dédié |
 
 ### Mesures de référence à renseigner (`P1-02`)
 

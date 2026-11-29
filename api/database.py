@@ -165,6 +165,10 @@ def init_db():
             # Cloisonnement couches SIG satellites par version GPKG
             "ALTER TABLE project_aux_layers ADD COLUMN gpkg_version_id VARCHAR(36)",
             "CREATE INDEX IF NOT EXISTS ix_aux_layers_gpkg_version ON project_aux_layers (gpkg_version_id)",
+            # P0-05 — code de vérification email : empreinte HMAC (64 car.)
+            # + compteur de tentatives. SQLite ignore la précision VARCHAR.
+            "ALTER TABLE users ADD COLUMN verification_attempts INTEGER NOT NULL DEFAULT 0",
+            "ALTER TABLE users ALTER COLUMN verification_code TYPE VARCHAR(64)",
         ):
             try:
                 conn.execute(text(ddl))

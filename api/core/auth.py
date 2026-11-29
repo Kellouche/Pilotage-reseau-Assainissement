@@ -12,6 +12,7 @@ Objet : Logique d'authentification, hachage de mots de passe et gestion des toke
 import os
 import sys
 import re
+import hmac
 import secrets
 import hashlib
 import logging
@@ -151,6 +152,27 @@ def create_refresh_token(data: Dict[str, Any], expires_delta: Optional[timedelta
     expire = now + (expires_delta or timedelta(days=REFRESH_TOKEN_EXPIRE_DAYS))
     to_encode.update({"exp": expire, "iat": now, "type": "refresh"})
     return jwt.encode(to_encode, JWT_SECRET_KEY, algorithm=JWT_ALGORITHM)
+
+
+def hacher_code_verification(code: str) -> str:
+    """Empreinte HMAC-SHA256 du code d'activation (P0-05).
+
+    Le code n'est jamais stocké en clair : la clé dérive du secret JWT,
+    donc non pré-calculable hors serveur. `verification_code` conserve
+    l'empreinte (64 car.).
+    """
+    return hmac.new(
+        JWT_SECRET_KEY.encode("utf-8"),
+        code.strip().encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
+
+
+def code_verification_valide(code_stocke: Optional[str], code_saisi: str) -> bool:
+    """Comparaison à temps constant entre l'empreinte stockée et le code saisi."""
+    if not code_stocke or not code_saisi:
+        return False
+    return hmac.compare_digest(code_stocke, hacher_code_verification(code_saisi))
 
 
 def decode_token(token: str) -> Optional[Dict[str, Any]]:
