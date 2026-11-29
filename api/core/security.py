@@ -4,13 +4,12 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-08
+Date de modification : 2026-11-29
 Objet : Utilitaires de chiffrement, tokens sécurisés et protection CSRF/XSS
 ================================================================================
 """
 
 import logging
-import os
 from typing import Optional, Tuple, Any, Callable, Union
 from fastapi import Request, Depends, HTTPException, status
 from starlette.requests import HTTPConnection
@@ -24,21 +23,6 @@ from api.core.auth import decode_token, authenticate_api_key
 from api.core.quotas import check_feature_access
 
 logger = logging.getLogger(__name__)
-
-# ---------------------------------------------------------------------------
-# Mode d'application du tenant — fail-closed (lot A1, 2026-11-18)
-# Valeurs acceptées : "strict" (défaut, production) | "audit" (observation)
-# Toute autre valeur (dont "false", "0", "off") lève RuntimeError au démarrage.
-# NE PAS ajouter de valeur permissive : ce flag sera retiré après A2.
-# ---------------------------------------------------------------------------
-_TENANT_ENFORCEMENT_MODES = {"strict", "audit"}
-TENANT_ENFORCEMENT = os.getenv("TENANT_ENFORCEMENT", "strict").strip().lower()
-if TENANT_ENFORCEMENT not in _TENANT_ENFORCEMENT_MODES:
-    raise RuntimeError(
-        f"[A1] TENANT_ENFORCEMENT invalide : {TENANT_ENFORCEMENT!r}. "
-        f"Valeurs acceptées : {_TENANT_ENFORCEMENT_MODES}. "
-        "Un démarrage avec une valeur permissive rouvrirait les 68 surfaces isolées."
-    )
 
 security_bearer = HTTPBearer(auto_error=False)
 

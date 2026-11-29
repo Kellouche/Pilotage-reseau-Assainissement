@@ -1,0 +1,592 @@
+# TODO_ROADMAP_V2 — DrainPilot 5.2 : plan d'amélioration détaillé
+
+**Origine** : audit multi-rôles (CEO, architecte, DevOps, sécurité, hydraulicien, UX) du dépôt `Kellouche/Pilotage-reseau-Assainissement`.
+**Portée** : remplace la section « À FAIRE » de `TODO.md` pour tout ce qui concerne l'industrialisation, la sécurité, la fiabilité, l'UX et le mobile. Les chantiers hydrauliques métier de `TODO.md` (refoulement, sédimentation, déconnexion d'exutoires) sont repris en Phase 2.
+**Phase démarrée en premier** : **Phase 1 — Industrialisation**.
+
+---
+
+## 0. Mode d'emploi
+
+### 0.1 Légende
+
+| Symbole | Sens |
+|---|---|
+| `[ ]` | À faire |
+| `[~]` | En cours |
+| `[x]` | Terminé **et** critère d'acceptation (CA) vérifié |
+| `[!]` | Bloqué (préciser la cause dans le journal §9) |
+
+**Priorité** : `P1` bloquant mise en production · `P2` important · `P3` confort.
+**Effort** : `S` ≤ 0,5 j · `M` 1–2 j · `L` 3–5 j · `XL` > 5 j (à redécouper avant de commencer).
+**Identifiant** : `P<phase>-<n°>` (ex. `P1-14`). Un commit fait référence à l'identifiant : `feat(P1-14): ...`.
+
+### 0.2 Définition de « Terminé » (DoD) — valable pour toute tâche
+
+1. Le CA de la tâche est vérifié et la preuve est notée (commande, capture, lien de run CI).
+2. Tests ajoutés ou mis à jour ; suite complète au vert.
+3. Pas de régression Golden Master (`tests/test_golden_master.py`).
+4. Documentation impactée mise à jour (`docs/02`, `docs/04`, ADR si décision d'architecture).
+5. Changement livré par Pull Request (dès que `P1-02` est fait).
+6. Pour toute modification visible dans l'interface : validation navigateur Playwright, 0 erreur console.
+
+### 0.3 Règles de pilotage
+
+- Une seule phase « active » à la fois ; les tâches d'une phase suivante ne démarrent pas avant la **porte de sortie** de la précédente, sauf mention « parallélisable ».
+- Une tâche `XL` est découpée en sous-tâches avant d'être commencée.
+- Toute découverte hors périmètre devient une nouvelle ligne dans §8 (Backlog), jamais un travail silencieux.
+- Mise à jour du tableau §1 et du journal §9 à chaque fin de session de travail.
+
+---
+
+## 1. Tableau de bord
+
+| Phase | Intitulé | Tâches | Fait | Statut | Porte de sortie |
+|---|---|---|---|---|---|
+| **P0** | Sécurité & vérité documentaire | 18 | 0 | Recommandée en parallèle de P1 (voir §2) | §2.4 |
+| **P1** | Industrialisation (Docker, CI, calcul async, état partagé, observabilité) | 67 | 3 | **ACTIVE** | §3.12 |
+| **P2** | Fiabilité métier & Contrôle Qualité V2 | 30 | 0 | Non démarrée | §4.7 |
+| **P3** | UX, accessibilité, i18n | 30 | 0 | Non démarrée | §5.7 |
+| **P4** | Mobile terrain offline-first | 20 | 0 | Non démarrée | §6.5 |
+| **P5** | Enrichissement produit & API publique | 22 | 0 | Non démarrée | §7.6 |
+
+---
+
+## 2. PHASE 0 — Sécurité & vérité documentaire
+
+> **Pourquoi en parallèle de P1** : plusieurs tâches P0 sont des prérequis de toute mise en ligne (`P0-01` à `P0-08`). Elles sont courtes (≈ 6 j au total) et se testent dans la CI de P1. Elles n'empêchent pas de démarrer P1.
+
+### 2.1 Authentification & session
+
+- [ ] **P0-01 · P1 · S — Secret JWT obligatoire**
+  - Fichier : `api/core/auth.py` (ligne ~44, valeur par défaut codée en dur).
+  - Actions : supprimer la valeur par défaut ; en `APP_ENV=production` lever une erreur au démarrage si `JWT_SECRET_KEY` absent ou < 32 caractères ; en dev générer un secret éphémère aléatoire avec un avertissement dans les logs.
+  - CA : démarrage en production sans secret → échec explicite ; test pytest couvrant les 3 cas (absent / trop court / valide).
+- [ ] **P0-02 · P1 · S — Cookies sécurisés**
+  - Fichier : `api/routes/auth.py` (lignes ~65–81, `secure=False`).
+  - Actions : `secure` piloté par `APP_ENV` (vrai hors dev) ; `samesite` configurable ; `httponly` conservé.
+  - CA : en `production`, la réponse `/login` contient `Secure; HttpOnly; SameSite`. Test.
+- [ ] **P0-03 · P1 · S — CORS en liste blanche**
+  - Fichier : `api/main.py` (lignes ~102–112, présence de `"*"` avec `allow_credentials=True`).
+  - Actions : lire les origines depuis `CORS_ALLOWED_ORIGINS` ; supprimer `"*"` ; restreindre `allow_methods` et `allow_headers` au nécessaire.
+  - CA : requête avec `Origin` non listée → pas d'en-tête `Access-Control-Allow-Origin`. Test.
+- [ ] **P0-04 · P1 · M — Anti-brute-force login**
+  - Actions : compteur d'échecs par (email, IP) dans Redis ; blocage progressif (5 échecs → 15 min) ; message neutre (pas d'énumération de comptes) ; journalisation dans l'audit.
+  - CA : 6e tentative erronée → HTTP 429 avec `Retry-After`. Test.
+- [ ] **P0-05 · P1 · S — Code de vérification email durci**
+  - Fichier : `api/routes/auth.py` (lignes ~128–330).
+  - Actions : comparaison `hmac.compare_digest` ; 5 essais maximum puis invalidation du code ; stocker le code haché ; limiter `resend-code` (1 / minute, 5 / heure).
+  - CA : 6 codes faux d'affilée → code invalidé, nouveau code requis. Test.
+- [ ] **P0-06 · P2 · M — Protection CSRF**
+  - Actions : double-submit cookie ou en-tête `X-CSRF-Token` obligatoire pour toute requête mutante authentifiée par cookie ; exemption des appels Bearer (mobile/API).
+  - CA : `POST` avec cookie sans token → 403 ; avec token → OK. Front adapté.
+- [ ] **P0-07 · P2 · S — En-têtes de sécurité HTTP**
+  - Actions : middleware (ou Caddy) posant `Content-Security-Policy`, `Strict-Transport-Security`, `X-Content-Type-Options`, `X-Frame-Options`/`frame-ancestors`, `Referrer-Policy`, `Permissions-Policy`.
+  - CA : scan securityheaders.com (ou `curl -I`) sans manque critique. CSP compatible avec la suppression des CDN prévue en P3.
+- [ ] **P0-08 · P2 · S — Politique de mots de passe & sessions**
+  - Actions : longueur minimale, refus des mots de passe courants, révocation des refresh tokens au changement de mot de passe, durée de vie configurable.
+
+### 2.2 Monétisation & licences
+
+- [ ] **P0-09 · P1 · M — Brancher les quotas de plan**
+  - Constat : `check_network_size_quota`, `check_projects_count_quota`, `check_concurrent_simulations_quota` (dans `api/core/quotas.py`) ne sont **jamais appelées**.
+  - Actions : appeler la vérification de taille à l'import GPKG/`.inp` (`api/routes/network.py`), de projets à la création de projet, de simulations concurrentes et mensuelles au lancement (`api/routes/simulations.py`, `workers/swmm_tasks.py`) ; réponse HTTP 402/403 avec message métier exploitable par l'interface ; vérifier aussi `max_simulations_per_month` (déclaré dans `PLAN_PROFILES` mais non appliqué).
+  - CA : un test par quota et par plan (demo / education / bet / exploitation) prouvant le refus au-delà de la limite et l'acceptation en deçà.
+- [ ] **P0-10 · P1 · M — Licences signées**
+  - Fichier : `api/core/licensing.py` (jeton `SP-LIC-…` aléatoire non signé).
+  - Actions : format signé (Ed25519) contenant organisation, plan, échéance, modules ; clé privée côté opérateur uniquement, clé publique embarquée ; vérification hors-ligne ; révocation par liste.
+  - CA : jeton modifié d'un caractère → refusé hors-ligne ; jeton expiré → refusé. Test.
+- [ ] **P0-11 · P2 · S — Filigrane et plan Académique**
+  - Actions : vérifier que le filigrane est appliqué sur tous les exports (`.inp`, PDF, ZIP pochoir) ; test par type d'export.
+
+### 2.3 Vérité documentaire
+
+- [ ] **P0-12 · P1 · S — Réaligner doc et code (tableau d'écarts)**
+  - Écarts à résoudre : cookies `Secure`, quotas, licences « cryptographiques », mobile Drift/SecureStorage, Docker/CI, `check_quota` (nom inexistant), nombre de tests (641 / 648 / réel).
+  - CA : chaque écart est soit corrigé dans le code, soit retiré/reformulé dans `docs/` avec la mention « cible ».
+- [ ] **P0-13 · P2 · S — Résoudre les contradictions `TODO.md` ↔ `docs/`** (ex. `FORCE_MAIN` demandé dans le TODO mais interdit par `docs/03` §6.1 ; refoulement marqué ✅ en doc 04 et à faire dans le TODO).
+- [ ] **P0-14 · P2 · S — Nettoyer la configuration**
+  - `requirements.txt` : retirer `flask`, `folium`, `matplotlib`, `contextily` s'ils ne sont plus utilisés (vérifier par `grep`/`vulture`) ; `.env.example` : retirer `LEGACY_FLASK_PORT`, `EXPO_WEB_PORT`, `MOBILE_API_BASE_URL` obsolète, le chemin Windows `GPKG_PATH` ; port documenté unique.
+- [ ] **P0-15 · P3 · S — Alléger la racine du dépôt** : déplacer `README_PLATFORM.md`, `SHP.md`, `Rapport_Methodologique_Clusters_Bassins.md`, `methodologie_partitionnement_hydraulique.md`, `Regles.txt` vers `docs/` ou `docs/_archive_historique/` ; archiver `2-ASS/`, `legacy/`, `appliquer_correctifs.py`, `migrate_gpkg_to_postgres.py` (listé comme « à archiver » en doc 04 §4.3).
+- [ ] **P0-16 · P3 · S — Documenter les données versionnées** : `data/*.gpkg` et `tests/data/golden_dataset/*` sont des jeux de démonstration ; l'écrire dans `docs/02` §3.3 et vérifier l'anonymisation.
+
+### 2.4 Données & conformité
+
+- [ ] **P0-17 · P1 · S — Statut juridique des données de démonstration**
+  - Actions : confirmer par écrit l'autorisation d'usage et de diffusion des données du réseau « Ville » ; si non confirmée, remplacer le jeu de démo par des données synthétiques ou publiques.
+- [ ] **P0-18 · P2 · M — Données personnelles**
+  - Actions : registre des traitements (emails, photos terrain, journaux d'audit) ; durée de conservation ; procédure d'export et de suppression d'un compte ; vérification avec un juriste de la conformité à la loi algérienne n° 18-07 et des règles d'hébergement.
+
+**Porte de sortie P0** : `P0-01` à `P0-12` terminées, CI verte avec les tests de sécurité correspondants.
+
+---
+
+## 3. PHASE 1 — Industrialisation (ACTIVE)
+
+**Objectif** : obtenir, depuis un dépôt vierge, la commande `docker compose up -d` qui démarre la plateforme complète, avec une CI qui protège `master`, un calcul réellement asynchrone, un état partagé compatible multi-workers, et une observabilité minimale d'exploitation.
+**Durée indicative** : 6–8 semaines pour une personne (≈ 35–45 j de travail).
+**Ordre conseillé** : 3.1 → 3.2 → 3.3 → 3.4 → 3.5 → 3.6 → 3.7 → 3.8 → 3.9 → 3.10 → 3.11 → 3.12 (les sections 3.6 à 3.9 peuvent se chevaucher).
+
+### 3.1 Cadrage & état des lieux (prérequis)
+
+- [x] **P1-01 · P1 · S — Reproduire l'environnement actuel** _(fait 2026-11-29 → `docs/_notes/etat_des_lieux_p1.md` §1)_
+  - Actions : sur une machine propre, installer et lancer `python run_api.py` ; noter chaque dépendance système réellement nécessaire (GDAL, GEOS, PROJ, SWMM toolkit via `pyswmm`, OpenBLAS).
+  - CA : fichier `docs/_notes/etat_des_lieux_p1.md` listant versions Python, paquets système, temps d'installation, commandes exactes.
+- [x] **P1-02 · P1 · S — Mesurer la base de référence** _(fait 2026-11-29 → état des lieux §2)_
+  - Actions : exécuter `pytest -q` (durée, nombre exact de tests, échecs éventuels), relever les warnings ; lancer le Golden Master ; mesurer le temps de démarrage de l'API.
+  - CA : chiffres notés dans le journal (§9) ; corrigent les « 641 / 648 » de la doc.
+- [x] **P1-03 · P1 · S — Inventorier la configuration** _(fait 2026-11-29 → état des lieux §3)_
+  - Actions : lister toutes les variables lues par `os.getenv`/`os.environ` (`grep`) ; produire le tableau « variable / défaut / obligatoire en production / sensible ».
+  - CA : tableau inséré dans `docs/04` §1.2 ; sert de base à `P1-10`. _(Tableau produit : état des lieux §3. Écarts à résoudre en P1-10 : `REDIS_URL` ↔ `REDIS_HOST/PORT`, `AWS_*` ↔ `S3_*`, `APP_ENV` jamais lue.)_
+- [ ] **P1-04 · P2 · S — Décisions d'architecture à trancher (rédiger les ADR)**
+  - `ADR 0009` — Stockage et cache des GPKG en environnement multi-conteneurs (voir `P1-46`).
+  - `ADR 0010` — Stratégie d'état partagé (Redis vs PostgreSQL) et clés de cache.
+  - `ADR 0011` — Stratégie de déploiement (compose mono-hôte d'abord, orchestrateur plus tard) et de sauvegarde.
+  - CA : trois fichiers `docs/adr/00NN-*.md` au format existant, statut « accepté ».
+
+### 3.2 Hygiène du dépôt & workflow de contribution
+
+- [ ] **P1-05 · P1 · S — Protéger `master`**
+  - Actions (GitHub → Settings → Branches) : PR obligatoire, au moins 1 approbation (ou auto-approbation documentée si projet à une personne), checks CI requis, historique linéaire, interdiction du push direct, suppression des branches après fusion.
+  - CA : un `git push origin master` direct est refusé.
+- [ ] **P1-06 · P1 · S — Adapter la règle « Zero-Prompt Git »**
+  - Fichiers : `AGENTS.md` §1, `docs/04` §2.1.
+  - Actions : la règle devient « l'agent crée une branche et ouvre une PR automatiquement dès que la suite est verte ; la fusion exige la CI verte ». Conserver Conventional Commits avec identifiant de tâche.
+  - CA : texte mis à jour et cohérent dans les deux fichiers.
+- [ ] **P1-07 · P2 · S — Modèles GitHub**
+  - Créer `.github/pull_request_template.md` (checklist DoD §0.2), `.github/ISSUE_TEMPLATE/` (bug, tâche), `.github/CODEOWNERS`.
+- [ ] **P1-08 · P2 · S — Pré-commit**
+  - Créer `.pre-commit-config.yaml` : `ruff` (lint + format), `check-yaml`, `end-of-file-fixer`, `detect-secrets` ou `gitleaks`, interdiction des fichiers > 2 Mo hors `data/` et `tests/data/`.
+  - CA : `pre-commit run --all-files` passe (ou liste des corrections tracée).
+- [ ] **P1-09 · P2 · M — Configuration `ruff` et dette de lint**
+  - Créer `pyproject.toml` (section `[tool.ruff]`, `[tool.pytest.ini_options]` migrée depuis `pytest.ini`) ; règles de base (`E`, `F`, `I`, `B`) ; ignorer provisoirement les fichiers historiques au-delà de 600 lignes ; fixer un plan de réduction.
+  - CA : `ruff check .` sans erreur bloquante.
+
+### 3.3 Configuration & secrets
+
+- [ ] **P1-10 · P1 · M — Centraliser la configuration (`pydantic-settings`)**
+  - Fichier : `config/settings.py`.
+  - Actions : une classe `Settings` typée lisant l'environnement ; sections `app`, `db`, `redis`, `s3`, `auth`, `smtp`, `cors` ; validation au démarrage ; `APP_ENV` ∈ {`development`, `test`, `production`}.
+  - CA : plus aucun `os.getenv` en dehors de `config/settings.py` (vérifié par `grep` dans la CI).
+- [ ] **P1-11 · P1 · S — Échec rapide en production**
+  - Actions : en `production`, refuser le démarrage si une variable obligatoire manque (JWT, DB, Redis, S3, SMTP), si `API_RELOAD=true`, si `CELERY_TASK_ALWAYS_EAGER=true`, si `DRAINPILOT_MODE_DEMO_RESEAU=true`. ~~`TENANT_ENFORCEMENT`~~ — flag supprimé le 2026-11-29 (mode `audit` jamais consommé : code mort, Lot A1 terminé).
+  - CA : tests de démarrage avec configuration incomplète.
+- [ ] **P1-12 · P2 · S — Gabarits d'environnement**
+  - Créer `.env.example` (dev, nettoyé en `P0-14`) et `.env.production.example` (valeurs factices, commentaires, indication « à générer » pour chaque secret).
+- [ ] **P1-13 · P2 · S — Secrets Docker**
+  - Actions : supporter la lecture de `*_FILE` (ex. `JWT_SECRET_KEY_FILE=/run/secrets/jwt`) dans `Settings` ; documenter la génération (`openssl rand -hex 32`).
+
+### 3.4 Dépendances & reproductibilité
+
+- [ ] **P1-14 · P1 · M — Séparer et figer les dépendances**
+  - Créer `requirements/base.txt`, `requirements/api.txt`, `requirements/worker.txt` (ou groupes `pyproject`), `requirements/dev.txt` ; générer un lock (`pip-compile` ou `uv pip compile`) avec hashes.
+  - Actions : ajouter `pyswmm`, `python-multipart` et `email-validator` (**les trois manquent** : sans eux l'application ne démarre pas — constaté en P1-01) et toute autre dépendance réellement importée ; retirer l'inutile (`flask`, `folium` : 0 usage actif).
+  - CA : `pip install -r requirements/api.txt` dans un environnement vierge puis `pytest -q` au vert.
+- [ ] **P1-15 · P2 · S — Fixer la version de Python** (fichier `.python-version`, `runtime` dans le Dockerfile, matrice CI).
+- [ ] **P1-16 · P2 · S — Dépendabot / Renovate** : mises à jour hebdomadaires pip, npm, GitHub Actions, Docker.
+
+### 3.5 Intégration continue (GitHub Actions)
+
+- [ ] **P1-17 · P1 · M — Workflow `ci.yml` — socle**
+  - Déclencheurs : `pull_request` et `push` sur `master`.
+  - Jobs : `lint` (ruff), `tests` (pytest), `golden-master` (test dédié, échec explicite), `js-syntax` (`node --check` sur `static/js/**/*.js`), `docs-links` (liens relatifs Markdown valides).
+  - Optimisations : cache pip, `concurrency` pour annuler les runs obsolètes, `timeout-minutes`.
+  - CA : PR de test avec les 5 jobs verts.
+- [ ] **P1-18 · P1 · M — Services CI : PostGIS + Redis**
+  - Actions : `services:` `postgis/postgis:16-3.4` et `redis:7` ; variables `DB_*` et `REDIS_*` ; les tests marqués « tenant » tournent aussi sur PostgreSQL (pas seulement SQLite) ; `alembic upgrade head` exécuté avant les tests.
+  - CA : au moins la suite d'isolation multi-tenant (`tests/test_auth_multitenant.py`, `test_clusters_corrections_isolation.py`, `test_downloads_inp_rpt_isolation.py`) passe sur PostgreSQL.
+- [ ] **P1-19 · P1 · M — Installation GDAL / SWMM sur le runner**
+  - Actions : installer les paquets système nécessaires (`libgdal-dev`, `libgeos-dev`, `libproj-dev`) ou utiliser des wheels ; vérifier `pyswmm` ; mettre en cache.
+  - CA : Golden Master exécuté en CI avec résultats identiques à ceux en local.
+- [ ] **P1-20 · P2 · M — Tests de migrations**
+  - Actions : job créant une base vide → `alembic upgrade head` → `alembic downgrade -1` → `upgrade head` ; vérifier `alembic check` (aucun écart modèle ↔ migrations).
+- [ ] **P1-21 · P2 · M — Sécurité dans la CI**
+  - Jobs : `pip-audit`, `npm audit --omit=dev`, `gitleaks`, `bandit` (niveau moyen+), analyse d'image Docker (`trivy`) ajoutée en `P1-31`.
+  - CA : rapport en artefact ; échec sur vulnérabilité haute non acquittée.
+- [ ] **P1-22 · P2 · M — Playwright en CI**
+  - Actions : job démarrant l'API (compose ou direct) puis exécutant `e2e/map-smoke.spec.ts` à chaque PR et la suite complète en nuit (`schedule`) ; traces en artefact.
+- [ ] **P1-23 · P3 · S — Couverture** : `pytest --cov` avec rapport ; seuil initial = niveau actuel (pas de dégradation), objectif 80 % sur `api/core` fixé en P2.
+- [ ] **P1-24 · P3 · S — Badges README** (CI, couverture) et statut visible.
+
+### 3.6 Conteneurisation
+
+- [ ] **P1-25 · P1 · L — `Dockerfile` multi-étapes**
+  - Étapes : `builder` (compilation, wheels), `runtime` (image mince), utilisateur non-root, `PYTHONDONTWRITEBYTECODE`, `OPENBLAS_NUM_THREADS=1`/`OMP_NUM_THREADS=1` (voir `docs/04` §1.3), `HEALTHCHECK`, `ENTRYPOINT` exécutant les migrations puis `uvicorn`/`gunicorn`.
+  - Cibles : `api` et `worker` partageant la même base.
+  - CA : `docker build` réussit ; `docker run` répond à `/health` ; image < taille cible notée.
+- [ ] **P1-26 · P1 · S — `.dockerignore`** (exclure `.git`, `tests/`, `docs/`, `mobile/`, `node_modules`, `*.db`, `*.gpkg` volumineux, `logs/`, `output/`).
+- [ ] **P1-27 · P1 · L — `docker-compose.yml`**
+  - Services : `web`, `worker`, `db` (PostGIS 16), `redis` (7, persistance AOF), `minio`, `minio-init` (création du bucket), `caddy`, `mailpit` (profil dev).
+  - Exigences : réseaux dédiés (le `db`, `redis` et `minio` non exposés à l'hôte en production), volumes nommés, `depends_on` avec `condition: service_healthy`, healthchecks pour chaque service, politique `restart: unless-stopped`, limites de ressources du worker.
+  - CA : `docker compose up -d` sur machine vierge → `/health` = healthy en moins de N minutes (valeur notée).
+- [ ] **P1-28 · P2 · S — `docker-compose.override.yml` de développement** (montage du code, rechargement, ports ouverts, mailpit).
+- [ ] **P1-29 · P1 · M — Reverse proxy Caddy**
+  - Actions : `Caddyfile` (TLS automatique ou certificat fourni pour l'on-premise, compression, limite de taille d'upload alignée sur le GPKG max, timeouts adaptés aux exports longs, en-têtes de sécurité si non faits dans l'app, WebSocket `/api/v1/jobs/ws/*`).
+  - CA : accès HTTPS fonctionnel, WebSocket de job opérationnel derrière le proxy.
+- [ ] **P1-30 · P2 · M — Premier démarrage guidé**
+  - Actions : script `scripts/bootstrap.sh` (ou commande `make bootstrap`) créant le premier super-administrateur, le bucket et les données de démo ; idempotent.
+- [ ] **P1-31 · P2 · S — Scan d'image** (`trivy image`) dans la CI ; CA : 0 vulnérabilité critique non acquittée.
+- [ ] **P1-32 · P2 · M — Smoke test compose en CI**
+  - Actions : job lançant `docker compose up -d`, attendant `healthy`, jouant un scénario minimal (inscription → login → import démo → simulation → téléchargement `.inp`).
+  - CA : job vert à chaque PR touchant `Dockerfile`, `docker-compose*.yml` ou `requirements/`.
+- [ ] **P1-33 · P3 · S — `Makefile`** (`make up`, `make down`, `make test`, `make lint`, `make logs`, `make psql`, `make backup`).
+
+### 3.7 Base de données
+
+- [ ] **P1-34 · P1 · M — PostgreSQL obligatoire en production**
+  - Fichier : couche base (`api/database.py` ou équivalent) — supprimer le repli silencieux vers SQLite en `production` ; SQLite autorisé uniquement pour `development`/`test` et avec avertissement visible.
+  - CA : en `production`, base injoignable → démarrage refusé ; `/health` `degraded` si la base devient indisponible en cours d'exécution. Supprimer aussi le second moteur de `src/qualite_reseau.py` (voir `P1-66`).
+- [ ] **P1-35 · P1 · M — Migrations Alembic de référence**
+  - Actions : vérifier que `alembic upgrade head` crée un schéma complet sur base vide (aujourd'hui des tables peuvent être créées par `create_all`) ; supprimer toute création implicite hors Alembic en production ; documenter la procédure d'upgrade.
+  - CA : base vide + `upgrade head` → toutes les routes critiques fonctionnent ; `alembic check` propre. _(Confirmé : `Base.metadata.create_all()` s'exécute à l'initialisation, `api/database.py` l.101.)_
+- [ ] **P1-36 · P2 · M — Index et requêtes**
+  - Actions : revue des index composites `org_id`-premier (ADR 0002) sur toutes les tables métier ; `EXPLAIN` sur les 10 requêtes les plus fréquentes ; configurer le pool (`pool_size`, `max_overflow`, `pool_pre_ping`, `pool_recycle`).
+- [ ] **P1-37 · P2 · M — Évaluation RLS PostgreSQL** (défense en profondeur ADR 0002) : prototype sur 2 tables, mesure d'impact, décision consignée dans l'ADR 0010 ; ne pas généraliser avant décision.
+
+### 3.8 Calcul asynchrone (Celery)
+
+- [ ] **P1-38 · P1 · L — `/simulations/run` en tâche Celery**
+  - Fichiers : `api/routes/simulations.py` (ligne ~243, route synchrone), `workers/swmm_tasks.py`.
+  - Actions : la route renvoie `202 + job_id` ; l'ancien comportement synchrone reste disponible derrière un drapeau de test (`SIM_SYNC_FOR_TESTS`) ; le résultat est écrit dans le store d'artefacts ; le cache de simulation existant (`simulation_cache_service`) reste respecté.
+  - CA : lancement d'une simulation sans bloquer un thread web ; le même résultat que l'ancien mode (Golden Master identique).
+- [ ] **P1-39 · P1 · M — Adapter le frontend au mode asynchrone**
+  - Fichiers : `static/js/app/simulation_ui.js`, `sim_blocking_overlay.html`.
+  - Actions : interrogation de `/jobs/{id}` ou WebSocket, barre de progression, gestion des états `PENDING/RUNNING/FAILED/CANCELLED`, annulation, reprise après rechargement de page.
+  - CA : validation Playwright d'une simulation complète, 0 erreur console.
+- [ ] **P1-40 · P1 · M — Robustesse des tâches**
+  - Réglages Celery : `task_acks_late`, `worker_prefetch_multiplier=1`, `task_time_limit` / `task_soft_time_limit` ; reprise après arrêt du worker ; idempotence (clé de job) ; nombre de simulations concurrentes cohérent avec `max_concurrent_simulations` (`P0-09`) ; nettoyage des fichiers temporaires.
+  - CA : arrêt brutal du worker pendant un calcul → le job passe en `FAILED` (ou est repris) ; aucune simulation « fantôme » `RUNNING`.
+- [ ] **P1-41 · P2 · M — Annulation et délais**
+  - Actions : endpoint d'annulation ; interruption effective du solveur ; état `CANCELLED` ; délai maximal par plan.
+- [ ] **P1-42 · P2 · M — Vérifier les tâches MNT** (`workers/mnt_tasks.py`, `api/routes/mnt.py`) : mêmes garanties que `P1-40` ; tests.
+- [ ] **P1-43 · P2 · M — Routes `async def` sans I/O non bloquant**
+  - Constat : 21 routes `async def` dans `api/routes/qualite.py` (et d'autres) appellent du code synchrone lourd (lecture GPKG, GeoPandas) qui bloque la boucle d'événements.
+  - Actions : passer en `def` (exécution en threadpool) ou déléguer à Celery pour l'analyse complète ; mesurer la latence sous charge avant/après.
+  - CA : une analyse qualité longue ne gèle plus les autres requêtes (test de concurrence).
+
+### 3.9 État partagé & stockage des fichiers
+
+- [ ] **P1-44 · P1 · M — Limiteur de débit partagé (Redis)**
+  - Fichier : `api/routes/sync.py` (ligne ~75, `_SYNC_RATE_LIMITS` en mémoire).
+  - Actions : composant générique de rate limit Redis (fenêtre glissante) réutilisable par login (`P0-04`), `resend-code`, sync, uploads ; clés préfixées par `org_id`/`user_id`.
+  - CA : deux workers uvicorn partagent le même compteur (test dédié).
+- [ ] **P1-45 · P1 · L — Caches de graphes et couches (`_GDF_CACHE`, `_LAYERS_CACHE`, `_CLUSTERS_CACHE`)**
+  - Fichiers : `api/main.py` (ligne ~350), `api/routes/clusters.py` (ligne ~108).
+  - Actions : appliquer l'ADR 0010 ; cache de second niveau (Redis pour les métadonnées et petits objets, disque local du conteneur pour les gros objets, clé = `sha256|chemin`) ; invalidation par version de GPKG ; taille bornée et expiration.
+  - CA : avec 2 workers web, modifier un réseau via l'un est visible via l'autre sans redémarrage.
+- [ ] **P1-46 · P1 · L — GPKG et fichiers d'état en environnement multi-conteneurs**
+  - Constat : `<fichier>.conventions.json`, `manual_overrides_{org_id}.json` et les GPKG de projet sont des fichiers locaux ; incompatible avec plusieurs conteneurs (ADR 0004 : stateless).
+  - Actions (selon ADR 0009) : GPKG de référence dans S3/MinIO, copie de travail dans un cache local identifié par `sha256` ; `conventions.json` et `manual_overrides` migrés en base (tables dédiées isolées par `org_id`/`project_id`, migration Alembic) ; tâche de purge du cache local.
+  - CA : le même réseau est servi correctement par `web` et `worker` sans volume partagé ; redémarrage des conteneurs sans perte.
+- [ ] **P1-47 · P2 · M — Migration des données existantes** : script idempotent déplaçant les fichiers `manual_overrides_*.json` et `.conventions.json` existants vers la base ; rapport de migration ; retour arrière documenté.
+- [ ] **P1-48 · P2 · M — Rétention des artefacts** : appliquer `retention_days` du plan (`quotas.py`) par tâche planifiée Celery beat ; journaliser les purges.
+- [ ] **P1-49 · P2 · S — URLs pré-signées** : vérifier durée 15 min, cloisonnement `org_id`, refus d'accès croisé (test d'isolation sur le store S3).
+
+### 3.10 Observabilité & exploitation
+
+- [ ] **P1-50 · P1 · M — Journalisation structurée JSON**
+  - Actions : formatteur JSON (niveau, horodatage UTC, `request_id`, `org_id`, `user_id`, route, durée) ; aucune donnée personnelle ni secret dans les logs ; niveau configurable ; remplacer les `print()` restants.
+  - CA : une requête produit une ligne JSON exploitable ; test de non-fuite d'email/mot de passe.
+- [ ] **P1-51 · P1 · S — Identifiant de requête** : middleware générant/propageant `X-Request-ID`, transmis aux tâches Celery pour corrélation.
+- [ ] **P1-52 · P1 · M — Sondes de santé**
+  - Actions : `/health` (vivacité simple) et `/ready` (base, Redis, S3, broker, worker joignable) ; statuts `healthy/degraded/unhealthy` ; utilisées par les healthchecks compose.
+  - CA : arrêt de Redis → `/ready` signale `degraded` avec la cause.
+- [ ] **P1-53 · P2 · M — Métriques Prometheus**
+  - Actions : instrumentation FastAPI (latence, codes, requêtes en cours) ; métriques Celery (file, durée, échecs) ; métriques métier (simulations par plan, temps moyen de calcul).
+  - CA : endpoint `/metrics` protégé (réseau interne ou jeton).
+- [ ] **P1-54 · P2 · M — Suivi d'erreurs** : Sentry (auto-hébergé ou SaaS) ou équivalent, avec filtrage des données sensibles ; DSN facultatif.
+- [ ] **P1-55 · P3 · M — Tableau de bord d'exploitation** : Grafana avec 4 vues (API, jobs, base, stockage) fourni en profil compose optionnel.
+- [ ] **P1-56 · P2 · S — Rotation des journaux** (Docker `max-size`/`max-file` ou collecte centralisée) et conservation documentée.
+
+### 3.11 Sauvegarde, restauration, runbook
+
+- [ ] **P1-57 · P1 · M — Sauvegardes**
+  - Actions : `pg_dump` planifié (quotidien) + sauvegarde du bucket MinIO ; chiffrement ; rétention (7 quotidiennes / 4 hebdomadaires / 6 mensuelles) ; stockage hors hôte.
+  - CA : scripts `scripts/backup.sh` et tâche planifiée documentée.
+- [ ] **P1-58 · P1 · M — Test de restauration**
+  - Actions : restauration complète sur un environnement vierge à partir d'une sauvegarde ; mesure du temps (RTO) et de la perte maximale (RPO).
+  - CA : compte rendu daté dans `docs/RUNBOOK.md` ; un exercice de restauration réussi avant la porte de sortie.
+- [ ] **P1-59 · P1 · M — `docs/RUNBOOK.md`**
+  - Contenu : démarrage/arrêt, mise à jour (pull, migrations, redémarrage), retour arrière, rotation de secrets, ajout d'une organisation, purge, diagnostic d'un job bloqué, incidents types (base saturée, Redis plein, MinIO indisponible, disque plein), contacts.
+- [ ] **P1-60 · P2 · S — Procédure de mise à jour sans interruption notable** (ordre migration → web → worker ; compatibilité ascendante d'un schéma sur une version).
+
+### 3.12 Tests d'infrastructure & porte de sortie
+
+- [ ] **P1-61 · P2 · M — Test multi-workers**
+  - Actions : démarrer 2 workers web ; rejouer un scénario d'écriture/lecture croisée (réseau, bassins manuels, limiteur de débit) ; vérifier la cohérence.
+- [ ] **P1-62 · P2 · M — Test de charge de base** (k6 ou Locust) : 20 utilisateurs simultanés (navigation, qualité, 2 simulations) ; relever p95 et taux d'erreur ; consigner les seuils.
+- [ ] **P1-63 · P1 · S — Mise à jour de la documentation**
+  - Fichiers : `docs/02` §1 et §2 (statut Docker), `docs/04` §1 et §5.4 (cocher la checklist Go-Live automatisable), `README.md`, `docs/README.md`, `TODO.md` (renvoi vers ce fichier).
+
+### 3.13 Tâches découvertes à l'état des lieux (2026-11-29)
+
+- [ ] **P1-64 · P1 · S — Rendre `pytest.ini` portable** _(prérequis de P1-17)_
+  - Constat : `addopts = … --basetemp=d:/temp_pytest` (chemin Windows).
+  - Actions : retirer `--basetemp` du fichier ; laisser la valeur par défaut de pytest ; si nécessaire, exposer le répertoire via une variable d'environnement locale ; migrer la configuration vers `pyproject.toml` avec `P1-09`.
+  - CA : `pytest -q` sans option supplémentaire s'exécute sous Linux et sous Windows.
+- [ ] **P1-65 · P1 · L — Rendre les tests hermétiques et exécutables en CI**
+  - Constats : 3 échecs et 37 tests ignorés ; dépendance au dossier `uploads/`, à un chemin `D:/IA Water Data Analysis/…` et à un GPKG « Ville » absent du dépôt ; les tests modifient `data/demo_reseau.gpkg` (fichier versionné) et créent des organisations dans la base partagée.
+  - Actions :
+    1. Fixture `workspace` : copie de travail dans `tmp_path` ; **interdire l'écriture** sous `data/` et `tests/data/` (échec si `git status` change après la suite).
+    2. Fixtures de base de données isolées (transaction annulée ou base temporaire par session de tests).
+    3. Produire un **jeu de test redistribuable** : le fichier GPKG « Ville » **lui-même** — décision du 2026-11-29 : pas d'extrait anonymisé ni de réseau synthétique. Le mode de diffusion en CI reste à trancher (dépôt versionné, Git LFS ou artefact de release — dépend de `P0-17`) ; les `skip` « GPKG absent » sont remplacés par ce jeu.
+    4. Corriger `test_assembler_inp_filtrage_spatial_ouvrages_distants` (choisir son GPKG explicitement, jamais `glob("uploads/**")`) et les deux tests de `test_qualite_endpoints_v2.py`.
+    5. Le même ordre d'exécution aléatoire (`pytest-randomly`) doit donner le même résultat.
+  - CA : 0 échec, 0 skip « donnée absente », `git status` propre après la suite, suite verte en ordre aléatoire.
+- [ ] **P1-66 · P1 · M — Supprimer le second moteur de base de données**
+  - Fichier : `src/qualite_reseau.py` (l.30–44) crée son propre engine avec `postgresql+psycopg2://swmm_user:swmm_password_2026@localhost:5010/…` **codé en dur** (port ≠ 5432).
+  - Actions : utiliser l'engine unique de `api/database.py` ; retirer l'identifiant ; **faire pivoter ce mot de passe s'il a servi ailleurs** ; ajouter `gitleaks` en CI (`P1-21`) pour empêcher la récidive.
+  - CA : `grep -rn "swmm_password" .` → 0 résultat ; une seule fabrique d'engine dans le dépôt.
+- [ ] **P1-67 · P1 · M — Retirer la détection de test du code de production**
+  - Constat : `api/database.py` (l.30–33) teste `"pytest" in sys.modules`, `sys.argv`, `TESTING`, `PYTEST_CURRENT_TEST` pour choisir sa base ; même motif dans `api/main.py`, `api/core/auth.py`, `api/core/mailer.py`, `src/qualite_reseau.py`.
+  - Actions : tout passe par `Settings.app_env` (`P1-10`) ; les tests fixent `APP_ENV=test` dans `conftest.py` ; plus aucune référence à `pytest` dans `api/` et `src/`.
+  - CA : `grep -rniE "pytest|PYTEST_CURRENT_TEST|\"TESTING\"" api src` → 0 résultat hors commentaires ; suite verte.
+
+**Porte de sortie P1 (toutes obligatoires)** :
+0. Tests hermétiques : 0 échec, 0 skip « donnée absente », dépôt inchangé après la suite (`P1-65`).
+1. `docker compose up -d` sur machine vierge → plateforme complète opérationnelle, `/ready` au vert.
+2. CI : lint, tests (SQLite **et** PostgreSQL), Golden Master, JS, sécurité, smoke compose — tous requis sur `master` protégé.
+3. Simulation lancée en asynchrone ; arrêt du worker sans simulation fantôme.
+4. Cohérence de l'état avec 2 workers web (test `P1-61` vert).
+5. Sauvegarde + restauration prouvées (`P1-58`).
+6. Aucune valeur par défaut sensible acceptée en `production` (`P1-11`, `P0-01`).
+7. Documentation à jour ; `RUNBOOK.md` relu par une personne autre que l'auteur.
+
+---
+
+## 4. PHASE 2 — Fiabilité métier & Contrôle Qualité V2
+
+**Prérequis** : porte de sortie P1.
+
+### 4.1 Vérité terrain et mesure
+
+- [ ] **P2-01 · P1 · M — Constituer un échantillon de vérité terrain** : 100–200 objets (conduites, regards) du jeu « Ville » vérifiés par un hydraulicien (inversion de sens, orphelin réel, cote plausible) ; fichier versionné `tests/data/verite_terrain/`.
+- [ ] **P2-02 · P1 · M — Métriques de détection** : script calculant précision, rappel et F1 par catégorie d'anomalie contre l'échantillon ; seuils d'acceptation inscrits dans la CI.
+- [ ] **P2-03 · P2 · S — Réviser les cibles de recette du spec 05 §8** : les remplacer par des cibles de précision/rappel plutôt que des plages de comptages attendus ; conserver les 3 cas témoins.
+
+### 4.2 Implémentation du spec 05 (V2.1)
+
+- [ ] **P2-04 · P1 · L — Pipeline d'analyse dans l'ordre imposé** : topologie → cohérence géométrique → altimétrie (N1/N2/N3) → attributs → polluants (spec 05 §4.2) ; `N3` ⇒ `donnees_manquantes`, jamais `anomalie`.
+- [ ] **P2-05 · P1 · M — Sanitisation de `PROFRADI` et usage borné de `PROF_FE_*`** (spec 05 §4.2–4.3).
+- [ ] **P2-06 · P1 · M — Détection d'inversion de sens vs gradient du terrain** (cas témoin `20150 → 3824`).
+- [ ] **P2-07 · P2 · M — Test corde/longueur ≤ 3,0 et déconnexion spatiale extrême** (52 conduites sinueuses à ne jamais rejeter).
+- [ ] **P2-08 · P1 · M — Table `qualite_anomalie_statuts`** avec clé stable `hash(type, id_objet, gpkg_version_id)`, isolation `org_id/project_id`, migration Alembic, purge à la révocation d'un snapshot.
+- [ ] **P2-09 · P1 · M — Endpoints** : `anomalies.geojson`, `anomalies/{type}` paginé par curseur, `anomalies/{id}/statut`, `synthese` (spec 05 §6).
+- [ ] **P2-10 · P2 · S — Double score disjoint** : « Qualité topologique X % » et « Complétude altimétrique Y % », dénominateur visible.
+- [ ] **P2-11 · P2 · M — Invalidation du cache** par mtime/sha GPKG **et** version des couches auxiliaires.
+- [ ] **P2-12 · P1 · L — Interface `/qualite`** (synthèse, carte clusterisée, file d'anomalies, navigation ◀ ▶, statuts, fiche anomalie) — se coordonne avec P3.
+- [ ] **P2-13 · P2 · M — Tests de non-régression chiffrés** sur le jeu « Ville » et sur un second réseau indépendant (pour éviter le sur-ajustement).
+
+### 4.3 Hydrologie : paramètres explicites
+
+- [ ] **P2-14 · P1 · L — Paramètres hydrologiques par projet** : Horton (f0, fc, k), taux d'imperméabilisation, pente, buffer, largeur ; valeurs par défaut étiquetées « par défaut — à valider » dans l'interface, le rapport PDF et la provenance.
+- [ ] **P2-15 · P2 · L — Imperméabilisation par occupation du sol** (couche auxiliaire `bv_officiel`/occupation) ; repli explicite sur la valeur par défaut.
+- [ ] **P2-16 · P2 · M — Pente des sous-bassins depuis le MNT** quand disponible (valeur fixe 0,5 % en repli, tracée).
+- [ ] **P2-17 · P2 · M — Bilan de continuité systématique** : alerte au-dessus d'un seuil configurable (≥ 2 % avertissement, ≥ 5 % bloquant pour le rapport certifié) ; investigation du cas −4,18 % (ruissellement) sur le réseau de référence.
+- [ ] **P2-18 · P3 · M — Analyse de sensibilité simple** (OAT) sur Horton et imperméabilisation, restituée dans le rapport.
+
+### 4.4 Chantiers hydrauliques repris de `TODO.md`
+
+- [ ] **P2-19 · P2 · L — Refoulement & stations** : tranche entre `TODO.md` (FORCE_MAIN) et `docs/03` §6 (PUMP + conduit sous pression) ; mettre à jour la ou les deux sources ; tests de masse (< 0,5 %).
+- [ ] **P2-20 · P2 · L — État du réseau / sédimentation (`Geom3`)** et scénarios Avant/Après curage.
+- [ ] **P2-21 · P3 · L — Déconnexion manuelle d'exutoires** (outil ciseau, recalcul instantané, exutoires secondaires).
+
+### 4.5 Synchronisation et intégrité
+
+- [ ] **P2-22 · P2 · M — Politique de conflits des cotes** : remplacer le Last-Write-Wins aveugle par une règle explicite (rejet si écart > seuil et statut `A_VALIDER_BUREAU`) ; tests de scénarios concurrents.
+- [ ] **P2-23 · P2 · M — Journal d'audit infalsifiable** : chaînage de hash des entrées d'audit, vérification périodique, export.
+
+### 4.6 Qualité du code
+
+- [ ] **P2-24 · P2 · XL — Découper les fichiers > 600 lignes** par lots (cibles : `api/routes/qualite.py` 1 657, `src/domain/rapport_diagnostic.py` 1 694, `api/services/aux_altimetrie_service.py` 1 471, `api/routes/simulations_profil.py`, `network.py`, `simulations.py`) ; un lot = une PR = Golden Master identique.
+- [ ] **P2-25 · P2 · M — Typage** : `mypy` progressif sur `api/core` puis `api/services`.
+- [ ] **P2-26 · P2 · M — Seuil de couverture** : 80 % sur `api/core`, 70 % sur `api/services`.
+- [ ] **P2-27 · P3 · S — Contrôle automatique de la taille des fichiers** dans la CI (échec au-delà de 600 lignes pour tout fichier **nouveau ou modifié**).
+- [ ] **P2-28 · P2 · M — Rapport PDF** : refléter les hypothèses par défaut et la qualité des données (score disjoint) ; filigrane du plan.
+- [ ] **P2-29 · P3 · S — Clarifier le statut des « agents »** (règles déterministes vs modèle de langage) dans la doc produit et les rapports.
+- [ ] **P2-30 · P2 · S — Mise à jour de `docs/03` et `docs/05`** : remesurer tous les chiffres cités (règle d'or documentaire).
+
+**Porte de sortie P2** : précision/rappel mesurés et conformes aux seuils ; paramètres hydrologiques explicites ; bilan de continuité tracé ; aucun fichier nouveau > 600 lignes ; doc 03/05 remesurées.
+
+---
+
+## 5. PHASE 3 — UX, accessibilité, internationalisation
+
+**Prérequis** : P1 terminée (CI/Playwright). Peut chevaucher la fin de P2.
+
+### 5.1 Socle frontend
+
+- [ ] **P3-01 · P1 · L — Chaîne de build** : Vite + modules ES ; remplacement des 34 `<script>` de `templates/index.html` par un point d'entrée ; empreintes de fichiers pour le cache.
+- [ ] **P3-02 · P1 · M — Supprimer les CDN** : Leaflet, markercluster, Bootstrap, Font Awesome, KaTeX, polices servis localement (`npm`, subset de polices) ; compatibilité on-premise hors Internet ; CSP stricte (`P0-07`).
+- [ ] **P3-03 · P2 · M — Éliminer `onclick` et `style` inline** (`qualite.html` : 16 et 30) au profit de gestionnaires d'événements et de classes.
+- [ ] **P3-04 · P2 · L — Système de design** : tokens (couleurs, espacements, typographie), composants (bouton, modale, tableau, toast, formulaire) ; choisir un seul cadre CSS.
+- [ ] **P3-05 · P2 · M — ESLint + Prettier** dans la CI.
+- [ ] **P3-06 · P3 · M — Tests unitaires JS** (Vitest) sur les modules de calcul d'affichage.
+
+### 5.2 Composants d'interaction
+
+- [ ] **P3-07 · P1 · M — Remplacer les 55 `alert()`/`confirm()`** par toasts et modales de confirmation accessibles.
+- [ ] **P3-08 · P1 · M — États standard** : chargement (squelettes), vide (avec action suggérée), erreur (message actionnable, code de support) pour chaque écran et panneau.
+- [ ] **P3-09 · P2 · M — Messages d'erreur métier** : catalogue unique (code → message clair + action) pour les 266 `HTTPException`.
+- [ ] **P3-10 · P2 · M — Gestion des gros jeux de données** : clustering systématique, virtualisation des listes, pagination serveur.
+
+### 5.3 Parcours
+
+- [ ] **P3-11 · P1 · L — Interface Contrôle Qualité** (carte, file d'anomalies, fiche, statuts) — livraison UI de `P2-12`.
+- [ ] **P3-12 · P1 · M — Onboarding « première valeur en 5 minutes »** : import → score de santé → carte des anomalies → export ; réseau d'exemple intégré ; indicateur d'avancement.
+- [ ] **P3-13 · P2 · M — Tunnel 4 étapes** : sauvegarde de l'état, reprise, retour arrière, résumé final.
+- [ ] **P3-14 · P2 · M — Tableau de bord Direction** : score de santé, 10 actions prioritaires, évolution dans le temps, export PDF pour comité.
+- [ ] **P3-15 · P3 · M — Aide contextuelle** : info-bulles liées au glossaire (`docs/01` §7), lien vers `/aide` par panneau.
+- [ ] **P3-16 · P3 · S — Écran de quotas et plan** : consommation (regards, simulations, projets), messages d'incitation, lien devis.
+
+### 5.4 Accessibilité
+
+- [ ] **P3-17 · P1 · M — Audit initial** : axe-core automatisé (Playwright) sur les 6 pages ; liste des défauts triés.
+- [ ] **P3-18 · P1 · L — Corrections** : rôles et libellés ARIA (2 occurrences actuellement), gestion du focus dans les modales, navigation clavier complète, contrastes AA, `alt` des images, ordre de tabulation.
+- [ ] **P3-19 · P2 · S — Seuil CI** : zéro violation `serious/critical` axe-core.
+- [ ] **P3-20 · P3 · M — Carte accessible** : alternative tabulaire à la carte pour la liste d'anomalies.
+
+### 5.5 Internationalisation
+
+- [ ] **P3-21 · P1 · M — Extraction des textes** (FR → catalogues) côté gabarits et JS.
+- [ ] **P3-22 · P2 · L — Traduction arabe + support RTL** (mise en page miroir, nombres, dates).
+- [ ] **P3-23 · P3 · M — Anglais** ; sélecteur de langue persistant ; rapports PDF localisés.
+- [ ] **P3-24 · P3 · S — Formats** : unités, séparateurs décimaux, fuseau horaire (Algérie) centralisés.
+
+### 5.6 Performance & ergonomie mobile du site
+
+- [ ] **P3-25 · P2 · M — Budgets de performance** : poids JS/CSS initial, temps d'interactivité sur connexion lente (profil réseau dégradé dans Playwright).
+- [ ] **P3-26 · P2 · M — Chargement différé** des modules lourds (profil en long, time slider, hyétogramme).
+- [ ] **P3-27 · P3 · M — Responsive** : cockpit utilisable sur tablette ; les actions critiques sur téléphone.
+- [ ] **P3-28 · P3 · S — Mode sombre / contraste élevé** (si retenu par le design système).
+- [ ] **P3-29 · P3 · S — Landing et pages publiques** : performances, SEO de base, page « Sécurité & données » (hébergement, sauvegardes).
+- [ ] **P3-30 · P2 · M — Tests e2e** couvrant les 4 parcours de `docs/01` §2.
+
+### 5.7 Porte de sortie P3
+Aucune dépendance CDN ; 0 violation axe-core `serious/critical` ; 0 `alert()` natif ; parcours d'onboarding validé avec 3 utilisateurs réels (temps mesuré) ; interface disponible en FR et AR (RTL).
+
+---
+
+## 6. PHASE 4 — Mobile terrain offline-first
+
+**Prérequis** : P1 terminée (sync stable côté serveur) et `P2-22` (conflits).
+
+- [ ] **P4-01 · P1 · M — Spécification du protocole de sync** (versions, suppressions, conflits, reprise) dans `docs/02` §5 ; mise à jour de l'ADR 0007 par un nouvel ADR si changement.
+- [ ] **P4-02 · P1 · L — Base locale chiffrée** : SQLite/Drift (SQLCipher) en remplacement de `shared_preferences` pour les données et les mutations.
+- [ ] **P4-03 · P1 · S — Jetons dans le stockage sécurisé** (`flutter_secure_storage`) ; suppression du jeton en clair (`mobile/lib/services/storage_service.dart`).
+- [ ] **P4-04 · P1 · L — File de mutations durable** (`pending_mutations`) : ordre garanti, reprise après coupure, backoff, déduplication par identifiant client.
+- [ ] **P4-05 · P1 · M — Delta sync complet** (`since_version`, suppressions, pagination) côté serveur et client.
+- [ ] **P4-06 · P1 · M — Résolution des conflits** : écran dédié « conflits à arbitrer » côté bureau (web) ; statut `A_VALIDER_BUREAU` visible côté mobile.
+- [ ] **P4-07 · P2 · L — Photos** : capture, compression, file d'envoi reprenable, téléversement S3 par URL pré-signée, liaison à l'ouvrage.
+- [ ] **P4-08 · P2 · M — Cache cartographique hors-ligne** de la zone d'intervention (tuiles + réseau).
+- [ ] **P4-09 · P2 · M — Journal d'audit terrain** (`field_audit_logs`) consultable par l'ingénieur.
+- [ ] **P4-10 · P2 · M — Contrôle d'accès** : le plan `exploitation` seulement (`has_mobile_access`) ; message clair sinon.
+- [ ] **P4-11 · P2 · M — Découpage du code** : `map_screen.dart` (1 068 lignes), `home_screen.dart` (671) ; gestion d'état explicite.
+- [ ] **P4-12 · P2 · L — Tests** : unitaires (sync), widgets, intégration avec coupures réseau simulées ; scénario « 2 techniciens, même regard ».
+- [ ] **P4-13 · P2 · M — CI mobile** : `flutter analyze`, `flutter test`, build APK de debug en artefact.
+- [ ] **P4-14 · P3 · M — Distribution** : build signé, canal de test interne (APK/Play interne), procédure de mise à jour.
+- [ ] **P4-15 · P3 · M — Accessibilité et langues** (FR/AR) de l'application.
+- [ ] **P4-16 · P2 · M — Sécurité** : verrouillage de session par biométrie/PIN, effacement à distance des données locales, détection d'appareil modifié (selon le niveau de risque retenu).
+- [ ] **P4-17 · P3 · M — Scanner** : fiabiliser la lecture de codes (le composant actuel `flutter_barcode_scanner` n'est plus maintenu — vérifier et remplacer si nécessaire).
+- [ ] **P4-18 · P3 · S — Mode économie de données** (synchro sur Wi-Fi seulement, option).
+- [ ] **P4-19 · P2 · M — Pilote terrain** : 2 équipes, 2 semaines, journal des incidents, mesure du taux de perte (cible : 0).
+- [ ] **P4-20 · P2 · S — Documentation utilisateur** (guide agent terrain, 2 pages).
+
+### 6.5 Porte de sortie P4
+Test « 72 h hors-ligne » sans perte ; 0 jeton en clair ; conflits tous arbitrables ; pilote terrain concluant.
+
+---
+
+## 7. PHASE 5 — Enrichissement produit & API publique
+
+**Prérequis** : P1 et P2 terminées ; P3 recommandée. Déclenchement conditionné à deux clients pilotes (§7.6).
+
+### 7.1 API & interopérabilité
+
+- [ ] **P5-01 · P1 · M — Clés d'API persistantes** (`sp_live_…`) avec portées granulaires, expiration, rotation, audit d'usage.
+- [ ] **P5-02 · P1 · M — Quotas d'API** par plan, en-têtes `X-RateLimit-*`.
+- [ ] **P5-03 · P1 · M — Export réseau filtré** en GeoPackage et GeoJSON à la volée (`TODO.md` 4.2).
+- [ ] **P5-04 · P2 · L — Tuiles vectorielles (MVT)** pour grands réseaux (> 50 000 regards).
+- [ ] **P5-05 · P2 · M — OpenAPI durci** : schémas Pydantic complets, exemples, versionnement `/api/v1`, politique de dépréciation.
+- [ ] **P5-06 · P2 · L — Plugin QGIS** (lecture/écriture des couches, lancement d'une simulation, retour des résultats).
+- [ ] **P5-07 · P3 · M — Webhooks** (fin de simulation, anomalie bloquante) signés.
+- [ ] **P5-08 · P3 · M — Passerelle DXF/DAO** (import/export de base).
+
+### 7.2 Analyse et scénarios
+
+- [ ] **P5-09 · P1 · L — Comparateur de scénarios** : T = 10/20/50 ans, avant/après aménagement, tableau d'écarts et cartes de différence.
+- [ ] **P5-10 · P2 · L — Dimensionnement assisté** (diamètre/pente minimale respectant le critère choisi) avec trace des hypothèses.
+- [ ] **P5-11 · P2 · M — Bibliothèque de stations pluviométriques étendue** (au-delà de Chlef) avec source et date de mesure.
+- [ ] **P5-12 · P3 · L — Calibration assistée** (si données de mesure disponibles).
+
+### 7.3 Exploitation & pilotage
+
+- [ ] **P5-13 · P2 · M — Alertes** par e-mail/SMS sur bulletin météo spécial (BMS) avec liste de tronçons à risque.
+- [ ] **P5-14 · P2 · M — Plan de curage priorisé** (score de risque, coût, regroupement géographique) et suivi d'exécution depuis le mobile.
+- [ ] **P5-15 · P3 · M — Indicateurs de performance du service** (KPI réglementaires choisis avec un exploitant).
+
+### 7.4 Assistance par IA (après traçabilité)
+
+- [ ] **P5-16 · P2 · L — Copilote d'interprétation** : réponses rattachées à des données mesurées, citations d'objets ; refus explicite hors périmètre ; journal des échanges ; jamais de valeur chiffrée sans source.
+- [ ] **P5-17 · P3 · M — Évaluation** : jeu de questions de référence avec réponses vérifiées ; seuil d'acceptation avant mise en service.
+
+### 7.5 Commercial & gouvernance
+
+- [ ] **P5-18 · P1 · M — Paiement local pour petits comptes** (carte CIB/Edahabia ou virement automatisé) à côté du cycle devis → bon de commande.
+- [ ] **P5-19 · P2 · M — Facturation** : numérotation, TVA, export comptable, historique par organisation.
+- [ ] **P5-20 · P2 · M — Portail client** : licences, factures, consommation, membres.
+- [ ] **P5-21 · P2 · M — Support** : base de connaissances, formulaire de ticket, SLA par plan.
+- [ ] **P5-22 · P3 · M — Conditions générales, politique de confidentialité, contrat de traitement des données** (relecture juridique).
+
+### 7.6 Porte d'entrée et de sortie P5
+**Entrée** : P1 + P2 terminées et au moins **2 clients pilotes payants** identifiés.
+**Sortie** : API documentée utilisée par un client réel ; un scénario comparatif livré dans un rapport client ; premier paiement local encaissé.
+
+---
+
+## 8. Backlog (idées hors phase — ne pas démarrer sans décision)
+
+- Jumeau numérique, IoT/SCADA, RTC, qualité de l'eau (gel 2027 — `docs/04` §5.3).
+- Multi-région / haute disponibilité (à évaluer après les premiers clients).
+- Orchestrateur (Kubernetes) si le compose mono-hôte devient limitant.
+- _(ajouter ici toute découverte, avec date et origine)_
+
+---
+
+## 9. Journal de suivi
+
+| Date | Tâche | Événement | Preuve / lien |
+|---|---|---|---|
+| 2026-11-29 | — | Création du plan ; Phase 1 désignée active | ce fichier |
+| 2026-11-29 | P1-01 | Environnement reproduit en 42 s ; 3 dépendances manquantes ; pas de bibliothèque système requise | `docs/_notes/etat_des_lieux_p1.md` §1 |
+| 2026-11-29 | P1-02 | 676 tests : 636 OK, 3 KO, 37 ignorés ; Golden Master 5/5 ; démarrage API 2,1 s | idem §2 |
+| 2026-11-29 | P1-03 | 24 variables inventoriées ; identifiant DB codé en dur trouvé | idem §3 |
+| 2026-11-29 | — | 4 tâches ajoutées (P1-64 à P1-67) ; CORS réfléchi confirmé par requête réelle | idem §4 |
+| 2026-11-29 | P1-65 | Décision : jeu de test = le GPKG « Ville » réel, pas d'extrait ni de synthèse ; diffusion CI à trancher (versioning/LFS/artefact, cf. P0-17) | ce fichier §3.13 |
+| 2026-11-29 | P1-11 | `TENANT_ENFORCEMENT` supprimé : mode `audit` jamais consommé par le code (vérifié par audit) — code mort retiré de `api/core/security.py` et `tests/test_tenant_guard.py` | commit dédié |
+
+### Mesures de référence à renseigner (`P1-02`)
+
+| Mesure | Valeur initiale | Date |
+|---|---|---|
+| Tests collectés / OK / KO / ignorés | 676 / 636 / 3 / 37 | 2026-11-29 |
+| Durée de la suite complète (1 vCPU) | ≈ 25 s | 2026-11-29 |
+| Temps de démarrage de l'API (`/health` = 200) | ≈ 2,1 s | 2026-11-29 |
+| Installation des dépendances (cache froid) | 42 s | 2026-11-29 |
+| Golden Master | 5 / 5 | 2026-11-29 |
+| Taille de l'image Docker `api` | _à mesurer_ | |
+| p95 des 5 requêtes principales | _à mesurer_ | |
+
+---
+
+## 10. Indicateurs de pilotage
+
+| Indicateur | Cible |
+|---|---|
+| Écarts doc ↔ code sur le périmètre critique | 0 |
+| Couverture de tests `api/core` | ≥ 80 % |
+| Délai import → premier score de santé | ≤ 5 min |
+| Taux d'échec des simulations | < 2 % |
+| Précision / rappel de détection d'anomalies (vérité terrain) | seuils fixés en `P2-02` |
+| Violations d'accessibilité `serious/critical` | 0 |
+| Clients pilotes payants | ≥ 2 |

@@ -12,7 +12,7 @@ import pytest
 from fastapi.routing import APIRoute, APIWebSocketRoute
 from starlette.routing import Route
 from api.main import app
-from api.core.security import PUBLIC_ALLOWLIST, TENANT_ENFORCEMENT
+from api.core.security import PUBLIC_ALLOWLIST
 
 
 # ---------------------------------------------------------------------------
@@ -135,11 +135,6 @@ def test_no_unlisted_unprotected_routes():
 def test_pending_surfaces_count_ceiling():
     """Toutes les surfaces orphelines sont désormais éradiquées (Plafond 0 atteint en J6)."""
     assert len(KNOWN_PENDING_SURFACES) == 0
-
-
-def test_tenant_enforcement_fail_closed_mode():
-    """Le mode TENANT_ENFORCEMENT doit être strict ou audit (fail-closed)."""
-    assert TENANT_ENFORCEMENT in ("strict", "audit")
 
 
 def test_no_unscoped_project_or_organization_first():
