@@ -4,7 +4,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-08
+Date de modification : 2026-11-29
 Objet : Endpoints d'administration système, maintenance et métriques globales
 ================================================================================
 """
@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 from api.database import get_db
 from api.models import Organization, PurchaseOrder, User, Membership, Network
 from api.core.security import get_tenant_context, TenantContext
-from api.core.licensing import approve_purchase_order, reject_purchase_order
+from api.core.licensing import approve_purchase_order, reject_purchase_order, revoquer_jeton
 
 logger = logging.getLogger(__name__)
 
@@ -66,6 +66,11 @@ class ApproveOrderRequest(BaseModel):
 
 class RejectOrderRequest(BaseModel):
     reason: str = Field(..., min_length=3, description="Motif officiel de rejet")
+
+
+class RevokeLicenseRequest(BaseModel):
+    token: str = Field(..., min_length=10, description="Jeton de licence à révoquer (SP-LIC-… ou SP-LIC2.…)")
+    reason: str = Field(default="", max_length=255, description="Motif de révocation")
 
 
 class AdminOrgSummary(BaseModel):
@@ -206,6 +211,36 @@ def reject_order_endpoint(
         created_at=order.created_at,
         valid_until=order.valid_until,
     )
+
+
+@router.post("/licenses/revoke")
+def revoke_license_endpoint(
+    payload: RevokeLicenseRequest,
+    ctx: TenantContext = Depends(require_superadmin),
+    db: Session = Depends(get_db),
+):
+    """
+    Révoque un jeton de licence (P0-10) : inscription dans la liste de
+    révocation — bloque les prochaines activations du jeton.
+    """
+    from api.core.license_token import claims_depuis_jeton
+
+    claims = claims_depuis_jeton(payload.token)
+    rev = revoquer_jeton(
+        session=db,
+        token_str=payload.token,
+        reason=payload.reason,
+        revoked_by_id=ctx.user.id if ctx.user else None,
+        org_id=claims.get("org") if claims else None,
+    )
+    db.commit()
+    return {
+        "status": "success",
+        "message": "Jeton de licence révoqué avec succès.",
+        "jti": rev.jti,
+        "token_hash": rev.token_hash[:16] + "…",
+        "created_at": rev.created_at.isoformat() if rev.created_at else None,
+    }
 
 
 @router.get("/organizations", response_model=List[AdminOrgSummary])

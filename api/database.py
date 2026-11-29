@@ -95,7 +95,7 @@ def init_db():
         Organization, User, Membership, ApiKey, PurchaseOrder,
         Project, Regard, Canalisation, Rejet, Cluster, Simulation,
         Inspection, Incident, Job, AuditLog, UsageCounter, ApportDwf,
-        NodeCoteValidation
+        NodeCoteValidation, LicenseRevocation
     )
 
     Base.metadata.create_all(bind=engine)
@@ -169,6 +169,20 @@ def init_db():
             # + compteur de tentatives. SQLite ignore la précision VARCHAR.
             "ALTER TABLE users ADD COLUMN verification_attempts INTEGER NOT NULL DEFAULT 0",
             "ALTER TABLE users ALTER COLUMN verification_code TYPE VARCHAR(64)",
+            # P0-10 — jetons de licence signés SP-LIC2 (payload + signature
+            # dépassent 128 car.) + liste de révocation.
+            "ALTER TABLE purchase_orders ALTER COLUMN license_token TYPE VARCHAR(512)",
+            """CREATE TABLE IF NOT EXISTS license_revocations (
+                id VARCHAR(36) PRIMARY KEY,
+                token_hash VARCHAR(64) NOT NULL,
+                jti VARCHAR(64),
+                org_id VARCHAR(36),
+                reason VARCHAR(255) NOT NULL DEFAULT '',
+                revoked_by_id VARCHAR(36),
+                created_at DATETIME NOT NULL
+            )""",
+            "CREATE UNIQUE INDEX IF NOT EXISTS uq_license_revocations_hash ON license_revocations (token_hash)",
+            "CREATE INDEX IF NOT EXISTS ix_license_revocations_jti ON license_revocations (jti)",
         ):
             try:
                 conn.execute(text(ddl))

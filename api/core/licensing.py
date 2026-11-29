@@ -4,7 +4,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-08
+Date de modification : 2026-11-29
 Objet : Contrôle de validité des licences et vérification des droits d'accès
 ================================================================================
 """
@@ -17,8 +17,15 @@ from typing import Optional, Dict, Any, Tuple, List
 from sqlalchemy import select, desc
 from sqlalchemy.orm import Session
 
-from api.models import Organization, PurchaseOrder, User
+from api.models import Organization, PurchaseOrder, User, LicenseRevocation
 from api.core.quotas import normalize_plan_name
+from api.core.license_token import (
+    PREFIXE_JETON,
+    generer_jeton_signee,
+    verifier_jeton_signee,
+    claims_depuis_jeton,
+    hash_jeton,
+)
 from api.core.storage import get_artifact_store
 
 logger = logging.getLogger("swmm.licensing")
@@ -155,7 +162,14 @@ def approve_purchase_order(
 
     now = _utc_now()
     valid_until = now + timedelta(days=order.duration_months * 30)
-    token = generate_license_token(order.target_plan, order.duration_months)
+    # P0-10 : jeton signé Ed25519 si la clé privée de l'opérateur est
+    # configurée (LICENSE_PRIVATE_KEY_B64) ; sinon repli sur le jeton
+    # aléatoire hérité validé par la base (rétrocompatibilité).
+    token = generer_jeton_signee(
+        org_id=order.org_id,
+        plan=order.target_plan,
+        duree_jours=order.duration_months * 30,
+    ) or generate_license_token(order.target_plan, order.duration_months)
 
     order.status = "approved"
     order.license_token = token
@@ -199,6 +213,86 @@ def reject_purchase_order(
     return order
 
 
+def _activer_jeton_signee(
+    session: Session,
+    org_id: str,
+    token_str: str,
+) -> Tuple[bool, str, Optional[datetime]]:
+    """
+    Activation d'un jeton SP-LIC2 : vérification de signature hors-ligne,
+    correspondance organisation, liste de révocation, puis application du plan.
+    """
+    valide, claims, motif = verifier_jeton_signee(token_str)
+    if not valide:
+        return False, motif or "Jeton de licence invalide.", None
+
+    org = session.get(Organization, org_id)
+    if not org:
+        return False, "Organisation introuvable.", None
+
+    # Le jeton est nominatif : il ne peut pas être activé sur une autre org.
+    if str(claims.get("org")) != str(org_id):
+        return False, "Ce jeton de licence est émis pour une autre organisation.", None
+
+    jeton_propre = token_str.strip()
+    empreinte = hash_jeton(jeton_propre)
+    jti = claims.get("jti")
+    revoque = session.execute(
+        select(LicenseRevocation).where(
+            (LicenseRevocation.token_hash == empreinte)
+            | (LicenseRevocation.jti == jti if jti else LicenseRevocation.token_hash == "__jamais__")
+        )
+    ).scalar_one_or_none()
+    if revoque:
+        return False, "Ce jeton de licence a été révoqué par l'opérateur.", None
+
+    plan = normalize_plan_name(claims.get("plan"))
+    exp_ts = float(claims["exp"])
+    valid_until = datetime.fromtimestamp(exp_ts, tz=timezone.utc)
+
+    org.billing_plan = plan
+    org.billing_status = "active"
+    org.license_valid_until = valid_until
+    session.flush()
+    logger.info("Jeton signé %s… activé pour l'organisation %s (Plan : %s)", jeton_propre[:16], org.name, plan)
+    return True, f"Licence activée avec succès pour la formule {plan.upper()} (jeton signé).", valid_until
+
+
+def revoquer_jeton(
+    session: Session,
+    token_str: str,
+    reason: str = "",
+    revoked_by_id: Optional[str] = None,
+    org_id: Optional[str] = None,
+) -> LicenseRevocation:
+    """
+    Inscrit un jeton dans la liste de révocation (par jti si SP-LIC2,
+    sinon par empreinte seule). Idempotent sur token_hash.
+    """
+    jeton_propre = token_str.strip()
+    claims = claims_depuis_jeton(jeton_propre)
+    jti = claims.get("jti") if claims else None
+
+    existant = session.execute(
+        select(LicenseRevocation).where(
+            LicenseRevocation.token_hash == hash_jeton(jeton_propre))
+    ).scalar_one_or_none()
+    if existant:
+        return existant
+
+    rev = LicenseRevocation(
+        token_hash=hash_jeton(jeton_propre),
+        jti=jti,
+        org_id=org_id,
+        reason=reason,
+        revoked_by_id=revoked_by_id,
+    )
+    session.add(rev)
+    session.flush()
+    logger.info("Jeton de licence révoqué (jti=%s, motif=%s)", jti, reason)
+    return rev
+
+
 def activate_license_token(
     session: Session,
     org_id: str,
@@ -208,6 +302,12 @@ def activate_license_token(
     Active une clé de licence officielle sur une organisation.
     Vérifie la correspondance et applique les privilèges du plan souscrit.
     """
+    # P0-10 : jeton signé Ed25519 — vérification hors-ligne + révocation.
+    # ATTENTION : jamais upper() sur un jeton signé — la casse fait partie
+    # de l'empreinte cryptographique (payload et signature base64url).
+    if token_str.strip().startswith(PREFIXE_JETON):
+        return _activer_jeton_signee(session, org_id, token_str.strip())
+
     clean_token = token_str.strip().upper()
     order = session.execute(
         select(PurchaseOrder).where(

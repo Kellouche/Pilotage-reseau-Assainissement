@@ -129,7 +129,9 @@ def test_purchase_order_lifecycle(db_session):
     db_session.commit()
 
     assert approved_order.status == "approved"
-    assert approved_order.license_token.startswith("SP-LIC-BET-")
+    # P0-10 : jeton signé SP-LIC2 si la clé privée est configurée,
+    # sinon jeton aléatoire hérité SP-LIC-…
+    assert approved_order.license_token.startswith(("SP-LIC2.", "SP-LIC-"))
     assert _ensure_utc(approved_order.valid_until) > datetime.now(timezone.utc)
 
     # Vérification de la répercussion sur l'organisation
@@ -170,14 +172,27 @@ def test_activate_license_token(db_session):
 
     token = order.license_token
 
-    # Activation sur org_b avec ce jeton valide
-    success, msg, valid_until = activate_license_token(db_session, org_b.id, token)
-    assert success is True
-    assert "activée avec succès" in msg
+    if token.startswith("SP-LIC2."):
+        # P0-10 : le jeton signé est nominatif — refusé sur une autre org.
+        bad_org_success, bad_org_msg, _ = activate_license_token(db_session, org_b.id, token)
+        assert bad_org_success is False
+        assert "autre organisation" in bad_org_msg
 
-    db_session.refresh(org_b)
-    assert org_b.billing_plan == "bet"
-    assert org_b.billing_status == "active"
+        # Activation sur l'organisation émettrice
+        success, msg, valid_until = activate_license_token(db_session, org_a.id, token)
+        assert success is True
+        assert "activée avec succès" in msg
+        db_session.refresh(org_a)
+        assert org_a.billing_plan == "bet"
+        assert org_a.billing_status == "active"
+    else:
+        # Jeton hérité : validation par la base, activation sur org_b.
+        success, msg, valid_until = activate_license_token(db_session, org_b.id, token)
+        assert success is True
+        assert "activée avec succès" in msg
+        db_session.refresh(org_b)
+        assert org_b.billing_plan == "bet"
+        assert org_b.billing_status == "active"
 
     # Tentative avec jeton invalide
     bad_success, bad_msg, _ = activate_license_token(db_session, org_b.id, "SP-LIC-FAUX-TOKEN")

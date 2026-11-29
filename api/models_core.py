@@ -4,7 +4,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-11-27
+Date de modification : 2026-11-29
 Objet : Modele ORM — socle SaaS multi-tenant (orgs, users, jobs, audit) (extrait de api/models.py)
 ================================================================================
 """
@@ -165,7 +165,7 @@ class PurchaseOrder(Base):
     amount_dzd: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
     status: Mapped[str] = mapped_column(String(50), default="pending", index=True, nullable=False)  # pending, approved, rejected, expired
     po_document_key: Mapped[Optional[str]] = mapped_column(String(512), nullable=True)  # Clé S3 du document scanné
-    license_token: Mapped[Optional[str]] = mapped_column(String(128), unique=True, index=True, nullable=True)  # ex: SP-LIC-BET-...
+    license_token: Mapped[Optional[str]] = mapped_column(String(512), unique=True, index=True, nullable=True)  # SP-LIC-… (legacy) ou SP-LIC2.<payload>.<sig> (signé)
     valid_from: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     valid_until: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     admin_notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
@@ -180,6 +180,24 @@ class PurchaseOrder(Base):
     __table_args__ = (
         Index("ix_purchase_order_org_status", "org_id", "status"),
     )
+
+
+class LicenseRevocation(Base):
+    """
+    Liste de révocation des jetons de licence signés SP-LIC2 (P0-10).
+    Un jeton est révoqué par son jti (claim) ou par l'empreinte SHA-256 du jeton
+    complet — la vérification de signature reste hors-ligne, la révocation
+    exige la liste (consultée à l'activation).
+    """
+    __tablename__ = "license_revocations"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_gen_uuid)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True, nullable=False)  # SHA-256 du jeton
+    jti: Mapped[Optional[str]] = mapped_column(String(64), index=True, nullable=True)             # claim jti du payload
+    org_id: Mapped[Optional[str]] = mapped_column(String(36), index=True, nullable=True)
+    reason: Mapped[str] = mapped_column(String(255), default="", nullable=False)
+    revoked_by_id: Mapped[Optional[str]] = mapped_column(String(36), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utc_now, nullable=False)
 
 
 class Job(Base):
