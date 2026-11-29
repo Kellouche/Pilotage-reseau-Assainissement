@@ -4,7 +4,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-11-28 (endpoint contexte nœud orphelin : conduites rayon + nœud connecté proche)
+Date de modification : 2026-11-29 (contexte orphelin : id_conduite canonique C_NN pour raccordement)
 Objet : Sous-bassins, detection des orphelins et export INP du reseau (extrait de routes/network.py)
 ================================================================================
 """
@@ -611,6 +611,7 @@ def contexte_noeud_orphelin(
     nb_conduites = 0
     nb_ecartees_pente = 0
     _lignes_proches = []  # (uv,) des tronçons retenus, pour les nœuds riverains
+    pos_of_label = {label: i for i, label in enumerate(pipes_m.index)}
     if pipes_m is not None and not pipes_m.empty:
         dists = pipes_m.geometry.distance(point_dist)
         labels = dists[dists <= rayon_m].index.tolist()
@@ -630,12 +631,15 @@ def contexte_noeud_orphelin(
                 continue
             _lignes_proches.append(uv)
             geom_w = _wgs(geom)
+            # Identifiant canonique C_{pos+1} — requis par les endpoints
+            # de correction (PATCH /qualite/conduites, raccordement orphelin).
+            _pos = pos_of_label.get(lab, -1)
             features.append({
                 "type": "Feature",
                 "geometry": mapping(geom_w),
                 "properties": {
                     "type_feature": "conduite",
-                    "id_conduite": str(_col_val(row, "id", "ID", "Code", "CODE", "fid", "FID") or lab),
+                    "id_conduite": f"C_{_pos + 1}" if _pos >= 0 else str(_col_val(row, "id", "ID", "Code", "CODE", "fid", "FID") or lab),
                     "id_amont": str(_col_val(row, "ID_AMONT", "id_amont", "amont", "AMONT") or ""),
                     "id_aval": str(_col_val(row, "ID_AVAL", "id_aval", "aval", "AVAL") or ""),
                     "longueur_m": round(float(geom.length), 1) if geom.length else None,

@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-11-24
- * Date de modification : 2026-11-28 (contexte proximité nœud isolé : conduites 30 m + nœud connecté le plus proche)
+ * Date de modification : 2026-11-29 (suppression paragraphe redondant orphelin + hook candidats raccordement)
  * Objet : File de navigation, contexte réseau fin, fiche anomalie, zoom, changement de statut — extrait de templates/qualite.html (découpage 600 lignes)
  * ================================================================================
  */
@@ -152,6 +152,10 @@ function remplirInfoProximiteOrphelin(data) {
     } else {
         el.innerHTML = `<i class="fa-solid fa-circle-info"></i> Aucun nœud connecté trouvé à proximité${suffixe}`;
     }
+    // Candidats de raccordement manuel (module qualite_orphelin_raccordement.js)
+    if (typeof rendreCandidatsRaccordementOrphelin === 'function') {
+        rendreCandidatsRaccordementOrphelin(data);
+    }
 }
 
 function afficherContexteOrphelin(data) {
@@ -282,9 +286,9 @@ function afficherFicheAnomalie(item, centrerCarte = false) {
     if (isRegardOrphelin) {
         titreResolution = 'Nœud isolé du graphe hydraulique';
         derogationLabel = 'Dérogation terrain (Ouvrage sans réseau raccordé)';
-        actionsButtonsHtml = `
-            <div class="action-help-text">Ce nœud n'est rattaché à aucune conduite amont ni aval. Vérifiez la collecte ou rattachez-le depuis l'édition du réseau — aucune correction automatique depuis cette fiche.</div>
-        `;
+        // Le constat hydraulique et les candidats de raccordement (contexte
+        // proximité) suffisent — pas de paragraphe explicatif redondant.
+        actionsButtonsHtml = '';
     } else if (isDeconnexion) {
         titreResolution = 'Raccordement Topologique (Nœuds Extrémités)';
         derogationLabel = 'Dérogation terrain (Rejet libre / Antenne)';
@@ -391,6 +395,8 @@ function afficherFicheAnomalie(item, centrerCarte = false) {
                     <div class="action-buttons-stack">
                         ${actionsButtonsHtml}
                     </div>
+
+                    ${p._orphelin && p._orphelin.genre === 'regard' ? '<div id="orphelin-raccordement"></div>' : ''}
 
                     <!-- Validation comme dérogation terrain ou statut -->
                     <div class="derogation-bar">
