@@ -108,3 +108,25 @@ spatial, et aucun outil pour corriger un nœud isolé depuis la fiche.
 - Le filtre « pente compatible » utilise la surface terrain en repli
   (pas de cotes radier dans le GPKG actuel) : il rejette les
   incohérences franches (>3 m), pas les cas limites.
+
+---
+
+## Ajout — Seuils & grille de poids configurables par projet
+
+**`GET/PUT /api/v1/qualite/config`** — les seuils de l'audit ne sont plus
+des constantes enfouillées dans le code :
+
+- **11 seuils détecteurs** (verdict 95/80, déconnexion spatiale
+  `max(50 m, 2×L)`, écart de pose 3 m, pente faible 0,1 %, sinuosité
+  3,0, Δz NGF/terrain 0,05 m, longueur min…) et la **grille de poids
+  sévérité** (4/3/1/0) sont surchargeables par projet via
+  `projects.qualite_config` (JSON) — sans redéploiement.
+- Défauts documentés et justifiés dans `src/qualite_seuils.py` ; le GET
+  expose le catalogue complet.
+- **Traçabilité** : `config_qualite` effective renvoyée par `/synthese`
+  et stockée dans chaque rapport ; un changement de config invalide
+  automatiquement les caches mémoire et disque (empreinte SHA-1).
+- PUT réservé au rôle `engineer`, clés inconnues filtrées, isolation
+  par `org_id` (stealth 404).
+- Migration : colonne `projects.qualite_config` (douce + alembic
+  `a3b4c5d6e7f8`).

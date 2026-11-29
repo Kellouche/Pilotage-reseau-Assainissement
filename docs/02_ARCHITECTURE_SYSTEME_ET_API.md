@@ -199,6 +199,7 @@ CRUD regards/conduites/rejets sur le GPKG actif ; données servies en WGS84.
 | `GET` | `/api/v1/qualite/scores` · `/scores-bassins` · `/statistiques` | Scores et stats |
 | `POST` | `/api/v1/qualite/valider-incremental` · `/export-csv` | Validation / export CSV |
 | `GET`/`DELETE` | `/api/v1/qualite/cache[/status]` | Cache d'analyse |
+| `GET`/`PUT` | `/api/v1/qualite/config` | **Seuils détecteurs + grille de poids + seuils verdict par projet** (`projects.qualite_config`, défauts `src/qualite_seuils.py`) — PUT `engineer`, invalide le cache d'audit |
 
 ### 4.4 Corrections — `/api/v1/corrections`
 

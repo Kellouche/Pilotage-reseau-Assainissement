@@ -4,11 +4,12 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-11-27
+Date de modification : 2026-11-29
 Objet : Endpoints scores/statistiques qualite, validation incrementale, export CSV et etat du cache (extraits de routes/qualite.py).
 ================================================================================
 """
 
+import asyncio
 import csv
 import json
 from datetime import datetime
@@ -27,6 +28,7 @@ from api.services.qualite_cache_service import (
     reinitialiser_cache_qualite,
 )
 from src.analyse_qualite_gpkg import analyser_qualite_gpkg
+from api.services.qualite_config_service import config_pour_contexte
 
 router = APIRouter(prefix="/qualite", tags=["Qualité réseau — Scores & exports"])
 
@@ -45,7 +47,9 @@ async def get_scores_qualite(
     if (_cache_qualite["rapport"] is None or
         (gpkg_target and _cache_qualite.get("gpkg_path") != str(gpkg_target))):
         if gpkg_target and gpkg_target.exists():
-            rapport = await asyncio.to_thread(analyser_qualite_gpkg, gpkg_target, project_name)
+            _proj_q, cfg_q = config_pour_contexte(db, ctx)
+            rapport = await asyncio.to_thread(
+                analyser_qualite_gpkg, gpkg_target, project_name, None, cfg_q)
             _cache_qualite["rapport"] = rapport
             _cache_qualite["timestamp"] = datetime.now().timestamp()
             _cache_qualite["gpkg_path"] = str(gpkg_target)
@@ -72,7 +76,9 @@ async def get_statistiques_reseau(
     if (_cache_qualite["rapport"] is None or
         (gpkg_target and _cache_qualite.get("gpkg_path") != str(gpkg_target))):
         if gpkg_target and gpkg_target.exists():
-            rapport = await asyncio.to_thread(analyser_qualite_gpkg, gpkg_target, project_name)
+            _proj_q, cfg_q = config_pour_contexte(db, ctx)
+            rapport = await asyncio.to_thread(
+                analyser_qualite_gpkg, gpkg_target, project_name, None, cfg_q)
             _cache_qualite["rapport"] = rapport
             _cache_qualite["timestamp"] = datetime.now().timestamp()
             _cache_qualite["gpkg_path"] = str(gpkg_target)

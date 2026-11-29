@@ -4,7 +4,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-11-27
+Date de modification : 2026-11-29
 Objet : Cache qualite (rapport + topologie) et helpers de resolution projet/GPKG pour les endpoints qualite (extraits de routes/qualite.py).
 ================================================================================
 """
@@ -79,17 +79,20 @@ def _get_disk_cache_path(gpkg_path: Path) -> Path:
     return gpkg_path.with_suffix(".qualite_cache.json")
 
 
-def _charger_cache_disque(gpkg_path: Path, empreinte_aux: str = "") -> Optional[Dict[str, Any]]:
+def _charger_cache_disque(gpkg_path: Path, empreinte_aux: str = "",
+                          empreinte_config: str = "") -> Optional[Dict[str, Any]]:
     try:
         cache_file = _get_disk_cache_path(gpkg_path)
         if cache_file.exists():
             if cache_file.stat().st_mtime >= gpkg_path.stat().st_mtime:
                 with open(cache_file, "r", encoding="utf-8") as f:
                     rapport = json.load(f)
-                # Invalider les rapports produits par un ancien moteur
-                # ou par d'autres versions des couches auxiliaires.
+                # Invalider les rapports produits par un ancien moteur,
+                # par d'autres versions des couches auxiliaires ou avec
+                # une autre configuration qualité (seuils/poids projet).
                 if (rapport.get("moteur") == "v2.2"
-                        and rapport.get("_empreinte_aux", "") == empreinte_aux):
+                        and rapport.get("_empreinte_aux", "") == empreinte_aux
+                        and rapport.get("_empreinte_config", "") == empreinte_config):
                     return rapport
     except Exception as e:
         print(f"[CACHE QUALITE] Erreur lecture cache disque: {e}")

@@ -10,14 +10,10 @@
 
 ## Règles transverses & Grille de poids locale configurable
 
-- [ ] **Définir la configuration de grille de poids par défaut (modifiable par organisation/projet)**
-  - Grille par défaut alignée sur `poids_sev` existant (`api/routes/qualite.py`) :
-    - `critique`: **4** *(option configurable à `10` si durcissement souhaité)* — bloquant simulation SWMM
-    - `majeure`: **3** — fausse le modèle hydraulique ou le récolement (`inversions_sens_ecoulement`, `deconnexions_spatiales`, `champs_manquants` critiques)
-    - `mineure`: **1** — doute terrain non bloquant (`pentes_suspectes` faibles, raccordement spatial à confirmer, `troncons_orphelins`)
-    - `informatif`: **0** — **0 pénalité**, exclu de « À traiter », isolé dans `Couverture Altimétrique (%)`
-  - Permettre la surcharge par `org_id` / projet (fichier de config ou table paramètres qualité) sans redéploiement.
-  - Embarquer `grille_poids_appliquee` dans chaque rapport JSON (`/api/v1/qualite/analyse` et `/synthese`) pour traçabilité.
+- [x] **Définir la configuration de grille de poids par défaut (modifiable par organisation/projet)** — ✅ Lot 7
+  - Grille par défaut retenue (revue experte 29/11) : `critique=4`, `majeure=3`, `mineure=1`, `informatif=0` — le score de dimension est normalisé par le poids max, donc seul le **ratio** compte ; `10` n'aurait changé ni scores ni classements. `informatif=0` exclut le bruit de complétude.
+  - Surcharge par projet via `projects.qualite_config` (JSON) — endpoints `GET/PUT /api/v1/qualite/config` ; les seuils détecteurs et du verdict sont configurables dans le même JSON (catalogue documenté dans la réponse GET).
+  - `grille_poids_appliquee` exposée dans `scores_qualite` **et** `config_qualite` complète dans `/synthese` + chaque rapport pour traçabilité ; l'empreinte de config invalide les caches mémoire/disque.
 
 ---
 
@@ -113,9 +109,27 @@ Suite de retours utilisateur sur `/qualite` (commits `66eecc3` → `586fce8`).
 
 ---
 
+## Lot 7 — Seuils & grille de poids configurables par projet (~1 j/h) ✅ FAIT
+
+Suite de la décision « choisir les seuils en expert et attaquer le code » (29/11).
+
+- [x] **Module domaine `src/qualite_seuils.py`** : catalogue des 11 seuils détecteurs + grille de poids + fusion/surcharge (`config_effective`, `config_bare`, `catalogue`) — chaque défaut documenté avec sa justification.
+- [x] **Persistance** : colonne `projects.qualite_config` (JSON nullable) — modèle + migration douce `database.py` + alembic `a3b4c5d6e7f8`.
+- [x] **Moteur paramétré** : `analyser_qualite_gpkg(..., config_qualite=...)` — les 8 littéraux de seuils (longueur min, Δz NGF/terrain, pente faible, sinuosité, déconnexion max(50 m, 2×L), écart de pose) et la grille de poids sont injectés ; `rapport["config_qualite"]` expose la config effective.
+- [x] **Verdict paramétré** : `/synthese` lit `verdict_conforme_min` (95) / `verdict_surveillance_min` (80) et la grille de poids depuis la config du rapport ; `config_qualite` renvoyée dans la réponse.
+- [x] **Endpoints** `GET/PUT /api/v1/qualite/config` (nouveau `api/routes/qualite_config.py`) — catalogue + config effective ; PUT `engineer`, clés inconnues filtrées.
+- [x] **Invalidation de cache** : empreinte SHA-1 de la config effective comparée dans les caches mémoire **et** disque (`_empreinte_config`) — un changement de seuil force le recalcul.
+- [x] **Tests** : `tests/test_qualite_config.py` (7 tests — fusion, filtrage, empreinte, moteur avec/sans config).
+
+> **Choix d'expert actés** : poids `4/3/1/0` conservés (normalisation par poids max → seul le ratio compte ; `10` n'aurait rien changé) ; verdict `95/80` conservés (seuils usuels d'audit, verrou critique/déconnexions maintenu) ; seuils détecteurs repris de la spec V2.1 — tous surchargeables sans redéploiement.
+
+---
+
 ## Points à valider avec l'exploitant & les partenaires (MOA / Agence de l'eau)
 
-- [ ] **Grille de poids par défaut** (`4 / 3 / 1 / 0` vs `10 / 3 / 1 / 0`) et pondération éventuelle par diamètre/linéaire dans `score_criticite_troncon`.
+> **État 29/11** : les seuils par défaut ont été choisis en revue experte et sont **surchargeables par projet** via `PUT /api/v1/qualite/config` — ces points deviennent des ajustements métier, plus des blocages techniques.
+
+- [ ] **Grille de poids par défaut** (`4 / 3 / 1 / 0` acté vs `10 / 3 / 1 / 0`) et pondération éventuelle par diamètre/linéaire dans `score_criticite_troncon`.
 - [ ] **Seuils du verdict SWMM** (`95 %` / `80 %` et règles de blocage sur `deconnexions_spatiales` / `champs_manquants`).
 - [ ] **Seuils détecteurs terrain** : tolérance snap (`0,5 m`), déconnexion spatiale (`max(50 m, 2×L)`), écart profondeur (`3 m`), pente minimale (`0,1 %` vs `0,2 %`).
 - [ ] **Gouvernance des statuts** : habilitation pour passer une anomalie en `revu` (faux positif accepté) vs `corrige`.

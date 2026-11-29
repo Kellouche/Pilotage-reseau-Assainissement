@@ -4,7 +4,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-27
+Date de modification : 2026-11-29
 Objet : Outil d'analyse qualité et de validation des couches GeoPackage
 ================================================================================
 """
@@ -35,12 +35,22 @@ from src.analyse_qualite_preparation import _preparer_troncs  # noqa: F401
 
 
 def analyser_qualite_gpkg(gpkg_path: Path, project_name: str = "Projet Actif",
-                          contexte_terrain: Optional[Dict[str, Any]] = None
+                          contexte_terrain: Optional[Dict[str, Any]] = None,
+                          config_qualite: Optional[Dict[str, Any]] = None
                           ) -> Dict[str, Any]:
     """
     Exécute un audit de qualité géométrique, attributaire et topologique
     directement sur le GeoPackage actif du projet.
+
+    `config_qualite` : surcharge par projet (projects.qualite_config) —
+    seuils détecteurs + grille de poids sévérité ; None = défauts
+    src/qualite_seuils.py. La config effective est renvoyée dans le
+    rapport (`config_qualite`) pour traçabilité.
     """
+    from src.qualite_seuils import config_effective as _cfg_eff
+    cfg_qualite = _cfg_eff(config_qualite)
+    SEUILS = cfg_qualite["seuils"]
+    POIDS_SEV = cfg_qualite["poids_severite"]
     if not gpkg_path.exists():
         raise FileNotFoundError(f"Fichier GeoPackage introuvable : {gpkg_path}")
 
@@ -253,7 +263,7 @@ def analyser_qualite_gpkg(gpkg_path: Path, project_name: str = "Projet Actif",
             })
 
         # D. Géométries invalides
-        if _g_orig is None or _g_orig.is_empty or _g_orig.length < 0.1:
+        if _g_orig is None or _g_orig.is_empty or _g_orig.length < SEUILS["longueur_min_m"]:
             anomalies["geometries_invalides"].append({
                 "id_conduite": cid,
                 "type": "geometrie_invalide",
@@ -277,7 +287,7 @@ def analyser_qualite_gpkg(gpkg_path: Path, project_name: str = "Projet Actif",
                 # N1 — cotes NGF explicites : pente certifiée
                 delta_z = z_ngf_u - z_ngf_d
                 pente_pct = (delta_z / long_m) * 100.0
-                if delta_z < -0.05:
+                if delta_z < -SEUILS["delta_z_contrepente_m"]:
                     anomalies["pentes_suspectes"].append({
                         "id_conduite": cid,
                         "type": "pente_certifiee",
@@ -295,13 +305,13 @@ def analyser_qualite_gpkg(gpkg_path: Path, project_name: str = "Projet Actif",
                         "latitude": lat,
                         "longitude": lon
                     })
-                elif 0 <= pente_pct < 0.1:
+                elif 0 <= pente_pct < SEUILS["pente_faible_pct"]:
                     anomalies["pentes_suspectes"].append({
                         "id_conduite": cid,
                         "type": "pente_certifiee",
                         "severite": "mineure",
                         "provenance": "mesure_ngf",
-                        "description": f"Pente très faible certifiée ({pente_pct:.2f}%) inférieure au seuil d'autocurage (0.2%)",
+                        "description": f"Pente très faible certifiée ({pente_pct:.2f}%) inférieure au seuil d'autocurage ({SEUILS['pente_autocurage_pct']:.1f}%)",
                         "latitude": lat,
                         "longitude": lon
                     })
@@ -333,7 +343,7 @@ def analyser_qualite_gpkg(gpkg_path: Path, project_name: str = "Projet Actif",
                     if (zr_a is not None and zr_v is not None and prof_reelle
                             and long_m):
                         dz_terr = zr_v - zr_a  # >0 : le radier estimé monte vers l'aval
-                        if dz_terr > 0.05:
+                        if dz_terr > SEUILS["dz_terrain_radier_m"]:
                             anomalies["pentes_suspectes"].append({
                                 "id_conduite": cid,
                                 "type": "pente_suspecte",
@@ -365,12 +375,12 @@ def analyser_qualite_gpkg(gpkg_path: Path, project_name: str = "Projet Actif",
                 if coords_g and len(coords_g) > 1:
                     corde = ((coords_g[-1][0] - coords_g[0][0]) ** 2
                              + (coords_g[-1][1] - coords_g[0][1]) ** 2) ** 0.5
-                    if corde > 0 and geom_m.length / corde > 3.0:
+                    if corde > 0 and geom_m.length / corde > SEUILS["sinuosite_max"]:
                         anomalies["deconnexions_spatiales"].append({
                             "id_conduite": cid,
                             "type": "sinuosite_anormale",
                             "severite": "mineure",
-                            "description": f"Sinuosité anormale (L/corde = {geom_m.length/corde:.1f} > 3.0) — géométrie à vérifier",
+                            "description": f"Sinuosité anormale (L/corde = {geom_m.length/corde:.1f} > {SEUILS['sinuosite_max']:.1f}) — géométrie à vérifier",
                             "latitude": lat,
                             "longitude": lon
                         })
@@ -381,7 +391,8 @@ def analyser_qualite_gpkg(gpkg_path: Path, project_name: str = "Projet Actif",
                 if res_ext is not None and res_ext.resolu and res_ext.noeud in resolveur_noeuds.noeuds and pt_ext:
                     nx, ny = resolveur_noeuds.noeuds[res_ext.noeud]
                     dist_nd = ((nx - pt_ext[0]) ** 2 + (ny - pt_ext[1]) ** 2) ** 0.5
-                    seuil = max(50.0, 2.0 * float(geom_m.length))
+                    seuil = max(SEUILS["deconnexion_seuil_m"],
+                                SEUILS["deconnexion_facteur_longueur"] * float(geom_m.length))
                     if dist_nd > seuil:
                         anomalies["deconnexions_spatiales"].append({
                             "id_conduite": cid,
@@ -403,13 +414,13 @@ def analyser_qualite_gpkg(gpkg_path: Path, project_name: str = "Projet Actif",
         if (prof_fe_am is not None and prof_fe_av is not None
                 and 0.05 <= prof_fe_am <= 10.0 and 0.05 <= prof_fe_av <= 10.0):
             ecart_pose = abs(prof_fe_av - prof_fe_am)
-            if ecart_pose > 3.0:
+            if ecart_pose > SEUILS["ecart_pose_max_m"]:
                 anomalies["discontinuites_pose"].append({
                     "id_conduite": cid,
                     "type": "discontinuite_pose",
                     "severite": "mineure",
                     "provenance": "attributs_prof_fe",
-                    "description": f"Discontinuité de pose : profondeur amont {prof_fe_am:.2f} m vs aval {prof_fe_av:.2f} m (écart {ecart_pose:.2f} m > 3 m)",
+                    "description": f"Discontinuité de pose : profondeur amont {prof_fe_am:.2f} m vs aval {prof_fe_av:.2f} m (écart {ecart_pose:.2f} m > {SEUILS['ecart_pose_max_m']:.0f} m)",
                     "latitude": lat,
                     "longitude": lon
                 })
@@ -464,8 +475,8 @@ def analyser_qualite_gpkg(gpkg_path: Path, project_name: str = "Projet Actif",
     # jamais pénalisant). Chaque dimension agrège ses catégories ; la
     # pénalité d'un tronçon = poids max de ses anomalies dans la dimension.
     # ------------------------------------------------------------------
-    _POIDS_SEV = {"critique": 4, "majeure": 3, "mineure": 1, "informatif": 0}
-    _POIDS_MAX = 4
+    _POIDS_SEV = POIDS_SEV
+    _POIDS_MAX = max(1, max(POIDS_SEV.values()))
     _nb_elements_score = max(1, nb_pipes)
 
     # Catégories rattachées à chaque dimension (V2.1 n'en couvrait que 5 ;
@@ -596,7 +607,8 @@ def analyser_qualite_gpkg(gpkg_path: Path, project_name: str = "Projet Actif",
         "project_name": project_name,
         "statistiques_globales": statistiques_globales,
         "anomalies": anomalies,
-        "scores_qualite": scores_qualite
+        "scores_qualite": scores_qualite,
+        "config_qualite": cfg_qualite,
     }
 
     return rapport

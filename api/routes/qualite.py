@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-27
+Date de modification : 2026-11-29
 Objet : Endpoints de contrôle qualité topologique et audit de connectivité
 ================================================================================
 """
@@ -47,6 +47,11 @@ from api.services.qualite_cache_service import (  # noqa: F401
     STATUTS_ANOMALIE_VALIDES,
     get_active_project_and_gpkg,
     reinitialiser_cache_qualite,
+)
+from api.services.qualite_config_service import (  # noqa: F401
+    config_effective as config_qualite_effective,
+    config_pour_contexte,
+    empreinte_config,
 )
 
 # Cache global pour éviter de recalculer à chaque requête
@@ -176,6 +181,8 @@ async def analyser_qualite_reseau(
 
     maintenant = datetime.now().timestamp()
     empreinte_aux = _empreinte_couches_aux(db, ctx)
+    _proj_q, cfg_qualite = config_pour_contexte(db, ctx)
+    emp_config = empreinte_config(cfg_qualite)
 
     # Déduplication des rafales : le frontend « Recalculer l'audit » appelle
     # /synthese puis /anomalies.geojson à la suite avec force_refresh=true ;
@@ -185,13 +192,14 @@ async def analyser_qualite_reseau(
     if (_cache_qualite.get("rapport") is not None and
         _cache_qualite.get("gpkg_path") == str(gpkg_target) and
         _cache_qualite.get("empreinte_aux") == empreinte_aux and
+        _cache_qualite.get("rapport", {}).get("_empreinte_config") == emp_config and
         _cache_qualite.get("timestamp") is not None and
         (maintenant - _cache_qualite["timestamp"]) < 120):
         return _appliquer_statuts_anomalies(_cache_qualite["rapport"], db, ctx)
 
     # Tentative de récupération depuis le cache persistant sur disque (instantané <50ms)
     if not force_refresh:
-        rapport_disque = _charger_cache_disque(gpkg_target, empreinte_aux)
+        rapport_disque = _charger_cache_disque(gpkg_target, empreinte_aux, emp_config)
         if rapport_disque:
             _cache_qualite["rapport"] = rapport_disque
             _cache_qualite["timestamp"] = maintenant
@@ -202,8 +210,10 @@ async def analyser_qualite_reseau(
     try:
         contexte_terrain = _construire_contexte_terrain_qualite(db, ctx)
         rapport = await asyncio.to_thread(
-            analyser_qualite_gpkg, gpkg_target, project_name, contexte_terrain)
+            analyser_qualite_gpkg, gpkg_target, project_name, contexte_terrain,
+            cfg_qualite)
         rapport["_empreinte_aux"] = empreinte_aux
+        rapport["_empreinte_config"] = emp_config
 
         _sauvegarder_cache_disque(gpkg_target, rapport)
 
@@ -276,12 +286,15 @@ async def _assurer_rapport(db: Session, ctx: TenantContext, force_refresh: bool 
 
     maintenant = datetime.now().timestamp()
     empreinte_aux = _empreinte_couches_aux(db, ctx)
+    _proj_q, cfg_qualite = config_pour_contexte(db, ctx)
+    emp_config = empreinte_config(cfg_qualite)
 
     # Déduplication des rafales force_refresh (même justification que
     # _assurer_rapport : /synthese + /anomalies.geojson appelés à la suite).
     if (_cache_qualite.get("rapport") is not None and
         _cache_qualite.get("gpkg_path") == str(gpkg_target) and
         _cache_qualite.get("empreinte_aux") == empreinte_aux and
+        _cache_qualite.get("rapport", {}).get("_empreinte_config") == emp_config and
         _cache_qualite.get("timestamp") is not None and
         (maintenant - _cache_qualite["timestamp"]) < 120):
         return _appliquer_statuts_anomalies(_cache_qualite["rapport"], db, ctx)
@@ -291,13 +304,14 @@ async def _assurer_rapport(db: Session, ctx: TenantContext, force_refresh: bool 
         _cache_qualite.get("rapport") is not None and
         _cache_qualite.get("gpkg_path") == str(gpkg_target) and
         _cache_qualite.get("empreinte_aux") == empreinte_aux and
+        _cache_qualite.get("rapport", {}).get("_empreinte_config") == emp_config and
         _cache_qualite.get("timestamp") is not None and
         (maintenant - _cache_qualite["timestamp"]) < _cache_qualite.get("duree_validite", 3600)):
         return _appliquer_statuts_anomalies(_cache_qualite["rapport"], db, ctx)
 
     # 2. Cache persistant sur disque (instantané <50ms)
     if not force_refresh:
-        rapport_disque = _charger_cache_disque(gpkg_target, empreinte_aux)
+        rapport_disque = _charger_cache_disque(gpkg_target, empreinte_aux, emp_config)
         if rapport_disque:
             _cache_qualite.update({
                 "rapport": rapport_disque,
@@ -310,8 +324,10 @@ async def _assurer_rapport(db: Session, ctx: TenantContext, force_refresh: bool 
     # 3. Recalcul complet via moteur V2.1
     contexte_terrain = _construire_contexte_terrain_qualite(db, ctx)
     rapport = await asyncio.to_thread(
-        analyser_qualite_gpkg, gpkg_target, project_name, contexte_terrain)
+        analyser_qualite_gpkg, gpkg_target, project_name, contexte_terrain,
+        cfg_qualite)
     rapport["_empreinte_aux"] = empreinte_aux
+    rapport["_empreinte_config"] = emp_config
     _sauvegarder_cache_disque(gpkg_target, rapport)
     _cache_qualite.update({
         "rapport": rapport,
@@ -455,6 +471,8 @@ async def get_synthese_qualite(
     anomalies = rapport.get("anomalies", {})
     scores = rapport.get("scores_qualite", {})
     stats = rapport.get("statistiques_globales", {})
+    cfg_qualite = rapport.get("config_qualite") or config_qualite_effective(None)
+    seuils_q = cfg_qualite.get("seuils", {})
 
     nb_pipes = stats.get("nb_conduites") or 1
     par_severite = {"critique": 0, "majeure": 0, "mineure": 0, "informatif": 0}
@@ -485,11 +503,13 @@ async def get_synthese_qualite(
     scores_durs = [s for s in (topologie, hydraulique, completude, geometrie, score_alti)
                    if s is not None]
     score_pire = min(scores_durs) if scores_durs else None
+    seuil_conforme = seuils_q.get("verdict_conforme_min", 95.0)
+    seuil_surveillance = seuils_q.get("verdict_surveillance_min", 80.0)
     if score_pire is None:
         verdict = "indetermine"
-    elif score_pire >= 95:
+    elif score_pire >= seuil_conforme:
         verdict = "conforme"
-    elif score_pire >= 80:
+    elif score_pire >= seuil_surveillance:
         verdict = "a_surveiller"
     else:
         verdict = "action_requise"
@@ -504,7 +524,7 @@ async def get_synthese_qualite(
         verdict = "a_surveiller"
 
     # Top 3 actions : catégories actives triées par impact (sévérité pondérée)
-    poids_sev = {"critique": 4, "majeure": 3, "mineure": 1, "informatif": 0}
+    poids_sev = cfg_qualite.get("poids_severite") or {"critique": 4, "majeure": 3, "mineure": 1, "informatif": 0}
     actions_cats = []
     for categorie, items in anomalies.items():
         if not items:
@@ -572,7 +592,11 @@ async def get_synthese_qualite(
         },
         "connectivite": stats.get("connectivite"),
         "top_actions": top_actions,
+        # Traçabilité : seuils et grille de poids effectivement appliqués
+        # (défauts ou surcharges du projet — voir GET /qualite/config).
+        "config_qualite": cfg_qualite,
     }
+
 
 def _calculer_distribution_severite(anomalies: list) -> Dict[str, int]:
     """Calcule la distribution des anomalies par sévérité."""
