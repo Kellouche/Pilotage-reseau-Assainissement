@@ -39,8 +39,8 @@ Objet : Cockpit Contrôle Qualité Réseau V2.2 — audit, file d'anomalies,
             <h1><i class="fa-solid fa-clipboard-check" style="color:#38bdf8;"></i> Contrôle Qualité Réseau <span class="header-tag">V2.2</span></h1>
             <span id="header-projet-name" class="header-tag" style="background:#0284c7; color:white;">Chargement...</span>
             <span id="header-gpkg-version" class="header-tag">Version: ...</span>
-            <button id="badge-config-qualite" class="header-tag" onclick="ouvrirModalConfigQualite()"
-                    style="cursor:pointer; border:none; display:none;" title="Paramétrage de l'audit qualité — clic pour modifier"></button>
+            <button id="badge-config-qualite" class="header-tag" onclick="togglePanneauConfigQualite(event)"
+                    style="cursor:pointer; border:none; display:none;" title="Réglages de l'audit qualité — seuils du verdict, poids des anomalies"></button>
         </div>
         <div class="header-actions">
             <button class="btn btn-outline" id="btn-force-refresh" title="Recalculer sans cache (force_refresh=true)">
@@ -251,7 +251,7 @@ Objet : Cockpit Contrôle Qualité Réseau V2.2 — audit, file d'anomalies,
     <script src="/static/js/qualite/qualite_file_fiche.js?v=5.2.27"></script>
     <script src="/static/js/qualite/qualite_orphelin_raccordement.js?v=5.2.26"></script>
     <script src="/static/js/qualite/qualite_table_modals.js?v=5.2.25"></script>
-    <script src="/static/js/qualite/qualite_config.js?v=5.2.31"></script>
+    <script src="/static/js/qualite/qualite_config.js?v=5.2.33"></script>
     </script>
 
     <!-- Modale d'édition directe des attributs de conduite (Section & Matériau) -->
@@ -378,17 +378,7 @@ Objet : Cockpit Contrôle Qualité Réseau V2.2 — audit, file d'anomalies,
         </div>
     </div>
 
-    <!-- Modale de paramétrage des seuils qualité (détecteurs, poids, verdict) -->
-    <div id="modal-config-qualite" class="modal-edit-overlay">
-        <div class="modal-edit-card" style="max-width:560px;">
-            <div class="modal-edit-header" style="background:#0c4a6e;">
-                <span style="font-weight:700; font-size:14px;"><i class="fa-solid fa-sliders" style="color:#38bdf8; margin-right:8px;"></i> Paramétrage de l'audit qualité</span>
-                <span style="cursor:pointer; font-size:18px;" onclick="fermerModalConfigQualite()"><i class="fa-solid fa-xmark"></i></span>
-            </div>
-            <div class="modal-edit-body" id="qcfg-corps" style="max-height:65vh; overflow-y:auto;">
-                Chargement…
-            </div>
-        </div>
-    </div>
+    <!-- Panneau déroulant de paramétrage des seuils qualité (sous le badge d'en-tête) -->
+    <div id="qcfg-panneau" style="display:none; position:fixed; top:64px; right:16px; width:360px; max-height:70vh; overflow-y:auto; background:#fff; border:1px solid #e2e8f0; border-radius:10px; box-shadow:0 12px 32px rgba(15,23,42,.25); z-index:10000;"></div>
 </body>
 </html>

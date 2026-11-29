@@ -132,6 +132,9 @@ des constantes enfouillées dans le code :
   `a3b4c5d6e7f8`).
 
 **Côté interface** : badge « Seuils : défauts / personnalisés » dans
-l'en-tête du cockpit, ouvrant une modale de paramétrage (seuils
-détecteurs + verdict, grille de poids) avec sauvegarde et
-réinitialisation — le recalcul de l'audit est automatique.
+l'en-tête du cockpit, ouvrant un **panneau déroulant** (plus de modale
+bloquante). Seuls les réglages courants sont visibles — seuils du
+verdict (95/80) et grille de poids (4/3/1/0) ; les seuils détecteurs
+sont repliés sous « Avancé » (`pente_autocurage_pct` reste un repère
+documentaire en lecture seule). Sauvegarde PUT, bouton « Défauts » de
+réinitialisation, recalcul automatique de l'audit.
