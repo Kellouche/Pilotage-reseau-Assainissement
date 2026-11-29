@@ -3,10 +3,96 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-04-20
- * Date de modification : 2026-11-08
+ * Date de modification : 2026-11-29
  * Objet : Utilitaires de formatage monétaire DZD, cockpit view, overlays et menus navbar
  * ================================================================================
  */
+
+// ==============================================================================
+        // GARDE DE SESSION GLOBALE — sur 401 d'un endpoint /api/ (hors /auth/) :
+        // 1. tentative de refresh transparent via /api/v1/auth/refresh (refresh_token
+        //    valable 30 j alors que l'access_token expire après 7 j) ;
+        // 2. si le refresh échoue, purge des jetons et redirection /login —
+        //    au lieu d'erreurs « Erreur 401 » cryptiques dans les modules.
+        // ==============================================================================
+        (function() {
+            var _fetchNatif = window.fetch;
+            var _refreshEnCours = null;
+
+            function _urlDe(input) {
+                return typeof input === 'string' ? input : ((input && input.url) || '');
+            }
+
+            function _purgerSession() {
+                localStorage.removeItem('swmm_access_token');
+                localStorage.removeItem('swmm_refresh_token');
+                document.cookie = 'access_token=; path=/; max-age=0';
+                document.cookie = 'refresh_token=; path=/; max-age=0';
+            }
+
+            function _refreshSession() {
+                if (!_refreshEnCours) {
+                    var rt = localStorage.getItem('swmm_refresh_token');
+                    _refreshEnCours = _fetchNatif('/api/v1/auth/refresh', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        credentials: 'include',
+                        body: JSON.stringify(rt ? { refresh_token: rt } : {})
+                    }).then(function(r) {
+                        if (!r.ok) return false;
+                        return r.json().then(function(d) {
+                            if (!d || !d.access_token) return false;
+                            localStorage.setItem('swmm_access_token', d.access_token);
+                            if (d.refresh_token) localStorage.setItem('swmm_refresh_token', d.refresh_token);
+                            document.cookie = 'access_token=' + d.access_token + '; path=/; max-age=604800; SameSite=Lax';
+                            return true;
+                        });
+                    }).catch(function() { return false; })
+                      .then(function(ok) { _refreshEnCours = null; return ok; });
+                }
+                return _refreshEnCours;
+            }
+
+            function _redirectLogin() {
+                if (!window.__sessionRedirectEnCours) {
+                    window.__sessionRedirectEnCours = true;
+                    _purgerSession();
+                    window.location.href = '/login';
+                }
+            }
+
+            function _avecNouveauJeton(input, init) {
+                var token = localStorage.getItem('swmm_access_token');
+                if (!token) return null;
+                var init2 = {};
+                if (init) { for (var k in init) init2[k] = init[k]; }
+                var h = new Headers(init2.headers || (input && input.headers) || {});
+                h.set('Authorization', 'Bearer ' + token);
+                init2.headers = h;
+                return [input, init2];
+            }
+
+            window.fetch = function(input, init) {
+                return _fetchNatif.apply(this, arguments).then(function(reponse) {
+                    try {
+                        var url = _urlDe(input);
+                        if (reponse.status !== 401 ||
+                            url.indexOf('/api/') === -1 ||
+                            url.indexOf('/api/v1/auth/') !== -1) {
+                            return reponse;
+                        }
+                        return _refreshSession().then(function(ok) {
+                            if (!ok) { _redirectLogin(); return reponse; }
+                            var retry = _avecNouveauJeton(input, init);
+                            if (!retry) { _redirectLogin(); return reponse; }
+                            return _fetchNatif(retry[0], retry[1]);
+                        });
+                    } catch (e) {
+                        return reponse;
+                    }
+                });
+            };
+        })();
 
 // ==============================================================================
         // FONCTIONS UTILITAIRES DE FORMATAGE HYDRAULIQUE & COMPTABLE (NORMES ONA / DRE)
