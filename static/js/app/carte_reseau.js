@@ -9,6 +9,11 @@
  */
 
 function chargerDonneesInitiales() {
+            // Un chargement explicite (upload, jeu de données, reprise de
+            // projet) masque volontairement la modale projet : ne jamais la
+            // rouvrir sur un /layers transitoirement vide (flash).
+            const _modalDejaFermee = window._modalProjetFermeeExplicite === true;
+            window._modalProjetFermeeExplicite = false;
             // Promesse de fin de chargement : utilisée par le contexte
             // spatial pour attendre la bascule de snapshot avant de rendre
             // les résultats d'une simulation archivée.
@@ -107,7 +112,9 @@ function chargerDonneesInitiales() {
                         document.getElementById('modal-project-status').textContent = 'Aucun réseau chargé — Espace de travail vierge';
                         const resetSec = document.getElementById('section-reset-project');
                         if (resetSec) resetSec.style.display = 'none';
-                        montrerModalProjet(true);
+                        if (!_modalDejaFermee) {
+                            montrerModalProjet(true);
+                        }
                         return;
                     } else {
                         const resetSec = document.getElementById('section-reset-project');

@@ -210,6 +210,7 @@
         window.reprendreProjetEnCours = function() {
             sessionStorage.setItem('projet_charge', 'true');
             montrerModalProjet(false);
+            window._modalProjetFermeeExplicite = true;
             chargerDonneesInitiales();
         };
 

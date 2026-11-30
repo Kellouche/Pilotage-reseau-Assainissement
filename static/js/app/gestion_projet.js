@@ -158,6 +158,7 @@
                 if (!resp.ok) throw new Error(data.detail || 'Erreur lors du chargement du jeu de données');
                 sessionStorage.setItem('projet_charge', 'true');
                 montrerModalProjet(false);
+                window._modalProjetFermeeExplicite = true;
                 chargerDonneesInitiales();
             } catch (err) {
                 window.dialogueAlerte('Erreur : ' + err.message, 'erreur');
@@ -246,26 +247,24 @@
                 if (!resp.ok) throw new Error(data.detail || 'Erreur lors du téléversement');
                 sessionStorage.setItem('projet_charge', 'true');
                 montrerModalProjet(false);
+                window._modalProjetFermeeExplicite = true;
                 chargerDonneesInitiales();
 
-                // Verdict d'import : inventaire réel des objets détectés
+                // Verdict d'import : ne notifier que les couches non
+                // reconnues (actionnable) — le succès est visible sur la
+                // carte et audité dans l'onglet Qualité.
                 const inv = data.inventaire;
-                if (inv && typeof window.dialogueNotifier === 'function') {
-                    const lignes = [
-                        `<b>${inv.nb_regards ?? '—'}</b> regards`,
-                        `<b>${inv.nb_conduites ?? '—'}</b> canalisations`,
-                        `<b>${inv.nb_rejets ?? '—'}</b> rejets`,
-                    ].join(' · ');
-                    const manquants = [];
-                    if (!inv.couche_regards) manquants.push('regards');
-                    if (!inv.couche_canalisations) manquants.push('canalisations');
+                const manquants = inv ? [
+                    !inv.couche_regards && 'regards',
+                    !inv.couche_canalisations && 'canalisations',
+                    !inv.couche_rejets && 'rejets',
+                ].filter(Boolean) : [];
+                if (manquants.length && typeof window.dialogueNotifier === 'function') {
                     window.dialogueNotifier({
-                        titre: 'Verdict d\'import du réseau',
-                        type: manquants.length ? 'warning' : 'success',
-                        message: `Objets détectés : ${lignes}. ` +
-                            (manquants.length
-                                ? `Couches non reconnues : ${manquants.join(', ')} — vérifiez le rapport Qualité.`
-                                : 'La connectivité et les anomalies sont auditées dans l\'onglet Qualité et le badge orphelins de la carte.')
+                        titre: 'Import du réseau',
+                        type: 'warning',
+                        message: `Objets détectés : <b>${inv.nb_regards ?? '—'}</b> regards · <b>${inv.nb_conduites ?? '—'}</b> canalisations · <b>${inv.nb_rejets ?? '—'}</b> rejets. ` +
+                            `Couches non reconnues : ${manquants.join(', ')} — vérifiez le rapport Qualité.`
                     });
                 }
             } catch (err) {
