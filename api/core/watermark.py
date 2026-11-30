@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -12,7 +11,7 @@ Objet : Filigrane des exports (P0-11) — mention « non contractuel » imposée
 """
 
 import logging
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Optional
 
 from api.core.quotas import get_organization_features, normalize_plan_name
@@ -53,7 +52,7 @@ def apply_inp_watermark(inp_content: str, org: Optional[Organization]) -> str:
     label = watermark_label(org)
     if not label or not inp_content:
         return inp_content
-    horodatage = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    horodatage = datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC")
     en_tete = (
         ";; ============================================================\n"
         f";; FILIGRANE : {label}\n"
@@ -68,7 +67,7 @@ def apply_texte_watermark(content: str, org: Optional[Organization]) -> str:
     label = watermark_label(org)
     if not label or not content:
         return content
-    horodatage = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    horodatage = datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC")
     en_tete = (
         "============================================================\n"
         f"FILIGRANE : {label}\n"

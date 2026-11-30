@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -9,19 +8,19 @@ Objet : Point d'entrée et exports du package modulaire moteur_swmm
 ================================================================================
 """
 
-from src.domain.moteur_swmm.constants import (
-    _clean_node_id,
-    SCENARIOS_PLUIE,
-    TYPOLOGIES_OCCUPATION_SOL,
-    _EXUTOIRES_MAP_CACHE,
-)
+from src.domain.moteur_swmm.analyse_rapport import analyser_rapport_swmm_impl
 from src.domain.moteur_swmm.assainissement_topologique import (
-    _resoudre_altimetrie_noeuds,
     _assainir_topologie_swmm,
+    _resoudre_altimetrie_noeuds,
 )
 from src.domain.moteur_swmm.assemblage_inp import assembler_modele_inp_impl
-from src.domain.moteur_swmm.analyse_rapport import analyser_rapport_swmm_impl
 from src.domain.moteur_swmm.bilan_hydraulique import calculer_sensibilite_buffers_impl
+from src.domain.moteur_swmm.constants import (
+    _EXUTOIRES_MAP_CACHE,
+    SCENARIOS_PLUIE,
+    TYPOLOGIES_OCCUPATION_SOL,
+    _clean_node_id,
+)
 from src.domain.moteur_swmm.execution_solver import executer_solver_swmm
 from src.domain.moteur_swmm.moteur import MoteurSWMM
 

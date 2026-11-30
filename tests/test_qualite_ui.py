@@ -1,14 +1,12 @@
-# -*- coding: utf-8 -*-
 """
 Tests de validation de l'interface Cockpit Qualité Réseau V2.1 (Lot 4).
 Spec : docs/05_CONTROLE_QUALITE_V2.md §6/§7.
 """
-import re
-from fastapi.testclient import TestClient
-from api.main import app
 from api.core.auth import create_access_token
 from api.database import SessionLocal
-from api.models import User, Organization, Project
+from api.main import app
+from api.models import User
+from fastapi.testclient import TestClient
 
 
 def test_qualite_ui_redirection_anonyme():

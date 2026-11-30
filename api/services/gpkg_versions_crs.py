@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -9,11 +8,10 @@ Objet : Detection et application du CRS des GeoPackage (pyproj, SRS declares) (e
 ================================================================================
 """
 
+import logging
 import sqlite3
 from pathlib import Path
 from typing import Optional, Union
-
-import logging
 
 logger = logging.getLogger(__name__)
 

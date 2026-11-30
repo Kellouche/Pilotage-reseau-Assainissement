@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -9,11 +8,12 @@ Objet : Constantes hydrauliques, typologies de sol et scénarios pluviométrique
 ================================================================================
 """
 
+import logging
+import math
 import os
 import re
-import math
-import logging
-from typing import Dict, Any
+from typing import Any, Dict
+
 import pandas as pd
 
 # Stabilisation critique de la mémoire OpenBLAS / NumPy sous Windows

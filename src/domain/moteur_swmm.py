@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -10,15 +9,15 @@ Objet : Module wrapper de compatibilité pour le moteur de simulation SWMM 5.2
 """
 
 from src.domain.moteur_swmm import (
-    MoteurSWMM,
-    _clean_node_id,
-    _resoudre_altimetrie_noeuds,
-    _assainir_topologie_swmm,
+    _EXUTOIRES_MAP_CACHE,
     SCENARIOS_PLUIE,
     TYPOLOGIES_OCCUPATION_SOL,
-    _EXUTOIRES_MAP_CACHE,
-    assembler_modele_inp_impl,
+    MoteurSWMM,
+    _assainir_topologie_swmm,
+    _clean_node_id,
+    _resoudre_altimetrie_noeuds,
     analyser_rapport_swmm_impl,
+    assembler_modele_inp_impl,
     calculer_sensibilite_buffers_impl,
     executer_solver_swmm,
 )

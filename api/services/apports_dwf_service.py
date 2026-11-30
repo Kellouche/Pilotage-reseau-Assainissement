@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -25,9 +24,8 @@ POST /api/v1/apports/{id}/revalider (routes/apports.py).
 ================================================================================
 """
 
-import hashlib
-import json
 import logging
+from datetime import UTC
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
 
@@ -339,12 +337,13 @@ def generer_code_apport(db: Session, project_id: str, annee: Optional[int] = Non
     La numérotation est séquentielle, scopée par projet et par année civile.
     Exemples : AP-2026-0001, AP-2026-0002.
     """
-    from datetime import datetime, timezone
     import re
+    from datetime import datetime
+
     from api.models import ApportDwf
 
     if annee is None:
-        annee = datetime.now(timezone.utc).year
+        annee = datetime.now(UTC).year
 
     prefix = f"AP-{annee}-"
     codes = (

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -10,14 +9,13 @@ Objet : Aperçu des cotes terrain projet (constantes, médiane, sanitisation, ca
 """
 
 import logging
-import re
-
-from api.services.aux_altimetrie_regards import charger_regards_terrain, _normaliser_code_regard
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, Optional
 
 import geopandas as gpd
 import numpy as np
+
+from api.services.aux_altimetrie_regards import _normaliser_code_regard, charger_regards_terrain
 
 logger = logging.getLogger(__name__)
 
@@ -251,7 +249,7 @@ def apercu_elevations_terrain(db, org_id: str, project_id: str, layer_id: str) -
 
 
 # ---------------------------------------------------------------------------
-# P1 — suspects de sens d'écoulement (SHP.md §8)
+# P1 — suspects de sens d'écoulement (docs/SHP.md §8)
 # ---------------------------------------------------------------------------
 #
 # Trois signaux par conduite, jamais de verdict automatique :
@@ -264,5 +262,5 @@ def apercu_elevations_terrain(db, org_id: str, project_id: str, layer_id: str) -
 #      locale est significative (sinon le bruit domine).
 #
 # Le classement alimente une FILE DE REVUE — aucune correction n'est
-# appliquée sans validation utilisateur (règle SHP.md : jamais de snap
+# appliquée sans validation utilisateur (règle docs/SHP.md : jamais de snap
 # automatique).

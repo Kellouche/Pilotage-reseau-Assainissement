@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -9,21 +8,18 @@ Objet : Modele ORM — projet et reseau physique (regards, conduites, rejets, cl
 ================================================================================
 """
 
-from datetime import datetime, timezone
 import uuid
-from typing import List, Optional, Dict, Any
+from datetime import datetime
+from typing import Any, Dict, List, Optional
 
 from sqlalchemy import (
-    BigInteger,
+    JSON,
     Boolean,
-    CheckConstraint,
     DateTime,
     Float,
     ForeignKey,
-    ForeignKeyConstraint,
     Index,
     Integer,
-    JSON,
     String,
     Text,
     UniqueConstraint,

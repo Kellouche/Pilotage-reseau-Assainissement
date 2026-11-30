@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -12,15 +11,15 @@ Objet : Compilation et assemblage du modèle hydrodynamique au format standard E
 import json
 import logging
 from pathlib import Path
-from typing import Dict, Any, Optional, Tuple, List, Union
-import geopandas as gpd
+from typing import Any, Dict, List, Optional, Tuple, Union
 
+import geopandas as gpd
 from src.domain.hydrologie import GenerateurHydrologie
+from src.domain.moteur_swmm.assainissement_topologique import _assainir_topologie_swmm
 from src.domain.moteur_swmm.constants import (
     SCENARIOS_PLUIE,
     TYPOLOGIES_OCCUPATION_SOL,
 )
-from src.domain.moteur_swmm.assainissement_topologique import _assainir_topologie_swmm
 from src.domain.moteur_swmm.filtrage_bassin import extraire_sous_reseau_bassin
 from src.domain.moteur_swmm.sections_inp import generer_lignes_sections_inp
 
@@ -173,7 +172,7 @@ def assembler_modele_inp_impl(
     cache_sub_path = Path(str(gpkg_path)).with_suffix(".subcatchments_cache.json")
     if cluster_id is None and cache_sub_path.exists():
         try:
-            with open(cache_sub_path, "r", encoding="utf-8") as f_sub:
+            with open(cache_sub_path, encoding="utf-8") as f_sub:
                 cached_sub = json.load(f_sub)
             features_sub = cached_sub.get("features", [])
             if len(features_sub) == len(regards):

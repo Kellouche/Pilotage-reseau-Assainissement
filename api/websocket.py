@@ -10,8 +10,9 @@ Objet : Gestionnaire WebSocket temps réel pour la progression des calculs SWMM
 
 # Gestionnaire WebSocket pour synchronisation temps réel
 
-from fastapi import WebSocket, WebSocketDisconnect
 from typing import List
+
+from fastapi import WebSocket
 
 
 class ConnectionManager:

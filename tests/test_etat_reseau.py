@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 Tests unitaires et hydrauliques pour la prise en charge du colmatage
 et du vieillissement dans les simulations SWMM 5.2.
@@ -6,13 +5,13 @@ et du vieillissement dans les simulations SWMM 5.2.
 
 import os
 import tempfile
-from pyswmm import Simulation
 
+from pyswmm import Simulation
 from src.domain.moteur_swmm.etat_reseau import (
-    normaliser_etat_reseau,
+    appliquer_etat_conduite,
     est_etat_nominal,
     extraire_depot_sig_pct,
-    appliquer_etat_conduite,
+    normaliser_etat_reseau,
 )
 
 

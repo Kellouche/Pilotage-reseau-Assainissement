@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -149,7 +148,7 @@ def verifier_invariants_simulation(
                  {"prescrite_mm": pluie_prescrite, "appliquee_mm": pluie_appliquee})
 
     # ── 2. Continuité massique ───────────────────────────────────────────
-    for cle, seuil_alerte in (("runoff_continuity_error_pct", True),
+    for cle, _seuil_alerte in (("runoff_continuity_error_pct", True),
                               ("routing_continuity_error_pct", True)):
         val = kpis.get(cle)
         if val is None:

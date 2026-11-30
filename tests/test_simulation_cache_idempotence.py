@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -9,25 +8,23 @@ Objet : Tests d'idempotence et mise en cache des résultats de simulation SWMM
 ================================================================================
 """
 
-import pytest
-import time
 import glob
-import uuid
+import time
 from pathlib import Path
-from unittest.mock import patch, MagicMock
-
-from api.database import SessionLocal, engine, Base
-from api.models import Project, Simulation, Organization
 from types import SimpleNamespace
+from unittest.mock import patch
+
+import pytest
+from api.database import Base, SessionLocal, engine
+from api.models import Organization, Project
 from api.routes.simulations import (
-    _generer_cle_cache_simulation,
-    _get_cache_simulation_file,
+    SimulationRunRequest,
     _charger_cache_simulation,
-    _sauvegarder_simulation,
     _charger_derniere_simulation_disque_ou_db,
-    run_native_swmm_simulation,
+    _generer_cle_cache_simulation,
+    _sauvegarder_simulation,
     get_latest_simulation,
-    SimulationRunRequest
+    run_native_swmm_simulation,
 )
 
 
@@ -179,7 +176,7 @@ def test_persistance_disque_et_base_de_donnees():
         # adressé persistant) : on vérifie la restauration, pas la valeur.
         from_db = _charger_derniere_simulation_disque_ou_db(gpkg_path, db, proj)
         assert from_db is not None, "La dernière simulation doit être trouvable via la DB"
-        assert isinstance(from_db.get("peak_outflow_m3s"), (int, float))
+        assert isinstance(from_db.get("peak_outflow_m3s"), int | float)
     finally:
         db.close()
 

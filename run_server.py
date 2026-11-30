@@ -1,5 +1,4 @@
 #!/usr/bin/env python
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -10,10 +9,9 @@ Objet : Script principal de démarrage du serveur Uvicorn DrainPilot 5.2
 ================================================================================
 """
 
-import os
-import sys
 import argparse
 import logging
+import os
 
 # Prévention des allocations concurrentes OpenBLAS sous Windows
 os.environ["OPENBLAS_NUM_THREADS"] = "1"
@@ -22,8 +20,10 @@ os.environ["OMP_NUM_THREADS"] = "1"
 
 import subprocess
 import time
+
 import uvicorn
 from config.settings import API_HOST, API_PORT
+
 
 def kill_process_on_port(port, silent=False):
     """Cherche et tue le processus écoutant sur le port donné (Windows)."""
@@ -39,7 +39,7 @@ def kill_process_on_port(port, silent=False):
                         print(f"Port {port} déjà utilisé par le PID {pid}. Fermeture forcée de l'arbre de processus...")
                     subprocess.call(['taskkill', '/F', '/T', '/PID', pid], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                     killed_pids.add(pid)
-        
+
         if killed_pids:
             time.sleep(2)  # Laisser le temps à l'OS de libérer le port
     except Exception as e:

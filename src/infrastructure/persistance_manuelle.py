@@ -9,7 +9,6 @@ Objet : Module de sauvegarde et persistance des corrections manuelles (Multi-Ten
 """
 
 import json
-import os
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -45,7 +44,7 @@ def initialiser_stockage(org_id: Optional[str] = None) -> Path:
 def sauvegarder_bassin_manuel(data: Dict[str, Any], org_id: Optional[str] = None) -> Dict[str, Any]:
     target = initialiser_stockage(org_id)
     try:
-        with open(target, "r", encoding="utf-8") as f:
+        with open(target, encoding="utf-8") as f:
             overrides = json.load(f)
     except Exception:
         overrides = []
@@ -67,7 +66,7 @@ def charger_bassins_manuels(org_id: Optional[str] = None) -> List[Dict[str, Any]
     if not target.exists():
         return []
     try:
-        with open(target, "r", encoding="utf-8") as f:
+        with open(target, encoding="utf-8") as f:
             data = json.load(f)
             return data if isinstance(data, list) else []
     except Exception:

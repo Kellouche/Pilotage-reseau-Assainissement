@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -9,27 +8,24 @@ Objet : Tests unitaires du système de licences logicielles et quotas
 ================================================================================
 """
 
-from datetime import datetime, timezone, timedelta
-import pytest
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
+from datetime import UTC, datetime
 
-from api.models import Base, Organization, User, Membership, PurchaseOrder
-from api.core.proforma import amount_to_french_words, generate_proforma_pdf, generate_purchase_order_pdf
+import pytest
 from api.core.licensing import (
-    generate_license_token,
-    calculate_default_amount_dzd,
-    submit_purchase_order,
-    approve_purchase_order,
-    reject_purchase_order,
-    activate_license_token,
-    check_license_validity,
     _ensure_utc,
+    activate_license_token,
+    approve_purchase_order,
+    check_license_validity,
+    submit_purchase_order,
 )
+from api.core.proforma import amount_to_french_words, generate_proforma_pdf, generate_purchase_order_pdf
 from api.core.quotas import check_members_count_quota
 from api.core.security import TenantContext
-from api.routes.admin import list_all_orders, require_superadmin
+from api.models import Base, Membership, Organization, User
+from api.routes.admin import require_superadmin
 from fastapi import HTTPException
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
 
 
 @pytest.fixture
@@ -132,7 +128,7 @@ def test_purchase_order_lifecycle(db_session):
     # P0-10 : jeton signé SP-LIC2 si la clé privée est configurée,
     # sinon jeton aléatoire hérité SP-LIC-…
     assert approved_order.license_token.startswith(("SP-LIC2.", "SP-LIC-"))
-    assert _ensure_utc(approved_order.valid_until) > datetime.now(timezone.utc)
+    assert _ensure_utc(approved_order.valid_until) > datetime.now(UTC)
 
     # Vérification de la répercussion sur l'organisation
     db_session.refresh(org)

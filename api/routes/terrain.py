@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -9,13 +8,14 @@ Objet : Endpoints mobiles pour la saisie terrain d'anomalies et photos d'ouvrage
 ================================================================================
 """
 
-from fastapi import APIRouter, Depends, HTTPException, status, Query
-from sqlalchemy.orm import Session
-from typing import List, Optional
+from typing import List
 
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy.orm import Session
+
+from api import crud_terrain, schemas_terrain
+from api.core.security import TenantContext, require_role
 from api.database import get_db
-from api import schemas_terrain, crud_terrain
-from api.core.security import require_role, TenantContext
 from api.websocket import manager
 
 router = APIRouter(prefix="/terrain", tags=["Collecte Terrain"])
@@ -39,11 +39,11 @@ async def create_inspection(
             user_id=str(actor_id or ctx.org_id),
             org_id=ctx.org_id
         )
-        
+
         # Diffuser une alerte de modification via WebSocket
         msg = f"Nouvelle inspection : {inspection.object_type.upper()} {inspection.object_id} - État: {inspection.etat or 'N/A'}"
         await manager.broadcast(msg)
-        
+
         return inspect_obj
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
@@ -94,11 +94,11 @@ async def create_incident(
             user_id=str(actor_id or ctx.org_id),
             org_id=ctx.org_id
         )
-        
+
         # Diffuser une alerte d'incident via WebSocket
         msg = f"Incident signalé ! Type: {incident.type_incident} [Gravité: {incident.gravite}] à [{incident.longitude:.4f}, {incident.latitude:.4f}]"
         await manager.broadcast(msg)
-        
+
         return inc_obj
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))

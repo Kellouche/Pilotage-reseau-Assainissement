@@ -9,9 +9,9 @@ Objet : Référentiel pluviométrique (Montana, courbes IDF et pluies de projet)
 """
 
 import json
-from pathlib import Path
-from typing import Dict, Any, List, Optional, Tuple
 import logging
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
 
 logger = logging.getLogger(__name__)
 
@@ -31,7 +31,7 @@ def charger_referentiel(chemin_json: Optional[Path] = None) -> Dict[str, Any]:
         return {"metadata": {}, "wilayas": {}}
 
     try:
-        with open(path, "r", encoding="utf-8") as f:
+        with open(path, encoding="utf-8") as f:
             data = json.load(f)
             if chemin_json is None:
                 _CACHE_REFERENTIEL = data
@@ -376,7 +376,7 @@ def generer_scenarios_swmm_pour_station(station_id: str) -> Dict[str, Any]:
         "timeseries": ts10
     }
 
-    for s_key, s_data in scenarios.items():
+    for _s_key, s_data in scenarios.items():
         s_data["code_anrh"] = code_anrh
         s_data["wilaya"] = st.get("wilaya_nom", "Wilaya de Chlef")
 

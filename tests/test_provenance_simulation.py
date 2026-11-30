@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 Tests de traçabilité scientifique : bloc `provenance` des simulations SWMM.
 Vérifie que tout résultat issu du vrai moteur EPA SWMM est identifiable
@@ -10,13 +9,11 @@ from datetime import datetime
 from pathlib import Path
 
 import pytest
-
 from src.domain.moteur_swmm.moteur import (
     MoteurSWMM,
-    construire_provenance_simulation,
     _extraire_version_moteur_swmm,
+    construire_provenance_simulation,
 )
-
 
 RPT_ECHANTILLON = """EPA STORM WATER MANAGEMENT MODEL - VERSION 5.2.4
 BUILD 5.2.4.5

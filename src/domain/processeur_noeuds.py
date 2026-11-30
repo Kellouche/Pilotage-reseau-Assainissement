@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -15,9 +14,8 @@ from typing import Optional, Tuple
 
 import geopandas as gpd
 import pandas as pd
-
-from src.infrastructure.config import TARGET_CRS
 from src.domain.aides import obtenir_type_original
+from src.infrastructure.config import TARGET_CRS
 
 logger = logging.getLogger(__name__)
 

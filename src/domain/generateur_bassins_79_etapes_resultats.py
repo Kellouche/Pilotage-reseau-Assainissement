@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -11,34 +10,14 @@ Objet : Étape de formatage des résultats 79 bassins (extrait verbatim de
 """
 
 import os
+
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 os.environ.setdefault("MKL_NUM_THREADS", "1")
 os.environ.setdefault("OMP_NUM_THREADS", "1")
 
-import time
-import math
-import json
-from pathlib import Path
-from typing import Dict, Any, List, Tuple, Optional
-import colorsys
 
-import numpy as np
-import networkx as nx
 import geopandas as gpd
-import pyproj
-from shapely.geometry import Point, LineString, Polygon, MultiPolygon, MultiPoint, mapping
-from shapely.ops import voronoi_diagram, unary_union, transform
-from shapely import STRtree
-
-from src.domain.graphe_reseau import construire_graphe
-from src.domain.detecteur_clusters import (
-    trouver_exutoires_physiques,
-    extraire_adresse_reelle_bassin,
-    classifier_type_hydraulique,
-)
-from src.domain.moteur_swmm import _clean_node_id
-from collections import Counter
-import re
+from shapely.geometry import Point, mapping
 
 
 def _etape_resultats_formatted(ctx):

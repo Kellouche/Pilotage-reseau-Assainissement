@@ -8,10 +8,12 @@ Objet : Tests d'invariance des résultats hydrauliques entre scénarios A et B
 ================================================================================
 """
 
-import pytest
 from pathlib import Path
+
+import pytest
 from src.domain.moteur_swmm import MoteurSWMM
 from src.domain.ouvrages_orphelins import detecter_ouvrages_orphelins_proches
+
 
 def test_resolution_cluster_id_variants():
     """Vérifie que '25_ouvrages_speciaux_348883', 92, '92' résolvent le même bassin.
@@ -26,7 +28,7 @@ def test_resolution_cluster_id_variants():
 
     moteur = MoteurSWMM()
     variants = ["25_ouvrages_speciaux_348883", 92, "92"]
-    
+
     for var in variants:
         inp, meta = moteur.assembler_modele_inp(
             gpkg_path=gpkg_path,

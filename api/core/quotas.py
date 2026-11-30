@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -9,13 +8,14 @@ Objet : Vérification et respect des quotas de calculs et stockage multi-tenant
 ================================================================================
 """
 
-from datetime import datetime, timezone
 import logging
-from typing import Dict, Any, Optional, Tuple, List
-from sqlalchemy import select, func
+from datetime import UTC, datetime
+from typing import Any, Dict, List, Optional, Tuple
+
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from api.models import Organization, Network, Job, Membership, Simulation
+from api.models import Job, Membership, Network, Organization, Simulation
 
 logger = logging.getLogger(__name__)
 
@@ -155,14 +155,14 @@ def get_trial_status(org: Optional[Organization]) -> Dict[str, Any]:
     if not org:
         return {"is_trial": False, "days_remaining": 0, "is_expired": False, "total_days": 14}
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     billing_status = getattr(org, "billing_status", None)
     valid_until = getattr(org, "license_valid_until", None)
 
     # 1. Licence B2B/B2G active validée par bon de commande
     if billing_status == "active" and valid_until:
         if valid_until.tzinfo is None:
-            valid_until = valid_until.replace(tzinfo=timezone.utc)
+            valid_until = valid_until.replace(tzinfo=UTC)
         is_expired = now > valid_until
         delta = valid_until - now
         return {
@@ -181,7 +181,7 @@ def get_trial_status(org: Optional[Organization]) -> Dict[str, Any]:
     if canonical_plan == "demo" or billing_status == "trial":
         if valid_until:
             if valid_until.tzinfo is None:
-                valid_until = valid_until.replace(tzinfo=timezone.utc)
+                valid_until = valid_until.replace(tzinfo=UTC)
             delta = valid_until - now
             remaining = max(0, delta.days)
             return {
@@ -194,7 +194,7 @@ def get_trial_status(org: Optional[Organization]) -> Dict[str, Any]:
         if not created_at:
             return {"is_trial": True, "days_remaining": 14, "is_expired": False, "total_days": 14}
         if created_at.tzinfo is None:
-            created_at = created_at.replace(tzinfo=timezone.utc)
+            created_at = created_at.replace(tzinfo=UTC)
         elapsed = (now - created_at).days
         remaining = max(0, 14 - elapsed)
         return {
@@ -308,7 +308,7 @@ def check_simulations_per_month_quota(session: Session, org: Optional[Organizati
     max_monthly = plan.get("max_simulations_per_month")
 
     if max_monthly is not None:
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         debut_mois = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
         current_count = session.execute(
             select(func.count(Simulation.id)).where(

@@ -8,11 +8,13 @@ Objet : Tests automatisés de synchronisation de la simulation par bassin et non
 ================================================================================
 """
 
-from pathlib import Path
 import uuid
-import pytest
+from pathlib import Path
 from types import SimpleNamespace
-from api.routes.simulations import get_bassin_simulation, download_latest_inp
+
+import pytest
+from api.routes.simulations import download_latest_inp, get_bassin_simulation
+
 
 def _lire_modules_js(nom_base: str) -> str:
     """Lit le module JS et ses extraits (regle 600 lignes) concatene."""
@@ -184,11 +186,12 @@ def test_zone_simulee_survol_garde_bleu_ciel():
 def test_resolution_et_contour_cluster_9_ouvrages_speciaux_345101():
     """Vérifie que le cluster 9_ouvrages_speciaux_345101 résout son exutoire réel et a un contour valide."""
     import json
+
     from shapely.geometry import shape
 
     cache_path = Path("uploads/a66e32ad-f32b-4529-acc3-7a6026eb5a8a/network_Assainissement_Ville.clusters_cache.json")
     if cache_path.exists():
-        with open(cache_path, "r", encoding="utf-8") as f:
+        with open(cache_path, encoding="utf-8") as f:
             cdata = json.load(f)
 
         found_98 = False
@@ -199,7 +202,7 @@ def test_resolution_et_contour_cluster_9_ouvrages_speciaux_345101():
                 geom = feat.get("geometry")
                 assert geom is not None, "La géométrie du contour du cluster 98 ne doit pas être nulle"
                 poly = shape(geom)
-                assert poly.is_valid or poly.buffer(0).is_valid, f"Le contour du cluster 98 doit être valide topologiquement (sans auto-intersection)"
+                assert poly.is_valid or poly.buffer(0).is_valid, "Le contour du cluster 98 doit être valide topologiquement (sans auto-intersection)"
                 assert poly.bounds[1] > 30.0, "Les coordonnées doivent être en Algérie (~36°N)"
                 break
         assert found_98, "Le cluster 98 (9_ouvrages_speciaux_345101) doit être présent dans le cache"

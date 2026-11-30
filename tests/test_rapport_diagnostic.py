@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 Tests unitaires pour le générateur de rapport d'expertise hydraulique (PDF ReportLab).
 """

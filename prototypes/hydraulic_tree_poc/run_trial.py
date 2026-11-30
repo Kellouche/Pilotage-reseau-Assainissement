@@ -8,16 +8,15 @@ Objet : Prototype d'arbre hydraulique et parcours orienté des graphes
 ================================================================================
 """
 
+import argparse
 import json
 import math
-import argparse
 from pathlib import Path
 
 import geopandas as gpd
 import networkx as nx
-from shapely.geometry import Point, mapping
+from shapely.geometry import mapping
 from shapely.ops import unary_union
-
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT.parent / "Assainissement_Ville.gpkg"
@@ -127,7 +126,6 @@ def branch_tree(graph, outlet):
     cycles = [list(cycle) for cycle in nx.simple_cycles(subgraph)]
     tree_edges = []
     branches = []
-    branch_counter = 0
 
     def upstream_weight(node):
         return sum(data.get("length", 0.0) for _, _, data in subgraph.in_edges(node, data=True))

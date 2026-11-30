@@ -8,7 +8,8 @@ Objet : Orchestrateur multi-agents d'expertise post-simulation SWMM
 ================================================================================
 """
 
-from typing import Dict, Any, Optional
+from typing import Any, Dict, Optional
+
 import geopandas as gpd
 
 from .agent1_diagnostic import AgentDiagnosticCausal
@@ -18,6 +19,7 @@ from .agent4_risques import AgentGestionRisques
 from .agent5_finance import AgentFinancierEtVariantes
 from .agent6_synthese import AgentSyntheseExecutive
 from .agent_hydraulicien_garde_fou import AgentHydraulicienGardeFou
+
 
 def orchestrer_equipe_agents(
     sim_result: Dict[str, Any],

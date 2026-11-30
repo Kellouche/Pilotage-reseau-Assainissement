@@ -8,12 +8,12 @@ Objet : Validation automatisée de l'intégrité syntaxique du code JavaScript f
 ================================================================================
 """
 
+import os
 import re
 import subprocess
 import tempfile
-import os
 from pathlib import Path
-import pytest
+
 
 def test_javascript_syntax_templates():
     """Valide automatiquement l'intégrité et la syntaxe de tous les scripts JavaScript

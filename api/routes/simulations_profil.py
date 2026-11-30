@@ -10,33 +10,43 @@ Objet : Endpoint GET /simulations/profil-en-long — profil en long hydraulique
 """
 
 import logging
-import math
 from typing import Any, Dict, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
+from api.core.security import TenantContext, get_tenant_context
 from api.database import get_db
-from api.core.security import get_tenant_context, TenantContext
+
 # Helpers d'autorisation mutualisés avec le routeur principal.
 from api.routes.simulations import _gpkg_demo_autorise, _org_id_requete
+from api.routes.simulations_profil_etapes import (
+    _etape_coords_noeuds,
+    _etape_segments_profil,
+)
+from api.routes.simulations_profil_etapes_suite import (
+    _etape_alertes,
+    _etape_anomalies_resume,
+    _etape_defs_hydraulique,
+    _etape_hgl_altimetrie,
+    _etape_sim_data_hydraulique,
+    _etape_terrain_interpole,
+)
+
 # Topo GPKG mutualisée (aussi utilisée par /recherche-element).
 from api.services.profil_topo_service import _charger_topo_pour_profil
 from api.services.simulation_service import (
-    resoudre_gpkg_effectif_pour_projet as _resoudre_gpkg_effectif_pour_projet,
-    est_simulation_valide as _est_simulation_valide,
-    charger_derniere_simulation_disque_ou_db as _charger_derniere_simulation_disque_ou_db,
-    ProjetAmbigu,
     ContexteSimulationIntrouvable,
+    ProjetAmbigu,
 )
-
-from api.routes.simulations_profil_etapes import (
-    _etape_coords_noeuds, _etape_segments_profil,
+from api.services.simulation_service import (
+    charger_derniere_simulation_disque_ou_db as _charger_derniere_simulation_disque_ou_db,
 )
-from api.routes.simulations_profil_etapes_suite import (
-    _etape_alertes, _etape_anomalies_resume, _etape_defs_hydraulique,
-    _etape_hgl_altimetrie, _etape_sim_data_hydraulique,
-    _etape_terrain_interpole,
+from api.services.simulation_service import (
+    est_simulation_valide as _est_simulation_valide,
+)
+from api.services.simulation_service import (
+    resoudre_gpkg_effectif_pour_projet as _resoudre_gpkg_effectif_pour_projet,
 )
 
 logger = logging.getLogger(__name__)
@@ -50,7 +60,7 @@ router = APIRouter(prefix="/simulations", tags=["Simulations — Profil en long"
 
 def _terrain_aux_pour_profil(db, org_id: str, proj, topo: Dict[str, Any]):
     """
-    P3 (SHP.md §7) — localise l'artefact `regards_terrain` de la couche
+    P3 (docs/SHP.md §7) — localise l'artefact `regards_terrain` de la couche
     altimétrie satellite active pour ce projet.
 
     Retourne None si : pas de projet, pas de couche altimétrie OK, ou si
@@ -127,12 +137,12 @@ def get_profil_en_long(
     # 3D.3 — le profil est tracé sur le GPKG DE LA SIMULATION autorisée du
     # contexte (org/projet), jamais sur le fichier mutable ni la globale.
     from api.services.gpkg_versions import (
-        resoudre_gpkg_pour_simulation,
         GpkgSimulationError,
+        resoudre_gpkg_pour_simulation,
     )
     from api.services.simulation_service import (
-        resoudre_simulation_courante,
         _resoudre_projet_pour_simulation,
+        resoudre_simulation_courante,
     )
 
     org_id = _org_id_requete(tenant)
@@ -201,11 +211,8 @@ def get_profil_en_long(
         raise HTTPException(status_code=404, detail="Aucun réseau actif chargé.")
 
     try:
-        import geopandas as gpd
-        import pandas as pd
-        from src.domain.moteur_swmm.constants import _clean_node_id
-
         import networkx as nx
+        from src.domain.moteur_swmm.constants import _clean_node_id
 
         # Topologie + index regards : servis par le cache mémoire
         # (_charger_topo_pour_profil) — ~10 s de construction une seule fois
@@ -215,7 +222,7 @@ def get_profil_en_long(
         canalisations = _topo["canalisations"]
         G = _topo["G"]
 
-        # P3 (SHP.md §7) — terrain interpolé satellite (couche altimétrie
+        # P3 (docs/SHP.md §7) — terrain interpolé satellite (couche altimétrie
         # IDW) : sert UNIQUEMENT à l'affichage du profil (z_terrain_interp).
         # Jamais injecté dans z_terrain : la classification hydraulique
         # (inondation/revanche/atteint_terrain) reste réservée aux cotes
@@ -290,10 +297,10 @@ def get_profil_en_long(
         # Tout regard ayant une profondeur aberrante non certifiée suspend le tracé
         # jusqu'à validation ou confirmation explicite de l'utilisateur.
         from api.services.cotes_suspectes_service import (
-            synchroniser_cotes_suspectes_projet,
-            obtenir_map_validations_projet,
             SEUIL_PROFONDEUR_MAX_M,
+            obtenir_map_validations_projet,
             suggerer_correction_profondeur,
+            synchroniser_cotes_suspectes_projet,
         )
         validations_map = {}
         if proj is not None:
@@ -365,8 +372,8 @@ def get_profil_en_long(
             try:
                 from api.models import Simulation
                 from api.services.simulation_service import (
-                    charger_resultat_simulation,
                     _ref_pour_simulation,
+                    charger_resultat_simulation,
                 )
                 _id_deja = (ctx.simulation.id
                             if (ctx is not None and ctx.simulation is not None)

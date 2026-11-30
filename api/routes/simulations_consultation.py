@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -10,14 +9,13 @@ Objet : Endpoints de consultation : time series, recherche d'élément réseau, 
 """
 
 import logging
-import time
 from typing import Any, Dict, List, Optional, Union
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from api import crud, schemas
-from api.core.security import get_tenant_context, TenantContext
+from api.core.security import TenantContext, get_tenant_context
 from api.database import get_db
 from api.routes.simulations_contexte import (
     _gpkg_demo_autorise,
@@ -29,10 +27,16 @@ from api.services.simulation_service import (
     ContexteSimulationIntrouvable,
     ProjetAmbigu,
     _resoudre_projet_pour_simulation,
-    construire_reponse_simulation as _construire_reponse_simulation,
-    est_simulation_valide as _est_simulation_valide,
-    resoudre_gpkg_effectif_pour_projet as _resoudre_gpkg_effectif_pour_projet,
     resoudre_simulation_courante,
+)
+from api.services.simulation_service import (
+    construire_reponse_simulation as _construire_reponse_simulation,
+)
+from api.services.simulation_service import (
+    est_simulation_valide as _est_simulation_valide,
+)
+from api.services.simulation_service import (
+    resoudre_gpkg_effectif_pour_projet as _resoudre_gpkg_effectif_pour_projet,
 )
 
 logger = logging.getLogger(__name__)
@@ -87,8 +91,7 @@ def rechercher_element_reseau(
     gpkg_effectif = None
     if proj is not None:
         try:
-            from api.services.gpkg_versions import (
-                resoudre_snapshot_pour_lecture, GpkgSimulationError)
+            from api.services.gpkg_versions import GpkgSimulationError, resoudre_snapshot_pour_lecture
             snap_ctx = resoudre_snapshot_pour_lecture(db, proj, snapshot)
             gpkg_effectif = snap_ctx["path"]
         except GpkgSimulationError:
@@ -434,7 +437,9 @@ def _result_url_simulation(sim) -> Optional[str]:
     """
     try:
         from api.services.result_store import (
-            ArtifactKind, ResultRef, ResultStore,
+            ArtifactKind,
+            ResultRef,
+            ResultStore,
         )
         ref = ResultRef.depuis_simulation(sim)
         store = ResultStore()

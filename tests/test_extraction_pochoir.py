@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 Tests de l'extraction par pochoir (SHP.md) — outil SIG thématique.
 
@@ -14,14 +13,12 @@ from pathlib import Path
 
 import geopandas as gpd
 import pytest
-from shapely.geometry import LineString, Point
-from starlette.testclient import TestClient
-
 from api.core.auth import create_access_token, hash_password
 from api.database import SessionLocal
 from api.main import app
 from api.models import Membership, Organization, Project, ProjectAuxLayer, User
-
+from shapely.geometry import LineString, Point
+from starlette.testclient import TestClient
 
 # ---------------------------------------------------------------------------
 # Fixtures
@@ -149,7 +146,9 @@ def test_extraction_reseau_shp_gpkg(db, org_projet_reseau):
     assert manifeste["pochoir"]["type"] == "Polygon"
 
     # Le gpkg contient le pochoir + les 2 thèmes
-    import tempfile, geopandas as _gpd
+    import tempfile
+
+    import geopandas as _gpd
     with tempfile.NamedTemporaryFile(suffix=".gpkg", delete=False) as tf:
         tf.write(zf.read("bassin_test.gpkg"))
         tmp_gpkg = tf.name

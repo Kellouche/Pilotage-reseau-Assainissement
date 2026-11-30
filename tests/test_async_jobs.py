@@ -1,25 +1,16 @@
-# -*- coding: utf-8 -*-
 """
 Tests unitaires du système de jobs asynchrones : CRUD, workers SWMM/MNT, result_store
 """
 
-import json
 import pytest
-from starlette.testclient import TestClient
-
-from api.main import app
-from api.database import SessionLocal, engine, Base
-from api.models import Organization, User, Membership, Project, Cluster, Regard, Canalisation, Job, Simulation
-from api.core.auth import hash_password, create_access_token
-from api.core.jobs import create_job, update_job, get_job, list_jobs
-from api.core.storage import get_storage, LocalStore
-from workers.tasks.swmm_tasks import run_swmm_simulation_task
 import workers.tasks.swmm_tasks as swmm_tasks_module
-from api import schemas
-from api.routes.simulations import launch_simulation
-from workers.tasks.mnt_tasks import run_mnt_extraction_task
+from api.core.jobs import create_job, get_job, list_jobs, update_job
+from api.core.storage import get_storage
+from api.database import SessionLocal
+from api.models import Project, Simulation
+from workers.tasks.swmm_tasks import run_swmm_simulation_task
 
-from tests.async_jobs_support import _construire_tenant, init_db_schema, test_setup
+from tests.async_jobs_support import _construire_tenant, init_db_schema, test_setup  # noqa: F401
 
 
 def test_job_crud_lifecycle(test_setup):

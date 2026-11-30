@@ -10,7 +10,6 @@ Objet : Script rejouable de partitionnement multi-tenant des bassins manuels
 import json
 import logging
 from pathlib import Path
-from typing import Optional
 
 logging.basicConfig(level=logging.INFO, format="[%(levelname)s] %(message)s")
 logger = logging.getLogger("migrate_manual_overrides")
@@ -33,7 +32,7 @@ def migrer_bassins_manuels(default_org_id: str = "default_org") -> int:
         return 0
 
     try:
-        with open(LEGACY_FILE, "r", encoding="utf-8") as f:
+        with open(LEGACY_FILE, encoding="utf-8") as f:
             items = json.load(f)
     except Exception as e:
         logger.error("Impossible de lire %s : %s", LEGACY_FILE, e)
@@ -58,7 +57,7 @@ def migrer_bassins_manuels(default_org_id: str = "default_org") -> int:
         existant = []
         if dest_file.exists():
             try:
-                with open(dest_file, "r", encoding="utf-8") as f:
+                with open(dest_file, encoding="utf-8") as f:
                     existant = json.load(f)
             except Exception:
                 existant = []

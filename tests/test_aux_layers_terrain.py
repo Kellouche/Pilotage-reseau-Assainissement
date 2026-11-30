@@ -1,30 +1,26 @@
-# -*- coding: utf-8 -*-
 """
 Tests terrain/altimétrie des couches auxiliaires (ex-test_aux_layers.py)
 """
 
-import io
-import json
-import zipfile
-from pathlib import Path
 
 import geopandas as gpd
-import numpy as np
-import pytest
+from api.main import app
+from api.models import Project, ProjectAuxLayer
+from api.services import aux_altimetrie_service as alt
+from api.services import aux_layers_service as svc
 from shapely.geometry import Point
 from starlette.testclient import TestClient
 
-from api.core.auth import create_access_token, hash_password
-from api.database import SessionLocal
-from api.main import app
-from api.models import GpkgVersion, Membership, Organization, Project, ProjectAuxLayer, User
-from api.services import aux_altimetrie_service as alt
-from api.services import aux_layers_service as svc
-
 from tests.aux_layers_support import (
-    _ecrire_fichier, _gpkg_regards, _h, _importer_topo,
-    _topo_gdf, _uid, db, org_projet,
+    _ecrire_fichier,
+    _gpkg_regards,
+    _h,
+    _importer_topo,
+    _topo_gdf,
+    db,
+    org_projet,
 )
+
 
 def test_regards_terrain_artefact(db, org_projet, tmp_path):
     """L'artefact produit z_terrain + pente + azimut pour chaque regard du GPKG projet."""
@@ -175,9 +171,10 @@ def test_terrain_aux_pour_profil(db, org_projet):
     """P3 — l'artefact regards_terrain n'est servi au profil que si son
     estampillage gpkg_sha256 correspond au GPKG actif (jamais périmé)."""
     import json as _json
-    from api.routes.simulations_profil import _terrain_aux_pour_profil
-    from api.services.aux_layers_service import cle_couche_aux, _store
+
     from api.models import ProjectAuxLayer
+    from api.routes.simulations_profil import _terrain_aux_pour_profil
+    from api.services.aux_layers_service import _store, cle_couche_aux
 
     oid, pid = org_projet["org"].id, org_projet["proj"].id
     couche = ProjectAuxLayer(
@@ -213,8 +210,6 @@ def test_terrain_aux_pour_profil(db, org_projet):
 def test_calculer_apercu_terrain(db, org_projet):
     """Calcul pur de l'aperçu terrain→radier : médiane profondeur, flags,
     inversions amont/aval, seuil 95 %."""
-    import geopandas as gpd
-    from shapely.geometry import Point
     from api.services.aux_altimetrie_service import calculer_apercu_terrain
 
     regards = gpd.GeoDataFrame(
@@ -276,9 +271,8 @@ def test_endpoint_apercu_inp_absent(db, org_projet):
 def test_analyser_ecoulement_terrain():
     """P1 — file de revue : terrain qui monte le long du flux = suspect,
     conduit cohérent ignoré, sévérité et motifs corrects."""
-    import geopandas as gpd
-    from shapely.geometry import LineString, Point
     from api.services.aux_altimetrie_service import analyser_ecoulement_terrain
+    from shapely.geometry import LineString
 
     # A(0,0) → B(0.001,0) : ~111 m vers l'Est ; C(0.002,0) plus loin
     regards = gpd.GeoDataFrame(
@@ -344,9 +338,8 @@ def test_endpoint_suspects_ecoulement_absent(db, org_projet):
 def test_analyser_raccordements_terrain():
     """P2 — orphelin proche d'une cible connectée : candidat classé par
     cohérence altimétrique ; orphelin isolé → aucun candidat."""
-    import geopandas as gpd
-    from shapely.geometry import LineString, Point
     from api.services.aux_altimetrie_service import analyser_raccordements_terrain
+    from shapely.geometry import LineString
 
     # CRS métrique (UTM-like) pour des distances en mètres
     regards = gpd.GeoDataFrame(

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -12,23 +11,14 @@ Objet : Tests P0-10 — licences signées Ed25519 : émission, vérification
 """
 
 import base64
-from datetime import datetime, timedelta, timezone
 
 import pytest
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-from cryptography.hazmat.primitives import serialization
-from sqlalchemy import create_engine
-from sqlalchemy.orm import Session, sessionmaker
-from sqlalchemy.pool import StaticPool
-
-from api.database import Base
-from api.models import Organization, PurchaseOrder, LicenseRevocation
 from api.core.license_token import (
     PREFIXE_JETON,
-    generer_jeton_signee,
-    verifier_jeton_signee,
     claims_depuis_jeton,
+    generer_jeton_signee,
     hash_jeton,
+    verifier_jeton_signee,
 )
 from api.core.licensing import (
     activate_license_token,
@@ -36,7 +26,13 @@ from api.core.licensing import (
     revoquer_jeton,
     submit_purchase_order,
 )
-
+from api.database import Base
+from api.models import LicenseRevocation, Organization
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.pool import StaticPool
 
 # Base SQLite en mémoire isolée (même motif que test_p0_09_quotas)
 test_engine = create_engine(

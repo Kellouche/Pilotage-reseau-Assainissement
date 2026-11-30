@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 Tests de la configuration qualité par projet (seuils détecteurs,
 grille de poids sévérité, seuils du verdict) — src/qualite_seuils.py
@@ -11,15 +10,15 @@ import pytest
 
 os.environ.setdefault("TESTING", "true")
 
+from api.services.qualite_config_service import empreinte_config
+from src.analyse_qualite_gpkg import analyser_qualite_gpkg
 from src.qualite_seuils import (
-    SEUILS_QUALITE_DEFAUT,
     POIDS_SEVERITE_DEFAUT,
+    SEUILS_QUALITE_DEFAUT,
     config_bare,
     config_effective,
     fusionner_config,
 )
-from api.services.qualite_config_service import empreinte_config
-from src.analyse_qualite_gpkg import analyser_qualite_gpkg
 
 
 def _trouver_gpkg_ville() -> Path:

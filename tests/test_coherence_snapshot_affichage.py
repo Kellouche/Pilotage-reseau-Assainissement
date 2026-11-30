@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 Étape 3C.0 — Cohérence snapshot simulé / réseau affiché.
 
@@ -12,13 +11,12 @@ Couvre :
 
 import json
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
-
 from api.database import SessionLocal
-from api.models import Organization, Project, GpkgVersion, Simulation
+from api.models import GpkgVersion, Organization, Project, Simulation
 from api.services import gpkg_versions as gv
 
 
@@ -30,7 +28,7 @@ def _creer_gpkg(path: Path, nb_regards: int = 2, nb_cana: int = 2,
                 marqueur: str = "") -> Path:
     """GeoPackage minimal valide (couches regards + canalisations)."""
     import geopandas as gpd
-    from shapely.geometry import Point, LineString
+    from shapely.geometry import LineString, Point
     path = Path(path)
     gdf_r = gpd.GeoDataFrame(
         {"id": [f"N{i}{marqueur}" for i in range(nb_regards)]},
@@ -242,7 +240,7 @@ def _sim_row(db, ctx, data, bassin_ref=None, exutoire=None, cluster_id=1,
         bassin_ref=bassin_ref,
         exutoire_noeud=exutoire,
         summary_kpis={"cluster_id": cluster_id, "parameters": {}},
-        created_at=created_at or datetime.now(timezone.utc),
+        created_at=created_at or datetime.now(UTC),
     )
     db.add(sim)
     db.commit()
@@ -301,7 +299,7 @@ def test_bassin_choisit_simulation_la_plus_recente(db, endpoint_ctx):
     ctx = endpoint_ctx
     v = gv.enregistrer_version_gpkg(db, ctx["proj"], ctx["gpkg"], valider=False)
     db.commit()
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
 
     ancien_data = _data_sim(version_id=v.id, sha=v.sha256, cluster_id=3)
     ancien_data["meta"]["bassin_nom"] = "ANCIENNE_SIM"
@@ -341,8 +339,8 @@ def test_bassin_simulation_version_v1_apres_passage_v2(db, endpoint_ctx, env_ver
 
 def test_bassin_isolation_tenant(db, endpoint_ctx, env_versions):
     """Un tenant B (avec son propre projet) ne doit pas voir la simulation du tenant A."""
-    from api.routes import simulations as sim_routes
     from api.core.security import TenantContext
+    from api.routes import simulations as sim_routes
 
     ctx = endpoint_ctx
     v = gv.enregistrer_version_gpkg(db, ctx["proj"], ctx["gpkg"], valider=False)
@@ -411,10 +409,9 @@ def test_e2e_http_latest_snapshot_v1_puis_reseau_v2(env_versions):
     5. GET /simulations/latest → toujours V1 (snapshot de la simulation) ;
     6. GET /layers → V2 (réseau courant du projet).
     """
-    from fastapi.testclient import TestClient
     from api.main import app
-    from api.models import User, Membership
-    from api.routes import simulations as sim_routes
+    from api.models import Membership, User
+    from fastapi.testclient import TestClient
 
     sfx = _uid()
     email = f"e2e.{sfx}@example.com"
@@ -465,7 +462,7 @@ def test_e2e_http_latest_snapshot_v1_puis_reseau_v2(env_versions):
             results_s3_key=str(fjson.resolve()),
             gpkg_version_id=v1.id, gpkg_sha256=v1.sha256,
             summary_kpis={"cluster_id": 1, "parameters": {}},
-            created_at=datetime.now(timezone.utc),
+            created_at=datetime.now(UTC),
         )
         s.add(sim)
         s.commit()

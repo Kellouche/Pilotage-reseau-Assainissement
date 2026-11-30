@@ -16,14 +16,14 @@ VALIDATIONS_TOPOLOGIE = {
         "description": "Valide la continuité des profondeurs entre conduites et nœuds",
         "impact": "Directe sur l'écoulement"
     },
-    
+
     "chevauchement_geometrique": {
         "tolerance_distance_m": 0.01,  # 1cm de distance minimum
         "severite": "majeure",
         "description": "Détecte les conduites qui se croisent sans nœud",
         "impact": "Topologie invalide, écoulement bloqué"
     },
-    
+
     "doublon_regards": {
         "distance_max_m": 2.0,  # Doublons à moins de 2m
         "severite": "mineure",
@@ -59,14 +59,14 @@ MESSAGES_DIAGNOSTIC = {
         "solution": "Corrigez les profondeurs pour respecter une tolérance de ±50cm",
         "icone": "⚠️"
     },
-    
+
     "chevauchement_geometrique": {
         "titre": "🌐 Chevauchement géométrique",
         "description": "Deux conduites se croisent sans nœud d'intersection",
         "solution": "Créez un nœud d'intersection ou redressez les tracés",
         "icone": "⚠️"
     },
-    
+
     "doublon_regards": {
         "titre": "👥 Doublons regards",
         "description": "Deux regards identiques à proximité (<2m)",
@@ -85,7 +85,7 @@ SCORE_QUALITE_POIDS = {
 # Queries SQL optimisées
 SQL_QUERIES = {
     "coherence_profondeurs": """
-    SELECT 
+    SELECT
         c.id, c.fid, c.id_aval,
         c.prof_fe_av, r.profondeur
     FROM conduites c
@@ -93,9 +93,9 @@ SQL_QUERIES = {
     WHERE c.prof_fe_av IS NOT NULL
       AND r.profondeur IS NOT NULL
     """,
-    
+
     "doublons_regards": """
-    SELECT 
+    SELECT
         r1.id as id1, r1.code as code1,
         r2.id as id2, r2.code as code2,
         r1.latitude, r1.longitude,

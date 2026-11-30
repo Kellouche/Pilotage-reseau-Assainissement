@@ -8,7 +8,7 @@ Objet : Agent Expert 3 : Gestion durable des ouvrages (GDO) et rétention
 ================================================================================
 """
 
-from typing import Dict, Any, List
+from typing import Any, Dict
 
 
 class AgentHydrologieDurable:

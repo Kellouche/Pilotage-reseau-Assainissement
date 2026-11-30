@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -17,20 +16,14 @@ import json
 import logging
 import os
 import secrets
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any, Dict, Optional, Tuple
 
+from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import (
     Ed25519PrivateKey,
     Ed25519PublicKey,
 )
-from cryptography.hazmat.primitives.serialization import (
-    Encoding,
-    NoEncryption,
-    PrivateFormat,
-    PublicFormat,
-)
-from cryptography.exceptions import InvalidSignature
 
 logger = logging.getLogger("swmm.licensing.token")
 
@@ -91,7 +84,7 @@ def generer_jeton_signee(
     if cle is None:
         return None
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     payload: Dict[str, Any] = {
         "v": 1,
         "jti": secrets.token_hex(12),
@@ -99,7 +92,7 @@ def generer_jeton_signee(
         "plan": plan,
         "modules": modules or [],
         "iat": int(now.timestamp()),
-        "exp": int((now.timestamp() + duree_jours * 86400)),
+        "exp": int(now.timestamp() + duree_jours * 86400),
         "iss": emetteur,
     }
     corps = _b64url(json.dumps(payload, separators=(",", ":")).encode("utf-8"))
@@ -151,9 +144,9 @@ def verifier_jeton_signee(token: str) -> Tuple[bool, Optional[Dict[str, Any]], O
         return False, None, "Signature de licence invalide — jeton altéré ou non émis par l'opérateur."
 
     exp = claims.get("exp")
-    if not isinstance(exp, (int, float)):
+    if not isinstance(exp, int | float):
         return False, None, "Jeton signé sans échéance (exp) — refusé."
-    if datetime.now(timezone.utc).timestamp() > exp:
+    if datetime.now(UTC).timestamp() > exp:
         return False, None, "Ce jeton de licence a expiré."
 
     if not claims.get("org") or not claims.get("plan"):

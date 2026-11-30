@@ -8,15 +8,16 @@ Objet : Algorithmes de vectorisation géométrique et enveloppes concaves
 ================================================================================
 """
 
-from typing import List, Tuple, Optional
-import networkx as nx
-from shapely.geometry import Point, LineString, Polygon, MultiPolygon, box
-from shapely.ops import unary_union
-import shapely
+from typing import List, Optional, Tuple
+
 import geopandas as gpd
-import rasterio
-from rasterio.enums import Resampling
+import networkx as nx
 import numpy as np
+import rasterio
+import shapely
+from rasterio.enums import Resampling
+from shapely.geometry import LineString, MultiPolygon, Point, Polygon
+from shapely.ops import unary_union
 from skimage import measure
 
 
@@ -92,12 +93,12 @@ def extract_contours_from_dem(
 ) -> gpd.GeoDataFrame:
     """
     Extrait les courbes de niveau depuis un fichier DEM (MNT).
-    
+
     Args:
         dem_path: Chemin vers le fichier DEM TIFF
         contour_interval: Intervalle des courbes de niveau en mètres
         output_format: Format de sortie ('geojson' ou 'gdf')
-    
+
     Returns:
         GeoDataFrame avec les courbes de niveau
     """
@@ -109,7 +110,7 @@ def extract_contours_from_dem(
         )
         transform = src.transform
         crs = src.crs
-    
+
     # Calculer les niveaux de contour
     min_elev = np.nanmin(dem_data)
     max_elev = np.nanmax(dem_data)
@@ -118,7 +119,7 @@ def extract_contours_from_dem(
         np.ceil(max_elev / contour_interval) * contour_interval + contour_interval,
         contour_interval
     )
-    
+
     # Extraire les contours avec skimage
     contours_list = []
     for level in levels:
@@ -130,7 +131,7 @@ def extract_contours_from_dem(
                 row, col = point
                 x, y = transform * (col, row)
                 coords.append((x, y))
-            
+
             if len(coords) >= 3:
                 line = LineString(coords)
                 if line.length > 0:
@@ -138,15 +139,15 @@ def extract_contours_from_dem(
                         'geometry': line,
                         'level': float(level)
                     })
-    
+
     if not contours_list:
         return gpd.GeoDataFrame(columns=['level', 'geometry'], crs=crs)
-    
+
     gdf = gpd.GeoDataFrame(contours_list, crs=crs)
-    
+
     if output_format == 'geojson':
         return gdf.__geo_interface__
-    
+
     return gdf
 
 
@@ -156,25 +157,25 @@ def clipper_contours(
 ) -> gpd.GeoDataFrame:
     """
     Coupe les courbes de niveau à l'intérieur de l'aire d'étude.
-    
+
     Args:
         contours_gdf: GeoDataFrame des courbes de niveau
         aire_etude: GeoDataFrame de l'aire d'étude (polygone)
-    
+
     Returns:
         GeoDataFrame des courbes de niveau clippées
     """
     if contours_gdf.empty or aire_etude.empty:
         return gpd.GeoDataFrame(columns=contours_gdf.columns, crs=contours_gdf.crs)
-    
+
     # S'assurer que les CRS sont identiques
     if contours_gdf.crs != aire_etude.crs:
         aire_etude = aire_etude.to_crs(contours_gdf.crs)
-    
+
     # Union de l'aire d'étude
     mask = unary_union(aire_etude.geometry)
-    
+
     # Clipper les contours
     clipped = contours_gdf.clip(mask)
-    
+
     return clipped

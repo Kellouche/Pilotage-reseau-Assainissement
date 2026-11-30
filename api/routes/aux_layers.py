@@ -1,7 +1,6 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
-Couches SIG « satellite » — endpoints (SHP.md)
+Couches SIG « satellite » — endpoints (docs/SHP.md)
 ================================================================================
 Indépendance totale : aucune de ces routes ne touche le GPKG projet, les
 tables réseau ou le pipeline SWMM/.inp. Isolation org_id stricte + stealth 404.
@@ -67,8 +66,7 @@ def _version_id_depuis_snapshot(db: Session, projet: Project, snapshot: Optional
     """
     if not snapshot or not str(snapshot).strip():
         return _VERSION_COURANTE
-    from api.services.gpkg_versions import (
-        resoudre_snapshot_pour_lecture, GpkgSimulationError)
+    from api.services.gpkg_versions import GpkgSimulationError, resoudre_snapshot_pour_lecture
     try:
         ctx = resoudre_snapshot_pour_lecture(db, projet, snapshot)
     except GpkgSimulationError:
@@ -198,7 +196,7 @@ async def upload_aux_layer(
                         resultat["colonne_z"] = meta_grille["colonne_z"]
                     db.commit()
                     resultat["grille_altimetrie"] = meta_grille
-                    # Artefact dérivé : cote terrain + pente par regard (SHP.md §7)
+                    # Artefact dérivé : cote terrain + pente par regard (docs/SHP.md §7)
                     try:
                         rt = alt.calculer_regards_terrain(
                             db=db, org_id=tenant_ctx.org_id, project_id=project_id,
@@ -367,7 +365,7 @@ def get_aux_layer_elevation(
 
 
 # ---------------------------------------------------------------------------
-# Artefact dérivé : cote terrain + pente par regard (SHP.md §7)
+# Artefact dérivé : cote terrain + pente par regard (docs/SHP.md §7)
 # ---------------------------------------------------------------------------
 
 @router.get("/projets/{project_id}/aux-layers/{layer_id}/regards-terrain")
@@ -441,7 +439,7 @@ def apercu_injection_altimetrie(
     db: Session = Depends(get_db),
 ):
     """
-    Aperçu « terrain → radier » (SHP.md §7, option C) : pour chaque regard,
+    Aperçu « terrain → radier » (docs/SHP.md §7, option C) : pour chaque regard,
     z_terrain IDW − profondeur (réelle ou médiane réseau flaggée) =
     z_radier_terrain estimé. Statistiques de couverture (seuil 95 %),
     inversions amont/aval détectées. AUCUNE écriture : prévisualisation
@@ -469,7 +467,7 @@ def suspects_ecoulement(
     db: Session = Depends(get_db),
 ):
     """
-    P1 (SHP.md §8) — file de revue des conduites dont le sens d'écoulement
+    P1 (docs/SHP.md §8) — file de revue des conduites dont le sens d'écoulement
     supposé est suspect au regard du terrain (relèvement le long du flux,
     radier estimé, azimut de plus forte descente opposé au cap).
     Lecture seule : aucune correction n'est appliquée automatiquement.
@@ -498,7 +496,7 @@ def raccordements_orphelins(
     db: Session = Depends(get_db),
 ):
     """
-    P2 (SHP.md §9) — pour chaque regard orphelin (aucune conduite amont/aval),
+    P2 (docs/SHP.md §9) — pour chaque regard orphelin (aucune conduite amont/aval),
     propose les nœuds connectés les plus proches dans `rayon_m` classés par
     score altimétrique (proximité, descente du terrain, radier estimé, azimut).
     Lecture seule : aucune connexion n'est créée automatiquement.

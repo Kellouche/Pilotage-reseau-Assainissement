@@ -8,13 +8,9 @@ Objet : Worker d'exécution des calculs lourds SWMM en arrière-plan
 ================================================================================
 """
 
+import logging
 import os
 import subprocess
-import json
-from pathlib import Path
-from datetime import datetime
-
-import logging
 
 logger = logging.getLogger(__name__)
 
@@ -36,9 +32,8 @@ def run_swmm_simulation(job_id: str, cluster_id: int, parameters: dict = None):
 
         # 1. Charger données cluster depuis GeoPackage (ou DB)
         #    Pour POC : appel direct à chargeur_geopackage
-        from src.infrastructure.chargeur_geopackage import charger_donnees
-        from src.domain.graphe_reseau import construire_graphe
         from src.domain.detecteur_clusters import tracer_cluster_depuis_exutoire
+        from src.domain.graphe_reseau import construire_graphe
 
         # 2. Construire graphe + retrouver cluster
         G = construire_graphe()
@@ -78,7 +73,7 @@ def run_swmm_simulation(job_id: str, cluster_id: int, parameters: dict = None):
         for f in [inp_path, out_path, rpt_path]:
             try:
                 os.remove(f)
-            except:
+            except Exception:
                 pass
 
         logger.info(f"[SWMM Worker] Job {job_id}: terminé avec succès")
@@ -140,7 +135,7 @@ S1 1000 0 0 0
 
         # Ajouter regards comme nœuds (junctions)
         nodes_written = set()
-        for idx, (amont, aval) in enumerate(cluster_edges):
+        for idx, (_amont, aval) in enumerate(cluster_edges):
             # Write outflow node (aval) as junction
             if aval not in nodes_written:
                 x, y = aval
@@ -181,7 +176,7 @@ CONTROL NO
 
 [COORDINATES]
 """)
-        for idx, (amont, aval) in enumerate(cluster_edges):
+        for idx, (amont, _aval) in enumerate(cluster_edges):
             x, y = amont
             f.write(f"J{idx} {x:.3f} {y:.3f}\n")
         # dernier nœud
@@ -227,30 +222,30 @@ def parse_swmm_output(out_path: str, rpt_path: str) -> dict:
 
     # Parser le rapport (.rpt) - plus facile
     try:
-        with open(rpt_path, "r") as f:
+        with open(rpt_path) as f:
             content = f.read()
 
         # Extraire valeurs depuis sections SWMM
         lines = content.split('\n')
-        for i, line in enumerate(lines):
+        for _i, line in enumerate(lines):
             if "Total Inflow" in line:
                 try:
                     # Format typique: "Total Inflow ........... 123.456"
                     val = float(line.split()[-1])
                     results["total_inflow"] = val
-                except:
+                except Exception:
                     pass
             if "Total Outflow" in line:
                 try:
                     val = float(line.split()[-1])
                     results["total_outflow"] = val
-                except:
+                except Exception:
                     pass
             if "Maximum Flow" in line:
                 try:
                     val = float(line.split()[-1])
                     results["peak_flow"] = val
-                except:
+                except Exception:
                     pass
 
         results["report_parsed"] = True

@@ -8,9 +8,8 @@ Objet : Script d'harmonisation et d'application systématique des en-têtes stan
 ================================================================================
 """
 
-import os
-import re
 import ast
+import os
 
 CANONICAL_PY_HEADER = """\"\"\"
 ================================================================================
@@ -127,20 +126,20 @@ MODULE_OBJECTS = {
     "src/analyse_qualite_gpkg.py": "Outil d'analyse qualité et de validation des couches GeoPackage",
     "src/validateurs/__init__.py": "Package des validateurs de cohérence du réseau",
     "src/validateurs/topologie.py": "Validateur de cohérence topologique et connectivité hydraulique",
-    "src/controllers/__init__.py": "Package des contrôleurs de traitement de données",
-    "src/controllers/generateur_donnees.py": "Contrôleur de génération de données de simulation",
-    "src/controllers/generateur_liens.py": "Contrôleur de création et chaînage des liens hydrauliques",
-    "src/controllers/generateur_noeuds.py": "Contrôleur de génération des nœuds et attributs de regards",
-    "src/controllers/generateur_swmm.py": "Contrôleur de compilation des fichiers d'entrée SWMM",
-    "src/controllers/routeur_flask.py": "Routeur de secours pour les vues legacy Flask",
-    "src/views/__init__.py": "Package des vues et rendus graphiques",
+    "docs/_archive_historique/legacy/controllers/__init__.py": "Package des contrôleurs de traitement de données",
+    "docs/_archive_historique/legacy/controllers/generateur_donnees.py": "Contrôleur de génération de données de simulation",
+    "docs/_archive_historique/legacy/controllers/generateur_liens.py": "Contrôleur de création et chaînage des liens hydrauliques",
+    "docs/_archive_historique/legacy/controllers/generateur_noeuds.py": "Contrôleur de génération des nœuds et attributs de regards",
+    "docs/_archive_historique/legacy/controllers/generateur_swmm.py": "Contrôleur de compilation des fichiers d'entrée SWMM",
+    "docs/_archive_historique/legacy/controllers/routeur_flask.py": "Routeur de secours pour les vues legacy Flask",
+    "docs/_archive_historique/legacy/views/__init__.py": "Package des vues et rendus graphiques",
 
     # Root scripts
     "run_server.py": "Script principal de démarrage du serveur Uvicorn DrainPilot 5.2",
     "run_api.py": "Script alternatif de lancement du serveur d'API REST",
     "server.py": "Point d'entrée serveur pour le déploiement conteneurisé",
-    "migrate_gpkg_to_postgres.py": "Script de migration des données GeoPackage vers PostgreSQL/PostGIS",
-    "appliquer_correctifs.py": "Script d'application batch des correctifs topologiques du réseau",
+    "docs/_archive_historique/migrate_gpkg_to_postgres.py": "Script de migration des données GeoPackage vers PostgreSQL/PostGIS",
+    "docs/_archive_historique/appliquer_correctifs.py": "Script d'application batch des correctifs topologiques du réseau",
     "test_api.py": "Script de vérification de l'état des routes de l'API REST",
     "test_ws.py": "Script de test de connexion et messages WebSocket",
 
@@ -216,7 +215,7 @@ MODULE_OBJECTS = {
 
 def process_python_file(filepath: str, objet: str):
     """Met à jour l'en-tête d'un fichier Python de façon sécurisée."""
-    with open(filepath, "r", encoding="utf-8") as f:
+    with open(filepath, encoding="utf-8") as f:
         content = f.read()
 
     new_header = CANONICAL_PY_HEADER.format(objet=objet)
@@ -261,7 +260,7 @@ def process_python_file(filepath: str, objet: str):
 
 def process_html_file(filepath: str, objet: str):
     """Met à jour l'en-tête d'un fichier HTML Jinja2."""
-    with open(filepath, "r", encoding="utf-8") as f:
+    with open(filepath, encoding="utf-8") as f:
         content = f.read()
 
     new_header = CANONICAL_HTML_HEADER.format(objet=objet)
@@ -284,7 +283,7 @@ def process_html_file(filepath: str, objet: str):
 
 def process_js_file(filepath: str, objet: str):
     """Met à jour l'en-tête d'un fichier JS."""
-    with open(filepath, "r", encoding="utf-8") as f:
+    with open(filepath, encoding="utf-8") as f:
         content = f.read()
 
     new_header = CANONICAL_JS_HEADER.format(objet=objet)

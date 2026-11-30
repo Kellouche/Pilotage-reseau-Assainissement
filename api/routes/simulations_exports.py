@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -13,13 +12,13 @@ import json
 import logging
 import re
 import unicodedata
-from typing import Any, Dict, List, Optional
+from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Response
 from fastapi.responses import PlainTextResponse
 from sqlalchemy.orm import Session
 
-from api.core.security import get_tenant_context, TenantContext
+from api.core.security import TenantContext, get_tenant_context
 from api.core.watermark import apply_inp_watermark, apply_texte_watermark, watermark_label
 from api.database import get_db
 from api.routes.simulations_contexte import (
@@ -31,10 +30,13 @@ from api.routes.simulations_contexte import (
 )
 from api.services.simulation_service import (
     est_simulation_valide as _est_simulation_valide,
+)
+from api.services.simulation_service import (
     iter_fichiers_cache_simulation as _iter_fichiers_cache_simulation,
+)
+from api.services.simulation_service import (
     resoudre_gpkg_effectif_pour_projet as _resoudre_gpkg_effectif_pour_projet,
 )
-from src.domain.moteur_swmm import MoteurSWMM
 
 logger = logging.getLogger(__name__)
 
@@ -103,7 +105,7 @@ def download_latest_inp(
         for cand in _iter_fichiers_cache_simulation(active_gpkg):
             if f"_{clean_cid}_" in cand.name.lower() or f"_cluster_{clean_cid}_" in cand.name.lower():
                 try:
-                    with open(cand, "r", encoding="utf-8") as cf:
+                    with open(cand, encoding="utf-8") as cf:
                         cd = json.load(cf)
                     if _est_simulation_valide(cd) and cd.get("inp_content") \
                             and _fichier_cache_appartenant(db, proj, active_gpkg, cd):
@@ -188,7 +190,7 @@ def download_latest_rpt(
         for cand in _iter_fichiers_cache_simulation(active_gpkg):
             if f"_{clean_cid}_" in cand.name.lower() or f"_cluster_{clean_cid}_" in cand.name.lower():
                 try:
-                    with open(cand, "r", encoding="utf-8") as cf:
+                    with open(cand, encoding="utf-8") as cf:
                         cd = json.load(cf)
                     if _est_simulation_valide(cd) and cd.get("rpt_content") \
                             and _fichier_cache_appartenant(db, proj, active_gpkg, cd):

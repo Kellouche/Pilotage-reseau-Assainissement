@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -9,14 +8,15 @@ Objet : Journal d'audit des actions utilisateurs, modifications et traçabilité
 ================================================================================
 """
 
+from typing import Any, List, Optional
+
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
-from typing import List, Optional, Any, Dict
 
+from api import crud, schemas
+from api.core.security import TenantContext, require_role
 from api.database import get_db
 from api.models import AuditLog
-from api import crud, schemas
-from api.core.security import get_tenant_context, require_role, TenantContext
 
 router = APIRouter(prefix="/audit", tags=["Traçabilité / Audit"])
 

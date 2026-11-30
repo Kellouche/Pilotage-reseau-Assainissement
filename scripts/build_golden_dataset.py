@@ -1,5 +1,4 @@
 #!/usr/bin/env python
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -10,14 +9,15 @@ Objet : Construction du jeu de données de référence (Golden Master)
 ================================================================================
 """
 
-import os
-import json
 import hashlib
+import json
 from pathlib import Path
+
 import geopandas as gpd
-from shapely.geometry import box
 import rasterio
 from rasterio.mask import mask
+from shapely.geometry import box
+
 
 def compute_file_sha256(filepath: Path) -> str:
     """Calcule l'empreinte SHA-256 d'un fichier."""
@@ -51,7 +51,7 @@ def build_golden_dataset():
 
     # 2. Extraction des couches vectorielles
     print("\n📦 1. Extraction des couches vectorielles depuis Assainissement_Ville.gpkg...")
-    
+
     canalisations_layer = "Canalisations_860f298d_9fd9_40a5_bfa4_f913acc71f2e"
     regards_layer = "Regards_e3c22000_8bba_45a0_a575_d60bbd4b99d3"
     rejets_layer = "Rejets_3cc8eef2_2241_47a0_ad80_fd59749ab068"

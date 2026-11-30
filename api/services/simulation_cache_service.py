@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -195,7 +194,7 @@ def generer_cle_cache_simulation(gpkg_path: Path, payload: Any,
     # que s'il est non-nominal, préservant les caches nominaux existants.
     raw_etat = getattr(payload, "etat_reseau", None)
     if raw_etat:
-        from src.domain.moteur_swmm.etat_reseau import normaliser_etat_reseau, est_etat_nominal
+        from src.domain.moteur_swmm.etat_reseau import est_etat_nominal, normaliser_etat_reseau
         etat_norm = normaliser_etat_reseau(raw_etat)
         if not est_etat_nominal(etat_norm):
             params_dict["etat_reseau"] = etat_norm
@@ -245,7 +244,7 @@ def charger_cache_simulation(gpkg_path: Path, cluster_id: Any, param_hash: str,
     cache_file = get_cache_simulation_file(gpkg_path, cluster_id, param_hash, gpkg_sha256)
     if cache_file.exists():
         try:
-            with open(cache_file, "r", encoding="utf-8") as f:
+            with open(cache_file, encoding="utf-8") as f:
                 data = json.load(f)
             if data and est_simulation_valide(data):
                 return data

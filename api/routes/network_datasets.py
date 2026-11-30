@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -9,26 +8,21 @@ Objet : Catalogue de jeux de donnees et chargement reseau (demo, master, benchma
 ================================================================================
 """
 
-import json
 import logging
-import re
 from pathlib import Path
-from typing import List, Optional
+from typing import Optional
 
-import geopandas as gpd
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
-from fastapi.responses import JSONResponse
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.orm import Session
 
-from api import schemas, crud
-from api.database import get_db
-from api.models import Project, Organization
 from api.core.security import (
+    TenantContext,
     get_tenant_context,
     get_tenant_context_optional,
     require_role,
-    TenantContext,
 )
+from api.database import get_db
+from api.models import Organization, Project
 
 logger = logging.getLogger(__name__)
 

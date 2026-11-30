@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -18,16 +17,16 @@ import json
 from typing import Any, Dict, Optional, Tuple
 
 from sqlalchemy.orm import Session
-
-from api.core.security import TenantContext
 from src.qualite_seuils import (  # noqa: F401  (ré-exportés pour les routes)
-    SEUILS_QUALITE_DEFAUT,
     POIDS_SEVERITE_DEFAUT,
+    SEUILS_QUALITE_DEFAUT,
+    catalogue,
     config_bare,
     config_effective,
-    catalogue,
     fusionner_config,
 )
+
+from api.core.security import TenantContext
 
 
 def resoudre_projet_qualite(db: Session, ctx: TenantContext):

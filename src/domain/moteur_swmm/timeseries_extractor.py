@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -9,9 +8,9 @@ Objet : Extracteur de séries temporelles depuis le fichier binaire SWMM .out (P
 ================================================================================
 """
 
-import os
 import logging
-from typing import Dict, Any, List, Optional
+import os
+from typing import Any, Dict, List, Optional
 
 logger = logging.getLogger("swmm_platform.moteur_swmm.timeseries_extractor")
 
@@ -31,7 +30,7 @@ def _extraire_hyetogramme_depuis_inp(inp_path: Optional[str]) -> List[tuple]:
     ts_points = []
     in_ts = False
     try:
-        with open(inp_path, "r", encoding="utf-8", errors="ignore") as f:
+        with open(inp_path, encoding="utf-8", errors="ignore") as f:
             for line in f:
                 s = line.strip()
                 if not s or s.startswith(";"):
@@ -64,7 +63,7 @@ def _extraire_surface_totale_inp(inp_path: Optional[str]) -> float:
     tot_area = 0.0
     in_sub = False
     try:
-        with open(inp_path, "r", encoding="utf-8", errors="ignore") as f:
+        with open(inp_path, encoding="utf-8", errors="ignore") as f:
             for line in f:
                 s = line.strip()
                 if not s or s.startswith(";"):
@@ -95,7 +94,7 @@ def _extraire_inverts_noeuds_inp(inp_path: Optional[str]) -> Dict[str, float]:
         return inverts
     in_node = False
     try:
-        with open(inp_path, "r", encoding="utf-8", errors="ignore") as f:
+        with open(inp_path, encoding="utf-8", errors="ignore") as f:
             for line in f:
                 s = line.strip()
                 if not s or s.startswith(";"):
@@ -231,7 +230,7 @@ def enrichir_timeseries_pluie(ts: Dict[str, Any], sim_data: Dict[str, Any]) -> D
         heure_debut = bms_meta.get("heure_debut", "07:00")
         heure_fin = bms_meta.get("heure_fin", "21:00")
 
-        from src.domain.bms_module import generer_hyetogramme_bms, calculer_duree_heures
+        from src.domain.bms_module import calculer_duree_heures, generer_hyetogramme_bms
         if duree_h <= 0:
             duree_h = calculer_duree_heures(heure_debut, heure_fin)
 

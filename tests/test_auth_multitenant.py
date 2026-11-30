@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -9,63 +8,55 @@ Objet : Tests d'authentification, isolation multi-tenant et gestion des droits
 ================================================================================
 """
 
+from datetime import UTC, datetime, timedelta
+
 import pytest
-from datetime import datetime, timezone, timedelta
+from api.core.auth import (
+    create_access_token,
+    decode_token,
+    hacher_code_verification,
+    hash_password,
+    is_academic_email,
+    verify_password,
+)
+from api.core.quotas import (
+    check_network_size_quota,
+    get_organization_features,
+    get_trial_status,
+)
+from api.core.security import (
+    TenantContext,
+    get_tenant_context,
+    require_network_access,
+    require_superadmin,
+)
+from api.database import Base
+from api.models import Network, Organization, User
+from api.routes.auth import (
+    create_new_api_key,
+    get_current_user_profile,
+    list_api_keys,
+    login,
+    refresh_token,
+    register,
+    resend_verification_code,
+    revoke_api_key,
+    verify_email_code,
+)
+from api.schemas_auth import (
+    ApiKeyCreateRequest,
+    LoginRequest,
+    RefreshTokenRequest,
+    RegisterRequest,
+    ResendCodeRequest,
+    VerifyCodeRequest,
+)
+from fastapi import HTTPException, Response, status
+from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 from starlette.requests import Request
-from starlette.datastructures import Headers
-from fastapi import Response, HTTPException, status
-from fastapi.security import HTTPAuthorizationCredentials
-
-from api.database import Base
-from api.models import User, Organization, Membership, Network, ApiKey
-from api.core.auth import (
-    hash_password,
-    verify_password,
-    is_academic_email,
-    create_access_token,
-    create_refresh_token,
-    decode_token,
-    generate_api_key,
-    check_user_credentials,
-    hacher_code_verification,
-)
-from api.core.security import (
-    get_tenant_context,
-    require_role,
-    require_superadmin,
-    require_feature,
-    require_network_access,
-    TenantContext,
-)
-from api.core.quotas import (
-    check_network_size_quota,
-    check_projects_count_quota,
-    get_trial_status,
-    get_organization_features,
-    normalize_plan_name,
-)
-from api.routes.auth import (
-    register,
-    login,
-    refresh_token,
-    get_current_user_profile,
-    create_new_api_key,
-    list_api_keys,
-    revoke_api_key,
-    verify_email_code,
-    resend_verification_code,
-)
-from api.schemas_auth import (
-    RegisterRequest,
-    LoginRequest,
-    RefreshTokenRequest,
-    ApiKeyCreateRequest,
-    VerifyCodeRequest,
-    ResendCodeRequest,
-)
 
 # Base SQLite en mémoire isolée pour les tests
 test_engine = create_engine(
@@ -494,7 +485,7 @@ def test_expired_code_renewal_on_login(db):
     assert user.email_verified is False
 
     # Simuler le passage de plus de 15 minutes (code expiré dans le passé)
-    user.verification_code_expires_at = datetime.now(timezone.utc) - timedelta(minutes=10)
+    user.verification_code_expires_at = datetime.now(UTC) - timedelta(minutes=10)
     db.commit()
 
     # 1. Tentative de validation avec l'ancien code expiré -> Doit échouer avec message clair

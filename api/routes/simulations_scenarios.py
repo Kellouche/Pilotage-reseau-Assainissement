@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -10,22 +9,21 @@ Objet : Endpoints scénarios de pluie, référentiels pluviométriques, BMS et o
 """
 
 import logging
-from typing import Any, Dict, List, Optional
+from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
+from src.domain.moteur_swmm import SCENARIOS_PLUIE
 
-from api.core.security import get_tenant_context, TenantContext, require_role
+from api.core.security import TenantContext, get_tenant_context, require_role
 from api.database import get_db
-from api.models import Project
 from api.routes.simulations_contexte import _gpkg_demo_autorise, _org_id_requete
 from api.services.simulation_service import (
     ContexteSimulationIntrouvable,
     ProjetAmbigu,
     _resoudre_projet_pour_simulation,
 )
-from src.domain.moteur_swmm import SCENARIOS_PLUIE
 
 logger = logging.getLogger(__name__)
 
@@ -58,7 +56,7 @@ def get_pluviometrie_referentiel(
     ctx: TenantContext = Depends(require_role("viewer"))
 ):
     """Retourne le référentiel pluviométrique complet certifié (Wilayas, Stations, Métadonnées)."""
-    from src.domain.referentiel_pluvio import charger_referentiel, lister_wilayas, lister_stations
+    from src.domain.referentiel_pluvio import charger_referentiel, lister_stations, lister_wilayas
     ref = charger_referentiel()
     return {
         "metadata": ref.get("metadata", {}),
@@ -166,7 +164,7 @@ def get_simulation_ouvrages_proches(
     détectés à proximité (< rayon_m) du bassin sélectionné pour validation interactive avant simulation.
     """
     from src.domain.ouvrages_orphelins import detecter_ouvrages_orphelins_proches
-    from api.models import Project
+
     from api.services.simulation_service import resoudre_gpkg_effectif_pour_projet
 
     org_id = _org_id_requete(tenant)

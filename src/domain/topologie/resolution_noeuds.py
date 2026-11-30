@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Module : Résolveur topologique canonique des nœuds (ID -> alias -> snap -> spatial)
@@ -14,9 +13,7 @@ from dataclasses import dataclass
 from typing import Dict, Mapping, Optional, Tuple
 
 import numpy as np
-
 from src.domain.moteur_swmm.constants import _clean_node_id
-
 
 # Provenances possibles d'une résolution d'extrémité
 PROV_ID = "id"                # identifiant texte résolu directement
@@ -94,8 +91,7 @@ class ResoluteurNoeuds:
         self._tree = None
         if self.noeuds:
             if self._correspondance_noyau:
-                from src.domain.topologie.decouverte_conventions import (
-                    index_noeuds_numeriques)
+                from src.domain.topologie.decouverte_conventions import index_noeuds_numeriques
                 self._index_num = index_noeuds_numeriques(self.noeuds)
             try:
                 from scipy.spatial import cKDTree
@@ -144,8 +140,7 @@ class ResoluteurNoeuds:
         """
         if not self._correspondance_noyau or point is None:
             return None
-        from src.domain.topologie.decouverte_conventions import (
-            noyaux_candidats, resoudre_noyau)
+        from src.domain.topologie.decouverte_conventions import noyaux_candidats, resoudre_noyau
         valides = {}
         for core in noyaux_candidats(nid):
             cible = resoudre_noyau(self.noeuds, self._index_num, core)

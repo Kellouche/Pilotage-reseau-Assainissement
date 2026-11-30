@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -11,13 +10,13 @@ Objet : Générateur PDF d'ordre de mission terrain et fiche réflexe de crise (
 
 import io
 from datetime import datetime
-from typing import Dict, Any, List, Optional
+from typing import Any, Dict, Optional
+
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
+from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import cm
-from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
-from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, HRFlowable
-
+from reportlab.platypus import HRFlowable, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 from src.domain.pdf_filigrane import dessiner_filigrane
 
 
@@ -29,7 +28,7 @@ def _detecter_adresse_intervention(
     Détecte automatiquement l'adresse d'intervention depuis les données de simulation.
     Priorité : regard inondé > regard en charge > nom du bassin.
     """
-    meta = simulation_data.get("meta", {}) if isinstance(simulation_data, dict) else {}
+    simulation_data.get("meta", {}) if isinstance(simulation_data, dict) else {}
 
     # 1. Regard inondé (priorité absolue)
     flooded_nodes = simulation_data.get("flooded_nodes", []) if isinstance(simulation_data, dict) else []
@@ -100,7 +99,7 @@ def generer_pdf_ordre_mission_bms(
         textColor=colors.HexColor('#0f172a')
     )
 
-    style_bms_badge = ParagraphStyle(
+    ParagraphStyle(
         'BMSBadge',
         parent=styles['Normal'],
         fontName='Helvetica-Bold',
@@ -178,7 +177,7 @@ def generer_pdf_ordre_mission_bms(
     )
 
     # 2. Titre de la mission
-    titre_mission = f"ORDRE DE MISSION TERRAIN : CURAGE PRÉVENTIF & SÉCURISATION DU RÉSEAU"
+    titre_mission = "ORDRE DE MISSION TERRAIN : CURAGE PRÉVENTIF & SÉCURISATION DU RÉSEAU"
     story.append(Paragraph(titre_mission, ParagraphStyle(
         'TitreMission',
         fontName='Helvetica-Bold',

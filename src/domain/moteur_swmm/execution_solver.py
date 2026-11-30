@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -9,10 +8,9 @@ Objet : Exécution du solveur hydrodynamique EPA SWMM 5.2 via pyswmm
 ================================================================================
 """
 
+import logging
 import os
 import tempfile
-import logging
-from typing import Tuple
 
 try:
     from pyswmm import Simulation
@@ -55,7 +53,7 @@ def executer_solver_swmm(inp_content: str, return_timeseries: bool = False):
 
         rpt_text = ""
         if os.path.exists(rpt_path):
-            with open(rpt_path, "r", encoding="utf-8", errors="ignore") as rf:
+            with open(rpt_path, encoding="utf-8", errors="ignore") as rf:
                 rpt_text = rf.read()
 
         # Extraction des séries temporelles (Phase 6.B & 6.C) avant suppression du fichier binaire .out

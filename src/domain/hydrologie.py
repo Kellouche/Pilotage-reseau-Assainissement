@@ -9,18 +9,20 @@ Objet : Modélisation hydrologique (Horton, ruissellement et surfaces imperméab
 """
 
 import os
+
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 os.environ.setdefault("MKL_NUM_THREADS", "1")
 os.environ.setdefault("OMP_NUM_THREADS", "1")
 
-import re
-from typing import Dict, Any, List, Optional
 import math
+import re
+from typing import Any, Dict, List, Optional
+
 import geopandas as gpd
 import pandas as pd
-from shapely.geometry import Point, Polygon, MultiPolygon, MultiPoint, mapping
-from shapely.ops import voronoi_diagram, unary_union
 from shapely import STRtree
+from shapely.geometry import MultiPoint, MultiPolygon, Point, Polygon
+from shapely.ops import unary_union, voronoi_diagram
 
 
 def _identifiant_propre(val: Any, fallback: str = "N") -> str:
@@ -130,7 +132,7 @@ class GenerateurHydrologie:
         cell_tree = STRtree(cellules_voronoi)
         pt_indices, cell_indices = cell_tree.query(points_list, predicate='intersects')
         pt_to_cell: Dict[int, Polygon] = {}
-        for p_idx, c_idx in zip(pt_indices, cell_indices):
+        for p_idx, c_idx in zip(pt_indices, cell_indices, strict=False):
             if p_idx not in pt_to_cell:
                 pt_to_cell[p_idx] = cellules_voronoi[c_idx]
 

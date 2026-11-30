@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -12,24 +11,30 @@ tenant, invalidation de cache.
 """
 
 import uuid
+from pathlib import Path
+
 import geopandas as gpd
 import pytest
-from pathlib import Path
-from shapely.geometry import Point
-from starlette.testclient import TestClient
-
+from api.core.auth import create_access_token, hash_password
+from api.database import Base, SessionLocal, engine
 from api.main import app
-from api.database import SessionLocal, engine, Base
 from api.models import (
-    Organization, User, Membership, Project, ApportDwf, ApportDwfHistory, Cluster,
+    ApportDwf,
+    ApportDwfHistory,
+    Cluster,
+    Membership,
+    Organization,
+    Project,
+    User,
 )
-from api.core.auth import hash_password, create_access_token
 from api.services.apports_dwf_service import (
     ApportsDwfIncompatiblesError,
+    empreinte_apports,
     preparer_apports_pour_simulation,
     valider_apports_pour_version,
-    empreinte_apports,
 )
+from shapely.geometry import Point
+from starlette.testclient import TestClient
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -300,8 +305,7 @@ def test_revalidation_explicite(ctx_p14):
     # La simulation est rejetée tant que l'apport n'est pas réconcilié
     db = ctx_p14["db"]
     with pytest.raises(ApportsDwfIncompatiblesError):
-        from api.services.simulation_service import (
-            resoudre_gpkg_pour_projet)
+        from api.services.simulation_service import resoudre_gpkg_pour_projet
         gpkg_path, vmeta = resoudre_gpkg_pour_projet(db, ctx_p14["proj"])
         preparer_apports_pour_simulation(
             db, ctx_p14["proj"], dwf_actif=True,
@@ -434,9 +438,9 @@ def test_run_rejette_apport_non_reconcilie_422(ctx_p14):
 def test_run_rejet_async_meme_regle(ctx_p14):
     """Cas 10 : le chemin Celery (executer_en_async) applique la même
     validation stricte et fait échouer le job AVANT le moteur."""
-    from api.services.simulation_service import executer_en_async
-    from api.services.apports_dwf_service import ApportsDwfIncompatiblesError as Err
     from api.models import Simulation
+    from api.services.apports_dwf_service import ApportsDwfIncompatiblesError as Err
+    from api.services.simulation_service import executer_en_async
 
     db = ctx_p14["db"]
     pid = ctx_p14["proj"].id
@@ -473,6 +477,7 @@ def test_changement_gpkg_invalide_cache(tmp_path):
     """Cas 12 : deux contenus GPKG distincts → gpkg_sha256 distinct →
     param_hash distinct (aucune collision de cache inter-versions)."""
     from types import SimpleNamespace
+
     from api.services.simulation_service import generer_cle_cache_simulation
 
     g1 = tmp_path / "v1.gpkg"
@@ -507,6 +512,7 @@ def test_sha256_fichier_remplacement_meme_taille_meme_mtime(tmp_path):
     seconde, à taille identique ET mtime restauré — l'ancienne clé de
     cache (chemin, mtime int, taille) serait strictement identique."""
     import os
+
     from api.services.gpkg_versions import sha256_fichier
 
     f = tmp_path / "net.gpkg"
@@ -535,7 +541,8 @@ def test_apport_legacy_rejete_puis_revalide_apres_remplacement(ctx_p14):
     remplacement du GPKG (mtime restauré pour reproduire le pire cas),
     puis acceptation après revalidation explicite sur le nouveau sha."""
     import os
-    from api.services.gpkg_versions import sha256_fichier, resoudre_version_pour_simulation
+
+    from api.services.gpkg_versions import resoudre_version_pour_simulation, sha256_fichier
 
     client = TestClient(app)
     tok = _h(ctx_p14["token"])

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -11,13 +10,14 @@ Objet : Sections decisionnelles du story ReportLab (extrait de
 """
 
 from reportlab.lib import colors
-from reportlab.lib.units import cm
 from reportlab.lib.styles import ParagraphStyle
+from reportlab.lib.units import cm
 from reportlab.platypus import (
-    HRFlowable, NextPageTemplate, PageBreak, Paragraph, Spacer,
-    Table, TableStyle,
+    Paragraph,
+    Spacer,
+    Table,
+    TableStyle,
 )
-
 from src.domain.rapport_diagnostic_story_decisionnel_fin import _story_decisionnel_fin
 
 
@@ -25,20 +25,21 @@ def _story_decisionnel(story, _section, _encadre_memo, ctx):
     """Ajoute les sections decisionnelles (synthese, plan d'action, finances,
     recommandations, conclusion) au story. Corps deplace verbatim."""
     from src.domain.rapport_diagnostic import (  # noqa: E402  (import tardif anti-cycle)
-        _COULEUR_BLEU_CLAIR, _COULEUR_VERT, _COULEUR_VERT_CLAIR,
-        creer_tableau_ou_ras, formater_cout_dzd,
+        _COULEUR_BLEU_CLAIR,
+        creer_tableau_ou_ras,
+        formater_cout_dzd,
     )
-    kpis = ctx["kpis"]
-    buffer_sens = ctx["buffer_sens"]
+    ctx["kpis"]
+    ctx["buffer_sens"]
     diag = ctx["diag"]
     gc = ctx["gc"]
-    lid = ctx["lid"]
+    ctx["lid"]
     risk = ctx["risk"]
     finance = ctx["finance"]
     synth = ctx["synth"]
     variantes = ctx["variantes"]
     ratios = ctx["ratios"]
-    date_str = ctx["date_str"]
+    ctx["date_str"]
     verdict = ctx["verdict"]
     verdict_color = ctx["verdict_color"]
     style_corps = ctx["style_corps"]
@@ -48,7 +49,7 @@ def _story_decisionnel(story, _section, _encadre_memo, ctx):
 
     story.extend(_section("1. SYNTHÈSE STRATÉGIQUE ET AVIS DES DÉCIDEURS"))
 
-    verdict_box_style = ParagraphStyle(
+    ParagraphStyle(
         'VerdictBox',
         parent=styles['Normal'],
         fontName='Times-Roman',

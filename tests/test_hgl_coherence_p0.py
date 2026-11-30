@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 LOT P0 — Cohérence hydraulique carte / diagnostic / profil en long.
 

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -13,22 +12,18 @@ import json
 import logging
 import re
 from pathlib import Path
-from typing import List, Optional
+from typing import Optional
 
 import geopandas as gpd
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
-from fastapi.responses import JSONResponse
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
-from api import schemas, crud
-from api.database import get_db
-from api.models import Project, Organization
 from api.core.security import (
-    get_tenant_context,
-    get_tenant_context_optional,
-    require_role,
     TenantContext,
+    require_role,
 )
+from api.database import get_db
+from api.models import Project
 
 logger = logging.getLogger(__name__)
 
@@ -45,12 +40,10 @@ def get_network_subcatchments(
     Génère et retourne les sous-bassins versants élémentaires (Subcatchments)
     au format GeoJSON pour le réseau actif du projet de l'organisation.
     """
-    import json
     from src.domain.hydrologie import GenerateurHydrologie
-    import geopandas as gpd
+
+    from api.services.gpkg_versions import GpkgSimulationError, resoudre_snapshot_pour_lecture
     from api.services.simulation_service import resoudre_gpkg_effectif_pour_projet
-    from api.services.gpkg_versions import (
-        resoudre_snapshot_pour_lecture, GpkgSimulationError)
 
     project = db.query(Project).filter(
         Project.org_id == ctx.org_id,
@@ -80,7 +73,7 @@ def get_network_subcatchments(
     if cache_sub_path.exists():
         try:
             if cache_sub_path.stat().st_mtime >= gpkg_path.stat().st_mtime:
-                with open(cache_sub_path, "r", encoding="utf-8") as f:
+                with open(cache_sub_path, encoding="utf-8") as f:
                     return json.load(f)
         except Exception as e:
             print(f"[subcatchments] Erreur lecture cache: {e}", flush=True)
@@ -175,8 +168,6 @@ def get_network_orphelins_geojson(
     Retourne la liste des éléments orphelins (regards déconnectés du réseau amont-aval)
     au format GeoJSON pour audit et correction.
     """
-    import json
-    import geopandas as gpd
     from api.services.simulation_service import resoudre_gpkg_effectif_pour_projet
 
     project = db.query(Project).filter(
@@ -191,7 +182,7 @@ def get_network_orphelins_geojson(
     # 1. Vérifier si elements_orphelins.geojson existe
     orph_json_p = gpkg_path.parent / "elements_orphelins.geojson"
     if orph_json_p.exists():
-        with open(orph_json_p, "r", encoding="utf-8") as f:
+        with open(orph_json_p, encoding="utf-8") as f:
             return json.load(f)
 
     # 2. Sinon lire depuis la couche GPKG elements_orphelins_regards
@@ -225,11 +216,13 @@ def get_network_orphelins(
     Coordonnées retournées en WGS84 (EPSG:4326) pour affichage cartographique.
     """
     import math
+
     import networkx as nx
     import pyproj
+    from src.domain.detecteur_clusters import trouver_exutoires_physiques
+
     from api.routes.clusters import _get_graph
     from api.services.simulation_service import resoudre_gpkg_effectif_pour_projet
-    from src.domain.detecteur_clusters import trouver_exutoires_physiques
 
     project = db.query(Project).filter(
         Project.org_id == ctx.org_id,
@@ -415,10 +408,10 @@ def contexte_noeud_orphelin(
     import numpy as np
     import pyproj
     from shapely.geometry import Point, mapping
-    from api.routes.clusters import _get_graph
-    from api.services.simulation_service import resoudre_gpkg_effectif_pour_projet
-    from api.routes.qualite_conduites import _obtenir_couches_metriques
     from src.analyse_qualite_gpkg import _col_val
+
+    from api.routes.clusters import _get_graph
+    from api.routes.qualite_conduites import _obtenir_couches_metriques
 
     project = db.query(Project).filter(
         Project.org_id == ctx.org_id,
@@ -493,6 +486,7 @@ def contexte_noeud_orphelin(
     # Les arêtes n'ont pas d'id exploitable (colonne 'id' vide côté GPKG
     # → id='None') ; on apparie donc par géométrie.
     import math
+
     from shapely.strtree import STRtree
     aretes = [(u, v, d.get('geometry')) for u, v, d in G.edges(data=True)
               if d.get('geometry') is not None and not d['geometry'].is_empty]
@@ -775,10 +769,11 @@ def export_network_inp(
     db: Session = Depends(get_db)
 ):
     """Exporte l'intégralité du réseau actif au format standard EPA SWMM 5.2 (.inp) avec le nom du réseau."""
-    from fastapi.responses import PlainTextResponse
-    import re
     import unicodedata
+
+    from fastapi.responses import PlainTextResponse
     from src.domain.moteur_swmm import MoteurSWMM
+
     from api.services.simulation_service import resoudre_gpkg_effectif_pour_projet
 
     project = db.query(Project).filter(
@@ -797,7 +792,7 @@ def export_network_inp(
     # 1. Si le fichier .inp original existe à côté du GPKG, le renvoyer directement (100% fidèle et instantané)
     original_inp = gpkg_path.with_suffix(".inp")
     if original_inp.exists():
-        with open(original_inp, "r", encoding="utf-8", errors="ignore") as f:
+        with open(original_inp, encoding="utf-8", errors="ignore") as f:
             inp_content = f.read()
     else:
         # 3D.2 — plus de lecture de _DERNIERE_SIMULATION (état global non

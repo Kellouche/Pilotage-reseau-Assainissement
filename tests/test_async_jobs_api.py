@@ -1,26 +1,21 @@
-# -*- coding: utf-8 -*-
 """
 Tests API du système de jobs asynchrones : lancement sécurisé et téléchargement d'artefacts.
 """
 
-import json
 import pytest
-from starlette.testclient import TestClient
-
-from api.main import app
-from api.database import SessionLocal, engine, Base
-from api.models import Organization, User, Membership, Project, Cluster, Regard, Canalisation, Job, Simulation
-from api.core.auth import hash_password, create_access_token
-from api.core.jobs import create_job, update_job, get_job, list_jobs
-from api.core.storage import get_storage, LocalStore
-from workers.tasks.swmm_tasks import run_swmm_simulation_task
 import workers.tasks.swmm_tasks as swmm_tasks_module
 from api import schemas
+from api.core.jobs import create_job
+from api.core.storage import get_storage
+from api.database import SessionLocal
+from api.main import app
+from api.models import Cluster, Job, Organization, Project, Simulation, User
 from api.routes.simulations import launch_simulation
+from starlette.testclient import TestClient
 from workers.tasks.mnt_tasks import run_mnt_extraction_task
+from workers.tasks.swmm_tasks import run_swmm_simulation_task
 
-from tests.async_jobs_support import _construire_tenant, init_db_schema, test_setup
-
+from tests.async_jobs_support import _construire_tenant, init_db_schema, test_setup  # noqa: F401
 
 # ============================================================
 # LOT 3C.7.2 — Sécurisation identité et lancement asynchrone
@@ -231,10 +226,10 @@ def test_mnt_extraction_worker_task(test_setup):
     db.close()
 
 
-from fastapi import HTTPException
-from api.routes.jobs import get_job_status, get_jobs_list
-from api.routes.artifacts import download_artifact
 from api.core.security import TenantContext
+from api.routes.artifacts import download_artifact
+from api.routes.jobs import get_job_status, get_jobs_list
+from fastapi import HTTPException
 
 
 def test_api_jobs_endpoints(test_setup):

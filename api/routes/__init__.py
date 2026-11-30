@@ -9,4 +9,4 @@ Objet : Point d'entrée du sous-package des routes API REST
 """
 
 # API Routes package
-from . import network, clusters, simulations, sync, auth, jobs, artifacts
+from . import artifacts, auth, clusters, jobs, network, simulations, sync  # noqa: F401

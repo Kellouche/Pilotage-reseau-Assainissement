@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -10,15 +9,12 @@ Objet : Étapes de génération des sections .INP (extrait verbatim de
 ================================================================================
 """
 
-import math
 import logging
-from collections import Counter
-from typing import Dict, Any, Optional, Tuple, List, Set, Union
-import pandas as pd
-import geopandas as gpd
+import math
 
+import pandas as pd
 from src.domain.moteur_swmm.constants import _clean_node_id
-from src.domain.moteur_swmm.assainissement_topologique import _resoudre_altimetrie_noeuds
+from src.domain.moteur_swmm.etat_reseau import appliquer_etat_conduite
 
 logger = logging.getLogger("swmm_platform.moteur_swmm.sections_inp")
 
@@ -138,8 +134,8 @@ def _ecrire_raccordements_orphelins(ctx):
                 o_pt = ro.get("ouvrage_coord_wgs84") or ro.get("regard_coord_wgs84")
                 if o_pt and len(o_pt) == 2:
                     try:
-                        from shapely.geometry import Point
                         import pyproj
+                        from shapely.geometry import Point
                         proj_to_utm = pyproj.Transformer.from_crs("EPSG:4326", "EPSG:32631", always_xy=True).transform
                         pt_m = Point(proj_to_utm(float(o_pt[1]), float(o_pt[0])))
                         regards_bassin = regards[regards["Code"].apply(_clean_node_id).isin(clean_target_nodes)]
@@ -260,7 +256,10 @@ def _ecrire_ouvrages_speciaux(ctx):
 
 def _generer_lignes_conduits(ctx):
     """Étape extraite verbatim de generer_lignes_sections_inp."""
-    from src.domain.moteur_swmm.sections_inp import _determiner_forme_section, _determiner_rugosite  # noqa: E402 (anti-cycle)
+    from src.domain.moteur_swmm.sections_inp import (  # noqa: E402 (anti-cycle)
+        _determiner_forme_section,
+        _determiner_rugosite,
+    )
     _etat_nominal = ctx["_etat_nominal"]
     _etat_norm = ctx["_etat_norm"]
     conduit_endpoints = ctx["conduit_endpoints"]
@@ -298,10 +297,10 @@ def _generer_lignes_conduits(ctx):
             continue
         length = float(c["Longeur"]) if ("Longeur" in c and pd.notna(c["Longeur"]) and c["Longeur"] > 0) else float(c.geometry.length)
         length = max(1.0, round(length, 2))
-        
+
         # Rugosité dynamique par matériau réel (Chantier 1.4)
         rough = _determiner_rugosite(c.get("MATERIAU"))
-        
+
         diam_mm = float(c["DIAMETRE"]) if ("DIAMETRE" in c and pd.notna(c["DIAMETRE"]) and c["DIAMETRE"] > 0) else 600.0
         diam_m = max(0.2, diam_mm / 1000.0)
 

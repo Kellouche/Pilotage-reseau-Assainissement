@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -11,9 +10,8 @@ Objet : Normalisation codes regards, échantillonnage grille, calcul/chargement 
 
 import json
 import logging
-import re
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, Optional
 
 import geopandas as gpd
 import numpy as np
@@ -30,8 +28,8 @@ from api.services.aux_altimetrie_grille import (
     _confiance,
 )
 from api.services.aux_layers_service import (
-    cle_couche_aux,
     _store,
+    cle_couche_aux,
 )
 
 
@@ -53,7 +51,6 @@ def _lire_regards_projet(db, org_id: str, project_id: str):
     """Lit les regards du GPKG projet (code + position WGS84)."""
     from api.models import Project
     from api.services.simulation_service import resoudre_gpkg_effectif_pour_projet_avec_meta
-    import geopandas as gpd
 
     project = db.query(Project).filter(
         Project.id == project_id, Project.org_id == org_id
@@ -265,5 +262,5 @@ def sha_gpkg_projet(db, org_id: str, project_id: str) -> Optional[str]:
 
 
 # ---------------------------------------------------------------------------
-# Aperçu « terrain → radier » pour injection .inp (option C, SHP.md §7)
+# Aperçu « terrain → radier » pour injection .inp (option C, docs/SHP.md §7)
 # ---------------------------------------------------------------------------

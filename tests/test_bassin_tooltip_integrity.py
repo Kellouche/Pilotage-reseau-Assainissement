@@ -8,9 +8,8 @@ Objet : Tests de vérification de l'intégrité et de la persistance de l'infobu
 ================================================================================
 """
 
-import pytest
-import re
 from pathlib import Path
+
 
 def _get_full_cockpit_content():
     base = Path(__file__).resolve().parent.parent

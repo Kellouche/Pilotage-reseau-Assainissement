@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -10,17 +9,18 @@ Objet : Utilitaires de chiffrement, tokens sécurisés et protection CSRF/XSS
 """
 
 import logging
-from typing import Optional, Tuple, Any, Callable, Union
-from fastapi import Request, Depends, HTTPException, status
-from starlette.requests import HTTPConnection
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from typing import Any, Optional, Tuple
+
+from fastapi import Depends, HTTPException, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from starlette.requests import HTTPConnection
 
-from api.database import get_db
-from api.models import User, Organization, Membership, Network, ApiKey
-from api.core.auth import decode_token, authenticate_api_key
+from api.core.auth import authenticate_api_key, decode_token
 from api.core.quotas import check_feature_access
+from api.database import get_db
+from api.models import Network, Organization, User
 
 logger = logging.getLogger(__name__)
 

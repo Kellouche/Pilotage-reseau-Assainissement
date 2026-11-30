@@ -9,15 +9,16 @@ import glob
 import os
 from pathlib import Path
 from types import SimpleNamespace
+
 import pytest
 from fastapi.testclient import TestClient
 
 os.environ["TESTING"] = "true"
-from api.main import app
-from api.database import SessionLocal
-from api.models import Organization, Project, User, Membership, NodeCoteValidation
-from api.routes.simulations_profil import get_profil_en_long
 from api.core.auth import create_access_token
+from api.database import SessionLocal
+from api.main import app
+from api.models import Membership, NodeCoteValidation, Organization, Project, User
+from api.routes.simulations_profil import get_profil_en_long
 
 
 @pytest.fixture

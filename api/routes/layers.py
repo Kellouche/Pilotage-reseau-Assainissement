@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -15,9 +14,9 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
+from api.core.security import TenantContext, require_role
 from api.database import get_db
 from api.models import Project
-from api.core.security import require_role, TenantContext
 
 router = APIRouter()
 
@@ -88,8 +87,7 @@ def get_layers(
     }
 
     # Détermination du fichier GeoPackage pour le projet actif (strictement cloisonné par org_id)
-    from api.services.gpkg_versions import (
-        resoudre_snapshot_pour_lecture, GpkgSimulationError)
+    from api.services.gpkg_versions import GpkgSimulationError, resoudre_snapshot_pour_lecture
     gpkg_target = None
     snap_meta = None
     project_name = "Nouveau Projet"

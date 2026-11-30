@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -13,17 +12,17 @@ Couvre :
 ================================================================================
 """
 
-from pathlib import Path
 import uuid
+from pathlib import Path
+
 import geopandas as gpd
 import pytest
+from api.core.auth import create_access_token, hash_password
+from api.database import Base, SessionLocal, engine
+from api.main import app
+from api.models import ApportDwf, ApportDwfHistory, Cluster, Membership, Organization, Project, User
 from shapely.geometry import LineString, Point
 from starlette.testclient import TestClient
-
-from api.main import app
-from api.database import SessionLocal, engine, Base
-from api.models import Organization, User, Membership, Project, ApportDwf, ApportDwfHistory, Cluster
-from api.core.auth import hash_password, create_access_token
 
 
 @pytest.fixture(scope="module", autouse=True)

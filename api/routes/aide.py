@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -13,7 +12,6 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
-from sqlalchemy.orm import Session
 
 from api.database import get_db
 
@@ -60,7 +58,7 @@ async def page_aide(request: Request, db=Depends(get_db)):
     if not user:
         return RedirectResponse(url="/login?next=/aide", status_code=302)
     try:
-        with open("templates/aide.html", "r", encoding="utf-8") as f:
+        with open("templates/aide.html", encoding="utf-8") as f:
             return f.read()
     except FileNotFoundError:
         return HTMLResponse("""
@@ -90,6 +88,7 @@ async def aide_doc_render(doc_path: str, request: Request, db=Depends(get_db)):
     (..) sont refusés en stealth 404.
     """
     import re
+
     import markdown as _md
 
     from api.main import _get_authenticated_user

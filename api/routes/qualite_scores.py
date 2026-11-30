@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -11,23 +10,21 @@ Objet : Endpoints scores/statistiques qualite, validation incrementale, export C
 
 import asyncio
 import csv
-import json
+import os
 from datetime import datetime
-from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from sqlalchemy.orm import Session
+from src.analyse_qualite_gpkg import analyser_qualite_gpkg
 
-from api import crud
-from api.core.security import require_role, TenantContext
+from api.core.security import TenantContext, require_role
 from api.database import get_db
 from api.services.qualite_cache_service import (
     _cache_qualite,
     get_active_project_and_gpkg,
     reinitialiser_cache_qualite,
 )
-from src.analyse_qualite_gpkg import analyser_qualite_gpkg
 from api.services.qualite_config_service import config_pour_contexte
 
 router = APIRouter(prefix="/qualite", tags=["Qualité réseau — Scores & exports"])
@@ -135,8 +132,8 @@ async def get_scores_qualite_par_bassin(
         )
 
     try:
+
         from api import crud
-        from sqlalchemy import text
 
         try:
             # Récupérer tous les clusters avec leurs stats (filtré par organisation)
@@ -184,7 +181,7 @@ async def get_scores_qualite_par_bassin(
                                     if pred not in visites:
                                         file.append(pred)
                             # Récupérer les edge IDs
-                            for u, v, d in G.edges(visites, data=True):
+                            for _u, _v, d in G.edges(visites, data=True):
                                 cid = d.get("conduit_id")
                                 if cid:
                                     cluster_conduites.add(cid)

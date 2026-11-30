@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 Tests de l'étape 3B — versionnement immuable des GeoPackage.
 
@@ -8,18 +7,14 @@ matérialisation atomique, indisponibilité, cohérence tenant,
 persistance Simulation, import concurrent, compatibilité legacy.
 """
 
-import json
-import sqlite3
 import threading
 import uuid
 from pathlib import Path
 
 import pytest
-
 from api.database import SessionLocal
-from api.models import Organization, Project, GpkgVersion, Simulation
+from api.models import GpkgVersion, Organization, Project, Simulation
 from api.services import gpkg_versions as gv
-
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -33,7 +28,7 @@ def _creer_gpkg(path: Path, nb_regards: int = 2, nb_cana: int = 2,
                 marqueur: str = "") -> Path:
     """Crée un GeoPackage minimal valide (couches regards + canalisations)."""
     import geopandas as gpd
-    from shapely.geometry import Point, LineString
+    from shapely.geometry import LineString, Point
     path = Path(path)
     gdf_r = gpd.GeoDataFrame(
         {"id": [f"N{i}{marqueur}" for i in range(nb_regards)]},
@@ -352,8 +347,9 @@ def test_resoudre_legacy_sans_version(db, tmp_path, env_versions):
 # ---------------------------------------------------------------------------
 
 def test_sauvegarder_simulation_enregistre_version(db, projet_avec_gpkg, env_versions, tmp_path):
-    from api.services import simulation_service as svc
     from types import SimpleNamespace
+
+    from api.services import simulation_service as svc
 
     p = projet_avec_gpkg["proj"]
     v = gv.enregistrer_version_gpkg(db, p, projet_avec_gpkg["gpkg"], valider=False)
@@ -388,8 +384,9 @@ def test_sauvegarder_simulation_enregistre_version(db, projet_avec_gpkg, env_ver
 
 def test_sauvegarder_simulation_sans_projet_ignore_version(db, env_versions, tmp_path):
     """Garde : gpkg_version_id n'est JAMAIS persisté sans project_id."""
-    from api.services import simulation_service as svc
     from types import SimpleNamespace
+
+    from api.services import simulation_service as svc
 
     gpkg_sim = tmp_path / "sim_src2.gpkg"
     _creer_gpkg(gpkg_sim)

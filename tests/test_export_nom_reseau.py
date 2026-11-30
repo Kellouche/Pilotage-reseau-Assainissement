@@ -10,14 +10,12 @@ Objet : Tests d'exportation des données réseau et conventions de nommage
 
 import json
 import uuid
-from datetime import datetime, timezone
-from pathlib import Path
+from datetime import UTC, datetime
 from types import SimpleNamespace
 
-import pytest
-from api.routes.simulations import _formater_nom_fichier_export, download_latest_inp, download_latest_rpt
 from api.database import SessionLocal
 from api.models import Organization, Project, Simulation
+from api.routes.simulations import _formater_nom_fichier_export, download_latest_inp, download_latest_rpt
 
 
 def test_formater_nom_fichier_export_basique():
@@ -56,7 +54,7 @@ def test_download_simulation_inp_nom_dynamique(tmp_path):
         name="SWMM_test", status="completed", scenario_pluie="pluie_decennale",
         duree_heures=4.0, results_s3_key=str(fjson.resolve()),
         summary_kpis={"cluster_id": 1, "parameters": {}},
-        created_at=datetime.now(timezone.utc),
+        created_at=datetime.now(UTC),
     )
     db.add(sim)
     db.commit()

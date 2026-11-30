@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -9,24 +8,24 @@ Objet : Opérations CRUD base de données pour nœuds, conduites et simulations
 ================================================================================
 """
 
-from typing import List, Optional, Dict, Any
+from datetime import UTC, datetime
+from typing import Any, Dict, List, Optional
+
+from sqlalchemy import func
 from sqlalchemy.orm import Session
-from sqlalchemy import and_, select, func
-from datetime import datetime, timezone
 
 from api.models import (
-    Regard,
-    Canalisation,
-    Rejet,
-    Cluster,
-    Simulation,
     AuditLog,
-    Project,
+    Canalisation,
+    Cluster,
+    Regard,
+    Rejet,
+    Simulation,
 )
 
 
 def _utc_now():
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 def log_audit(
@@ -139,7 +138,7 @@ def update_regard(
 ) -> Optional[Regard]:
     """Met à jour un regard existant."""
     regard = None
-    if isinstance(regard_id, (int, str)):
+    if isinstance(regard_id, int | str):
         regard = get_regard(db, regard_id, org_id=org_id)
     if not regard:
         regard = get_regard_by_code(db, str(regard_id), org_id=org_id)

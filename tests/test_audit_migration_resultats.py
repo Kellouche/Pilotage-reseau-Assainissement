@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 Étape 3C.5 — Tests de l'audit de migration des résultats historiques.
 
@@ -9,15 +8,12 @@ clés partagées — et SURTOUT l'absence totale d'écriture (dry-run).
 
 import json
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
-
 from api.core.storage import LocalStore
 from api.database import SessionLocal
 from api.models import Organization, Project, Simulation
 from api.services import audit_migration_resultats as audit
-from api.services.result_store import ResultStoreError
 
 
 def _uid():

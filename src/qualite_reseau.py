@@ -8,12 +8,12 @@ Objet : Audit de qualité topologique, détection d'inversions de pente et anoma
 ================================================================================
 """
 
+from datetime import datetime
+from typing import Any, Dict, List
+
+import pandas as pd
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
-from typing import Dict, List, Any, Tuple
-import pandas as pd
-from datetime import datetime
-
 from src.validateurs.topologie import ValidateurTopologie
 
 
@@ -42,10 +42,6 @@ class QualiteReseau(QualiteReseauConnectivite, QualiteReseauDetecteursPhysiques)
         self.db_url = db_url or _url_base_par_defaut()
         self.engine = create_engine(self.db_url)
         self.SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=self.engine)
-
-    def fermer_connexion(self):
-        if self.engine:
-            self.engine.dispose()
 
     def analyser_reseau_complet(self) -> Dict[str, Any]:
         """Analyse le réseau et renvoie le rapport.

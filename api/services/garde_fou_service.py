@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -24,9 +23,9 @@ défauts évoluent avec le code sans migration de données.
 
 import json
 import logging
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
 
 from sqlalchemy.orm import Session
 
@@ -320,7 +319,7 @@ def config_bare(raw: Optional[Dict[str, Any]]) -> Dict[str, Any]:
             checks[k] = bool(v)
     if checks:
         out["checks_actives"] = checks
-    out["maj_le"] = datetime.now(timezone.utc).isoformat()
+    out["maj_le"] = datetime.now(UTC).isoformat()
     return out
 
 
@@ -356,7 +355,10 @@ def _persister_resultat(sim: Any, data: Dict[str, Any]) -> bool:
             return False
     try:
         from api.services.result_store import (
-            ArtifactKind, ResultNotFound, ResultRef, ResultStore,
+            ArtifactKind,
+            ResultNotFound,
+            ResultRef,
+            ResultStore,
         )
         ref = ResultRef.depuis_simulation(sim)
         if ref is not None:
@@ -380,11 +382,12 @@ def reevaluer_garde_fou_projet(db: Session, project: Any,
     (aucune écriture). Retourne les statistiques et le détail des
     changements de verdict.
     """
-    from api.models import Simulation
-    from api.services.simulation_service import charger_resultat_simulation
     from src.domain.agents_expertise.agent_hydraulicien_garde_fou import (
         AgentHydraulicienGardeFou,
     )
+
+    from api.models import Simulation
+    from api.services.simulation_service import charger_resultat_simulation
 
     cfg = config if config is not None else config_effective(
         getattr(project, "garde_fou_config", None))
@@ -452,7 +455,7 @@ def reevaluer_garde_fou_projet(db: Session, project: Any,
         data.setdefault("agents_expertise", {})["controle_modele_hydraulique"] = {
             **gf,
             "audit_automatique": {
-                "date": datetime.now(timezone.utc).isoformat(),
+                "date": datetime.now(UTC).isoformat(),
                 "motif": "garde_fou_parametrage_projet",
                 "verdict_precedent": v_ancien,
             },
@@ -463,7 +466,7 @@ def reevaluer_garde_fou_projet(db: Session, project: Any,
         kpis["fiabilite_modele"] = v_nouveau
         kpis["fiabilite_anomalies"] = n_nouveau
         kpis["audit_garde_fou"] = {
-            "date": datetime.now(timezone.utc).isoformat(),
+            "date": datetime.now(UTC).isoformat(),
             "verdict_precedent": v_ancien,
             "anomalies": codes,
         }

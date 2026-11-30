@@ -13,7 +13,6 @@ import threading
 from pathlib import Path
 from typing import Any, Dict
 
-
 # ---------------------------------------------------------------------------
 # Cache mémoire « graphe + index regards » pour le profil en long.
 #

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -14,22 +13,20 @@ import time
 from collections import deque
 
 import pytest
+from api.core.auth import hacher_code_verification
+from api.database import Base
+from api.models import User
+from api.routes.auth import (
+    _resend_historique,
+    register,
+    resend_verification_code,
+    verify_email_code,
+)
+from api.schemas_auth import RegisterRequest, ResendCodeRequest, VerifyCodeRequest
 from fastapi import HTTPException, Response, status
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
-
-from api.database import Base
-from api.models import User
-from api.core.auth import hacher_code_verification
-from api.routes.auth import (
-    register,
-    verify_email_code,
-    resend_verification_code,
-    _resend_historique,
-)
-from api.schemas_auth import RegisterRequest, VerifyCodeRequest, ResendCodeRequest
-
 
 # Base SQLite en mémoire isolée (même motif que test_auth_multitenant)
 test_engine = create_engine(

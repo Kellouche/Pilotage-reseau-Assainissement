@@ -8,9 +8,10 @@ Objet : Agent Expert 1 : Diagnostic causal hydraulique et goulots d'étranglemen
 ================================================================================
 """
 
-from typing import Dict, Any, List, Optional
-import pandas as pd
+from typing import Any, Dict, Optional
+
 import geopandas as gpd
+import pandas as pd
 
 
 class AgentDiagnosticCausal:
@@ -28,8 +29,6 @@ class AgentDiagnosticCausal:
         canalisations_gdf: Optional[gpd.GeoDataFrame] = None
     ) -> Dict[str, Any]:
         bottlenecks = []
-        slope_anomalies = []
-        backwater_nodes = []
         low_velocity_links = []
         high_velocity_links = []
         surcharged_links = []

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 Tests de non-régression du moteur Contrôle Qualité V2.1
 (spec : docs/05_CONTROLE_QUALITE_V2.md).
@@ -20,11 +19,11 @@ from sqlalchemy.pool import StaticPool
 
 os.environ.setdefault("TESTING", "true")
 
-from src.analyse_qualite_gpkg import analyser_qualite_gpkg
-from api.services.aux_altimetrie_service import _sanitiser_profondeur_m
 from api.database import Base
 from api.models import Organization, Project, QualiteAnomalieStatut
-from api.routes.qualite import _cle_anomalie, _appliquer_statuts_anomalies
+from api.routes.qualite import _appliquer_statuts_anomalies, _cle_anomalie
+from api.services.aux_altimetrie_service import _sanitiser_profondeur_m
+from src.analyse_qualite_gpkg import analyser_qualite_gpkg
 
 
 def _trouver_gpkg_ville() -> Path:
@@ -76,7 +75,7 @@ def test_v2_1_zero_faux_positif_profradi():
     assert rapport.get("moteur") == "v2.2"
     assert anomalies["pentes_suspectes"] == []
     # Aucune description historique « l'eau doit remonter »
-    for cat, items in anomalies.items():
+    for _cat, items in anomalies.items():
         for a in items:
             assert "l'eau doit remonter" not in (a.get("description") or "")
 

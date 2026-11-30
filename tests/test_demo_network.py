@@ -8,13 +8,13 @@ Objet : Tests de chargement et d'intégrité du réseau de démonstration
 ================================================================================
 """
 
+
 import pytest
-from fastapi.testclient import TestClient
-from pathlib import Path
+from api.database import Base, SessionLocal, engine
 from api.main import app
+from fastapi.testclient import TestClient
 from sqlalchemy import text
-from api.database import SessionLocal, engine, Base
-from api.models import User, Organization, Membership, Project
+
 
 @pytest.fixture(autouse=True)
 def clean_test_env():

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 Tests unitaires pour le générateur d'ordre de mission terrain BMS (PDF ReportLab).
 """

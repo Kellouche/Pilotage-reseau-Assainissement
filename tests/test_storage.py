@@ -8,17 +8,18 @@ Objet : Tests unitaires du gestionnaire de stockage des artefacts
 ================================================================================
 """
 
-import pytest
 from pathlib import Path
+
+import pytest
 from api.core.storage import (
     ArtifactStore,
     LocalStore,
     StorageNotFoundError,
-    get_storage,
-    build_network_gpkg_key,
     build_dem_key,
-    build_swmm_inp_key,
+    build_network_gpkg_key,
     build_simulation_result_key,
+    build_swmm_inp_key,
+    get_storage,
 )
 
 

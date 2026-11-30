@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -13,18 +12,18 @@ import hashlib
 import importlib.metadata
 import logging
 import re
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Dict, Any, Optional, Tuple, List, Union
-import geopandas as gpd
+from typing import Any, Dict, List, Optional, Tuple, Union
 
+import geopandas as gpd
 from src.domain.hydrologie import GenerateurHydrologie
-from src.domain.moteur_swmm.assemblage_inp import assembler_modele_inp_impl
 from src.domain.moteur_swmm.analyse_rapport import (
     analyser_rapport_swmm_impl,
     enrichir_hydraulique_noeuds,
     enrichir_node_results_cotes_inp,
 )
+from src.domain.moteur_swmm.assemblage_inp import assembler_modele_inp_impl
 from src.domain.moteur_swmm.bilan_hydraulique import calculer_sensibilite_buffers_impl
 from src.domain.moteur_swmm.execution_solver import executer_solver_swmm
 
@@ -64,7 +63,7 @@ def construire_provenance_simulation(
         "pyswmm_version": _get_package_version("pyswmm"),
         "swmm_toolkit_version": _get_package_version("swmm-toolkit"),
         "execution_mode": execution_mode,
-        "executed_at_utc": datetime.now(timezone.utc).isoformat(),
+        "executed_at_utc": datetime.now(UTC).isoformat(),
         "inp_sha256": hashlib.sha256(inp_bytes).hexdigest() if inp_bytes else None,
         "inp_size_bytes": len(inp_bytes),
     }
@@ -194,7 +193,7 @@ class MoteurSWMM:
         Exécute la simulation complète avec pyswmm et extrait les KPIs hydrauliques.
         """
         current_buf = tampon_buffer_m if (tampon_buffer_m and tampon_buffer_m > 0) else self.tampon_buffer_m
-        
+
         G_topo_cached = None
         if cluster_id is not None:
             try:
@@ -285,8 +284,8 @@ class MoteurSWMM:
         # lois physiques de base. Ne doit jamais casser la simulation.
         try:
             from src.domain.moteur_swmm.verificateur_invariants import (
-                verifier_invariants_simulation,
                 harmoniser_pluie_appliquee,
+                verifier_invariants_simulation,
             )
             harmoniser_pluie_appliquee(kpis)
             kpis["verification_invariants"] = verifier_invariants_simulation(

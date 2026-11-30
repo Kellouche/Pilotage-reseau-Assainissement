@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -14,15 +13,13 @@ appelable aussi bien par l'adaptateur HTTP synchrone que par le worker Celery.
 ================================================================================
 """
 
-import hashlib
 import json
 import logging
-import re
 import uuid
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple, Union
+from typing import Any, Dict, Optional, Tuple
 
 from sqlalchemy.orm import Session
 
@@ -46,15 +43,14 @@ from api.services.simulation_cache_service import (  # noqa: F401
     resoudre_gpkg_effectif_pour_projet,
     resoudre_gpkg_effectif_pour_projet_avec_meta,
 )
-from api.services.simulation_resultat_service import (  # noqa: F401
-    CHAMPS_META_ENRICHISSABLES,
-    CHAMPS_RESULTAT_ENRICHISSABLES,
-    _CLE_HISTORIQUE_ENRICHI,
-    _extraire_enrichissement,
-    _fusionner_enrichissement,
-    _kind_enrichi,
-    charger_resultat_simulation,
-    persister_resultat_simulation,
+from api.services.simulation_contexte_service import (  # noqa: F401
+    _joindre_gpkg,
+    _ref_pour_simulation,
+    _resoudre_projet_pour_simulation,
+    _simulation_correspond_a_bassin,
+    diagnostiquer_resultats_store,
+    reprise_resultat_simulation,
+    resoudre_simulation_courante,
 )
 from api.services.simulation_execution_service import (  # noqa: F401
     ContexteSimulation,
@@ -70,14 +66,15 @@ from api.services.simulation_execution_service import (  # noqa: F401
     sauvegarder_simulation,
     supprimer_simulation,
 )
-from api.services.simulation_contexte_service import (  # noqa: F401
-    _joindre_gpkg,
-    _ref_pour_simulation,
-    _resoudre_projet_pour_simulation,
-    _simulation_correspond_a_bassin,
-    diagnostiquer_resultats_store,
-    resoudre_simulation_courante,
-    reprise_resultat_simulation,
+from api.services.simulation_resultat_service import (  # noqa: F401
+    _CLE_HISTORIQUE_ENRICHI,
+    CHAMPS_META_ENRICHISSABLES,
+    CHAMPS_RESULTAT_ENRICHISSABLES,
+    _extraire_enrichissement,
+    _fusionner_enrichissement,
+    _kind_enrichi,
+    charger_resultat_simulation,
+    persister_resultat_simulation,
 )
 
 logger = logging.getLogger("swmm_platform.services.simulation_service")
@@ -208,7 +205,7 @@ def executer_en_async(
     d'identité ou d'intrant ; les erreurs du moteur se propagent après
     marquage de la Simulation en 'failed'.
     """
-    from api.models import Organization, Project, Cluster, Simulation
+    from api.models import Cluster, Organization, Project, Simulation
 
     params_bruts = dict(parameters or {})
 
@@ -303,7 +300,7 @@ def executer_en_async(
         raise
     params_exec["apports_dwf"] = apports_dwf
 
-    # 6ter. Option C (SHP.md §7bis) — altimétrie terrain IDW : opt-in
+    # 6ter. Option C (docs/SHP.md §7bis) — altimétrie terrain IDW : opt-in
     #    explicite, mêmes garde-fous que le chemin synchrone (couverture
     #    ≥ 95 %, artefact non périmé) ; échec → ValueError → job 'failed'.
     if params_exec.get("altimetrie_terrain"):
@@ -321,7 +318,7 @@ def executer_en_async(
     from types import SimpleNamespace
     _ns = SimpleNamespace(**{
         k: v for k, v in params_exec.items()
-        if not isinstance(v, (dict, list)) or k == "raccordements_orphelins"
+        if not isinstance(v, dict | list) or k == "raccordements_orphelins"
     })
     # LOT P1.4.1 — empreinte fraîche de la version résolue réutilisée
     # comme identité de contenu (un seul hash, valeur identique partout).
@@ -330,7 +327,7 @@ def executer_en_async(
         gpkg_path, _ns, extra_params=info_cache_dwf,
         gpkg_sha256=_sha_gpkg_connu)
 
-    debut = datetime.now(timezone.utc)
+    debut = datetime.now(UTC)
     try:
         try:
             from api.services.cotes_suspectes_service import obtenir_map_validations_projet
@@ -353,7 +350,7 @@ def executer_en_async(
         db.commit()
         raise
     execution_time = round(
-        (datetime.now(timezone.utc) - debut).total_seconds(), 2)
+        (datetime.now(UTC) - debut).total_seconds(), 2)
 
     # 8. Enrichissement provenance/contexte (identique au chemin synchrone)
     resultat["source_gpkg"] = str(gpkg_path.resolve())
@@ -409,7 +406,7 @@ def executer_en_async(
         "execution_mode": "celery",
         "job_id": sim.id,
         "duree_adequation": _evaluer_duree_adequation(resultat),
-        "cached_at": datetime.now(timezone.utc).isoformat(),
+        "cached_at": datetime.now(UTC).isoformat(),
     }
     sim.status = "completed"
     sim.name = f"SWMM_{proj.name}_{cluster_id_effectif}_{params_dict.get('scenario_key', 'pluie')}"

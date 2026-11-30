@@ -9,6 +9,7 @@ Objet : Vérification de l'état et de la connectivité de la base de données
 """
 
 import sqlite3
+
 import requests
 
 DB = 'D:/IA Water Data Analysis/Assainissement/swmm-platform-poc/swmm_platform.db'

@@ -1,14 +1,9 @@
-# -*- coding: utf-8 -*-
 """
 Tests unitaires pour le module BMS (Bulletins Météorologiques Spéciaux)
 """
 
 import pytest
-from src.domain.bms_module import (
-    calculer_duree_heures,
-    generer_hyetogramme_bms,
-    creer_scenario_bms
-)
+from src.domain.bms_module import calculer_duree_heures, creer_scenario_bms, generer_hyetogramme_bms
 
 
 def test_calculer_duree_heures_standard():
@@ -25,7 +20,7 @@ def test_generer_hyetogramme_bms_cloche():
     cumul = 30.0
     duree = 14.0
     ts, i_max = generer_hyetogramme_bms(cumul_pluie_mm=cumul, duree_heures=duree, type_profil="cloche")
-    
+
     assert len(ts) > 0
     assert i_max > 0.0
     # Vérifier que le cumul trapézoïdal est cohérent avec les 30 mm (tolérance 5%)
@@ -38,7 +33,7 @@ def test_generer_hyetogramme_bms_uniforme():
     cumul = 28.0
     duree = 14.0
     ts, i_max = generer_hyetogramme_bms(cumul_pluie_mm=cumul, duree_heures=duree, type_profil="uniforme")
-    
+
     assert i_max == pytest.approx(2.0, abs=0.1)
 
 

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 Étape 3D.1 — Résolution contextuelle des simulations.
 
@@ -14,13 +13,12 @@ Couvre l'isolation stricte org_id/project_id du service
 
 import json
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
-
 from api.database import SessionLocal
-from api.models import Organization, Project, GpkgVersion, Simulation
+from api.models import GpkgVersion, Organization, Project, Simulation
 from api.services import gpkg_versions as gv
 from api.services import simulation_service as svc
 
@@ -31,7 +29,7 @@ def _uid() -> str:
 
 def _creer_gpkg(path: Path, marqueur: str = "") -> Path:
     import geopandas as gpd
-    from shapely.geometry import Point, LineString
+    from shapely.geometry import LineString, Point
     path = Path(path)
     gpd.GeoDataFrame(
         {"id": [f"N{i}{marqueur}" for i in range(2)]},
@@ -121,7 +119,7 @@ def _sim(db, org, proj, data, tmp, nom_suffix="", cluster_id=1,
         gpkg_sha256=(data.get("provenance") or {}).get("gpkg_sha256"),
         bassin_ref=bassin_ref, exutoire_noeud=exutoire,
         summary_kpis={"cluster_id": cluster_id, "parameters": {}},
-        created_at=created_at or datetime.now(timezone.utc),
+        created_at=created_at or datetime.now(UTC),
     )
     db.add(sim)
     db.commit()
@@ -228,7 +226,7 @@ def test_derniere_simulation_ordre_deterministe(db, env):
     """La plus récente par created_at (puis id) est choisie — jamais .first()."""
     org = _org(db)
     p = _projet(db, org, tmp=env)
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     s_old = _sim(db, org, p, _data_sim(cluster_id=1), env, nom_suffix="old",
                  created_at=now - timedelta(hours=2))
     s_new = _sim(db, org, p, _data_sim(cluster_id=2), env, nom_suffix="new",
@@ -351,8 +349,9 @@ def test_endpoints_migres_ne_fuitent_pas_vers_autre_org(db, env):
     """Org A a une sim avec contenu distinctif ; org B (sans sim) ne doit
     recevoir AUCUNE de ses données via les endpoints migrés."""
     from types import SimpleNamespace
-    from fastapi import HTTPException
+
     from api.routes import simulations as sim_routes
+    from fastapi import HTTPException
 
     orgA, orgB = _org(db), _org(db)
     pA = _projet(db, orgA, tmp=env)

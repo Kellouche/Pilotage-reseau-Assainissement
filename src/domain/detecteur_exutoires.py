@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -9,15 +8,10 @@ Objet : Detection des exutoires et composantes orphelines du graphe reseau (extr
 ================================================================================
 """
 
-from typing import Dict, List, Set, Tuple, Any, Optional
-from collections import Counter
 import re
+from typing import Any, Dict, List, Optional, Set, Tuple
+
 import networkx as nx
-from shapely.geometry import Point, LineString, MultiPoint, Polygon, MultiPolygon, mapping
-from shapely.ops import unary_union
-import shapely
-
-
 
 PRIORITE_EXUTOIRES_DEFAUT = {
     'step': 0,
@@ -99,7 +93,7 @@ def trouver_exutoires_physiques(
 
     exutoires = {}
     exutoires_bruts = []
-    
+
     for noeud, data in G.nodes(data=True):
         type_noeud = str(data.get('type', '')).lower()
         matched_type = None
@@ -129,7 +123,7 @@ def trouver_exutoires_physiques(
             tree = cKDTree(coords_conn)
         except Exception:
             tree = None
-    
+
     for noeud, matched_type, data in exutoires_bruts:
         est_deporte = False
         dist_min = 0.0
@@ -151,7 +145,7 @@ def trouver_exutoires_physiques(
                     if dist < dist_min:
                         dist_min = dist
                         meilleur_noeud = nc
-            
+
             # Seuil de tolérance topologique stricte (bibliographique standard: <= 1.0 m)
             if dist_min <= tolerance_snap_m:
                 # Si le nœud snapped est une tête de refoulement, l'ouvrage
@@ -237,7 +231,7 @@ def detecter_composantes_orphelines(G: nx.DiGraph) -> List[Tuple[Set[str], Set[T
     orphelines = []
     composantes = list(nx.weakly_connected_components(G))
     exutoires = trouver_exutoires_physiques(G)
-    
+
     for comp_noeuds in composantes:
         if not any(n in exutoires for n in comp_noeuds):
             edges = set()
@@ -245,7 +239,7 @@ def detecter_composantes_orphelines(G: nx.DiGraph) -> List[Tuple[Set[str], Set[T
                 if u in comp_noeuds and v in comp_noeuds:
                     edges.add((u, v, k) if G.is_multigraph() else (u, v))
             orphelines.append((comp_noeuds, edges, "sans_exutoire"))
-            
+
     return orphelines
 
 

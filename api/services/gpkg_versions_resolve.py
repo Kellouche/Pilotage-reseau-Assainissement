@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -9,6 +8,7 @@ Objet : Resolution des versions GPKG pour simulation et lecture (snapshot, exuto
 ================================================================================
 """
 
+import logging
 import sqlite3
 from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
@@ -16,17 +16,15 @@ from typing import Any, Dict, Optional, Tuple
 from sqlalchemy.orm import Session
 
 from api.services.gpkg_versions import (
-    GpkgSimulationError,
     _MOTS_CLES_REGARDS,
     _MOTS_CLES_REJETS,
+    GpkgSimulationError,
     _materialiser_version_versionnee,
     _version_existe,
     materialiser_version,
     sha256_fichier,
     version_disponible,
 )
-
-import logging
 
 logger = logging.getLogger(__name__)
 
@@ -164,12 +162,12 @@ def exutoire_present_dans_gpkg(gpkg_path: Path, exutoire_noeud: Optional[str]) -
             except (TypeError, ValueError):
                 numeric = False
             for col in candidates:
-                clauses = ['CAST("{col}" AS TEXT) = ?'.format(col=col)]
+                clauses = [f'CAST("{col}" AS TEXT) = ?']
                 params_list = [[cible]]
                 if numeric:
-                    clauses.append('CAST("{col}" AS REAL) = ?'.format(col=col))
+                    clauses.append(f'CAST("{col}" AS REAL) = ?')
                     params_list.append([cible_num])
-                for clause, params in zip(clauses, params_list):
+                for clause, params in zip(clauses, params_list, strict=False):
                     try:
                         row = conn.execute(
                             f'SELECT 1 FROM "{table}" WHERE {clause} LIMIT 1',

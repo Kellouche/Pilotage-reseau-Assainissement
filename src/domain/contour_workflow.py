@@ -8,17 +8,18 @@ Objet : Workflow automatisé d'extraction et de lissage des contours de bassins
 ================================================================================
 """
 
-from typing import Dict, Any, Optional
-import networkx as nx
+from typing import Any, Dict, Optional
+
 import geopandas as gpd
-from src.domain.graphe_reseau import ConstructeurGrapheReseau
+import networkx as nx
 from src.domain.detecteur_clusters import (
+    exporter_bassins_geojson,
     identifier_exutoires,
     partitionner_bassins_exclusifs,
     tracer_cluster_depuis_exutoire,
-    exporter_bassins_geojson
 )
 from src.domain.extracteur_contours import ExtracteurContoursBassin
+from src.domain.graphe_reseau import ConstructeurGrapheReseau
 
 
 class ContourWorkflow:
@@ -64,7 +65,7 @@ class ContourWorkflow:
         self.bassins_calcules = partitionner_bassins_exclusifs(self.G, exutoires)
 
         # 3. Calcul des géométries réalistes
-        for b_id, b_data in self.bassins_calcules.items():
+        for _b_id, b_data in self.bassins_calcules.items():
             poly = self.extracteur.extraire_contour_bassin(
                 self.G, b_data['edges'], b_data['noeuds']
             )

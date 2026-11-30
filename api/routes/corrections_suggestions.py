@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -10,14 +9,13 @@ Objet : Endpoints de suggestions et profil de pente des conduites
 ================================================================================
 """
 
-from typing import Any, Dict
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
+from api.core.security import TenantContext, require_role
 from api.database import get_db
 from api.models import Canalisation, Regard
-from api.core.security import get_tenant_context, require_role, TenantContext
 from api.routes.corrections import (
     _representative_slope,
     _round_or_none,
@@ -172,7 +170,7 @@ def suggestion_hybride(
         # Not enough sources or no adjacent data
         if representative_slope is not None and source_count < MIN_SOURCES:
             suggestion = _unavailable_suggestion(
-                f"Pente représentative insuffisante (sources={source_count} < {MIN_SOURCES}).", 
+                f"Pente représentative insuffisante (sources={source_count} < {MIN_SOURCES}).",
                 source_count,
                 representative_slope,
             )
@@ -226,8 +224,6 @@ def suggestion_hybride(
 
                     # accept hydraulic suggestion only if S_req is within hydraulically reasonable bounds
                     # Recommended bounds: between 0.05% and 5% (0.0005 - 0.05)
-                    MIN_S_HYD = 0.0005
-                    MAX_S_HYD = 0.05
                     print(f"[HYD] diam={diam}, diam_m={diam_m}, n={n}, R={R}, denom={denom}, S_req={S_req}, pente_pct={pente_pct}, delta={delta}")
                     # Diameter-based hydraulic bounds
                     # diam_m in meters
@@ -408,8 +404,9 @@ def profil_conduite(
 
     # Fallback: essayer de lire la couche GeoPackage si la base de données ne contient pas la conduite
     try:
-        import geopandas as gpd
         from pathlib import Path
+
+        import geopandas as gpd
         GPKG = Path(r"D:\IA Water Data Analysis\Assainissement\Assainissement_Ville.gpkg")
         if GPKG.exists():
             layers = gpd.list_layers(GPKG)['name'].tolist()
@@ -419,7 +416,7 @@ def profil_conduite(
                 gdf = gpd.read_file(GPKG, layer=couche_name)
                 # chercher la feature par différentes propriétés
                 target_row = None
-                for idx, row in gdf.iterrows():
+                for _idx, row in gdf.iterrows():
                     props = {k.upper(): v for k, v in (row.items() if hasattr(row, 'items') else row._asdict().items())}
                     # check common keys
                     if any(str(props.get(k)) == str(fid) for k in ['FID', 'fid', 'ID', 'ID_AMONT', 'ID_AVAL', 'FID_COND', 'CODE']):
@@ -427,7 +424,7 @@ def profil_conduite(
                         break
                 if target_row is None:
                     # try by id_amont/id_aval
-                    for idx, row in gdf.iterrows():
+                    for _idx, row in gdf.iterrows():
                         props = row
                         if any(str(v) == str(fid) for v in [props.get('ID_AMONT'), props.get('ID_AVAL'), props.get('ID_AMONT'.upper()), props.get('ID_AVAL'.upper())] if v is not None):
                             target_row = row

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -100,7 +99,7 @@ def _sha256_octets(data: bytes) -> str:
 
 def _lire_json_local(chemin: Path) -> Optional[Dict[str, Any]]:
     try:
-        with open(chemin, "r", encoding="utf-8") as f:
+        with open(chemin, encoding="utf-8") as f:
             data = json.load(f)
         return data if isinstance(data, dict) else None
     except Exception:
@@ -331,8 +330,8 @@ def auditer_base(db: Session, store: Any = None,
     `store` : ArtifactStore (ou lecture seule) pour les clés Celery ;
     par défaut get_storage() encapsulé en lecture seule.
     """
-    from api.models import Simulation
     from api.core.storage import get_storage
+    from api.models import Simulation
 
     if store is None:
         store = _StoreLectureSeule(get_storage())

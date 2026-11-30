@@ -8,8 +8,8 @@ Objet : Tests unitaires de formatage monétaire comptable DZD avec séparateur d
 ================================================================================
 """
 
-import pytest
 from src.domain.agents_expertise import formater_cout_dzd, formater_nombre_fr
+
 
 def test_formater_cout_dzd_standard():
     # Test avec entiers et flottants

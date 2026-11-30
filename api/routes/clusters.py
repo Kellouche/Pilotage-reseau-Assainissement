@@ -8,22 +8,20 @@ Objet : Endpoints de sectorisation, détection de bassins et sous-bassins
 ================================================================================
 """
 
-import ast
-import json
 import logging
 import math
 import threading
-import networkx as nx
-from functools import lru_cache
 from pathlib import Path
-from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks, Request
-from sqlalchemy.orm import Session
-from typing import List, Optional, Dict, Any
+from typing import Any, Dict, Optional
 
+import networkx as nx
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
+from sqlalchemy.orm import Session
+
+from api import crud, schemas
+from api.core.security import TenantContext, require_role
 from api.database import get_db
-from api import schemas, crud
 from api.models import Project
-from api.core.security import get_tenant_context, require_role, TenantContext
 
 logger = logging.getLogger(__name__)
 
@@ -71,7 +69,7 @@ def _json_safe(value):
     """Convertit les valeurs pandas/NumPy non conformes JSON en valeurs sûres."""
     if isinstance(value, dict):
         return {key: _json_safe(item) for key, item in value.items()}
-    if isinstance(value, (list, tuple, set)):
+    if isinstance(value, list | tuple | set):
         return [_json_safe(item) for item in value]
     if isinstance(value, float) and not math.isfinite(value):
         return None
@@ -241,9 +239,8 @@ def recalculate_all_clusters(
     Le paramètre persist=false permet à l'interface carte de recalculer sans écrire en base, évitant les verrous SQLite.
     """
     chemin_gpkg = None
+    from api.services.gpkg_versions import GpkgSimulationError, resoudre_snapshot_pour_lecture
     from api.services.simulation_service import resoudre_gpkg_effectif_pour_projet
-    from api.services.gpkg_versions import (
-        resoudre_snapshot_pour_lecture, GpkgSimulationError)
     project = db.query(Project).filter(
         Project.org_id == ctx.org_id,
         Project.is_archived.is_(False)
@@ -307,7 +304,7 @@ def export_cluster_geojson(
     db: Session = Depends(get_db)
 ):
     """Export d'un cluster au format GeoJSON avec ordre topologique (stealth 404)."""
-    from src.domain.detecteur_clusters import tracer_cluster_depuis_exutoire, construire_geojson_cluster
+    from src.domain.detecteur_clusters import construire_geojson_cluster, tracer_cluster_depuis_exutoire
     from src.domain.graphe_reseau import calculer_ordre_topologique
 
     cluster = crud.get_cluster(db, cluster_id, org_id=ctx.org_id)
@@ -322,12 +319,12 @@ def export_cluster_geojson(
     node_tuple = target_node
     if not node_tuple:
         raise HTTPException(status_code=400, detail="Exutoire du bassin absent")
-    
+
     edges = tracer_cluster_depuis_exutoire(G, node_tuple)['edges']
-    
+
     geojson = construire_geojson_cluster(G, edges, {})
     ordre_topologique = calculer_ordre_topologique(G, edges)
-    
+
     return {
         "geojson": geojson,
         "ordre_topologique": ordre_topologique,

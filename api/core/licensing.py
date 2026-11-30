@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -9,37 +8,38 @@ Objet : Contrôle de validité des licences et vérification des droits d'accès
 ================================================================================
 """
 
-from datetime import datetime, timezone, timedelta
 import logging
 import os
 import secrets
-from typing import Optional, Dict, Any, Tuple, List
-from sqlalchemy import select, desc
+from datetime import UTC, datetime, timedelta
+from typing import Any, Dict, Optional, Tuple
+
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from api.models import Organization, PurchaseOrder, User, LicenseRevocation
-from api.core.quotas import normalize_plan_name
 from api.core.license_token import (
     PREFIXE_JETON,
-    generer_jeton_signee,
-    verifier_jeton_signee,
     claims_depuis_jeton,
+    generer_jeton_signee,
     hash_jeton,
+    verifier_jeton_signee,
 )
+from api.core.quotas import normalize_plan_name
 from api.core.storage import get_artifact_store
+from api.models import LicenseRevocation, Organization, PurchaseOrder
 
 logger = logging.getLogger("swmm.licensing")
 
 
 def _utc_now() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 def _ensure_utc(dt: Optional[datetime]) -> Optional[datetime]:
     if dt is None:
         return None
     if dt.tzinfo is None:
-        return dt.replace(tzinfo=timezone.utc)
+        return dt.replace(tzinfo=UTC)
     return dt
 
 
@@ -50,7 +50,7 @@ def generate_license_token(plan: str, duration_months: int = 12) -> str:
     Exemple : SP-LIC-BET-2026-A8F2K9M4
     """
     clean_plan = normalize_plan_name(plan).upper()
-    year = datetime.now(timezone.utc).year
+    year = datetime.now(UTC).year
     rand_part = secrets.token_hex(4).upper()
     return f"SP-LIC-{clean_plan}-{year}-{rand_part}"
 
@@ -248,7 +248,7 @@ def _activer_jeton_signee(
 
     plan = normalize_plan_name(claims.get("plan"))
     exp_ts = float(claims["exp"])
-    valid_until = datetime.fromtimestamp(exp_ts, tz=timezone.utc)
+    valid_until = datetime.fromtimestamp(exp_ts, tz=UTC)
 
     org.billing_plan = plan
     org.billing_status = "active"

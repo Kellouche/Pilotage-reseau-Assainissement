@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 Étape 3C.4 — Tests intégrité, manifeste, immuabilité et reprise.
 
@@ -6,22 +5,18 @@ Critère d'acceptation bloquant : des enrichissements successifs ne doivent
 modifier d'AUCUN octet result.json / model.inp / report.rpt.
 """
 
-import json
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-
 from api.database import SessionLocal
 from api.models import Organization, Project, Simulation
 from api.services import simulation_service as svc
 from api.services.result_store import (
     ArtifactKind,
-    ResultRef,
-    ResultStore,
-    ResultStoreError,
     ResultIntegrityError,
     ResultNotFound,
+    ResultRef,
+    ResultStore,
 )
 
 

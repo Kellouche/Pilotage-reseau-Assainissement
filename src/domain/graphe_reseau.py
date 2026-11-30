@@ -8,11 +8,12 @@ Objet : Modélisation du réseau d'assainissement sous forme de graphe orienté 
 ================================================================================
 """
 
-from typing import Dict, Any, List
 import math
-import networkx as nx
+from typing import Any, Dict, List
+
 import geopandas as gpd
-from shapely.geometry import Point, LineString, MultiLineString
+import networkx as nx
+from shapely.geometry import LineString, MultiLineString, Point
 
 
 def _identifiant_reseau(value):
@@ -140,12 +141,12 @@ class ConstructeurGrapheReseau:
             geom = row.geometry if hasattr(row, 'geometry') else None
             x = geom.x if isinstance(geom, Point) else row.get('x', row.get('COORDX', 0.0))
             y = geom.y if isinstance(geom, Point) else row.get('y', row.get('COORDY', 0.0))
-            
+
             # Extraction cote tampon (COORDZ)
             z_tampon = row.get(
                 'cote_tampon', row.get('z_sol', row.get('COORDZ', row.get('elevation', None)))
             )
-            
+
             # Extraction cote radier : directe ou par soustraction (COORDZ - PROFRADI)
             z_radier = row.get('cote_radier', row.get('z_radier', None))
             profradi = row.get('PROFRADI', row.get('profradi', None))
@@ -154,7 +155,7 @@ class ConstructeurGrapheReseau:
                     z_radier = float(z_tampon) - float(profradi)
                 except ValueError:
                     pass
-            
+
             type_noeud = str(row.get(
                 'original_gdf', row.get(
                     'type', row.get('node_type', row.get('nature', row.get('TYPERES', 'regard')))
@@ -268,7 +269,7 @@ class ConstructeurGrapheReseau:
             # Tentative de récupération des radiers des nœuds
             z_u = G.nodes[u_init].get('z_radier')
             z_v = G.nodes[v_init].get('z_radier')
-            
+
             u_reel, v_reel = u_init, v_init
             est_inverse = False
             contre_pente = False
@@ -350,10 +351,10 @@ def construire_graphe(chemin_gpkg: str = None) -> nx.DiGraph:
     """
     from pathlib import Path
     from typing import Optional
+
     import geopandas as gpd
     from src.domain.processeur_noeuds import ProcesseurNoeuds
-    from src.domain.processeur_conduites import ProcesseurConduites
-    
+
     if not chemin_gpkg or not Path(chemin_gpkg).exists():
         default_candidate = r"D:\IA Water Data Analysis\Assainissement\Assainissement_Ville.gpkg"
         if Path(default_candidate).exists():
@@ -392,27 +393,27 @@ def construire_graphe(chemin_gpkg: str = None) -> nx.DiGraph:
         regards_gdf = gpd.read_file(chemin_gpkg, layer=couche_regards) if couche_regards else gpd.GeoDataFrame()
     except Exception:
         regards_gdf = gpd.GeoDataFrame()
-        
+
     try:
         rejets_gdf = gpd.read_file(chemin_gpkg, layer=couche_rejets) if couche_rejets else gpd.GeoDataFrame()
     except Exception:
         rejets_gdf = gpd.GeoDataFrame()
-        
+
     try:
         ouvrages_gdf = gpd.read_file(chemin_gpkg, layer=couche_ouvrages) if couche_ouvrages else gpd.GeoDataFrame()
     except Exception:
         ouvrages_gdf = gpd.GeoDataFrame()
-        
+
     try:
         stations_gdf = gpd.read_file(chemin_gpkg, layer=couche_stations) if couche_stations else gpd.GeoDataFrame()
     except Exception:
         stations_gdf = gpd.GeoDataFrame()
-        
+
     try:
         step_gdf = gpd.read_file(chemin_gpkg, layer=couche_step) if couche_step else gpd.GeoDataFrame()
     except Exception:
         step_gdf = gpd.GeoDataFrame()
-        
+
     try:
         canalisations_gdf = gpd.read_file(chemin_gpkg, layer=couche_canalisations) if couche_canalisations else gpd.GeoDataFrame()
     except Exception:
@@ -421,11 +422,11 @@ def construire_graphe(chemin_gpkg: str = None) -> nx.DiGraph:
     # 2. Traiter les nœuds
     proc_noeuds = ProcesseurNoeuds()
     noeuds_gdf, _ = proc_noeuds.traiter(regards_gdf, rejets_gdf, ouvrages_gdf, stations_gdf, step_gdf)
-    
+
     # Si on a pas de noeuds mais on a des regards bruts, on fallback
     if noeuds_gdf.empty and not regards_gdf.empty:
         noeuds_gdf = regards_gdf
-    
+
     # 3. Construire le graphe — conventions auto-découvertes du GPKG
     #    (alias par noyau + tolérance snap), partagées avec le .inp et l'audit.
     conventions = None
@@ -438,13 +439,13 @@ def construire_graphe(chemin_gpkg: str = None) -> nx.DiGraph:
     constructeur = ConstructeurGrapheReseau()
     G = constructeur.construire_graphe(noeuds_gdf, canalisations_gdf,
                                        conventions=conventions)
-    
+
     # Store CRS for later reprojection to EPSG:4326
     if not regards_gdf.empty and regards_gdf.crs:
         G.graph['crs'] = regards_gdf.crs
     elif not canalisations_gdf.empty and canalisations_gdf.crs:
         G.graph['crs'] = canalisations_gdf.crs
-        
+
     return G
 
 
@@ -464,10 +465,10 @@ def calculer_ordre_topologique(G: nx.DiGraph, edges: set) -> list:
         subG = nx.DiGraph()
         for edge in edges:
             subG.add_edge(edge[0], edge[1])
-        
+
         # Trouver l'ordre topologique des nœuds
         nodes_order = list(nx.topological_sort(subG))
-        
+
         # Récupérer les identifiants de tronçons dans le bon ordre
         edge_order = []
         for u in nodes_order:

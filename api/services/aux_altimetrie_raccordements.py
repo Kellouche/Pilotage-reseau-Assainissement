@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -10,11 +9,8 @@ Objet : Détection raccordements orphelins, résolution elevations pour simulati
 """
 
 import logging
-import re
-from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-import geopandas as gpd
 import numpy as np
 
 logger = logging.getLogger(__name__)
@@ -23,11 +19,10 @@ from scipy.spatial import cKDTree
 from api.services.aux_altimetrie_apercu import calculer_apercu_terrain
 from api.services.aux_altimetrie_ecoulement import (
     SEUIL_CONFIANCE_AZIMUT,
-    _ecart_angulaire,
     _charger_contexte_altimetrie,
+    _ecart_angulaire,
 )
 from api.services.aux_altimetrie_regards import _normaliser_code_regard
-
 
 RACCORDEMENT_RAYON_DEFAUT_M = 50.0
 RACCORDEMENT_TOP_K = 3
@@ -133,8 +128,6 @@ def analyser_raccordements_terrain(regards_gdf, canalisations_gdf, artefact,
     propose les `top_k` nœuds connectés les plus proches dans `rayon_max_m`
     et les classe par score altimétrique. File de revue — aucune écriture.
     """
-    from scipy.spatial import cKDTree
-    import pandas as pd
 
     apercu = calculer_apercu_terrain(regards_gdf, canalisations_gdf, artefact)
     par_regard = apercu.get("par_regard") or {}
@@ -191,7 +184,7 @@ def analyser_raccordements_terrain(regards_gdf, canalisations_gdf, artefact,
         o = orphelins[code]
         dist, idx = arbre.query([o["x"], o["y"]], k=min(top_k * 4, len(codes_cibles)))
         candidats = []
-        for d, i in zip(np.atleast_1d(dist), np.atleast_1d(idx)):
+        for d, i in zip(np.atleast_1d(dist), np.atleast_1d(idx), strict=False):
             if d > rayon_max_m:
                 continue
             cible = codes_cibles[int(i)]
@@ -267,7 +260,7 @@ def resoudre_elevations_terrain_pour_simulation(
     db, org_id: str, project_id: str, layer_id: Optional[str] = None
 ) -> Dict[str, Any]:
     """
-    Option C (SHP.md §7bis) — produit le dict {nid: z_radier} injectable
+    Option C (docs/SHP.md §7bis) — produit le dict {nid: z_radier} injectable
     dans le .inp quand l'utilisateur demande explicitement le mode
     « altimétrie terrain ». Garde-fous actés :
       - artefact présent et NON périmé (SHA-256 GPKG)
@@ -277,8 +270,9 @@ def resoudre_elevations_terrain_pour_simulation(
     Retourne {"statut": "ok", "elevations": {...}, "meta": {...}} ou
     {"statut": <raison>, ...} — l'appelant décide du refus (422).
     """
-    from api.models import ProjectAuxLayer
     from src.domain.moteur_swmm.constants import _clean_node_id
+
+    from api.models import ProjectAuxLayer
 
     if layer_id:
         couche = db.query(ProjectAuxLayer).filter(

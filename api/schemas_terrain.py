@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -9,9 +8,11 @@ Objet : Schémas Pydantic pour la collecte terrain et signalements d'anomalies
 ================================================================================
 """
 
-from pydantic import BaseModel, Field, ConfigDict
-from typing import Optional, List
 from datetime import datetime
+from typing import List, Optional
+
+from pydantic import BaseModel, ConfigDict, Field
+
 
 class InspectionCreate(BaseModel):
     """Schéma de création d'une inspection."""

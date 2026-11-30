@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -10,9 +9,9 @@ Objet : Calculs de sensibilité des buffers et bilan d'apport hydrologique
 """
 
 import logging
-from typing import Dict, Any
-import geopandas as gpd
+from typing import Any, Dict
 
+import geopandas as gpd
 from src.domain.hydrologie import GenerateurHydrologie
 
 logger = logging.getLogger("swmm_platform.moteur_swmm.bilan_hydraulique")

@@ -9,39 +9,33 @@ Objet : Génération et calibration des bassins versants pour le scénario 79
 """
 
 import os
+
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 os.environ.setdefault("MKL_NUM_THREADS", "1")
 os.environ.setdefault("OMP_NUM_THREADS", "1")
 
-import time
-import math
-import json
-from pathlib import Path
-from typing import Dict, Any, List, Tuple, Optional
 import colorsys
+import json
+import time
+from collections import Counter
+from pathlib import Path
+from typing import Any, Dict, List
 
-import numpy as np
-import networkx as nx
 import geopandas as gpd
-import pyproj
-from shapely.geometry import Point, LineString, Polygon, MultiPolygon, MultiPoint, mapping
-from shapely.ops import voronoi_diagram, unary_union, transform
+import networkx as nx
 from shapely import STRtree
-
-from src.domain.graphe_reseau import construire_graphe
+from shapely.geometry import MultiPoint, Point, Polygon
+from shapely.ops import voronoi_diagram
 from src.domain.detecteur_clusters import (
     trouver_exutoires_physiques,
-    extraire_adresse_reelle_bassin,
-    classifier_type_hydraulique,
 )
-from src.domain.moteur_swmm import _clean_node_id
 from src.domain.generateur_bassins_79_etapes import (
-    _etape_affectation_voronoi, _etape_classification_conduites,
+    _etape_affectation_voronoi,
+    _etape_classification_conduites,
     _etape_fusion_bassins,
 )
 from src.domain.generateur_bassins_79_etapes_resultats import _etape_resultats_formatted
-from collections import Counter
-import re
+from src.domain.graphe_reseau import construire_graphe
 
 
 def _log_part(*args, **kwargs):
@@ -82,7 +76,7 @@ def partitionner_79_bassins_versants(
     """
     Construit les 79 macro-bassins versants urbains et intègre pour chacun
     ses sous-bassins élémentaires Voronoï.
-    
+
     1. Attribue les nœuds connectés au premier exutoire aval rencontré dans le graphe.
     2. Rapproche géométriquement les regards et tronçons orphelins du bassin le plus proche.
     3. Isole les orphelins dans un fichier et une couche dédiée pour audit.
@@ -200,7 +194,7 @@ def partitionner_79_bassins_versants(
     cell_tree = STRtree(cellules)
     pt_indices, cell_indices = cell_tree.query(points_list, predicate='intersects')
     pt_to_cell: Dict[int, Polygon] = {}
-    for p_idx, c_idx in zip(pt_indices, cell_indices):
+    for p_idx, c_idx in zip(pt_indices, cell_indices, strict=False):
         if p_idx not in pt_to_cell:
             pt_to_cell[p_idx] = cellules[c_idx]
 
@@ -248,7 +242,6 @@ def partitionner_79_bassins_versants(
         "bassin_polygons_map": bassin_polygons_map,
         "bassins_records": bassins_records,
         "buffer_voronoi_m": buffer_voronoi_m,
-        "est_invalide": est_invalide,
         "ex_to_color": ex_to_color,
         "ex_to_num": ex_to_num,
         "exutoires_bassins": exutoires_bassins,
@@ -277,7 +270,6 @@ def partitionner_79_bassins_versants(
         "orphelins_pipes_features": orphelins_pipes_features,
         "pipes_by_exutoire": pipes_by_exutoire,
         "pipes_gdf": pipes_gdf,
-        "total_troncons_assignes": total_troncons_assignes,
     })
 
     gdf_orphelins_regards = gpd.GeoDataFrame(orphelins_regards_records, crs=crs_metrique) if orphelins_regards_records else gpd.GeoDataFrame()

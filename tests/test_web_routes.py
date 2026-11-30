@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -10,12 +9,12 @@ Objet : Tests de bout en bout des routes Web et rendu HTML
 """
 
 from unittest.mock import MagicMock
+
+from api.core.auth import create_access_token
+from api.main import get_cockpit, page_login, page_logout, page_register, read_root
+from api.models import User
 from fastapi import Request
 from fastapi.responses import HTMLResponse, RedirectResponse
-
-from api.main import read_root, page_login, page_register, page_logout, get_cockpit, page_pricing
-from api.models import User, Organization, Membership
-from api.core.auth import create_access_token
 
 
 def test_public_landing_page_unauthenticated():

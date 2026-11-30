@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -10,11 +9,11 @@ Objet : Vérifie le partitionnement strict des bassins manuels par org_id,
 """
 
 import pytest
-from fastapi.testclient import TestClient
-from api.main import app
-from api.database import SessionLocal
-from api.models import Organization, User, Membership
 from api.core.auth import create_access_token
+from api.database import SessionLocal
+from api.main import app
+from api.models import Membership, Organization, User
+from fastapi.testclient import TestClient
 
 
 @pytest.fixture

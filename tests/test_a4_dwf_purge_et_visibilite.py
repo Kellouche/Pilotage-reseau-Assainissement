@@ -1,17 +1,16 @@
-# -*- coding: utf-8 -*-
 """
 Tests unitaires et d'intégration pour les fonctionnalités DWF :
 - Purge des apports orphelins (POST /api/v1/apports/purger-orphelins)
 - Filtrage par réseau courant (GET /api/v1/apports?reseau_courant_seulement=true)
 """
 import uuid
-import pytest
-from fastapi.testclient import TestClient
 
-from api.main import app
-from api.database import SessionLocal, Base, engine
-from api.models import Organization, User, Membership, Project, ApportDwf, GpkgVersion
+import pytest
 from api.core.auth import create_access_token
+from api.database import SessionLocal
+from api.main import app
+from api.models import ApportDwf, GpkgVersion, Membership, Organization, Project, User
+from fastapi.testclient import TestClient
 
 client = TestClient(app)
 

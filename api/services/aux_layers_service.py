@@ -1,7 +1,6 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
-Service des couches SIG « satellite » — SHP.md
+Service des couches SIG « satellite » — docs/SHP.md
 ================================================================================
 Indépendance totale : ces couches ne sont JAMAIS fusionnées dans le GPKG
 projet, jamais lues par le pipeline SWMM/.inp, jamais sources d'écriture
@@ -20,10 +19,9 @@ import logging
 import tempfile
 import zipfile
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, Optional, Tuple
 
 import geopandas as gpd
-from shapely.geometry import shape
 
 from api.core.storage import ArtifactStore, get_storage
 
@@ -165,7 +163,7 @@ def importer_couche_aux(
     Retourne le dict de la couche créée (ProjectAuxLayer.to_dict()).
     Lève ValueError avec un message utilisateur en cas de donnée invalide.
     """
-    from api.models import ProjectAuxLayer, Project
+    from api.models import Project, ProjectAuxLayer
 
     if type_couche not in TYPES_VALIDES:
         raise ValueError(f"Type de couche invalide : {type_couche!r}. Attendu : {sorted(TYPES_VALIDES)}")

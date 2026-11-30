@@ -8,15 +8,8 @@ Objet : Tests unitaires du parseur de fichiers SWMM .INP
 ================================================================================
 """
 
-import pytest
-from pathlib import Path
 import pyogrio
-
-from src.domain.inp_parser import (
-    detecter_crs_coordonnees,
-    parser_fichier_inp,
-    convertir_inp_vers_gpkg
-)
+from src.domain.inp_parser import convertir_inp_vers_gpkg, detecter_crs_coordonnees, parser_fichier_inp
 
 SAMPLE_INP_CONTENT = """[TITLE]
 ;; Test SWMM model
@@ -66,7 +59,7 @@ C1               554050.000         4006020.000
 
 [SUBCATCHMENTS]
 ;;Name           RainGage         Outlet           Area     %Imperv  Width    %Slope   CurbLen  SnowPack
-SB1              RG1              J1               2.500    60.0     150.0    1.0000   0        
+SB1              RG1              J1               2.500    60.0     150.0    1.0000   0
 SB2              RG1              J2               1.800    50.0     120.0    1.5000   0
 
 [POLYGONS]

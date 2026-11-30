@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -8,12 +7,10 @@ Objet : Parcourt app.routes et échoue si une route hors allowlist n'a pas
 ================================================================================
 """
 
-import pytest
+from api.core.security import PUBLIC_ALLOWLIST
+from api.main import app
 from fastapi.routing import APIRoute, APIWebSocketRoute
 from starlette.routing import Route
-from api.main import app
-from api.core.security import PUBLIC_ALLOWLIST
-
 
 # ---------------------------------------------------------------------------
 # Surfaces en cours de migration (Lot A1) : 0 surfaces restantes (J6)
@@ -43,7 +40,7 @@ def _extract_all_routes(app_or_router, prefix=""):
             router_deps = getattr(r.include_context, "dependencies", [])
             for sub_r in getattr(r.original_router, "routes", []):
                 all_routes.append((sub_r, pfx, router_deps))
-        elif isinstance(r, (APIRoute, APIWebSocketRoute, Route)):
+        elif isinstance(r, APIRoute | APIWebSocketRoute | Route):
             all_routes.append((r, prefix, []))
         elif hasattr(r, "routes"):
             all_routes.extend(_extract_all_routes(r, prefix))

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -10,15 +9,11 @@ Objet : Étapes finales de génération des sections .INP (extrait verbatim de
 ================================================================================
 """
 
-import math
 import logging
 from collections import Counter
-from typing import Dict, Any, Optional, Tuple, List, Set, Union
-import pandas as pd
-import geopandas as gpd
+from typing import Any, Dict, List, Set
 
 from src.domain.moteur_swmm.constants import _clean_node_id
-from src.domain.moteur_swmm.assainissement_topologique import _resoudre_altimetrie_noeuds
 
 logger = logging.getLogger("swmm_platform.moteur_swmm.sections_inp")
 
@@ -79,8 +74,10 @@ def _ecrire_apports_dwf(ctx):
     apports_meta: List[Dict[str, Any]] = []
     apports_ignores: List[Dict[str, Any]] = []
     if apports_dwf:
+        from datetime import datetime as _dt
+        from datetime import timedelta as _td
+
         from src.domain.moteur_swmm.dwf_injection import construire_injection_dwf
-        from datetime import datetime as _dt, timedelta as _td
         # Nœuds injectables = JUNCTIONS réellement émises (regards +
         # nœuds topologiques + exutoire), jamais l'OUTFALL dédié.
         noeuds_injectables = set(noeuds_traites) | set(conduit_nodes) | {outfall_code}
@@ -454,7 +451,7 @@ def _lignes_entete_inp(ctx):
         "START_TIME          00:00:00",
         "REPORT_START_DATE   01/01/2026",
         "REPORT_START_TIME   00:00:00",
-        f"END_DATE            01/01/2026",
+        "END_DATE            01/01/2026",
         f"END_TIME            {end_time_str}",
         "REPORT_STEP         00:01:00",
         "WET_STEP            00:05:00",
@@ -531,7 +528,7 @@ def _appliquer_intensite_max(ctx):
 def _calculer_pas_raingage(ctx):
     """Étape extraite verbatim de generer_lignes_sections_inp."""
     effective_timeseries = ctx["effective_timeseries"]
-    lines = ctx["lines"]
+    ctx["lines"]
     try:
         def _parse_t_min(t_str: str) -> float:
             parts = t_str.split(":")

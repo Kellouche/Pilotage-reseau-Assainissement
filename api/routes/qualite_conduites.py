@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -9,17 +8,17 @@ Objet : Endpoints de consultation et correction d'attributs de conduites (GPKG R
 ================================================================================
 """
 
-import json
 import re
 import sqlite3
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
-from api.core.security import require_role, TenantContext
+from api.core.security import TenantContext, require_role
 from api.database import get_db
+from api.routes.qualite import definir_statut_anomalie_par_cle
 from api.services.qualite_cache_service import (
     _cache_topologie,
     get_active_project_and_gpkg,
@@ -73,7 +72,6 @@ def _trouver_rowid_conduite_gpkg(cur: sqlite3.Cursor, table_name: str, id_condui
         pass
 
     # 2. Format canonique C_XX généré par le moteur d'analyse qualité
-    import re
     m = re.match(r'^c_?(\d+)$', str(id_conduite), re.IGNORECASE)
     if m:
         idx = int(m.group(1)) - 1
@@ -369,7 +367,6 @@ def _trouver_conduite_par_id(pipes, id_conduite):
     conduite. Retourne (row, position_entiere) — la position alimente le
     schéma d'identifiants C_{pos+1} utilisé par les anomalies — ou
     (None, -1)."""
-    import re
     pos = None
     m = re.match(r'^c_?(\d+)$', str(id_conduite), re.IGNORECASE)
     if m:
@@ -446,8 +443,8 @@ async def contexte_reseau_local_conduite(
     le contexte local d'une anomalie (contre-pente, inversion, orphelin…)
     sans charger le réseau complet. Lecture seule.
     """
-    from src.analyse_qualite_gpkg import _col_val
     from shapely.geometry import mapping
+    from src.analyse_qualite_gpkg import _col_val
 
     gpkg_path, _nom_projet = get_active_project_and_gpkg(db, ctx)
     if not gpkg_path or not Path(gpkg_path).exists():

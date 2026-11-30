@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Tests Hyétogramme ↔ Hydrogramme (Format A)
@@ -8,9 +7,7 @@ Objet : Vérification de l'extraction des données couplées pluie-débit et de 
 ================================================================================
 """
 
-import os
 from pathlib import Path
-import pytest
 
 
 def test_hyeto_hydro_template_and_js_integrity():
@@ -61,7 +58,7 @@ def test_hyeto_hydro_extraction_from_inp_sample(tmp_path):
     """Vérifie l'extraction des données pluie et surface depuis un .inp synthétique."""
     from src.domain.moteur_swmm.timeseries_extractor import (
         _extraire_hyetogramme_depuis_inp,
-        _extraire_surface_totale_inp
+        _extraire_surface_totale_inp,
     )
 
     inp_file = tmp_path / "test_sample.inp"

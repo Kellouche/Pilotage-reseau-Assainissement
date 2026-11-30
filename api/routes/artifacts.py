@@ -10,12 +10,13 @@ Objet : Endpoints de gestion et téléchargement des artefacts de simulation
 
 import mimetypes
 from typing import Optional
+
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from fastapi.responses import Response, RedirectResponse
+from fastapi.responses import RedirectResponse, Response
 from sqlalchemy.orm import Session
 
-from api.core.security import get_tenant_context, TenantContext
-from api.core.storage import get_storage, LocalStore, S3Store, StorageNotFoundError
+from api.core.security import TenantContext, get_tenant_context
+from api.core.storage import LocalStore, S3Store, StorageNotFoundError, get_storage
 from api.database import get_db
 from api.models import Project
 

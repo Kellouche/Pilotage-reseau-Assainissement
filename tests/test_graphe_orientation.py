@@ -8,12 +8,10 @@ Objet : Tests de l'algorithme d'orientation des conduites et parcours de graphe
 ================================================================================
 """
 
-import pytest
-import networkx as nx
 import geopandas as gpd
-from shapely.geometry import Point, LineString
-import pandas as pd
-from src.domain.graphe_reseau import ConstructeurGrapheReseau, construire_graphe
+from shapely.geometry import LineString, Point
+from src.domain.graphe_reseau import ConstructeurGrapheReseau
+
 
 def test_orientation_hydraulique_amont_aval():
     # Simuler des nœuds : N1 (z=10), N2 (z=5), N3 (z=1)
@@ -24,7 +22,7 @@ def test_orientation_hydraulique_amont_aval():
         'type': ['regard', 'regard', 'exutoire'],
         'geometry': [Point(0,0), Point(1,1), Point(2,2)]
     })
-    
+
     # Simuler des tronçons
     # T1: Numérisé de N2 vers N1 (sens inverse de la pente)
     # T2: Numérisé de N2 vers N3 (bon sens)
@@ -37,21 +35,21 @@ def test_orientation_hydraulique_amont_aval():
         'longueur': [10.0, 10.0, 20.0],
         'geometry': [LineString([(1,1), (0,0)]), LineString([(1,1), (2,2)]), LineString([(2,2), (0,0)])]
     })
-    
+
     constructeur = ConstructeurGrapheReseau()
     G = constructeur.construire_graphe(noeuds, troncons)
-    
+
     # 1. Vérifier que T1 a été inversé (doit aller de N1 vers N2 car N1(10) > N2(5))
     assert G.has_edge('N1', 'N2')
     assert G.edges['N1', 'N2']['inverse_automatiquement'] is True
-    
+
     # 2. Vérifier que T2 n'a pas été inversé (N2(5) -> N3(1))
     assert G.has_edge('N2', 'N3')
     assert G.edges['N2', 'N3']['inverse_automatiquement'] is False
-    
+
     # 3. Vérifier que T3 (refoulement) n'est pas inversé malgré la pente montante
     assert G.has_edge('N3', 'N1')
-    
+
     # 4. Vérifier les anomalies stockées
     assert hasattr(constructeur, 'anomalies_topologiques')
     # T3 crée un cycle N1 -> N2 -> N3 -> N1

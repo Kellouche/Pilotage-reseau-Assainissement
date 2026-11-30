@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -120,20 +119,20 @@ def _purger_clusters_du_projet(db: Session, network_id_cible: Optional[str]) -> 
 
 def _calculate_clusters(db: Session, persist: bool = True, chemin_gpkg: Optional[str] = None):
     """Core logic extracted from the original endpoint. Returns the same result structure."""
-    from src.domain.graphe_reseau import construire_graphe, calculer_ordre_topologique
     from src.domain.detecteur_clusters import (
-        trouver_exutoires_physiques,
-        construire_geojson_cluster,
-        calculer_statistiques,
-        compter_infrastructures,
         calculer_bassin_polygon,
         calculer_polygone_urbain_estime,
-        determiner_nom_bassin,
-        proposer_raccordement_exutoire,
-        partitionner_bassins_hydrauliques,
+        calculer_statistiques,
+        compter_infrastructures,
+        construire_geojson_cluster,
         detecter_composantes_orphelines,
+        determiner_nom_bassin,
+        partitionner_bassins_hydrauliques,
+        proposer_raccordement_exutoire,
         tracer_cluster_depuis_exutoire,
+        trouver_exutoires_physiques,
     )
+    from src.domain.graphe_reseau import calculer_ordre_topologique
 
     global _CLUSTERS_CACHE, _CLUSTERS_LOCK
     norm_key = str(Path(chemin_gpkg).resolve()).replace("\\", "/") if chemin_gpkg else "default"
@@ -151,7 +150,7 @@ def _calculate_clusters(db: Session, persist: bool = True, chemin_gpkg: Optional
         if disk_path and disk_path.exists():
             try:
                 _log_cluster(f"[clusters] Cache disque hit pour {cache_key}", flush=True)
-                with open(disk_path, "r", encoding="utf-8") as f:
+                with open(disk_path, encoding="utf-8") as f:
                     cached_res = json.load(f)
                 if cached_res.get("clusters_crees") and cached_res.get("resultats"):
                     _CLUSTERS_CACHE[cache_key] = cached_res
@@ -169,7 +168,7 @@ def _calculate_clusters(db: Session, persist: bool = True, chemin_gpkg: Optional
                 return _CLUSTERS_CACHE[norm_key]
             if disk_path and disk_path.exists():
                 try:
-                    with open(disk_path, "r", encoding="utf-8") as f:
+                    with open(disk_path, encoding="utf-8") as f:
                         cached_res = json.load(f)
                     if cached_res.get("clusters_crees") and cached_res.get("resultats"):
                         _CLUSTERS_CACHE[cache_key] = cached_res
@@ -184,7 +183,7 @@ def _calculate_clusters(db: Session, persist: bool = True, chemin_gpkg: Optional
                     from src.domain.generateur_bassins_79 import partitionner_79_bassins_versants
                     partitionner_79_bassins_versants(chemin_gpkg, sauvegarder_gpkg=False)
                     if disk_path and disk_path.exists():
-                        with open(disk_path, "r", encoding="utf-8") as f:
+                        with open(disk_path, encoding="utf-8") as f:
                             cached_res = json.load(f)
                         _CLUSTERS_CACHE[cache_key] = cached_res
                         _CLUSTERS_CACHE[norm_key] = cached_res
@@ -344,12 +343,12 @@ def _calculate_clusters(db: Session, persist: bool = True, chemin_gpkg: Optional
                 edges = trace.get("edges", set())
                 info_local["noeud_reseau"] = noeud_reseau
                 info_local["surface_source"] = "empreinte_reseau_estimee"
-        
+
         # RÈGLE STRICTE: un bassin ne peut pas être conçu pour un seul point ou une seule conduite.
         # Pour les exutoires implicites (bouts de réseau), on filtre les micro-réseaux (ex: < 10 conduites).
         is_implicite = info.get("type") == "exutoire_implicite"
         min_edges = 10 if is_implicite else 1
-        
+
         if len(edges) < min_edges:
             bassins_sans_reseau.append({
                 "noeud_exutoire": str(noeud_exutoire),
@@ -481,9 +480,9 @@ def _calculate_clusters(db: Session, persist: bool = True, chemin_gpkg: Optional
 
     # 3.bis. Intégrer les bassins manuels
     try:
-        from src.infrastructure.persistance_manuelle import charger_bassins_manuels
         from src.domain.detecteur_clusters import calculer_bassin_polygon, construire_geojson_cluster
-        manual_bassins = charger_bassins_manuels(org_id=ctx.org_id)
+        from src.infrastructure.persistance_manuelle import charger_bassins_manuels
+        manual_bassins = charger_bassins_manuels(org_id=org_id_cible)
         for mb in manual_bassins:
             conduit_ids = set(str(x) for x in mb.get("conduits", []))
             edges_manual = set()

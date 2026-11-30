@@ -8,7 +8,8 @@ Objet : Agent Expert 6 : Synthèse décisionnelle et génération de rapport d'e
 ================================================================================
 """
 
-from typing import Dict, Any, Optional
+from typing import Any, Dict, Optional
+
 
 class AgentSyntheseExecutive:
     """

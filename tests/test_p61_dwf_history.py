@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -22,25 +21,29 @@ Couvre :
 """
 
 import importlib.util
+import uuid
 from pathlib import Path
 from unittest.mock import patch
-import uuid
+
 import pytest
-from starlette.testclient import TestClient
+from api.core.auth import create_access_token, hash_password
+from api.database import Base, SessionLocal, engine
+from api.main import app
+from api.models import (
+    ApportDwf,
+    ApportDwfHistory,
+    Membership,
+    Organization,
+    Project,
+    User,
+)
+from api.services.apports_dwf_history_service import (
+    enregistrer_exclusion_simulation,
+    enregistrer_historique_apport,
+)
 from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.exc import IntegrityError
-
-from api.main import app
-from api.database import SessionLocal, engine, Base
-from api.models import (
-    Organization, User, Membership, Project, ApportDwf, ApportDwfHistory,
-)
-from api.core.auth import hash_password, create_access_token
-from api.services.apports_dwf_history_service import (
-    enregistrer_historique_apport,
-    enregistrer_exclusion_simulation,
-    lister_historique_apport,
-)
+from starlette.testclient import TestClient
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 GPKG_DEMO = REPO_ROOT / "data" / "demo_reseau.gpkg"

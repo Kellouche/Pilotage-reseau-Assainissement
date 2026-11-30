@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 Tests unitaires de api/services/simulation_service.py — SimulationService.
 Vérifie : clé de cache déterministe, validation des résultats, round-trip
@@ -10,9 +9,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-
 from api.services import simulation_service as svc
-
 
 # ---------------------------------------------------------------------------
 # Fixtures utilitaires

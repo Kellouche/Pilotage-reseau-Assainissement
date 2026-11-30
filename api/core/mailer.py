@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -9,12 +8,13 @@ Objet : Service d'envoi de courriels transactionnels et notifications d'alertes
 ================================================================================
 """
 
+import logging
 import os
 import smtplib
-import logging
-from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
+from email.mime.text import MIMEText
 from typing import Optional, Tuple
+
 from config.settings import ROOT_DIR
 from dotenv import load_dotenv
 
@@ -73,14 +73,14 @@ def send_activation_email(to_email: str, code: str, full_name: str = "") -> bool
     <h3 style="margin-top: 0; color: #0f172a;">Activation de votre compte</h3>
     <p>Bonjour {full_name or 'Cher ingénieur'},</p>
     <p>Merci de vous être inscrit sur <strong>SWMM Platform</strong>. Pour valider votre adresse e-mail et activer votre espace de travail, veuillez saisir le code de vérification suivant :</p>
-    
+
     <div class="code-box">
       <div class="code">{code}</div>
       <small style="color: #64748b; display: block; margin-top: 6px;">Ce code est valable pendant 15 minutes.</small>
     </div>
 
     <p style="font-size: 13px; color: #64748b;">Si vous n'êtes pas à l'origine de cette demande, vous pouvez ignorer cet e-mail en toute sécurité.</p>
-    
+
     <div class="footer">
       SWMM Platform SaaS — Plateforme d'audit capacitaire et de modélisation hydraulique.<br>
       Fascicule 70 &amp; Norme Algérienne NP 650.

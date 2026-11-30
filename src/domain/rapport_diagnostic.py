@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -10,25 +9,29 @@ Objet : Générateur PDF du Rapport d'Expertise Hydraulique Complet (ReportLab)
 """
 
 import io
-import re
-from datetime import datetime
 from functools import partial
-from pathlib import Path
-from typing import Dict, Any, List, Optional
+from typing import Any, Dict, List, Optional
+
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4, landscape
+from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import cm
-from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib.utils import ImageReader
-
+from reportlab.pdfgen import canvas as pdf_canvas
+from reportlab.platypus import (
+    BaseDocTemplate,
+    Flowable,
+    Frame,
+    Image,
+    PageBreak,
+    PageTemplate,
+    Paragraph,
+    Spacer,
+    Table,
+    TableStyle,
+)
 from src.domain.pdf_filigrane import dessiner_filigrane
 from src.domain.rapport_carte_reseau import _generer_carte_reseau_png  # noqa: F401
-from reportlab.platypus import (
-    SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, HRFlowable,
-    PageBreak, Flowable, Image, BaseDocTemplate, PageTemplate, Frame,
-    NextPageTemplate,
-)
-from reportlab.pdfgen import canvas as pdf_canvas
 
 # Palette « guide pro » (référence : documents commerciaux soignés)
 _COULEUR_NAVY = '#1a4a7a'
@@ -125,21 +128,21 @@ def formater_nombre_fr(val: Any, decimales: int = 3) -> str:
 def creer_tableau_ou_ras(rows: List[List[Any]], col_widths: List[float], style_tableau: Any, style_tableau_bold: Any, message_ras: str = "RAS") -> Any:
     """
     Crée un tableau ReportLab ou retourne un message RAS si le tableau est vide.
-    
+
     Args:
         rows: Liste des lignes du tableau (chaque ligne est une liste de Paragraph)
         col_widths: Largeurs des colonnes en cm
         style_tableau: Style pour les cellules normales
         style_tableau_bold: Style pour les cellules en gras
         message_ras: Message à afficher si le tableau est vide
-        
+
     Returns:
         Table ou Paragraph avec message RAS
     """
     # Vérifier si le tableau a des données (plus que l'en-tête)
     if len(rows) <= 1:
         return Paragraph(f"<b>{message_ras}</b>", style_tableau)
-    
+
     return Table(rows, colWidths=col_widths)
 
 
@@ -221,7 +224,7 @@ def generer_pdf_rapport_diagnostic(
         spaceAfter=6
     )
 
-    style_sous_section = ParagraphStyle(
+    ParagraphStyle(
         'SousSection',
         parent=styles['Heading3'],
         fontName='Times-Bold',

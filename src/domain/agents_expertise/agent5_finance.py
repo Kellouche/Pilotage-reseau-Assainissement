@@ -8,7 +8,8 @@ Objet : Agent Expert 5 : Chiffrage budgétaire DZD et priorisation financière
 ================================================================================
 """
 
-from typing import Dict, Any, List, Optional
+from typing import Any, Dict
+
 from .common import formater_cout_dzd
 
 

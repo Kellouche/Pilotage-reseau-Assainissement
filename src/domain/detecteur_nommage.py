@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -9,19 +8,16 @@ Objet : Nommage des bassins, adresses reelles et polygones urbains estimes (extr
 ================================================================================
 """
 
-from typing import Dict, List, Set, Tuple, Any, Optional
 from collections import Counter
-import re
-import networkx as nx
-from shapely.geometry import Point, LineString, MultiPoint, Polygon, MultiPolygon, mapping
-from shapely.ops import unary_union
-import shapely
+from typing import Any, Dict, Optional, Set, Tuple
 
+import networkx as nx
+from shapely.geometry import Point, Polygon
+from shapely.ops import unary_union
 from src.domain.detecteur_exutoires import (
     _est_nom_technique_ou_generique,
-    _premier_texte,
-    _texte_valide,
 )
+
 
 def extraire_adresse_reelle_bassin(
     edges: Set[Tuple],
@@ -50,7 +46,7 @@ def extraire_adresse_reelle_bassin(
                     nv = G.nodes[n].get('nom_voie')
                     if nv and not _est_nom_technique_ou_generique(nv):
                         voies.append(str(nv).strip())
-    
+
     compteur = Counter(voies)
     top_voie = compteur.most_common(1)[0][0] if compteur else None
 

@@ -1,5 +1,4 @@
 #!/usr/bin/env python
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -10,17 +9,15 @@ Objet : Tests de non-régression par rapport au Golden Master de référence
 ================================================================================
 """
 
-import os
 import json
 from pathlib import Path
-import pytest
+
 import geopandas as gpd
 import pandas as pd
-import networkx as nx
-
-from src.domain.graphe_reseau import ConstructeurGrapheReseau
+import pytest
 from src.domain.detecteur_clusters import partitionner_bassins_exclusifs, trouver_exutoires_physiques
 from src.domain.extracteur_contours import extract_contours_from_dem
+from src.domain.graphe_reseau import ConstructeurGrapheReseau
 from src.qualite_reseau import QualiteReseau
 
 GOLDEN_DIR = Path(__file__).resolve().parent / "data" / "golden_dataset"
@@ -46,7 +43,7 @@ def golden_data():
     gdf_rejets['original_gdf'] = 'rejet'
     gdf_noeuds = pd.concat([gdf_regards, gdf_rejets], ignore_index=True)
 
-    with open(META_PATH, "r", encoding="utf-8") as f:
+    with open(META_PATH, encoding="utf-8") as f:
         metadata = json.load(f)
 
     return {
@@ -150,7 +147,7 @@ def test_05_snapshot_reference_global(golden_data):
             json.dump(current_snapshot, f, indent=2, ensure_ascii=False)
         print(f"Snapshot officiel créé dans : {REFERENCE_SNAPSHOT_PATH}")
 
-    with open(REFERENCE_SNAPSHOT_PATH, "r", encoding="utf-8") as f:
+    with open(REFERENCE_SNAPSHOT_PATH, encoding="utf-8") as f:
         expected_snapshot = json.load(f)
 
     # Tolérance zéro sur les anomalies du Golden Master

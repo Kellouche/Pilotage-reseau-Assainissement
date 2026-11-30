@@ -1,6 +1,5 @@
-# -*- coding: utf-8 -*-
 """
-Endpoints d'extraction par pochoir (SHP.md — outil SIG).
+Endpoints d'extraction par pochoir (docs/SHP.md — outil SIG).
 
 POST /projets/{project_id}/extraction-pochoir
   Corps : { nom, geojson (Polygon/MultiPolygon EPSG:4326),

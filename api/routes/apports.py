@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -11,30 +10,25 @@ GPKG versionné du projet, aucune émission INP (lot P1.3).
 
 import logging
 from pathlib import Path
-from typing import Optional, Set, Any, List, Dict
+from typing import Any, Optional, Set
 
 import geopandas as gpd
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, HTTPException
 from sqlalchemy.orm import Session
 
-from api.database import get_db
-from api.models import ApportDwf, ApportDwfHistory, Project
-from api.core.security import TenantContext, get_tenant_context, require_role
-from api.schemas import (
-    ApportDwfCreate, ApportDwfUpdate, ApportDwfResponse, ProfilDwfInfo,
-    ApportDwfHistoryResponse, ApportDwfHistoryPage,
-)
-from api.services.apports_dwf_history_service import (
+from api.core.security import TenantContext
+from api.models import ApportDwf, Project
+from api.services.apports_dwf_history_service import (  # noqa: F401
     enregistrer_historique_apport,
     lister_historique_apport,
 )
-from api.services.apports_dwf_service import generer_code_apport
+from api.services.apports_dwf_service import generer_code_apport  # noqa: F401
 from api.services.simulation_service import (
-    _resoudre_projet_pour_simulation,
-    resoudre_gpkg_effectif_pour_projet,
-    resoudre_gpkg_effectif_pour_projet_avec_meta,
     ContexteSimulationIntrouvable,
     ProjetAmbigu,
+    _resoudre_projet_pour_simulation,
+    resoudre_gpkg_effectif_pour_projet,  # noqa: F401
+    resoudre_gpkg_effectif_pour_projet_avec_meta,
 )
 
 logger = logging.getLogger(__name__)
@@ -143,10 +137,12 @@ def _noeuds_cluster_gpkg(gpkg_path: Path, cluster_id: str) -> Set[str]:
     cid = str(cluster_id).strip()
     try:
         import sqlite3
-        from api.routes.clusters import _get_graph
+
+        from src.domain.detecteur_clusters import trouver_exutoires_physiques
         from src.domain.moteur_swmm.constants import _clean_node_id
         from src.domain.moteur_swmm.filtrage_bassin import _EXUTOIRES_MAP_CACHE
-        from src.domain.detecteur_clusters import trouver_exutoires_physiques
+
+        from api.routes.clusters import _get_graph
 
         G = _get_graph(str(gpkg_path))
         cache_key = str(gpkg_path)
@@ -167,7 +163,7 @@ def _noeuds_cluster_gpkg(gpkg_path: Path, cluster_id: str) -> Set[str]:
         if cache_file.exists():
             try:
                 import json
-                with open(cache_file, "r", encoding="utf-8") as fc:
+                with open(cache_file, encoding="utf-8") as fc:
                     cdata = json.load(fc)
                 feats = cdata.get("bassins_geojson", {}).get("features", [])
                 matched_fp = None
@@ -292,8 +288,7 @@ def _filtre_snapshot_apports(db: Session, proj: Project, snapshot: Optional[str]
     """
     if not snapshot or not str(snapshot).strip():
         return None, None
-    from api.services.gpkg_versions import (
-        resoudre_snapshot_pour_lecture, GpkgSimulationError)
+    from api.services.gpkg_versions import GpkgSimulationError, resoudre_snapshot_pour_lecture
     try:
         ctx = resoudre_snapshot_pour_lecture(db, proj, snapshot)
     except GpkgSimulationError as e:

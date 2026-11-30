@@ -8,10 +8,11 @@ Objet : Validateur de cohérence topologique et connectivité hydraulique
 ================================================================================
 """
 
-from typing import Dict, List, Any, Tuple
-from sqlalchemy.orm import Session
-from sqlalchemy import text
 import math
+from typing import Any, Dict, List
+
+from sqlalchemy import text
+from sqlalchemy.orm import Session
 
 
 class ValidateurTopologie:
@@ -19,15 +20,15 @@ class ValidateurTopologie:
 
     TOLERANCE_PROFONDEUR = 0.50
     DISTANCE_DOUBLONS = 2.0
-    
+
     def __init__(self, session: Session):
         self.session = session
 
     def valider_coherence_profondeurs(self) -> List[Dict[str, Any]]:
         anomalies = []
-        
+
         query = """
-        SELECT 
+        SELECT
             c.id as id_conduite, c.fid as fid_conduite, c.id_amont, c.id_aval,
             c.prof_fe_am, c.prof_fe_av, c.nom_voie,
             r_aval.profondeur as prof_noeud_aval,
@@ -38,12 +39,12 @@ class ValidateurTopologie:
         WHERE c.prof_fe_av IS NOT NULL AND c.prof_fe_am IS NOT NULL
           AND (r_aval.profondeur IS NOT NULL OR r_amont.profondeur IS NOT NULL)
         """
-        
+
         result = self.session.execute(text(query))
-        
+
         for row in result.fetchall():
             id_conduite, fid, id_amont, id_aval, prof_am, prof_av, nom_voie, prof_noeud_av, prof_noeud_am = row
-            
+
             if id_aval and prof_noeud_av is not None and prof_av is not None:
                 diff_aval = abs(float(prof_av) - float(prof_noeud_av))
                 if diff_aval > self.TOLERANCE_PROFONDEUR:
@@ -62,7 +63,7 @@ class ValidateurTopologie:
                             "tolerance": self.TOLERANCE_PROFONDEUR
                         }
                     })
-            
+
             if id_amont and prof_noeud_am is not None and prof_am is not None:
                 diff_amont = abs(float(prof_am) - float(prof_noeud_am))
                 if diff_amont > self.TOLERANCE_PROFONDEUR:
@@ -81,15 +82,15 @@ class ValidateurTopologie:
                             "tolerance": self.TOLERANCE_PROFONDEUR
                         }
                     })
-        
+
         print(f"Coherence profondeurs : {len(anomalies)} anomalies detectees")
         return anomalies
 
     def valider_chevauchements_geometriques(self) -> List[Dict[str, Any]]:
         anomalies = []
-        
+
         query = """
-        SELECT 
+        SELECT
             c.id, c.fid, c.nom_voie,
             ST_X(ST_StartPoint(ST_GeomFromGeoJSON(c.geom_json))) as start_x,
             ST_Y(ST_StartPoint(ST_GeomFromGeoJSON(c.geom_json))) as start_y,
@@ -98,7 +99,7 @@ class ValidateurTopologie:
         FROM conduites c
         WHERE c.geom_json IS NOT NULL
         """
-        
+
         try:
             result = self.session.execute(text(query))
             conduites = list(result.fetchall())
@@ -123,19 +124,19 @@ class ValidateurTopologie:
                             conduites.append((id_c, fid_c, nom_c, sx, sy, ex, ey))
                         except ValueError:
                             pass
-        
+
         GRID_SIZE = 0.0001
         grid = {}
-        
+
         for c in conduites:
             id_c, fid_c, nom_c, sx, sy, ex, ey = c
             key = (int(sx / GRID_SIZE), int(sy / GRID_SIZE))
             if key not in grid:
                 grid[key] = []
             grid[key].append((sx, sy, ex, ey, id_c, fid_c, nom_c))
-        
+
         checked_pairs = set()
-        
+
         for (gx, gy), items in grid.items():
             for dx in [-1, 0, 1]:
                 for dy in [-1, 0, 1]:
@@ -150,11 +151,11 @@ class ValidateurTopologie:
                             if pair_key in checked_pairs or id1 >= id2:
                                 continue
                             checked_pairs.add(pair_key)
-                            
+
                             dist_start = self._distance_euclidienne(sx1, sy1, sx2, sy2)
                             dist_end = self._distance_euclidienne(ex1, ey1, ex2, ey2)
                             dist_cross = self._distance_euclidienne(sx1, sy1, ex2, ey2)
-                            
+
                             if dist_start < 0.01 or dist_end < 0.01 or dist_cross < 0.01:
                                 anomalies.append({
                                     "type": "chevauchement_geometrique",
@@ -168,34 +169,34 @@ class ValidateurTopologie:
                                     "longitude": (sx1 + sx2) / 2,
                                     "latitude": (sy1 + sy2) / 2
                                 })
-        
+
         print(f"Chevauchements geometriques : {len(anomalies)} anomalies detectees")
         return anomalies
 
     def detecter_doublons_regards(self) -> List[Dict[str, Any]]:
         anomalies = []
-        
+
         query = """
         SELECT id, code, profondeur, commune, latitude, longitude
         FROM regards
         WHERE latitude IS NOT NULL AND longitude IS NOT NULL
         """
-        
+
         result = self.session.execute(text(query))
         regards = list(result.fetchall())
-        
+
         GRID_SIZE_DEGREES = 0.0001
         grid = {}
-        
+
         for r in regards:
             id_r, code_r, prof_r, comm_r, lat_r, lon_r = r
             grid_key = (int(lon_r / GRID_SIZE_DEGREES), int(lat_r / GRID_SIZE_DEGREES), comm_r or '')
             if grid_key not in grid:
                 grid[grid_key] = []
             grid[grid_key].append(r)
-        
+
         checked_pairs = set()
-        
+
         for (gx, gy, comm), items in grid.items():
             for r1 in items:
                 id1, code1, prof1, comm1, lat1, lon1 = r1
@@ -210,9 +211,9 @@ class ValidateurTopologie:
                             if pair_key in checked_pairs or id1 >= id2:
                                 continue
                             checked_pairs.add(pair_key)
-                            
+
                             dist = self._distance_euclidienne(float(lon1), float(lat1), float(lon2), float(lat2))
-                            
+
                             if dist < self.DISTANCE_DOUBLONS and code1 != code2:
                                 anomalies.append({
                                     "type": "doublon_regards",
@@ -229,7 +230,7 @@ class ValidateurTopologie:
                                     "longitude": (float(lon1) + float(lon2)) / 2,
                                     "latitude": (float(lat1) + float(lat2)) / 2
                                 })
-        
+
         print(f"Doublons regards : {len(anomalies)} anomalies detectees")
         return anomalies
 

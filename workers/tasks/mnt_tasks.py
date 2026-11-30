@@ -13,14 +13,14 @@ import logging
 import os
 import tempfile
 import time
-from typing import Optional, Dict, Any
+from typing import Any, Dict, Optional
 
-from sqlalchemy import select
-
-from api.database import SessionLocal
-from api.models import Job, Project, Regard
 from api.core.jobs import update_job
 from api.core.storage import get_storage
+from api.database import SessionLocal
+from api.models import Regard
+from sqlalchemy import select
+
 from workers.celery_app import celery_app
 
 logger = logging.getLogger("swmm_platform.workers.mnt")
@@ -39,7 +39,6 @@ def run_mnt_extraction_task(
     """
     Exécute l'analyse raster MNT et le calcul topologique.
     """
-    params = parameters or {}
     start_time = time.time()
     db = SessionLocal()
     storage = get_storage()

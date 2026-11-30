@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -10,12 +9,12 @@ Objet : Résolution altimétrique et assainissement topologique pour solveur SWM
 """
 
 import logging
-from typing import Dict, Any, Optional, Tuple, List, Set
-import pandas as pd
+from typing import Any, Dict, List, Optional, Set, Tuple
+
 import geopandas as gpd
 import networkx as nx
 import numpy as np
-
+import pandas as pd
 from src.domain.moteur_swmm.constants import _clean_node_id
 
 logger = logging.getLogger("swmm_platform.moteur_swmm.assainissement_topologique")
@@ -79,7 +78,7 @@ def _resoudre_altimetrie_noeuds(
 
     elevations: Dict[str, float] = {}
 
-    # Mode « altimétrie terrain » (option C, SHP.md §7bis) : le dict
+    # Mode « altimétrie terrain » (option C, docs/SHP.md §7bis) : le dict
     # {nid: z_radier} est fourni par l'appelant (artefact regards_terrain,
     # z_terrain_IDW − profondeur avec médiane injectée si besoin).
     # Les nœuds non coulevés sont estimés par le voisin terrain le plus
@@ -401,7 +400,7 @@ def _assainir_topologie_swmm(inp_text: str) -> str:
     # Coordonnées
     coords_dict: Dict[str, Tuple[str, str]] = {}
     if '[COORDINATES]' in sections:
-        for idx, l in enumerate(sections['[COORDINATES]']):
+        for _idx, l in enumerate(sections['[COORDINATES]']):
             st = l.strip()
             if not st or st.startswith(';;'):
                 continue

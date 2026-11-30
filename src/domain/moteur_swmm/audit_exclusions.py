@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -9,9 +8,8 @@ Référence : docs/03_INGENIERIE_HYDRAULIQUE_ET_SWMM.md (§7 réconciliation 1:1
 ================================================================================
 """
 
-from typing import Dict, List, Any, Optional, Set, Tuple
-import math
 import logging
+from typing import Any, Dict, List, Optional, Set
 
 logger = logging.getLogger("drainpilot.audit_exclusions")
 
@@ -81,7 +79,7 @@ class RegistreExclusions:
     ):
         if motif not in self.MOTIFS_VALIDES:
             logger.warning("Motif d'exclusion inconnu: %s (utilisé pour %s)", motif, objet_id)
-        
+
         self.exclusions.append({
             "id": str(objet_id),
             "type_objet": type_objet,
@@ -150,7 +148,7 @@ def generer_bilan_reconciliation(
     for sec_info in SECTIONS_STANDARDS_SWMM_52:
         nom_sec = sec_info["section"]
         est_present = nom_sec in sections_inp_presents
-        
+
         if est_present:
             statut_sec = "ALIMENTÉE"
             justification = "Section active générée à partir des données SIG ou hydrologiques."

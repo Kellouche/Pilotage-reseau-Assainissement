@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 MIGRATION CONTRÔLÉE — versions immuables des GPKG existants (étape 3B).
 
@@ -27,21 +26,21 @@ import shutil
 import sys
 import tempfile
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from sqlalchemy import select  # noqa: E402
 from api.database import SessionLocal  # noqa: E402
-from api.models import Project, GpkgVersion, Simulation  # noqa: E402
+from api.models import GpkgVersion, Project, Simulation  # noqa: E402
 from api.services.gpkg_versions import (  # noqa: E402
-    enregistrer_version_gpkg,
-    valider_gpkg,
-    sha256_fichier,
     GpkgInvalide,
+    enregistrer_version_gpkg,
+    sha256_fichier,
+    valider_gpkg,
 )
+from sqlalchemy import select  # noqa: E402
 
 
 def migrer_projet(db, project: Project, apply: bool) -> Dict[str, Any]:

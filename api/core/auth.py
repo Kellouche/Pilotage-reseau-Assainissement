@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -9,23 +8,23 @@ Objet : Logique d'authentification, hachage de mots de passe et gestion des toke
 ================================================================================
 """
 
-import os
-import sys
-import re
-import hmac
-import secrets
 import hashlib
+import hmac
 import logging
-from datetime import datetime, timedelta, timezone
-from typing import Optional, Tuple, Dict, Any
+import os
+import re
+import secrets
+import sys
+from datetime import UTC, datetime, timedelta
+from typing import Any, Dict, Optional, Tuple
 
-from argon2 import PasswordHasher
-from argon2.exceptions import VerifyMismatchError, VerificationError, InvalidHashError
 import jwt
+from argon2 import PasswordHasher
+from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from api.models import User, Organization, Membership, ApiKey, Project
+from api.models import ApiKey, Membership, Organization, Project, User
 
 logger = logging.getLogger(__name__)
 
@@ -166,7 +165,7 @@ def is_academic_email(email: str) -> bool:
 def create_access_token(data: Dict[str, Any], expires_delta: Optional[timedelta] = None) -> str:
     """Génère un jeton JWT d'accès court (60 min par défaut)."""
     to_encode = data.copy()
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     expire = now + (expires_delta or timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES))
     to_encode.update({"exp": expire, "iat": now, "type": "access"})
     return jwt.encode(to_encode, JWT_SECRET_KEY, algorithm=JWT_ALGORITHM)
@@ -175,7 +174,7 @@ def create_access_token(data: Dict[str, Any], expires_delta: Optional[timedelta]
 def create_refresh_token(data: Dict[str, Any], expires_delta: Optional[timedelta] = None) -> str:
     """Génère un jeton JWT de rafraîchissement long (30 jours par défaut)."""
     to_encode = data.copy()
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     expire = now + (expires_delta or timedelta(days=REFRESH_TOKEN_EXPIRE_DAYS))
     to_encode.update({"exp": expire, "iat": now, "type": "refresh"})
     return jwt.encode(to_encode, JWT_SECRET_KEY, algorithm=JWT_ALGORITHM)
@@ -243,7 +242,7 @@ def authenticate_api_key(session: Session, raw_key: str) -> Optional[Tuple[ApiKe
     if not result:
         return None
     api_key, org = result
-    api_key.last_used_at = datetime.now(timezone.utc)
+    api_key.last_used_at = datetime.now(UTC)
     session.commit()
     return api_key, org
 

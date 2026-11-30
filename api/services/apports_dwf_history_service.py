@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -13,6 +12,7 @@ transaction de base de données.
 
 import logging
 from typing import Any, Dict, List, Optional, Tuple
+
 from sqlalchemy.orm import Session
 
 from api.models import ApportDwfHistory

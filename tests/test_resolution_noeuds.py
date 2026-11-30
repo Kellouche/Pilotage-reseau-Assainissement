@@ -1,9 +1,7 @@
-# -*- coding: utf-8 -*-
 """
 Tests du résolveur topologique canonique (ID -> alias -> snap -> spatial).
 """
 import pytest
-
 from src.domain.topologie import (
     PROV_ABSENT,
     PROV_ALIAS,

@@ -8,12 +8,12 @@ Objet : Tests de prévention et résolution de l'erreur SWMM 141 (Outfall invali
 ================================================================================
 """
 
-import pytest
-from pathlib import Path
-from src.domain.moteur_swmm import MoteurSWMM, _assainir_topologie_swmm
-from pyswmm import Simulation
-import tempfile
 import os
+import tempfile
+
+import pytest
+from pyswmm import Simulation
+from src.domain.moteur_swmm import MoteurSWMM, _assainir_topologie_swmm
 
 
 def test_sanitizer_resolves_error_141_multiple_inlets():
@@ -45,7 +45,7 @@ J2               15.0 25.0
 OUT1             20.0 30.0
 """
     cleaned_inp = _assainir_topologie_swmm(raw_inp)
-    
+
     # OUT1 doit être converti en regard JUNCTIONS
     assert "OUT1" in cleaned_inp
     assert "OUT_SAFE_OUT1" in cleaned_inp
@@ -102,12 +102,12 @@ def test_simulation_cluster_with_orphans_no_error_141():
 
     try:
         with Simulation(p) as sim:
-            for step in sim:
+            for _step in sim:
                 break
     finally:
         if os.path.exists(p):
             try:
                 os.remove(p)
-            except:
+            except Exception:
                 pass
 

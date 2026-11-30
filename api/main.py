@@ -18,23 +18,56 @@ os.environ.setdefault("OMP_NUM_THREADS", "1")
 
 import asyncio
 import secrets
-import jinja2
-from fastapi import FastAPI, Depends, HTTPException, status, WebSocket, Request
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse, RedirectResponse, Response, JSONResponse
-from fastapi.staticfiles import StaticFiles
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Optional
 
-from config.settings import APP_NAME, APP_VERSION, APP_DESCRIPTION
-from api.database import init_db, get_db, SessionLocal
-from sqlalchemy.orm import Session
-from api.models import Project
-from api import schemas, crud
-from api.core.security import require_role, TenantContext
+import jinja2
+from config.settings import APP_DESCRIPTION, APP_NAME, APP_VERSION
+from fastapi import Depends, FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
+from fastapi.staticfiles import StaticFiles
 
-from api.routes import network, layers, aide, simulations, simulations_run, simulations_bassin, simulations_profil, simulations_contexte, simulations_scenarios, simulations_exports, simulations_consultation, sync, clusters, auth_profile, network_datasets, network_geo, network_raccordement, qualite, qualite_scores, qualite_conduites, corrections, terrain, mnt, audit, auth, jobs, artifacts, licensing, admin, organization, apports, apports_read, apports_write, corrections_suggestions, garde_fou, aux_layers, extractions, qualite_config
+from api.database import get_db, init_db
+from api.routes import (
+    admin,
+    aide,
+    apports,
+    apports_read,
+    apports_write,
+    artifacts,
+    audit,
+    auth,
+    auth_profile,
+    aux_layers,
+    clusters,
+    corrections,
+    corrections_suggestions,
+    extractions,
+    garde_fou,
+    jobs,
+    layers,
+    licensing,
+    mnt,
+    network,
+    network_datasets,
+    network_geo,
+    network_raccordement,
+    organization,
+    qualite,
+    qualite_conduites,
+    qualite_config,
+    qualite_scores,
+    simulations,
+    simulations_bassin,
+    simulations_consultation,
+    simulations_exports,
+    simulations_profil,
+    simulations_run,
+    simulations_scenarios,
+    sync,
+    terrain,
+)
 
 # ============================================================
 # LIFESPAN (démarrage/arrêt)
@@ -42,7 +75,6 @@ from api.routes import network, layers, aide, simulations, simulations_run, simu
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    import sys
     _is_test = "pytest" in sys.modules or os.getenv("TESTING") == "true" or os.getenv("PYTEST_CURRENT_TEST") is not None
 
     if not _is_test:
@@ -293,7 +325,7 @@ def read_root(request: Request, db=Depends(get_db)):
 
     landing_path = Path("templates/landing.html")
     if landing_path.exists():
-        with open(landing_path, "r", encoding="utf-8") as f:
+        with open(landing_path, encoding="utf-8") as f:
             return HTMLResponse(content=f.read())
 
 _jinja_env = jinja2.Environment(
@@ -310,7 +342,7 @@ def _render_cockpit_html(template_name: str = "index.html") -> str:
         try:
             return HTMLResponse(content=_render_cockpit_html("index.html"))
         except Exception:
-            with open(index_path, "r", encoding="utf-8") as f:
+            with open(index_path, encoding="utf-8") as f:
                 return HTMLResponse(content=f.read())
 
     return HTMLResponse("<h1>SWMM Platform</h1><p>Consultez la <a href='/docs'>Documentation API Swagger</a>.</p>")
@@ -383,7 +415,7 @@ def get_cockpit(request: Request, db=Depends(get_db)):
         try:
             return HTMLResponse(content=_render_cockpit_html(template_path.name))
         except Exception:
-            with open(template_path, "r", encoding="utf-8") as f:
+            with open(template_path, encoding="utf-8") as f:
                 return HTMLResponse(content=f.read())
     return HTMLResponse(content="<h1>Erreur: Template cockpit non trouvé</h1>", status_code=404)
 
@@ -417,7 +449,7 @@ def health_check(db=Depends(get_db)):
     try:
         from api.routes.clusters import get_graph_status
         graph_status = get_graph_status()
-    except:
+    except Exception:
         graph_status = "unknown"
 
     try:
@@ -446,7 +478,7 @@ async def page_qualite(request: Request, db=Depends(get_db)):
     if not user:
         return RedirectResponse(url="/login?next=/qualite", status_code=302)
     try:
-        with open("templates/qualite.html", "r", encoding="utf-8") as f:
+        with open("templates/qualite.html", encoding="utf-8") as f:
             return f.read()
     except FileNotFoundError:
         return HTMLResponse("""
@@ -475,7 +507,7 @@ async def page_tunnel(request: Request, db=Depends(get_db)):
     if not user:
         return RedirectResponse(url="/login?next=/tunnel", status_code=302)
     try:
-        with open("templates/tunnel.html", "r", encoding="utf-8") as f:
+        with open("templates/tunnel.html", encoding="utf-8") as f:
             return f.read()
     except FileNotFoundError:
         return HTMLResponse("""

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -9,19 +8,20 @@ Objet : Gestion multi-tenant des organisations et espaces de travail
 ================================================================================
 """
 
-from datetime import datetime
 import logging
+from datetime import datetime
 from typing import List, Optional
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, EmailStr, Field
-from sqlalchemy import select, func, delete
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from api.database import get_db
-from api.models import Organization, Membership, User
-from api.core.security import get_tenant_context, require_role, TenantContext
-from api.core.quotas import get_plan_limits, check_members_count_quota, can_access_collaborators
 from api.core.auth import hash_password, validate_password_strength
+from api.core.quotas import check_members_count_quota
+from api.core.security import TenantContext, require_role
+from api.database import get_db
+from api.models import Membership, User
 
 logger = logging.getLogger(__name__)
 

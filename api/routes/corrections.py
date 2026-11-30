@@ -13,9 +13,9 @@ from typing import Any, Dict
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
+from api.core.security import TenantContext, require_role
 from api.database import get_db
-from api.models import Canalisation, Regard
-from api.core.security import get_tenant_context, require_role, TenantContext
+from api.models import Canalisation
 
 router = APIRouter()
 
@@ -53,10 +53,10 @@ def _representative_slope(db: Session, conduite: Canalisation):
     """
     base_query = db.query(Canalisation).filter(
         Canalisation.id != conduite.id,
-        Canalisation.longueur != None,
+        Canalisation.longueur is not None,
         Canalisation.longueur > 0,
-        Canalisation.prof_fe_am != None,
-        Canalisation.prof_fe_av != None,
+        Canalisation.prof_fe_am is not None,
+        Canalisation.prof_fe_av is not None,
     )
 
     query = base_query
@@ -146,7 +146,7 @@ def correction_automatique(
     """
     conduites = db.query(Canalisation).filter(
         Canalisation.org_id == ctx.org_id,
-        (Canalisation.id_amont == None) | (Canalisation.id_amont == "")
+        (Canalisation.id_amont is None) | (Canalisation.id_amont == "")
     ).limit(50).all()
 
     corrections_faites = 0

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -9,21 +8,17 @@ Objet : Modele ORM — apports DWF, couches auxiliaires, validations cotes, stat
 ================================================================================
 """
 
-from datetime import datetime, timezone
-import uuid
-from typing import List, Optional, Dict, Any
+from datetime import datetime
+from typing import Any, Dict, List, Optional
 
 from sqlalchemy import (
-    BigInteger,
+    JSON,
     Boolean,
-    CheckConstraint,
     DateTime,
     Float,
     ForeignKey,
-    ForeignKeyConstraint,
     Index,
     Integer,
-    JSON,
     String,
     Text,
     UniqueConstraint,
@@ -166,12 +161,12 @@ class ApportDwfHistory(Base):
 
 
 # ============================================================
-# 5. COUCHES SIG « SATELLITE » — SHP.md (indépendance totale)
+# 5. COUCHES SIG « SATELLITE » — docs/SHP.md (indépendance totale)
 # ============================================================
 
 class ProjectAuxLayer(Base):
     """
-    Couche SIG satellite rattachée à un projet (SHP.md).
+    Couche SIG satellite rattachée à un projet (docs/SHP.md).
 
     INDÉPENDANCE TOTALE : jamais fusionnée dans le GPKG projet, jamais
     lue par le pipeline SWMM/.inp, jamais source d'écriture dans les

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -11,8 +10,9 @@ Objet : Script de décomposition modulaire intégrale du cockpit frontend (<600l
 
 import os
 import subprocess
-import jinja2
 from pathlib import Path
+
+import jinja2
 
 CANONICAL_HTML_HEADER = """<!--
 ================================================================================
@@ -47,7 +47,7 @@ def save_js(path, objet, code):
 
 def build_modules():
     src_file = "templates/index.original.html" if Path("templates/index.original.html").exists() else "templates/index.html"
-    with open(src_file, "r", encoding="utf-8") as f:
+    with open(src_file, encoding="utf-8") as f:
         lines = f.readlines()
 
     os.makedirs("templates/partials", exist_ok=True)

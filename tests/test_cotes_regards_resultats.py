@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 Test de validation : Renseignement complet des cotes (Tampon TN, Radier, Cote d'eau max, Charge)
 dans les détails des regards de visite pour la modale de résultats SWMM 5.2.
@@ -8,7 +7,6 @@ import pytest
 from src.domain.moteur_swmm.analyse_rapport import (
     analyser_rapport_swmm_impl,
     extraire_cotes_noeuds_inp,
-    enrichir_node_results_cotes_inp,
 )
 
 INP_EXEMPLE = """

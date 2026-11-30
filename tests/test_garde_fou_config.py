@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 Tests du paramétrage garde-fou par projet : fusion de configuration,
 seuils applicables par l'agent et filtrage de la config persistée.
@@ -9,11 +8,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from api.services.garde_fou_service import (
-    CHECKS_ACTIFS_DEFAUT,
-    SEUILS_CATALOGUE,
     config_bare,
     config_effective,
-    seuils_par_defaut,
 )
 from src.domain.agents_expertise.agent_hydraulicien_garde_fou import (
     AgentHydraulicienGardeFou,

@@ -1,12 +1,10 @@
 import os
 import sys
-from pathlib import Path
 from logging.config import fileConfig
-
-from sqlalchemy import engine_from_config
-from sqlalchemy import pool
+from pathlib import Path
 
 from alembic import context
+from sqlalchemy import engine_from_config, pool
 
 # Injecter le répertoire racine pour importer les modules api et config
 root_dir = Path(__file__).resolve().parent.parent
@@ -14,8 +12,6 @@ if str(root_dir) not in sys.path:
     sys.path.insert(0, str(root_dir))
 
 from api.database import Base
-import api.models
-import api.models_terrain
 from config.settings import DATABASE_URL
 
 # this is the Alembic Config object, which provides

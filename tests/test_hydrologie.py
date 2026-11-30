@@ -8,15 +8,14 @@ Objet : Tests unitaires des calculs hydrologiques et ruissellement
 ================================================================================
 """
 
-import pytest
-from fastapi.testclient import TestClient
-import geopandas as gpd
 from pathlib import Path
 
-from sqlalchemy import text
+import geopandas as gpd
+import pytest
+from api.database import Base, SessionLocal, engine
 from api.main import app
-from api.database import SessionLocal, engine, Base
-from api.models import User, Organization, Membership, Project
+from fastapi.testclient import TestClient
+from sqlalchemy import text
 from src.domain.hydrologie import GenerateurHydrologie
 
 client = TestClient(app)

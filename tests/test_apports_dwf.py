@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -17,14 +16,18 @@ import uuid
 from pathlib import Path
 
 import pytest
-from starlette.testclient import TestClient
-
+from api.core.auth import create_access_token, hash_password
+from api.database import Base, SessionLocal, engine
 from api.main import app
-from api.database import SessionLocal, engine, Base
 from api.models import (
-    Organization, User, Membership, Project, ApportDwf, ApportDwfHistory,
+    ApportDwf,
+    ApportDwfHistory,
+    Membership,
+    Organization,
+    Project,
+    User,
 )
-from api.core.auth import hash_password, create_access_token
+from starlette.testclient import TestClient
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 GPKG_DEMO = REPO_ROOT / "data" / "demo_reseau.gpkg"
@@ -353,10 +356,10 @@ def test_migration_apports_dwf_sur_base_existante(tmp_path, monkeypatch):
     url = "sqlite:///" + str(db_path).replace("\\", "/")
     monkeypatch.setenv("DATABASE_URL", url)
 
-    from sqlalchemy import create_engine, text
-    from sqlalchemy.orm import Session
     import api.models  # noqa: F401 — enregistre toutes les tables
     from api.database import Base
+    from sqlalchemy import create_engine, text
+    from sqlalchemy.orm import Session
 
     eng = create_engine(url, future=True)
     Base.metadata.create_all(bind=eng)

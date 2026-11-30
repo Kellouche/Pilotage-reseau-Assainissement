@@ -10,13 +10,14 @@ Objet : Génération d'un jeu de données synthétique pour le réseau de démon
 
 import sys
 from pathlib import Path
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import geopandas as gpd
-import pandas as pd
-from shapely.geometry import Point
 import networkx as nx
+from shapely.geometry import Point
 from src.domain.graphe_reseau import construire_graphe
+
 
 def generate_clean_demo():
     master_path = r"D:\IA Water Data Analysis\Assainissement\Assainissement_Ville.gpkg"

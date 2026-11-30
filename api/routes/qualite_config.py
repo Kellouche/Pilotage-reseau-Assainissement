@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -24,8 +23,14 @@ from api.database import get_db
 from api.services.qualite_cache_service import reinitialiser_cache_qualite
 from api.services.qualite_config_service import (
     catalogue as catalogue_seuils_qualite,
+)
+from api.services.qualite_config_service import (
     config_bare as config_qualite_bare,
+)
+from api.services.qualite_config_service import (
     config_effective as config_qualite_effective,
+)
+from api.services.qualite_config_service import (
     resoudre_projet_qualite,
 )
 

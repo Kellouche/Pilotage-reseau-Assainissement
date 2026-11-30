@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -9,24 +8,23 @@ Objet : Helpers de resolution de contexte et d'autorisation partagees par les ro
 ================================================================================
 """
 
-import json
 import logging
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Optional
 
-from fastapi import Depends, HTTPException, status
+from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
-from api.core.security import get_tenant_context, TenantContext
 from api.models import Project
 from api.services.simulation_service import (
-    ContexteSimulation,
     ContexteSimulationIntrouvable,
     ProjetAmbigu,
     _resoudre_projet_pour_simulation,
     _resultatdeclare_projet,
-    resoudre_gpkg_effectif_pour_projet as _resoudre_gpkg_effectif_pour_projet,
     resoudre_simulation_courante,
+)
+from api.services.simulation_service import (
+    resoudre_gpkg_effectif_pour_projet as _resoudre_gpkg_effectif_pour_projet,
 )
 
 logger = logging.getLogger(__name__)
@@ -202,7 +200,6 @@ def _projet_pour_export_repli(db: Session, tenant, project_id: Optional[str] = N
     possibles → 409 explicite ; `project_id` explicite invalide ou hors
     organisation → 404 ; aucun projet → None (repli démo uniquement).
     """
-    from api.services.simulation_service import _resoudre_projet_pour_simulation
     org_id = tenant.org_id if (tenant and hasattr(tenant, "org_id") and tenant.org_id) else None
     try:
         return _resoudre_projet_pour_simulation(db, org_id, project_id)
@@ -222,7 +219,6 @@ def _gpkg_partage_entre_projets(db: Session, gpkg_path: Path, proj) -> bool:
     Dans ce cas, un fichier `.simulation_cache` non estampillé a un
     propriétaire ambigu et ne doit pas être servi.
     """
-    from api.models import Project
     from api.services.gpkg_versions import GPKG_CACHE_DIR, sha256_fichier
 
     def _sha_effectif(p: Path) -> Optional[str]:
@@ -262,7 +258,6 @@ def _fichier_cache_appartenant(db: Session, proj, gpkg_path: Path,
         peut pas être vérifiée → refus par prudence.
     Le nom de fichier et `cluster_id` ne sont JAMAIS une preuve de propriété.
     """
-    from api.services.simulation_service import _resultatdeclare_projet
     if not isinstance(data, dict):
         return False
     meta = data.get("meta") or {}

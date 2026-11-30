@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -13,22 +12,28 @@ simulation. Les apports inactifs ne bloquent jamais.
 """
 
 import uuid
+from pathlib import Path
+
 import geopandas as gpd
 import pytest
-from pathlib import Path
-from shapely.geometry import Point
-from starlette.testclient import TestClient
-
+from api.core.auth import create_access_token, hash_password
+from api.database import Base, SessionLocal, engine
 from api.main import app
-from api.database import SessionLocal, engine, Base
 from api.models import (
-    Organization, User, Membership, Project, ApportDwf, ApportDwfHistory, Cluster,
+    ApportDwf,
+    ApportDwfHistory,
+    Cluster,
+    Membership,
+    Organization,
+    Project,
+    User,
 )
-from api.core.auth import hash_password, create_access_token
 from api.services.apports_dwf_service import (
     ApportsDwfIncompatiblesError,
     preparer_apports_pour_simulation,
 )
+from shapely.geometry import Point
+from starlette.testclient import TestClient
 
 
 @pytest.fixture(scope="module", autouse=True)

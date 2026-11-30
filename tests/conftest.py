@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -10,7 +9,7 @@ Objet : Fixtures Pytest globales, base de données de test et client HTTP
 """
 
 import os
-import sys
+
 import pytest
 
 os.environ["TESTING"] = "true"

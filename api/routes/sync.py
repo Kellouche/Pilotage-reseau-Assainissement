@@ -8,15 +8,14 @@ Objet : Endpoints de synchronisation bidirectionnelle mobile/terrain et bureau
 ================================================================================
 """
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status, BackgroundTasks
-from sqlalchemy.orm import Session
-from typing import List, Optional
-from datetime import datetime, timedelta
-import json
+from datetime import datetime
 
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
+from sqlalchemy.orm import Session
+
+from api import crud, crud_terrain, schemas
+from api.core.security import TenantContext, require_role
 from api.database import get_db
-from api import schemas, crud, crud_terrain
-from api.core.security import require_role, TenantContext
 from api.websocket import manager
 
 router = APIRouter(prefix="/sync", tags=["Synchronisation"])
@@ -124,7 +123,7 @@ def push_changes(
 
                 if regard:
                     # Update
-                    updated = crud.update_regard(
+                    crud.update_regard(
                         db=db,
                         regard_id=regard.id,
                         update_data=changes,
@@ -145,7 +144,7 @@ def push_changes(
                     canalisation = crud.get_canalisation_by_fid(db, str(change.feature_id), org_id=ctx.org_id)
 
                 if canalisation:
-                    updated = crud.update_canalisation(
+                    crud.update_canalisation(
                         db=db,
                         canalisation_id=canalisation.id,
                         update_data=changes,

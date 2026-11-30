@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 Tests du vérificateur d'invariants post-simulation et du fix RAINGAGES.
 
@@ -10,15 +9,14 @@ réellement simulée était ~1/3 de la pluie prescrite (17,4 mm au lieu de
 """
 import re
 
-import pytest
 import geopandas as gpd
-from shapely.geometry import Point, LineString
-
+import pytest
+from shapely.geometry import LineString, Point
 from src.domain.moteur_swmm.sections_inp import generer_lignes_sections_inp
 from src.domain.moteur_swmm.verificateur_invariants import (
-    verifier_invariants_simulation,
     _profondeur_pluie_prescrite_mm,
     _surface_totale_inp_ha,
+    verifier_invariants_simulation,
 )
 
 

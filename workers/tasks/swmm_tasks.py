@@ -21,10 +21,11 @@ contrat scientifique du projet.
 """
 
 import logging
-from typing import Optional, Dict, Any
+from typing import Any, Dict, Optional
 
-from api.database import SessionLocal
 from api.core.jobs import update_job
+from api.database import SessionLocal
+
 from workers.celery_app import celery_app
 
 logger = logging.getLogger("swmm_platform.workers.swmm")

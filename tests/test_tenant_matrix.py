@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -12,12 +11,12 @@ Objet : 4 cas critiques sur les routes de l'API :
 """
 
 import pytest
-from fastapi.testclient import TestClient
-from api.main import app
-from api.database import SessionLocal
-from api.models import Organization, User, Membership, Project, Canalisation, Regard, Cluster, Job
-from api.models_terrain import Inspection, Incident
 from api.core.auth import create_access_token
+from api.database import SessionLocal
+from api.main import app
+from api.models import Canalisation, Cluster, Job, Membership, Organization, Project, Regard, User
+from api.models_terrain import Incident, Inspection
+from fastapi.testclient import TestClient
 
 
 @pytest.fixture

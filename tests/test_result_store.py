@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 Étape 3C.2 — Tests unitaires du contrat ResultStore.
 
@@ -8,28 +7,24 @@ lectures, listing, erreurs explicites, et indépendance du backend
 (ArtifactStore factice en mémoire = sémantique S3).
 """
 
-import json
-from typing import List, Optional, Union
 
 import pytest
-
 from api.core.storage import (
     ArtifactStore,
     LocalStore,
-    StorageNotFoundError,
     StorageError,
+    StorageNotFoundError,
 )
 from api.services.result_store import (
     ArtifactKind,
     ResultAlreadyExists,
     ResultNotFound,
     ResultRef,
+    ResultStorageError,
     ResultStore,
     ResultStoreError,
-    ResultStorageError,
     get_result_store,
 )
-
 
 # ---------------------------------------------------------------------------
 # Backend factice en mémoire (même contrat qu'un S3Store)
@@ -215,7 +210,7 @@ def test_save_payload_bytes_et_str(store_fixture, ref, request):
     assert store.load(ref, ArtifactKind.INP) == b"\x89BIN"
 
     store.save(ref, "texte brut", kind=ArtifactKind.RPT)
-    assert store.load(ref, ArtifactKind.RPT) == "texte brut".encode("utf-8")
+    assert store.load(ref, ArtifactKind.RPT) == b"texte brut"
 
 
 def test_list_artifacts(store_local, ref):

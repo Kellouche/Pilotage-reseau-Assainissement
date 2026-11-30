@@ -14,19 +14,17 @@ Vérifie au niveau HTTP (TestClient + vrais jetons JWT) que :
 """
 
 import pytest
-from starlette.testclient import TestClient
-
+from api.core.auth import create_access_token, hash_password
+from api.database import Base, SessionLocal, engine
 from api.main import app
-from api.database import SessionLocal, engine, Base
-from api.models import Organization, User, Membership, Project, Simulation
-from api.core.auth import hash_password, create_access_token
+from api.models import Membership, Organization, Project, Simulation, User
 from api.services.simulation_service import (
-    resoudre_contexte_projet,
-    _resoudre_projet_pour_simulation,
     ContexteProjetIntrouvable,
     ContexteSimulationIntrouvable,
-    ProjetAmbigu,
+    _resoudre_projet_pour_simulation,
+    resoudre_contexte_projet,
 )
+from starlette.testclient import TestClient
 
 
 @pytest.fixture(scope="module", autouse=True)

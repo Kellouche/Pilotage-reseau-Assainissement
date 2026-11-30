@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -11,21 +10,23 @@ Objet : Construction du story ReportLab du rapport d'expertise hydraulique
 """
 
 import io
-import re
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
 
 from reportlab.lib import colors
-from reportlab.lib.pagesizes import A4
-from reportlab.lib.units import cm
 from reportlab.lib.styles import ParagraphStyle
+from reportlab.lib.units import cm
 from reportlab.lib.utils import ImageReader
 from reportlab.platypus import (
-    HRFlowable, Image, NextPageTemplate, PageBreak, Paragraph, Spacer,
-    Table, TableStyle,
+    HRFlowable,
+    Image,
+    NextPageTemplate,
+    PageBreak,
+    Paragraph,
+    Spacer,
+    Table,
+    TableStyle,
 )
-
-
 from src.domain.rapport_diagnostic_story_decisionnel import _story_decisionnel
 
 
@@ -46,11 +47,14 @@ def _construire_story_rapport(
     explicitement. Retourne (story, sections_marquees, idx_apres_garde).
     """
     from src.domain.rapport_diagnostic import (  # noqa: E402  (import tardif anti-cycle)
-        _MarqueurSection,
-        _COULEUR_BLEU, _COULEUR_BLEU_CLAIR, _COULEUR_GRIS,
-        _COULEUR_NAVY, _COULEUR_NOIR, _COULEUR_VERT, _COULEUR_VERT_CLAIR,
-        creer_tableau_ou_ras, formater_cout_dzd, formater_nombre_fr,
+        _COULEUR_BLEU,
+        _COULEUR_BLEU_CLAIR,
+        _COULEUR_GRIS,
+        _COULEUR_NAVY,
+        _COULEUR_NOIR,
         _generer_carte_reseau_png,
+        _MarqueurSection,
+        formater_nombre_fr,
     )
     story = []
 
@@ -378,7 +382,7 @@ def _construire_story_rapport(
                         nodes_to_display.append(node_results[nid])
         else:
             # Fallback: chercher dans node_results
-            for nid, node_data in node_results.items():
+            for _nid, node_data in node_results.items():
                 if node_data.get("status") == "flooded":
                     nodes_to_display.append(node_data)
 

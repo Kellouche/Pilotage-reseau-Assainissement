@@ -8,9 +8,8 @@ Objet : Tests d'évaluation des volumes de débordement et inondations urbaines
 ================================================================================
 """
 
-import pytest
-from src.domain.moteur_swmm import MoteurSWMM
 from src.domain.agents_expertise import AgentDiagnosticCausal
+from src.domain.moteur_swmm import MoteurSWMM
 
 
 def test_reconstitution_volume_inondation_swmm_tronque():

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -9,9 +8,7 @@ Objet : Résolution du contexte de simulation : projet explicite, dernier résul
 ================================================================================
 """
 
-import json
 import logging
-from pathlib import Path
 from typing import Any, Dict, Optional
 
 from sqlalchemy.orm import Session
@@ -304,7 +301,8 @@ def diagnostiquer_resultats_store(simulation: Any) -> Dict[str, Any]:
     Lève ResultStoreError si l'identité est incomplète.
     """
     from api.services.result_store import (
-        ResultRef, ResultStore, ResultStoreError,
+        ResultStore,
+        ResultStoreError,
     )
     ref = _ref_pour_simulation(simulation)
     if ref is None:
@@ -340,7 +338,10 @@ def reprise_resultat_simulation(simulation: Any,
     détaillé ; ne lève pas d'exception métier (erreurs backend → statut).
     """
     from api.services.result_store import (
-        ArtifactKind, ResultAlreadyExists, ResultStore, ResultStoreError,
+        ArtifactKind,
+        ResultAlreadyExists,
+        ResultStore,
+        ResultStoreError,
     )
 
     statut: Dict[str, Any] = {"simulation_id": getattr(simulation, "id", None),

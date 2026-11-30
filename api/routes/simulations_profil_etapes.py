@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -12,13 +11,7 @@ Objet : Étapes du profil en long hydraulique (extrait verbatim de
 
 import logging
 import math
-from typing import Any, Dict, Optional
-
-import geopandas as gpd
-import networkx as nx
-import pandas as pd
-
-from src.domain.moteur_swmm.constants import _clean_node_id
+from typing import Dict
 
 logger = logging.getLogger("swmm_platform.routes.simulations_profil")
 
@@ -278,7 +271,7 @@ def _etape_segments_profil(ctx):
                 if sim_data:
                     all_cond = sim_data.get("conduit_results", {})
                     # Trouver la conduite par u_node/d_node
-                    for ck, cv in all_cond.items():
+                    for _ck, cv in all_cond.items():
                         if cv.get("u_node") == nid and cv.get("d_node") == next_nid:
                             cond_sim = cv
                             break

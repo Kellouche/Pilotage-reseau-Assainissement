@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 Correctif 3C (R1/R2) — Isolation des téléchargements INP/RPT.
 
@@ -19,13 +18,12 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from fastapi import HTTPException
-
 from api.database import SessionLocal
 from api.models import Organization, Project, Simulation
 from api.routes import simulations as sim_routes
 from api.services import gpkg_versions as gv
 from api.services import simulation_service as svc
+from fastapi import HTTPException
 
 
 def _uid() -> str:
@@ -34,7 +32,7 @@ def _uid() -> str:
 
 def _creer_gpkg(path: Path) -> Path:
     import geopandas as gpd
-    from shapely.geometry import Point, LineString
+    from shapely.geometry import LineString, Point
     gpd.GeoDataFrame(
         {"id": ["N1", "N2"]},
         geometry=[Point(3.0, 36.0), Point(3.001, 36.0)],

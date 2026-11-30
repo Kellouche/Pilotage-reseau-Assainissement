@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -14,11 +13,11 @@ import re
 from pathlib import Path
 from typing import Any, Dict, Optional
 
-
 # ============================================================
 # CARTOGRAPHIE DU RÉSEAU (image PNG intégrée au PDF)
 # ============================================================
 
+_COULEUR_NAVY = '#1a4a7a'
 _COULEUR_REGARD_NORMAL = '#64748b'
 _COULEUR_REGARD_SURCHARGE = '#f59e0b'
 _COULEUR_REGARD_INONDE = '#ef4444'
@@ -71,11 +70,11 @@ def _generer_carte_reseau_png(simulation_data: Dict[str, Any]) -> Optional[bytes
         import matplotlib
         matplotlib.use("Agg")
         import matplotlib.pyplot as plt
-        import numpy as np
         import matplotlib.transforms as mtransforms
+        import numpy as np
         from matplotlib.lines import Line2D
-        from shapely.geometry import LineString, MultiLineString
         from shapely.affinity import rotate as _rotate_geom
+        from shapely.geometry import LineString, MultiLineString
     except Exception:
         return None
 
@@ -155,10 +154,10 @@ def _generer_carte_reseau_png(simulation_data: Dict[str, Any]) -> Optional[bytes
             statuts_conduites[statut] = couleur
         lw = 2.6 if statut and statut not in ("normal", "") else 1.5
 
-        def _tracer(geo):
+        def _tracer(geo, _couleur=couleur, _lw=lw):
             if isinstance(geo, LineString):
                 xs, ys = geo.xy
-                ax.plot(xs, ys, color=couleur, lw=lw,
+                ax.plot(xs, ys, color=_couleur, lw=_lw,
                         solid_capstyle="round", zorder=2)
             elif isinstance(geo, MultiLineString):
                 for partie in geo.geoms:
@@ -262,7 +261,7 @@ def _generer_carte_reseau_png(simulation_data: Dict[str, Any]) -> Optional[bytes
                 fontsize=6, color="#6b7280", zorder=6)
 
     meta = simulation_data.get("meta", {})
-    cluster_nom = meta.get("cluster_nom") or meta.get("bassin_nom") or ""
+    meta.get("cluster_nom") or meta.get("bassin_nom") or ""
 
     # Flèche nord (orientée selon la rotation éventuelle de la carte)
     if rotation_90:

@@ -1,5 +1,4 @@
 #!/usr/bin/env python
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -11,7 +10,6 @@ Objet : Script alternatif de lancement du serveur d'API REST
 """
 
 import os
-import sys
 
 # Prévention des allocations concurrentes OpenBLAS sous Windows
 os.environ["OPENBLAS_NUM_THREADS"] = "1"
@@ -20,8 +18,10 @@ os.environ["OMP_NUM_THREADS"] = "1"
 
 import subprocess
 import time
+
 import uvicorn
 from config.settings import API_HOST, API_PORT, API_RELOAD
+
 
 def kill_process_on_port(port):
     """Cherche et tue le processus écoutant sur le port donné (Windows)."""
@@ -36,10 +36,10 @@ def kill_process_on_port(port):
                     print(f"Port {port} deja utilise par le PID {pid}. Fermeture forcée de l'arbre de processus...")
                     subprocess.call(['taskkill', '/F', '/T', '/PID', pid])
                     killed_pids.add(pid)
-        
+
         if killed_pids:
             time.sleep(2)
-    except Exception as e:
+    except Exception:
         pass
 
 if __name__ == "__main__":

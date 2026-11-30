@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 Migration contrôlée 3C.6 — résultats historiques classe A → ResultStore.
 
@@ -87,7 +86,9 @@ def _controler_prealable(db, sim) -> dict:
 def _verifier_post(db, sim, ctrl) -> dict:
     """Vérifications post-migration exigées par le lot."""
     from api.services.result_store import (
-        ArtifactKind, ResultRef, ResultStoreError,
+        ArtifactKind,
+        ResultRef,
+        ResultStoreError,
     )
     out = {}
     try:

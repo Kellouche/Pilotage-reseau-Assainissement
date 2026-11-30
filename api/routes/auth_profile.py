@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -11,27 +10,27 @@ Objet : Profil utilisateur, changement de mot de passe, endpoint /me et gestion
 """
 
 import logging
-from datetime import datetime, timezone
-from typing import List, Optional
+from datetime import UTC, datetime
+from typing import List
 
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from pydantic import BaseModel
-from fastapi import APIRouter, Depends, HTTPException, status, Response
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from api.database import get_db
-from api.models import User, Organization, Membership, ApiKey, AuditLog
-from api.models_simulation import Inspection, Incident
-from api.core.security import get_tenant_context, require_role, TenantContext
 from api.core.auth import generate_api_key
 from api.core.quotas import (
     get_organization_features,
     get_trial_status,
 )
+from api.core.security import TenantContext, get_tenant_context, require_role
+from api.database import get_db
+from api.models import ApiKey, AuditLog, Membership, Organization, User
+from api.models_simulation import Incident, Inspection
 from api.schemas_auth import (
+    ApiKeyCreatedResponse,
     ApiKeyCreateRequest,
     ApiKeySummary,
-    ApiKeyCreatedResponse,
     OrgSummary,
     UserMeResponse,
     UserSummary,
@@ -106,7 +105,7 @@ def export_personal_data(
     ).scalars().all()
 
     return {
-        "export_generated_at": datetime.now(timezone.utc).isoformat(),
+        "export_generated_at": datetime.now(UTC).isoformat(),
         "profile": {
             "id": user.id,
             "email": user.email,
@@ -271,7 +270,7 @@ def change_user_password(
     user = ctx.user
     if not user:
         raise HTTPException(status_code=401, detail="Non authentifié.")
-    from api.core.auth import verify_password, hash_password, validate_password_strength
+    from api.core.auth import hash_password, validate_password_strength, verify_password
     if not verify_password(user.password_hash, payload.current_password):
         raise HTTPException(status_code=400, detail="Le mot de passe actuel renseigné est incorrect.")
     try:
@@ -280,7 +279,7 @@ def change_user_password(
         raise HTTPException(status_code=400, detail=str(e))
     user.password_hash = hash_password(payload.new_password)
     # P0-08 : révoque les refresh tokens émis avant ce changement
-    user.password_changed_at = datetime.now(timezone.utc)
+    user.password_changed_at = datetime.now(UTC)
     db.commit()
     return {"status": "ok", "message": "Votre mot de passe a été modifié avec succès."}
 

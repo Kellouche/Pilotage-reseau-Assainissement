@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -17,10 +16,9 @@ from pathlib import Path
 
 import geopandas as gpd
 import numpy as np
-
 from src.infrastructure.config import TARGET_CRS
-from src.infrastructure.orientation_conduites import orienter_conduites
 from src.infrastructure.labels_rues import construire_labels_rues
+from src.infrastructure.orientation_conduites import orienter_conduites
 
 GPKG_PATH = Path(
     os.getenv(

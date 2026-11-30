@@ -9,7 +9,8 @@ Objet : Agent Expert 2 : Dimensionnement génie civil et métré des conduites
 """
 
 import math
-from typing import Dict, Any, List, Optional
+from typing import Any, Dict
+
 from .common import formater_cout_dzd
 
 
@@ -172,7 +173,7 @@ class AgentGenieCivil:
                 recap_mat[mat]["cout_total_dzd"] += cout
 
         recap_dn_liste = []
-        for dn, r in recap_dn.items():
+        for _dn, r in recap_dn.items():
             if r["nb_troncons"] > 0:
                 r["lineaire_ml"] = round(r["lineaire_ml"], 1)
                 r["cout_total_dzd"] = round(r["cout_total_dzd"], 0)
@@ -180,7 +181,7 @@ class AgentGenieCivil:
                 r["pct_budget"] = round((r["cout_total_dzd"] / cout_total_estime_dzd * 100.0), 1) if cout_total_estime_dzd > 0 else 0.0
                 recap_dn_liste.append(r)
 
-        for mat, r in recap_mat.items():
+        for _mat, r in recap_mat.items():
             r["lineaire_ml"] = round(r["lineaire_ml"], 1)
             r["cout_total_dzd"] = round(r["cout_total_dzd"], 0)
             r["pct_lineaire"] = round((r["lineaire_ml"] / total_metres_a_remplacer * 100.0), 1) if total_metres_a_remplacer > 0 else 0.0

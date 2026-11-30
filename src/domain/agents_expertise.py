@@ -9,15 +9,15 @@ Objet : Wrapper de compatibilité pour le module d'agents d'expertise IA et gest
 """
 
 from src.domain.agents_expertise import (
+    AgentDiagnosticCausal,
+    AgentFinancierEtVariantes,
+    AgentGenieCivil,
+    AgentGestionRisques,
+    AgentHydrologieDurable,
+    AgentSyntheseExecutive,
     formater_cout_dzd,
     formater_montant_dzd,
     formater_nombre_fr,
-    AgentDiagnosticCausal,
-    AgentGenieCivil,
-    AgentHydrologieDurable,
-    AgentGestionRisques,
-    AgentFinancierEtVariantes,
-    AgentSyntheseExecutive,
     orchestrer_equipe_agents,
 )
 

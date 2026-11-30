@@ -8,23 +8,21 @@ Objet : Endpoints de lancement de simulation SWMM 5.2 et restitution des résult
 ================================================================================
 """
 
-from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks, status, Response
-from sqlalchemy.orm import Session
-from typing import List, Optional, Any, Dict, Union, Tuple
-from pathlib import Path
 import logging
-import math
-import re
-import threading
-import unicodedata
+from typing import List, Optional
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.orm import Session
 
 logger = logging.getLogger(__name__)
 
-from api.database import get_db
-from api import schemas, crud
-from api.core.security import get_tenant_context, TenantContext, require_role
+from src.domain.moteur_swmm import SCENARIOS_PLUIE, MoteurSWMM  # noqa: F401
+
+from api import crud, schemas
 from api.core.jobs import create_job, update_job
-from api.models import Organization, Project
+from api.core.security import TenantContext, get_tenant_context
+from api.database import get_db
+from api.models import Project
 
 router = APIRouter(prefix="/simulations", tags=["Simulations"])
 
@@ -174,11 +172,6 @@ def launch_simulation(
 # Placé AVANT /{simulation_id} pour éviter les conflits de routage Starlette
 # ============================================================
 
-from pathlib import Path
-import json
-from fastapi.responses import PlainTextResponse
-from pydantic import BaseModel
-from src.domain.moteur_swmm import MoteurSWMM, SCENARIOS_PLUIE
 
 # Étape 3D.5 — `_DERNIERE_SIMULATION` (état global mutable partagé entre
 # requêtes/utilisateurs) a été supprimée : toute lecture de résultat passe
@@ -194,33 +187,16 @@ from src.domain.moteur_swmm import MoteurSWMM, SCENARIOS_PLUIE
 # (règle modularité ≤600 lignes, docs/CONVENTIONS_CODE.md) ; tous les noms
 # historiques restent importables depuis `api.routes.simulations`.
 # ---------------------------------------------------------------------------
-from api.routes.simulations_contexte import (  # noqa: F401
-    _contexte_simulation_autorise,
-    _fichier_cache_appartenant,
-    _gpkg_demo_autorise,
-    _gpkg_partage_entre_projets,
-    _identite_bassin_du_cache,
-    _mode_demo_reseau,
-    _org_id_requete,
-    _projet_pour_export_repli,
-    _signaler_mismatch_version_gpkg,
-)
-from api.routes.simulations_scenarios import (  # noqa: F401
-    BMSPreviewRequest,
-    get_pluviometrie_referentiel,
-    get_pluviometrie_stations,
-    get_simulation_ouvrages_proches,
-    get_simulation_scenarios,
-    get_simulation_typologies_sol,
-    preview_bms_scenario,
-)
-from api.routes.simulations_exports import (  # noqa: F401
-    _formater_nom_fichier_export,
-    download_latest_inp,
-    download_latest_rpt,
-    get_simulation_reconciliation,
-    telecharger_ordre_mission_bms_pdf,
-    telecharger_rapport_diagnostic_pdf,
+from api.routes.simulations_bassin import (  # noqa: F401
+    CotesValidationPayload,
+    CoteValidationItem,
+    ValidateBufferRequest,
+    get_agents_interpretation,
+    get_bassin_simulation,
+    list_bassin_simulations_historique,
+    lister_cotes_suspectes_endpoint,
+    validate_simulation_buffer,
+    valider_cotes_suspectes_endpoint,
 )
 from api.routes.simulations_consultation import (  # noqa: F401
     _injecter_fiabilite_timeseries,
@@ -234,33 +210,62 @@ from api.routes.simulations_consultation import (  # noqa: F401
     list_cluster_simulations,
     rechercher_element_reseau,
 )
-
+from api.routes.simulations_contexte import (  # noqa: F401
+    _contexte_simulation_autorise,
+    _fichier_cache_appartenant,
+    _gpkg_demo_autorise,
+    _gpkg_partage_entre_projets,
+    _identite_bassin_du_cache,
+    _mode_demo_reseau,
+    _org_id_requete,
+    _projet_pour_export_repli,
+    _signaler_mismatch_version_gpkg,
+)
+from api.routes.simulations_exports import (  # noqa: F401
+    _formater_nom_fichier_export,
+    download_latest_inp,
+    download_latest_rpt,
+    get_simulation_reconciliation,
+    telecharger_ordre_mission_bms_pdf,
+    telecharger_rapport_diagnostic_pdf,
+)
 
 # Endpoints extraits : /run et /latest (simulations_run), /bassin/*,
 # /validate-buffer, /agents/interpretation, /cotes-suspectes (simulations_bassin)
 from api.routes.simulations_run import (  # noqa: F401
     SimulationRunRequest,
-    run_native_swmm_simulation,
     get_latest_simulation,
+    run_native_swmm_simulation,
 )
-from api.routes.simulations_bassin import (  # noqa: F401
-    ValidateBufferRequest,
-    CoteValidationItem,
-    CotesValidationPayload,
-    get_bassin_simulation,
-    list_bassin_simulations_historique,
-    validate_simulation_buffer,
-    get_agents_interpretation,
-    lister_cotes_suspectes_endpoint,
-    valider_cotes_suspectes_endpoint,
+from api.routes.simulations_scenarios import (  # noqa: F401
+    BMSPreviewRequest,
+    get_pluviometrie_referentiel,
+    get_pluviometrie_stations,
+    get_simulation_ouvrages_proches,
+    get_simulation_scenarios,
+    get_simulation_typologies_sol,
+    preview_bms_scenario,
 )
+from api.services.simulation_service import (
+    charger_cache_simulation as _charger_cache_simulation,  # noqa: F401
+)
+from api.services.simulation_service import (
+    charger_derniere_simulation_disque_ou_db as _charger_derniere_simulation_disque_ou_db,  # noqa: F401
+)
+
 # Alias service historiques (tests et imports existants)
 from api.services.simulation_service import (  # noqa: F401
     construire_reponse_simulation as _construire_reponse_simulation,
-    executer_moteur_swmm as _executer_moteur_swmm,
-    generer_cle_cache_simulation as _generer_cle_cache_simulation,
-    get_cache_simulation_file as _get_cache_simulation_file,
-    charger_cache_simulation as _charger_cache_simulation,
-    sauvegarder_simulation as _sauvegarder_simulation,
-    charger_derniere_simulation_disque_ou_db as _charger_derniere_simulation_disque_ou_db,
+)
+from api.services.simulation_service import (
+    executer_moteur_swmm as _executer_moteur_swmm,  # noqa: F401
+)
+from api.services.simulation_service import (
+    generer_cle_cache_simulation as _generer_cle_cache_simulation,  # noqa: F401
+)
+from api.services.simulation_service import (
+    get_cache_simulation_file as _get_cache_simulation_file,  # noqa: F401
+)
+from api.services.simulation_service import (
+    sauvegarder_simulation as _sauvegarder_simulation,  # noqa: F401
 )

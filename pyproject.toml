@@ -1,0 +1,50 @@
+[project]
+name = "drainpilot"
+version = "5.2.0"
+description = "DrainPilot — Plateforme d'assainissement urbain et calcul SWMM"
+requires-python = ">=3.12"
+
+[tool.ruff]
+target-version = "py312"
+line-length = 120
+src = ["api", "src", "workers", "scripts", "tests"]
+exclude = [
+    ".venv", "venv", "node_modules", "mobile", "output", "logs",
+    "docs/_archive_historique", "data", "uploads", "static", "templates",
+    "alembic/versions", "e2e", "pytest-cache-files-*",
+]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "W"]
+ignore = [
+    "E501",   # longueur de ligne : la base historique dépasse 120 car. ; traité progressivement
+    "E701", "E702",  # instructions multiples sur une ligne : style hérité, cosmétique
+    "E741",   # noms ambigus (l, O, I) dans le code métier historique — renommage à planifier
+    "B008",   # Depends() dans les arguments FastAPI — idiomatique
+    "B904",   # raise ... from — style historique toléré
+    "UP006", "UP007", "UP035",  # typing.Optional/List/Dict historiques
+    "UP045",  # Optional[X] vs X | None — cosmétique
+]
+
+[tool.ruff.lint.per-file-ignores]
+# F401/F811 dans tests/ : les fixtures pytest sont importées pour leur
+# enregistrement puis référencées comme paramètres — faux positifs structurels.
+"tests/**" = ["E402", "F841", "B017", "F401", "F811"]
+"config/__init__.py" = ["F403"]
+"scripts/**" = ["E402", "F841", "E741"]
+"src/**" = ["E402"]
+"api/**" = ["E402"]
+"workers/**" = ["E402"]
+# SQLAlchemy résout les relationship()/Mapped[] par nom de chaîne via le registre :
+# les noms croisés entre modules de modèles sont des faux positifs F821.
+"api/models*.py" = ["F821"]
+"alembic/env.py" = ["E402"]
+
+[tool.pytest.ini_options]
+norecursedirs = [".*", "venv", ".venv", "node_modules", "output", "static", "templates", "mobile", "e2e", "pytest-cache-files-*", "data", "_iso_test"]
+addopts = "-p no:cacheprovider"
+filterwarnings = [
+    "ignore::PendingDeprecationWarning",
+    "ignore::DeprecationWarning",
+    "ignore::UserWarning",
+]

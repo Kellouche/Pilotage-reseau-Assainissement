@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -12,22 +11,20 @@ Objet : Tests P0-18 — données personnelles : export du compte (GET /auth/me/e
 """
 
 import pytest
-from fastapi import HTTPException
-from sqlalchemy import create_engine, select
-from sqlalchemy.orm import Session, sessionmaker
-from sqlalchemy.pool import StaticPool
-
+from api.core.auth import create_user_with_org
+from api.core.security import TenantContext
 from api.database import Base
 from api.models import ApiKey, AuditLog, Membership, Organization, User
 from api.models_simulation import Incident, Inspection
-from api.core.auth import create_user_with_org
-from api.core.security import TenantContext
 from api.routes.auth_profile import (
     AccountDeletionRequest,
     delete_my_account,
     export_personal_data,
 )
-
+from fastapi import HTTPException
+from sqlalchemy import create_engine, select
+from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.pool import StaticPool
 
 # Base SQLite en mémoire isolée (même motif que test_p0_08_password_policy)
 test_engine = create_engine(

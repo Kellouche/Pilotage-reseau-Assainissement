@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -13,8 +12,6 @@ Objet : Tests P0-11 — filigrane des exports : .inp (commentaires SWMM),
 import io
 
 import pytest
-from reportlab.pdfgen import canvas as pdf_canvas
-
 from api.core.watermark import (
     WATERMARK_ACADEMIQUE,
     WATERMARK_EVALUATION,
@@ -24,8 +21,9 @@ from api.core.watermark import (
     watermark_label,
 )
 from api.models import Organization
-from src.domain.pdf_filigrane import dessiner_filigrane
+from reportlab.pdfgen import canvas as pdf_canvas
 from src.domain.bms_ordre_mission import generer_pdf_ordre_mission_bms
+from src.domain.pdf_filigrane import dessiner_filigrane
 
 
 def _org(plan: str) -> Organization:

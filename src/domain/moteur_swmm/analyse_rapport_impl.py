@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -9,17 +8,17 @@ Objet : Implementation principale de analyse_rapport_swmm_impl (.rpt SWMM 5.2) (
 ================================================================================
 """
 
-import re
 import logging
-from typing import Dict, Any
+import re
+from typing import Any, Dict
 
 logger = logging.getLogger("swmm_platform.moteur_swmm.analyse_rapport")
+from src.domain.moteur_swmm.analyse_rapport_enrichissements import (
+    enrichir_node_results_cotes_inp,
+)
 from src.domain.moteur_swmm.analyse_rapport_parseurs import (
     _lire_node_depth_summary,
     calculer_coherence_pluie_debit,
-)
-from src.domain.moteur_swmm.analyse_rapport_enrichissements import (
-    enrichir_node_results_cotes_inp,
 )
 
 

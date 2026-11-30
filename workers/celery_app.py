@@ -9,6 +9,7 @@ Objet : Instance et configuration de l'application Celery
 """
 
 import os
+
 from celery import Celery
 
 broker_url = os.environ.get("CELERY_BROKER_URL", os.environ.get("REDIS_URL", "redis://localhost:6379/0"))

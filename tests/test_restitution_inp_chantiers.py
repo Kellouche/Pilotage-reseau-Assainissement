@@ -1,14 +1,15 @@
-# -*- coding: utf-8 -*-
 """
 Tests unitaires pour la Restitution Hydraulique Exacte et Réconciliation SWMM 5.2.
 Vérifie les chantiers 1, 2, 3 du référentiel docs/03_INGENIERIE_HYDRAULIQUE_ET_SWMM.md.
 """
-import pytest
 import geopandas as gpd
-from shapely.geometry import Point, LineString
 import pandas as pd
-
-from src.domain.moteur_swmm.sections_inp import generer_lignes_sections_inp, _determiner_rugosite, _determiner_forme_section
+from shapely.geometry import LineString, Point
+from src.domain.moteur_swmm.sections_inp import (
+    _determiner_forme_section,
+    _determiner_rugosite,
+    generer_lignes_sections_inp,
+)
 
 
 def test_determiner_rugosite():
@@ -43,7 +44,7 @@ def test_generation_sections_completes_avec_pompes_et_weirs():
         "Profondeur": [2.5, 3.0, 2.0],
         "geometry": [Point(0, 0), Point(100, 100), Point(200, 200)]
     })
-    
+
     # Canalisations : 1 gravitaire rectangulaire, 1 refoulement PEHD, 1 sans IDs (orphelin sauvé)
     canalisations = gpd.GeoDataFrame({
         "ID_AMONT": ["REG_1", "SR_01", None],

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 Étape 3C.3 — Tests d'intégration ResultStore dans SimulationService.
 
@@ -14,17 +13,14 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-
 from api.database import SessionLocal
 from api.models import Organization, Project, Simulation
 from api.services import simulation_service as svc
 from api.services.result_store import (
     ArtifactKind,
-    ResultAlreadyExists,
     ResultNotFound,
     ResultRef,
     ResultStore,
-    ResultStoreError,
 )
 
 

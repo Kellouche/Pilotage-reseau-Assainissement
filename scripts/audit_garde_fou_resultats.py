@@ -1,5 +1,4 @@
 #!/usr/bin/env python
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -18,7 +17,7 @@ Usage : .venv\\Scripts\\python scripts\\audit_garde_fou_resultats.py [--apply]
 import json
 import logging
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -52,7 +51,10 @@ def _persister_resultat(sim, data: dict) -> bool:
     # Repli ResultStore pour les sims sans fichier local
     try:
         from api.services.result_store import (
-            ArtifactKind, ResultNotFound, ResultRef, ResultStore,
+            ArtifactKind,
+            ResultNotFound,
+            ResultRef,
+            ResultStore,
         )
         ref = ResultRef.depuis_simulation(sim)
         if ref is not None:
@@ -138,7 +140,7 @@ def main() -> int:
         data.setdefault("agents_expertise", {})["controle_modele_hydraulique"] = {
             **gf,
             "audit_automatique": {
-                "date": datetime.now(timezone.utc).isoformat(),
+                "date": datetime.now(UTC).isoformat(),
                 "motif": "garde_fou_v2_altimetrie",
                 "verdict_precedent": v_ancien,
             },
@@ -150,7 +152,7 @@ def main() -> int:
         kpis["fiabilite_modele"] = v_nouveau
         kpis["fiabilite_anomalies"] = n_nouveau
         kpis["audit_garde_fou"] = {
-            "date": datetime.now(timezone.utc).isoformat(),
+            "date": datetime.now(UTC).isoformat(),
             "verdict_precedent": v_ancien,
             "anomalies": codes,
         }

@@ -1,16 +1,16 @@
-# -*- coding: utf-8 -*-
 """
 Validation d'intégration des endpoints Qualité Réseau V2.1.
 Spec : docs/05_CONTROLE_QUALITE_V2.md §6/§7/§8.
 """
 from pathlib import Path
+
 import pytest
-from fastapi.testclient import TestClient
-from api.main import app
-from api.database import SessionLocal
-from api.models import User, Organization, Membership, Project
 from api.core.auth import create_access_token
+from api.database import SessionLocal
+from api.main import app
+from api.models import Membership, Organization, Project, User
 from api.routes.qualite import reinitialiser_cache_qualite
+from fastapi.testclient import TestClient
 
 
 def _trouver_gpkg_ville() -> Path:
@@ -273,7 +273,7 @@ def test_qualite_noeuds_candidats_conduite(auth_headers):
     if data["amont_proche"]:
         assert "id" in data["amont_proche"]
         assert "distance_m" in data["amont_proche"]
-        assert isinstance(data["amont_proche"]["distance_m"], (int, float))
+        assert isinstance(data["amont_proche"]["distance_m"], int | float)
 
 
 def test_qualite_raccordement_topologique_patch(auth_headers):

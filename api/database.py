@@ -10,10 +10,12 @@ Objet : Gestionnaire de connexions PostgreSQL / PostGIS et SQLite local
 
 import os
 import sys
-from sqlalchemy import create_engine, text, event
-from sqlalchemy.engine import Engine
-from sqlalchemy.orm import sessionmaker, DeclarativeBase
+
 from config.settings import DATABASE_URL
+from sqlalchemy import create_engine, event, text
+from sqlalchemy.engine import Engine
+from sqlalchemy.orm import DeclarativeBase, sessionmaker
+
 
 @event.listens_for(Engine, "connect")
 def set_sqlite_pragma(dbapi_connection, connection_record):
@@ -60,7 +62,7 @@ else:
         with engine.connect() as conn:
             conn.execute(text("SELECT 1"))
         print("[DB] PostgreSQL connecté avec succès")
-    except Exception as e:
+    except Exception:
         engine = create_engine(
             SQLITE_URL,
             echo=False,
@@ -91,12 +93,6 @@ def get_db():
 
 def init_db():
     """Crée les tables si elles n'existent pas."""
-    from api.models import (
-        Organization, User, Membership, ApiKey, PurchaseOrder,
-        Project, Regard, Canalisation, Rejet, Cluster, Simulation,
-        Inspection, Incident, Job, AuditLog, UsageCounter, ApportDwf,
-        NodeCoteValidation, LicenseRevocation
-    )
 
     Base.metadata.create_all(bind=engine)
 

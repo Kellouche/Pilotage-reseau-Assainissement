@@ -1,6 +1,5 @@
-# -*- coding: utf-8 -*-
 """
-Extraction par pochoir (SHP.md — outil SIG).
+Extraction par pochoir (docs/SHP.md — outil SIG).
 
 Découpe le réseau projet et/ou les couches SIG satellites par un polygone
 « pochoir » et produit un livrable zip :
@@ -21,7 +20,7 @@ import logging
 import re
 import tempfile
 import zipfile
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -320,7 +319,6 @@ def extraire_par_pochoir(
 
     with tempfile.TemporaryDirectory(prefix="pochoir_") as td:
         td_path = Path(td)
-        fichiers_zip: List[Tuple[str, Path]] = []
         gpkg_sortie = td_path / f"{nom_base}.gpkg"
         noms_utilises: Dict[str, int] = {}
 
@@ -362,7 +360,7 @@ def extraire_par_pochoir(
 
         manifeste = {
             "nom": nom_propre,
-            "date": datetime.now(timezone.utc).isoformat(),
+            "date": datetime.now(UTC).isoformat(),
             "crs_sortie": crs_sortie,
             "pochoir": geojson_geom,
             "stats": stats,

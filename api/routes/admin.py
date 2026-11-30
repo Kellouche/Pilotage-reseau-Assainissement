@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -9,18 +8,19 @@ Objet : Endpoints d'administration système, maintenance et métriques globales
 ================================================================================
 """
 
-from datetime import datetime, timezone, timedelta
 import logging
+from datetime import UTC, datetime, timedelta
 from typing import List, Optional
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
-from sqlalchemy import select, desc, func
+from sqlalchemy import desc, func, select
 from sqlalchemy.orm import Session
 
-from api.database import get_db
-from api.models import Organization, PurchaseOrder, User, Membership, Network
-from api.core.security import get_tenant_context, TenantContext
 from api.core.licensing import approve_purchase_order, reject_purchase_order, revoquer_jeton
+from api.core.security import TenantContext, get_tenant_context
+from api.database import get_db
+from api.models import Membership, Network, Organization, PurchaseOrder
 
 logger = logging.getLogger(__name__)
 
@@ -283,7 +283,7 @@ def extend_trial_period(
     if not org:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Organisation introuvable.")
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     base_date = org.license_valid_until if org.license_valid_until and org.license_valid_until > now else now
     org.license_valid_until = base_date + timedelta(days=days)
     org.billing_status = "active"

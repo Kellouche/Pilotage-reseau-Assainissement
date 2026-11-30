@@ -1,8 +1,5 @@
-import pytest
-from pathlib import Path
-from unittest.mock import MagicMock, patch
-from fastapi import HTTPException
 from api.routes.simulations import _identite_bassin_du_cache
+
 
 def test_identite_bassin_du_cache_detection_isole(tmp_path):
     cache_file = tmp_path / "test.clusters_cache.json"

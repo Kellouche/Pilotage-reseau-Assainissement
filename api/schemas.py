@@ -8,9 +8,10 @@ Objet : Schémas Pydantic de validation des requêtes et réponses SWMM
 ================================================================================
 """
 
-from pydantic import BaseModel, Field, ConfigDict, field_validator, model_validator
-from typing import Optional, List, Any, Dict, Union
 from datetime import datetime
+from typing import Any, Dict, List, Optional, Union
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 # ============================================================
 # SCHÉMAS COMMUNS

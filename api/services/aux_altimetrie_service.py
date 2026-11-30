@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -13,31 +12,56 @@ Objet : Façade de compatibilité du service altimétrie — le code est répart
 ================================================================================
 """
 
-from api.services.aux_altimetrie_grille import *  # noqa: F401,F403
-from api.services.aux_altimetrie_grille import (  # noqa: F401
-    RESOLUTION_CIBLE_M, K_VOISINS_IDW, PUISSANCE_IDW, DIST_MAX_TOPO_M,
-    TAILLE_MAX_CELLULES, _CACHE_LOCK, _COLONNE_Z_REGEX, _zone_utm,
-    _crs_metric, _COLONNE_COORD_REGEX, _detecter_colonne_z_par_valeurs,
-    _extraire_xyz, pd_to_float, _charger_grille, _confiance,
-)
-from api.services.aux_altimetrie_regards import *  # noqa: F401,F403
-from api.services.aux_altimetrie_regards import (  # noqa: F401
-    _normaliser_code_regard, _lire_regards_projet, _echantillonner_grille_bilin,
-)
 from api.services.aux_altimetrie_apercu import *  # noqa: F401,F403
 from api.services.aux_altimetrie_apercu import (  # noqa: F401
-    SEUIL_COUVERTURE_INP, _PROFONDEURS_CONVERTIES, _mediane,
+    _PROFONDEURS_CONVERTIES,
+    SEUIL_COUVERTURE_INP,
+    _mediane,
     _sanitiser_profondeur_m,
 )
 from api.services.aux_altimetrie_ecoulement import *  # noqa: F401,F403
 from api.services.aux_altimetrie_ecoulement import (  # noqa: F401
-    PENTE_INVERSION_FORT_PCT, PENTE_INVERSION_MOYEN_PCT,
-    PENTE_LOCALE_MIN_AZIMUT_PCT, ECART_AZIMUT_OPPOSE_DEG,
-    SEUIL_CONFIANCE_AZIMUT, _longueur_conduite_m, _cap_conduite_deg,
-    _ecart_angulaire, _pire_confiance, _charger_contexte_altimetrie,
+    ECART_AZIMUT_OPPOSE_DEG,
+    PENTE_INVERSION_FORT_PCT,
+    PENTE_INVERSION_MOYEN_PCT,
+    PENTE_LOCALE_MIN_AZIMUT_PCT,
+    SEUIL_CONFIANCE_AZIMUT,
+    _cap_conduite_deg,
+    _charger_contexte_altimetrie,
+    _ecart_angulaire,
+    _longueur_conduite_m,
+    _pire_confiance,
+)
+from api.services.aux_altimetrie_grille import *  # noqa: F401,F403
+from api.services.aux_altimetrie_grille import (  # noqa: F401
+    _CACHE_LOCK,
+    _COLONNE_COORD_REGEX,
+    _COLONNE_Z_REGEX,
+    DIST_MAX_TOPO_M,
+    K_VOISINS_IDW,
+    PUISSANCE_IDW,
+    RESOLUTION_CIBLE_M,
+    TAILLE_MAX_CELLULES,
+    _charger_grille,
+    _confiance,
+    _crs_metric,
+    _detecter_colonne_z_par_valeurs,
+    _extraire_xyz,
+    _zone_utm,
+    pd_to_float,
 )
 from api.services.aux_altimetrie_raccordements import *  # noqa: F401,F403
 from api.services.aux_altimetrie_raccordements import (  # noqa: F401
-    RACCORDEMENT_RAYON_DEFAUT_M, RACCORDEMENT_TOP_K, RACCORDEMENT_MAX_ORPHELINS,
-    _coordonnees_regards_m, _azimut_vers, _score_raccordement,
+    RACCORDEMENT_MAX_ORPHELINS,
+    RACCORDEMENT_RAYON_DEFAUT_M,
+    RACCORDEMENT_TOP_K,
+    _azimut_vers,
+    _coordonnees_regards_m,
+    _score_raccordement,
+)
+from api.services.aux_altimetrie_regards import *  # noqa: F401,F403
+from api.services.aux_altimetrie_regards import (  # noqa: F401
+    _echantillonner_grille_bilin,
+    _lire_regards_projet,
+    _normaliser_code_regard,
 )

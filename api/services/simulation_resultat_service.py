@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -147,7 +146,7 @@ def charger_resultat_simulation(simulation: Any) -> Optional[Dict[str, Any]]:
     try:
         p = Path(cle)
         if p.exists() and p.is_file():
-            with open(p, "r", encoding="utf-8") as f:
+            with open(p, encoding="utf-8") as f:
                 data = json.load(f)
             if isinstance(data, dict):
                 return data

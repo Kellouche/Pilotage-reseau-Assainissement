@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -8,14 +7,14 @@ Objet : Test unitaire et d'intégration - Renseignement intelligent des regards 
 """
 
 import uuid
-import pytest
 from pathlib import Path
-from fastapi.testclient import TestClient
 
-from api.main import app
-from api.database import SessionLocal
-from api.models import Project, User, Organization, Membership
+import pytest
 from api.core.auth import create_access_token
+from api.database import SessionLocal
+from api.main import app
+from api.models import Membership, Organization, Project, User
+from fastapi.testclient import TestClient
 
 client = TestClient(app)
 

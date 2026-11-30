@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -9,42 +8,40 @@ Objet : Partitionnement des bassins hydrauliques, geometries et geojson clusters
 ================================================================================
 """
 
-from typing import Dict, List, Set, Tuple, Any, Optional
-from collections import Counter
-import re
-import networkx as nx
-from shapely.geometry import Point, LineString, MultiPoint, Polygon, MultiPolygon, mapping
-from shapely.ops import unary_union
-import shapely
+from typing import Any, Dict, List, Optional, Set, Tuple
 
+import networkx as nx
+from shapely.geometry import LineString, MultiPolygon, Point, Polygon, mapping
+from shapely.ops import unary_union
 from src.domain.detecteur_exutoires import (
     _iterer_aretes_avec_data,
     trouver_exutoires_physiques,
 )
 from src.domain.detecteur_nommage import bassin_hydraulique_valide
 
+
 def partitionner_bassins_hydrauliques(
     G: nx.DiGraph,
     exutoires: Dict[str, Dict[str, Any]]
 ) -> Tuple[Dict[str, Set[Tuple]], Set[Tuple], Dict[str, str]]:
-    
+
     bassins_par_exutoire = {ex: set() for ex in exutoires.keys()}
     attribution_noeuds = {}
-    
+
     exutoires_tries = sorted(exutoires.items(), key=lambda x: x[1]['priorite'])
-    
+
     for ex_id, _ in exutoires_tries:
         noeuds_amont = nx.ancestors(G, ex_id) | {ex_id}
         for n in noeuds_amont:
             if n not in attribution_noeuds:
                 attribution_noeuds[n] = ex_id
-                
+
     troncons_orphelins = set()
-    for u, v, k, data in _iterer_aretes_avec_data(G):
+    for u, v, k, _data in _iterer_aretes_avec_data(G):
         edge_tuple = (u, v, k) if G.is_multigraph() else (u, v)
         bassin_v = attribution_noeuds.get(v)
         bassin_u = attribution_noeuds.get(u)
-        
+
         if bassin_v:
             bassins_par_exutoire[bassin_v].add(edge_tuple)
         elif bassin_u:
@@ -97,6 +94,7 @@ def partitionner_bassins_exclusifs(
 
 import math
 
+
 def safe_float(val: Any, default: float = 0.0) -> float:
     try:
         if val is None:
@@ -118,11 +116,11 @@ def calculer_statistiques(G: nx.DiGraph, edges: Set[Tuple]) -> Dict[str, float]:
             data = G.edges[u, v, edge[2]]
         else:
             data = G.edges[u, v]
-            
+
         longueur_totale += safe_float(data.get('length', data.get('longueur', 0.0)))
         d = safe_float(data.get('diametre_mm', data.get('diametre', 0.0)))
         if d > 0: diametres.append(d)
-        
+
     return {
         "nb_conduites": len(edges),
         "nb_noeuds": len(noeuds),
@@ -139,13 +137,13 @@ def compter_infrastructures(edges: Set[Tuple]) -> Dict[str, int]:
 def calculer_bassin_polygon(edges: Set[Tuple], G: nx.DiGraph, largeur_bande_drainage_m: float = 20.0) -> Optional[Polygon]:
     geometries_a_unir = []
     points_coords = []
-    
+
     noeuds = set()
     for edge in edges:
         u, v = edge[0], edge[1]
         noeuds.add(u)
         noeuds.add(v)
-        
+
         data = G.edges[u, v, edge[2]] if G.is_multigraph() else G.edges[u, v]
         geom = data.get('geometry')
         if geom is not None and isinstance(geom, LineString) and not geom.is_empty:
@@ -193,7 +191,7 @@ def construire_geojson_cluster(
 ) -> Dict[str, Any]:
     import pyproj
     from shapely.ops import transform
-    
+
     crs_source = G.graph.get('crs')
     transformer = None
     if crs_source:
@@ -205,7 +203,7 @@ def construire_geojson_cluster(
             pass
 
     features = []
-    
+
     if bassin_hull and not bassin_hull.is_empty:
         geom_export = transform(transformer, bassin_hull) if transformer else bassin_hull
         features.append({
@@ -266,7 +264,7 @@ def construire_geojson_cluster(
                 },
                 'geometry': mapping(geom_export)
             })
-        
+
     for edge in edges:
         u, v = edge[0], edge[1]
         data = G.edges[u, v, edge[2]] if G.is_multigraph() else G.edges[u, v]
@@ -286,7 +284,7 @@ def construire_geojson_cluster(
                 },
                 'geometry': mapping(geom_export)
             })
-            
+
     return {'type': 'FeatureCollection', 'features': features}
 
 def tracer_cluster_depuis_exutoire(G: nx.DiGraph, exutoire_noeud: str) -> Dict[str, Any]:
@@ -296,7 +294,7 @@ def tracer_cluster_depuis_exutoire(G: nx.DiGraph, exutoire_noeud: str) -> Dict[s
     noeuds_amont = nx.ancestors(G, exutoire_noeud) | {exutoire_noeud}
     edges_cluster = set()
 
-    for u, v, k, data in _iterer_aretes_avec_data(G):
+    for u, v, k, _data in _iterer_aretes_avec_data(G):
         if u in noeuds_amont and v in noeuds_amont:
             edges_cluster.add((u, v, k) if G.is_multigraph() else (u, v))
 

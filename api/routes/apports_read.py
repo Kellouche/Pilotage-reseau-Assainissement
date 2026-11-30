@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -11,42 +10,29 @@ Objet : Endpoints lecture des apports DWF : profils, liste, noeuds, a-reconcilie
 
 import logging
 from pathlib import Path
-from typing import Optional, Set, Any, List, Dict
+from typing import Optional
 
 import geopandas as gpd
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
+from api.core.security import TenantContext, get_tenant_context
 from api.database import get_db
-from api.models import ApportDwf, ApportDwfHistory, Project
-from api.core.security import TenantContext, get_tenant_context, require_role
-from api.schemas import (
-    ApportDwfCreate, ApportDwfUpdate, ApportDwfResponse, ProfilDwfInfo,
-    ApportDwfHistoryResponse, ApportDwfHistoryPage,
-)
-from api.services.apports_dwf_history_service import (
-    enregistrer_historique_apport,
-    lister_historique_apport,
-)
-from api.services.apports_dwf_service import generer_code_apport
-from api.services.simulation_service import (
-    _resoudre_projet_pour_simulation,
-    resoudre_gpkg_effectif_pour_projet,
-    resoudre_gpkg_effectif_pour_projet_avec_meta,
-    ContexteSimulationIntrouvable,
-    ProjetAmbigu,
-)
+from api.models import ApportDwf
 from api.routes.apports import (
-    _apport_scoped,
     _contexte_noeuds,
     _filtre_snapshot_apports,
     _natural_sort_key,
     _noeuds_cluster_gpkg,
     _noeuds_connectes_gpkg,
-    _noeuds_valides_projet,
     _resoudre_projet,
-    _valider_noeud,
-    _valider_noeud_et_version,
+)
+from api.schemas import (
+    ApportDwfResponse,
+    ProfilDwfInfo,
+)
+from api.services.simulation_service import (
+    resoudre_gpkg_effectif_pour_projet_avec_meta,
 )
 
 logger = logging.getLogger(__name__)
@@ -137,8 +123,7 @@ def lister_noeuds_disponibles(
     """
     proj = _resoudre_projet(db, tenant, project_id)
     if snapshot and str(snapshot).strip():
-        from api.services.gpkg_versions import (
-            resoudre_snapshot_pour_lecture, GpkgSimulationError)
+        from api.services.gpkg_versions import GpkgSimulationError, resoudre_snapshot_pour_lecture
         try:
             snap_ctx = resoudre_snapshot_pour_lecture(db, proj, snapshot)
         except GpkgSimulationError:

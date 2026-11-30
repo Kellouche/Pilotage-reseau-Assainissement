@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -9,6 +8,6 @@ Objet : Modèles de données pour la synchronisation terrain et relevés d'anoma
 ================================================================================
 """
 
-from api.models import Inspection, Incident
+from api.models import Incident, Inspection
 
 __all__ = ["Inspection", "Incident"]

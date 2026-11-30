@@ -1,9 +1,8 @@
-# -*- coding: utf-8 -*-
 """
 Tests unitaires pour la route preview BMS
 """
 
-from api.routes.simulations import preview_bms_scenario, BMSPreviewRequest
+from api.routes.simulations import BMSPreviewRequest, preview_bms_scenario
 
 
 def test_bms_preview_fonction():
@@ -25,6 +24,7 @@ def test_bms_preview_fonction():
 
 def test_telecharger_ordre_mission_bms_pdf():
     from types import SimpleNamespace
+
     from api.routes.simulations import telecharger_ordre_mission_bms_pdf
     # LOT P0.1 — tenant explicite requis ; sans simulation autorisée, le PDF
     # générique (données vides) reste produit dans le périmètre de l'org.

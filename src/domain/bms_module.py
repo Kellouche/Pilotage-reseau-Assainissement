@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -10,7 +9,7 @@ Objet : Module de modélisation et simulation des Bulletins Météorologiques Sp
 """
 
 import math
-from typing import Dict, Any, List, Tuple, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 
 def calculer_duree_heures(heure_debut: str, heure_fin: str) -> float:

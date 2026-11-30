@@ -1,30 +1,25 @@
-# -*- coding: utf-8 -*-
 """
 Tests endpoints HTTP des couches auxiliaires (ex-test_aux_layers.py)
 """
 
-import io
-import json
-import zipfile
-from pathlib import Path
-
-import geopandas as gpd
-import numpy as np
-import pytest
-from shapely.geometry import Point
-from starlette.testclient import TestClient
 
 from api.core.auth import create_access_token, hash_password
-from api.database import SessionLocal
 from api.main import app
-from api.models import GpkgVersion, Membership, Organization, Project, ProjectAuxLayer, User
+from api.models import Membership, Organization, ProjectAuxLayer, User
 from api.services import aux_altimetrie_service as alt
 from api.services import aux_layers_service as svc
+from starlette.testclient import TestClient
 
 from tests.aux_layers_support import (
-    _ecrire_fichier, _gpkg_regards, _h, _importer_topo,
-    _topo_gdf, _uid, db, org_projet,
+    _ecrire_fichier,
+    _h,
+    _importer_topo,
+    _topo_gdf,
+    _uid,
+    db,
+    org_projet,
 )
+
 
 def test_grille_et_elevation(db, org_projet, tmp_path):
     res = _importer_topo(db, org_projet, tmp_path)
@@ -86,8 +81,7 @@ def test_geojson_bounds(db, org_projet, tmp_path):
 # Tests endpoints HTTP — auth + stealth 404
 # ---------------------------------------------------------------------------
 
-def _h(token):
-    return {"Authorization": f"Bearer {token}"}
+# `_h` est importé depuis tests.aux_layers_support (suppression de la redéfinition locale).
 
 
 def test_endpoint_upload_liste_geojson_elevation(db, org_projet, tmp_path):

@@ -8,10 +8,11 @@ Objet : Gestionnaire et suivi de la file de tâches asynchrones
 ================================================================================
 """
 
-from datetime import datetime, timezone
 import logging
-from typing import Optional, List, Dict, Any
-from sqlalchemy import select, desc
+from datetime import UTC, datetime
+from typing import Any, Dict, List, Optional
+
+from sqlalchemy import desc, select
 from sqlalchemy.orm import Session
 
 from api.models import Job
@@ -20,7 +21,7 @@ logger = logging.getLogger("swmm_platform.jobs")
 
 
 def _utc_now() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 def create_job(

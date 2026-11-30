@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -10,37 +9,43 @@ Objet : Sections finales du story decisionnel (GDO, sensibilite, conclusion)
 """
 
 from reportlab.lib import colors
-from reportlab.lib.units import cm
 from reportlab.lib.styles import ParagraphStyle
+from reportlab.lib.units import cm
 from reportlab.platypus import (
-    HRFlowable, NextPageTemplate, PageBreak, Paragraph, Spacer,
-    Table, TableStyle,
+    HRFlowable,
+    Paragraph,
+    Spacer,
+    Table,
+    TableStyle,
 )
 
 
 def _story_decisionnel_fin(story, _section, _encadre_memo, ctx):
     """Ajoute les sections GDO, sensibilite buffer et conclusion. Verbatim."""
     from src.domain.rapport_diagnostic import (  # noqa: E402
-        _COULEUR_BLEU_CLAIR, _COULEUR_VERT, _COULEUR_VERT_CLAIR,
-        creer_tableau_ou_ras, formater_cout_dzd,
+        _COULEUR_BLEU_CLAIR,
+        _COULEUR_VERT,
+        _COULEUR_VERT_CLAIR,
+        creer_tableau_ou_ras,
+        formater_cout_dzd,
     )
     kpis = ctx["kpis"]
     buffer_sens = ctx["buffer_sens"]
-    diag = ctx["diag"]
+    ctx["diag"]
     gc = ctx["gc"]
     lid = ctx["lid"]
-    risk = ctx["risk"]
-    finance = ctx["finance"]
-    synth = ctx["synth"]
-    variantes = ctx["variantes"]
-    ratios = ctx["ratios"]
+    ctx["risk"]
+    ctx["finance"]
+    ctx["synth"]
+    ctx["variantes"]
+    ctx["ratios"]
     date_str = ctx["date_str"]
-    verdict = ctx["verdict"]
-    verdict_color = ctx["verdict_color"]
+    ctx["verdict"]
+    ctx["verdict_color"]
     style_corps = ctx["style_corps"]
     style_tableau = ctx["style_tableau"]
     style_tableau_bold = ctx["style_tableau_bold"]
-    styles = ctx["styles"]
+    ctx["styles"]
     taux_derive = ctx["taux_derive"]
 
     # 12. GDO & Écrêtement
@@ -118,7 +123,7 @@ def _story_decisionnel_fin(story, _section, _encadre_memo, ctx):
 
         for c in buffer_sens["curve"]:
             is_rec = c.get("is_recommended", False)
-            bg_color = colors.HexColor('#e0f2fe') if is_rec else colors.white
+            colors.HexColor('#e0f2fe') if is_rec else colors.white
             buf_rows.append([
                 Paragraph(f"Tampon <b>{round(c.get('buffer_m', 0))} m</b> {'(Optimal)' if is_rec else ''}", style_tableau),
                 Paragraph(f"{c.get('surface_ha', 0)}", style_tableau),

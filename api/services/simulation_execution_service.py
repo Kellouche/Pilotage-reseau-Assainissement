@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -11,10 +10,9 @@ Objet : Exécution des simulations : sauvegarde/persistance DB, moteur SWMM (PyS
 
 import json
 import logging
-import re
 import uuid
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -91,7 +89,7 @@ def sauvegarder_simulation(
             "fiabilite_modele": _gf.get("fiabilite_modele"),
             "fiabilite_anomalies": _gf.get("nb_anomalies", 0),
             "duree_adequation": _evaluer_duree_adequation(resultat),
-            "cached_at": datetime.now(timezone.utc).isoformat(),
+            "cached_at": datetime.now(UTC).isoformat(),
         }
 
         # Étape 3B : version GPKG capturée — jamais de valeur sans project_id
@@ -159,7 +157,7 @@ def supprimer_simulation(simulation: Any, db: Session) -> Dict[str, Any]:
 
     # 1. Artefacts permanents ResultStore (partitionnés par org/projet/sim)
     try:
-        from api.services.result_store import ResultRef, ResultStore, ResultStoreError
+        from api.services.result_store import ResultRef, ResultStore
         ref = ResultRef.depuis_simulation(simulation)
         store = ResultStore()
         n = store.store.delete_prefix(ResultStore.prefixe(ref))
@@ -247,7 +245,7 @@ def _persister_resultats_store(simulation: Any, resultat: Dict[str, Any]) -> Dic
                 ref, contenu, kind=kind, content_type=content_type)
             statut["artefacts"][kind.value] = "created" if cree else "identical"
         except ResultAlreadyExists as e:
-            statut["artefacts"][kind.value] = f"error:divergence"
+            statut["artefacts"][kind.value] = "error:divergence"
             logger.error("ResultStore : divergence d'artefact %s : %s", kind.value, e)
         except ResultStoreError as e:
             statut["artefacts"][kind.value] = f"error:{e}"
@@ -332,7 +330,7 @@ def charger_derniere_simulation_disque_ou_db(gpkg_path: Path, db: Session, proj:
     #    borné au GPKG du projet et à la propriété déclarée.
     for fpath in iter_fichiers_cache_simulation(gpkg_path):
         try:
-            with open(fpath, "r", encoding="utf-8") as f:
+            with open(fpath, encoding="utf-8") as f:
                 data = json.load(f)
             if data and est_simulation_valide(data) \
                     and _resultatdeclare_projet(data, proj):

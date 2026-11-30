@@ -10,6 +10,7 @@ Objet : Paramètres d'environnement, configuration base de données et flags app
 
 import os
 from pathlib import Path
+
 from dotenv import load_dotenv
 
 # Répertoire racine du projet

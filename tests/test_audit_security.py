@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -8,16 +7,20 @@ Objet : LOT P6.0-S — Tests de sécurité, authentification, isolation multi-te
 """
 
 import pytest
-from starlette.testclient import TestClient
+from api.core.auth import create_access_token, hash_password
+from api.database import Base, SessionLocal, engine
+from api.main import app
+from api.models import (
+    AuditLog,
+    Canalisation,
+    Membership,
+    Organization,
+    Regard,
+    User,
+)
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
-
-from api.main import app
-from api.database import SessionLocal, engine, Base
-from api.models import (
-    Organization, User, Membership, AuditLog, Regard, Canalisation,
-)
-from api.core.auth import hash_password, create_access_token
+from starlette.testclient import TestClient
 
 
 @pytest.fixture(scope="module", autouse=True)

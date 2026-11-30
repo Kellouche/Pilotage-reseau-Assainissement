@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -10,18 +9,20 @@ Objet : Helpers audit qualite GPKG : nettoyage ids, colonnes, resolveur noeuds (
 """
 
 import os
+
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 os.environ.setdefault("OMP_NUM_THREADS", "1")
 
 import re
 from pathlib import Path
-from typing import Dict, Any, List, Optional
+from typing import Any, Dict, List, Optional
+
 import geopandas as gpd
 import pandas as pd
-import numpy as np
-
 from src.domain.topologie.resolution_noeuds import (
-    ResoluteurNoeuds, PROV_ID, PROV_ALIAS, PROV_ALIAS_AUTO, PROV_SNAP, PROV_ABSENT,
+    PROV_ABSENT,
+    PROV_SNAP,
+    ResoluteurNoeuds,
 )
 
 
@@ -39,7 +40,7 @@ def _safe_float(val: Any) -> Optional[float]:
     if val is None or pd.isna(val):
         return None
     try:
-        if isinstance(val, (int, float)):
+        if isinstance(val, int | float):
             return float(val)
         txt = str(val).strip().replace(" ", "").replace(",", ".")
         m = re.search(r"[-+]?\d*\.?\d+", txt)

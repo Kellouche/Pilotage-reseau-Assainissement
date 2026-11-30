@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -34,7 +33,7 @@ arbitraire n'existe ; la grille 168 n'est exacte que via [TIMESERIES].
 ================================================================================
 """
 
-from typing import Dict, Any, List
+from typing import Any, Dict, List
 
 # ---------------------------------------------------------------------------
 # Vocabulaires contrôlés

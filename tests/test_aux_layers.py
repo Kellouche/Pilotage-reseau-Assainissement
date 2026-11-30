@@ -1,29 +1,21 @@
-# -*- coding: utf-8 -*-
 """
 Tests des couches SIG « satellite » : import & métadonnées (ex-test_aux_layers.py)
 """
 
-import io
-import json
 import zipfile
-from pathlib import Path
 
 import geopandas as gpd
-import numpy as np
 import pytest
-from shapely.geometry import Point
-from starlette.testclient import TestClient
-
-from api.core.auth import create_access_token, hash_password
-from api.database import SessionLocal
-from api.main import app
-from api.models import GpkgVersion, Membership, Organization, Project, ProjectAuxLayer, User
-from api.services import aux_altimetrie_service as alt
+from api.models import Organization, Project, ProjectAuxLayer
 from api.services import aux_layers_service as svc
+from shapely.geometry import Point
 
 from tests.aux_layers_support import (
-    _ecrire_fichier, _gpkg_regards, _h, _importer_topo,
-    _topo_gdf, _uid, db, org_projet,
+    _ecrire_fichier,
+    _topo_gdf,
+    _uid,
+    db,
+    org_projet,
 )
 
 # ---------------------------------------------------------------------------

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 LOT P0.2 — Profil en long HGL fondé sur les résultats réels du .out SWMM.
 
@@ -29,8 +28,8 @@ from api.models import Organization, Project, Simulation
 from api.routes.simulations_profil import get_profil_en_long
 from src.domain.moteur_swmm.execution_solver import executer_solver_swmm
 from src.domain.moteur_swmm.timeseries_extractor import (
-    extraire_series_temporelles,
     _extraire_inverts_noeuds_inp,
+    extraire_series_temporelles,
 )
 
 GPKG_TEST = Path("uploads/a66e32ad-f32b-4529-acc3-7a6026eb5a8a/network_Assainissement_Ville.gpkg")
@@ -127,7 +126,7 @@ def test_extraction_hydraulique_reference_moteur():
     """Les valeurs extraites sont comparées aux relevés directs du .out
     par pyswmm.Output (référence moteur SWMM)."""
     pyswmm = pytest.importorskip("pyswmm")
-    from pyswmm import Simulation, Output
+    from pyswmm import Output, Simulation
     from swmm.toolkit.shared_enum import NodeAttribute
 
     inp = _inp_hydraulique(intensite=60.0)

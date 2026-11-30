@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -11,11 +10,10 @@ Objet : Modélisation hydraulique des postes de relevage et stations de pompage
 """
 
 import logging
-from typing import List, Dict, Optional
+from typing import Dict, List, Optional
 
 import geopandas as gpd
 from shapely.geometry import Point
-
 from src.infrastructure.config import TARGET_CRS
 
 logger = logging.getLogger(__name__)
@@ -74,7 +72,7 @@ class ProcesseurPompes:
                         continue
 
                     distances = autres_noeuds.geometry.apply(
-                        lambda geom: position_pompe.distance(geom)
+                        lambda geom, _pp=position_pompe: _pp.distance(geom)
                     )
                     noeud_proche = autres_noeuds.loc[
                         distances.idxmin()

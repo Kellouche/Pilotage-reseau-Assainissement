@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -9,23 +8,29 @@ Objet : Génération textuelle des blocs et sections de modélisation du fichier
 ================================================================================
 """
 
-import math
 import logging
-from collections import Counter
-from typing import Dict, Any, Optional, Tuple, List, Set, Union
-import pandas as pd
-import geopandas as gpd
+from typing import Any, Dict, List, Optional, Set, Tuple, Union
 
-from src.domain.moteur_swmm.constants import _clean_node_id
+import geopandas as gpd
+import pandas as pd
 from src.domain.moteur_swmm.assainissement_topologique import _resoudre_altimetrie_noeuds
+from src.domain.moteur_swmm.constants import _clean_node_id
 from src.domain.moteur_swmm.sections_inp_etapes import (
-    _ecrire_ouvrages_speciaux, _ecrire_raccordements_orphelins,
-    _generer_lignes_conduits, _resoudre_conduits_topologiques,
+    _ecrire_ouvrages_speciaux,
+    _ecrire_raccordements_orphelins,
+    _generer_lignes_conduits,
+    _resoudre_conduits_topologiques,
 )
 from src.domain.moteur_swmm.sections_inp_etapes_suite import (
-    _appliquer_intensite_max, _calculer_pas_raingage, _construire_meta_inp,
-    _ecrire_apports_dwf, _ecrire_conduits_frontieres, _ecrire_coordinates,
-    _ecrire_polygones_et_report, _finaliser_meta_inp, _lignes_entete_inp,
+    _appliquer_intensite_max,
+    _calculer_pas_raingage,
+    _construire_meta_inp,
+    _ecrire_apports_dwf,
+    _ecrire_conduits_frontieres,
+    _ecrire_coordinates,
+    _ecrire_polygones_et_report,
+    _finaliser_meta_inp,
+    _lignes_entete_inp,
 )
 
 logger = logging.getLogger("swmm_platform.moteur_swmm.sections_inp")
@@ -219,8 +224,7 @@ def generer_lignes_sections_inp(
 
     # Résolveur topologique canonique (ID -> alias -> snap <=0.50 m).
     # Source unique de connectivité partagée avec le graphe de bassins.
-    from src.domain.topologie import (
-        ResoluteurNoeuds, PROV_ALIAS, PROV_ALIAS_AUTO, PROV_SNAP)
+    from src.domain.topologie import ResoluteurNoeuds
     _conv = conventions or {}
     _alias_noyau = _conv.get('alias_noyau') or {}
     resolveur = ResoluteurNoeuds(
@@ -394,9 +398,8 @@ def generer_lignes_sections_inp(
     exclusions_conduits: List[Dict[str, Any]] = []
 
     from src.domain.moteur_swmm.etat_reseau import (
-        normaliser_etat_reseau,
         est_etat_nominal,
-        appliquer_etat_conduite,
+        normaliser_etat_reseau,
     )
     _etat_norm = normaliser_etat_reseau(etat_reseau)
     _etat_nominal = est_etat_nominal(_etat_norm)
@@ -524,7 +527,6 @@ def generer_lignes_sections_inp(
         "regards": regards,
     })
 
-    bbox_wgs84 = None
     meta = _construire_meta_inp({
         "_conv": _conv,
         "_etat_nominal": _etat_nominal,

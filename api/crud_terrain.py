@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -9,13 +8,13 @@ Objet : Opérations CRUD pour les relevés terrain et photos géolocalisées (Mu
 ================================================================================
 """
 
-from typing import List, Optional, Dict, Any
-from sqlalchemy.orm import Session
 from datetime import datetime
+from typing import Any, Dict, List, Optional
 
-from api.models_terrain import Inspection, Incident
+from sqlalchemy.orm import Session
+
 from api.crud import log_audit
-
+from api.models_terrain import Incident, Inspection
 
 # ============================================================
 # INSPECTIONS TERRAIN

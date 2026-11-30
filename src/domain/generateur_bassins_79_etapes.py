@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -11,34 +10,31 @@ Objet : Étapes du partitionnement 79 bassins versants (extrait verbatim de
 """
 
 import os
+
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 os.environ.setdefault("MKL_NUM_THREADS", "1")
 os.environ.setdefault("OMP_NUM_THREADS", "1")
 
-import time
 import math
-import json
-from pathlib import Path
-from typing import Dict, Any, List, Tuple, Optional
-import colorsys
-
-import numpy as np
-import networkx as nx
-import geopandas as gpd
-import pyproj
-from shapely.geometry import Point, LineString, Polygon, MultiPolygon, MultiPoint, mapping
-from shapely.ops import voronoi_diagram, unary_union, transform
-from shapely import STRtree
-
-from src.domain.graphe_reseau import construire_graphe
-from src.domain.detecteur_clusters import (
-    trouver_exutoires_physiques,
-    extraire_adresse_reelle_bassin,
-    classifier_type_hydraulique,
-)
-from src.domain.moteur_swmm import _clean_node_id
-from collections import Counter
 import re
+from collections import Counter
+
+import pyproj
+from shapely.geometry import MultiPolygon, Point, Polygon, mapping
+from shapely.ops import transform, unary_union
+from src.domain.moteur_swmm import _clean_node_id
+
+
+def _est_invalide_libelle(s) -> bool:
+    """Nom de voie / libellé inexploitable pour la dénomination d'un bassin."""
+    if not s:
+        return True
+    st = str(s).strip()
+    return (
+        st.lower() in ("nan", "none", "", "null", "sans designation", "inconnu")
+        or bool(re.match(r"^\d+(\.0)?$", st))
+        or len(st) <= 2
+    )
 
 
 def _etape_affectation_voronoi(ctx):
@@ -210,7 +206,6 @@ def _etape_fusion_bassins(ctx):
     bassin_polygons_map = ctx["bassin_polygons_map"]
     bassins_records = ctx["bassins_records"]
     buffer_voronoi_m = ctx["buffer_voronoi_m"]
-    est_invalide = ctx["est_invalide"]
     ex_to_color = ctx["ex_to_color"]
     ex_to_num = ctx["ex_to_num"]
     exutoires_bassins = ctx["exutoires_bassins"]
@@ -264,26 +259,23 @@ def _etape_fusion_bassins(ctx):
         # Collecter les noms de voie des regards du bassin
         voies_bassin = [r.get('nom_voie') for r in regards_in_bassin if r.get('nom_voie')]
         compteur_voies = Counter([
-            str(v).strip() for v in voies_bassin 
-            if v and str(v).strip().lower() not in ('nan', 'none', '', 'null') 
+            str(v).strip() for v in voies_bassin
+            if v and str(v).strip().lower() not in ('nan', 'none', '', 'null')
             and not re.match(r'^\d+(\.0)?$', str(v).strip()) and len(str(v).strip()) > 2
         ])
         top_voie = compteur_voies.most_common(1)[0][0] if compteur_voies else None
 
         ex_nom = ex_info.get('nom')
         ex_node_voie = G.nodes.get(ex_id, {}).get('nom_voie') if ex_id in G.nodes else None
-        
-        def est_invalide(s):
-            if not s: return True
-            st = str(s).strip()
-            return st.lower() in ('nan', 'none', '', 'null', 'sans designation', 'inconnu') or bool(re.match(r'^\d+(\.0)?$', st)) or len(st) <= 2
+
+        est_invalide = _est_invalide_libelle
 
         if str(ex_id) == '0' or 'step' in str(ex_info.get('type', '')).lower():
             adresse_reelle = f"{top_voie or 'Chorfa'} (STEP)"
         else:
             zc = ex_info.get('zone_collecte') or (G.nodes.get(ex_id, {}).get('zone_collecte') if ex_id in G.nodes else None)
             zc_clean = str(zc).replace('BC_', '').replace('_', ' ').strip() if zc and not est_invalide(zc) else None
-            
+
             # Priorité au nom d'ouvrage ou de quartier réel
             if ex_nom and not est_invalide(ex_nom):
                 adresse_reelle = str(ex_nom).strip()
@@ -335,7 +327,6 @@ def _etape_classification_conduites(ctx):
     orphelins_pipes_features = ctx["orphelins_pipes_features"]
     pipes_by_exutoire = ctx["pipes_by_exutoire"]
     pipes_gdf = ctx["pipes_gdf"]
-    total_troncons_assignes = ctx["total_troncons_assignes"]
 
     try:
         transformer_to_wgs84 = pyproj.Transformer.from_crs(crs_metrique, "EPSG:4326", always_xy=True).transform
@@ -351,7 +342,7 @@ def _etape_classification_conduites(ctx):
                 v = _clean_node_id(row.get('noeud_aval', row.get('aval', row.get('ID_AVAL'))))
 
                 raw_len = row.get('longueur', row.get('length', row.get('LONGUEUR', row.get('Longeur'))))
-                if raw_len is None or (isinstance(raw_len, (int, float)) and (math.isnan(raw_len) or raw_len <= 0)):
+                if raw_len is None or (isinstance(raw_len, int | float) and (math.isnan(raw_len) or raw_len <= 0)):
                     longueur = float(geom_metric.length)
                 else:
                     try:

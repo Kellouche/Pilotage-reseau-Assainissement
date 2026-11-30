@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -9,21 +8,18 @@ Objet : Modele ORM — socle SaaS multi-tenant (orgs, users, jobs, audit) (extra
 ================================================================================
 """
 
-from datetime import datetime, timezone
 import uuid
-from typing import List, Optional, Dict, Any
+from datetime import UTC, datetime
+from typing import Any, Dict, List, Optional
 
 from sqlalchemy import (
-    BigInteger,
+    JSON,
     Boolean,
-    CheckConstraint,
     DateTime,
     Float,
     ForeignKey,
-    ForeignKeyConstraint,
     Index,
     Integer,
-    JSON,
     String,
     Text,
     UniqueConstraint,
@@ -40,7 +36,7 @@ def _gen_uuid() -> str:
 
 def _utc_now() -> datetime:
     """Retourne l'horodatage UTC actuel compatible Python 3.12+."""
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 # ============================================================

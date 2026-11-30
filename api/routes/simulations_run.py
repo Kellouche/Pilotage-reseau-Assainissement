@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -9,53 +8,67 @@ Objet : Execution native SWMM (/simulations/run) et dernier resultat (/latest) (
 ================================================================================
 """
 
+import logging
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Union
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
-from typing import List, Optional, Any, Dict, Union
-from pathlib import Path
-import json
-import logging
 
 logger = logging.getLogger(__name__)
 
 from pydantic import BaseModel
+
+from api.core.security import TenantContext, get_tenant_context
 from api.database import get_db
-from api.core.security import get_tenant_context, TenantContext
-from src.domain.moteur_swmm import MoteurSWMM
 
 router = APIRouter(prefix="/simulations")
 
-from api.services.simulation_service import (
-    generer_cle_cache_simulation as _generer_cle_cache_simulation,
-    get_cache_simulation_file as _get_cache_simulation_file,
-    est_simulation_valide as _est_simulation_valide,
-    charger_cache_simulation as _charger_cache_simulation,
-    charger_resultat_simulation as _charger_resultat_simulation,
-    sauvegarder_simulation as _sauvegarder_simulation,
-    charger_derniere_simulation_disque_ou_db as _charger_derniere_simulation_disque_ou_db,
-    iter_fichiers_cache_simulation as _iter_fichiers_cache_simulation,
-    resoudre_gpkg_effectif_pour_projet as _resoudre_gpkg_effectif_pour_projet,
-    construire_reponse_simulation as _construire_reponse_simulation,
-    resoudre_contexte_projet as _resoudre_contexte_projet,
-    _resoudre_projet_pour_simulation,
-    executer_moteur_swmm as _executer_moteur_swmm,
-    resoudre_simulation_courante,
-    ContexteSimulationIntrouvable,
-    ProjetAmbigu,
-    ContexteProjetIntrouvable,
-)
 from api.routes.simulations_contexte import (
-    _contexte_simulation_autorise,
-    _fichier_cache_appartenant,
     _gpkg_demo_autorise,
-    _gpkg_partage_entre_projets,
     _identite_bassin_du_cache,
     _mode_demo_reseau,
     _org_id_requete,
-    _projet_pour_export_repli,
     _signaler_mismatch_version_gpkg,
 )
 from api.services.bassin_reference import resoudre_bassin
+from api.services.simulation_service import (
+    ContexteProjetIntrouvable,
+    ContexteSimulationIntrouvable,
+    ProjetAmbigu,
+    _resoudre_projet_pour_simulation,
+    resoudre_simulation_courante,
+)
+from api.services.simulation_service import (
+    charger_cache_simulation as _charger_cache_simulation,
+)
+from api.services.simulation_service import (
+    charger_derniere_simulation_disque_ou_db as _charger_derniere_simulation_disque_ou_db,
+)
+from api.services.simulation_service import (
+    charger_resultat_simulation as _charger_resultat_simulation,
+)
+from api.services.simulation_service import (
+    construire_reponse_simulation as _construire_reponse_simulation,
+)
+from api.services.simulation_service import (
+    est_simulation_valide as _est_simulation_valide,
+)
+from api.services.simulation_service import (
+    executer_moteur_swmm as _executer_moteur_swmm,
+)
+from api.services.simulation_service import (
+    generer_cle_cache_simulation as _generer_cle_cache_simulation,
+)
+from api.services.simulation_service import (
+    resoudre_contexte_projet as _resoudre_contexte_projet,
+)
+from api.services.simulation_service import (
+    resoudre_gpkg_effectif_pour_projet as _resoudre_gpkg_effectif_pour_projet,
+)
+from api.services.simulation_service import (
+    sauvegarder_simulation as _sauvegarder_simulation,
+)
 
 
 class SimulationRunRequest(BaseModel):
@@ -89,7 +102,7 @@ class SimulationRunRequest(BaseModel):
     # LOT A3-DWF — simulation flexible : si True, exclut les apports DWF incompatibles
     # au lieu d'interrompre en HTTP 422.
     dwf_compatibles_seulement: Optional[bool] = False
-    # Option C (SHP.md §7bis) — altimétrie terrain IDW dans le .inp :
+    # Option C (docs/SHP.md §7bis) — altimétrie terrain IDW dans le .inp :
     # opt-in explicite, jamais automatique ; couche optionnelle.
     altimetrie_terrain: Optional[bool] = False
     altimetrie_layer_id: Optional[str] = None
@@ -200,7 +213,7 @@ def run_native_swmm_simulation(
             "apports_incompatibles": e.details,
         })
 
-    # 1ter. Option C (SHP.md §7bis) — altimétrie terrain IDW : opt-in
+    # 1ter. Option C (docs/SHP.md §7bis) — altimétrie terrain IDW : opt-in
     #    explicite. Résolution des cotes radier AVANT le hash (la couche
     #    entre dans l'empreinte) ; refus 422 explicite si artefact absent,
     #    périmé ou couverture < 95 % — jamais de repli silencieux sur le
@@ -418,12 +431,8 @@ def get_latest_simulation(
     La globale `_DERNIERE_SIMULATION` a été supprimée (3D.5).
     """
     from api.services.gpkg_versions import (
-        resoudre_gpkg_pour_simulation,
         GpkgSimulationError,
-    )
-    from api.services.simulation_service import (
-        resoudre_simulation_courante,
-        _resoudre_projet_pour_simulation,
+        resoudre_gpkg_pour_simulation,
     )
 
     org_id = _org_id_requete(tenant)
@@ -433,13 +442,15 @@ def get_latest_simulation(
     # jamais la « dernière » globale qui appartient à une autre version
     # réseau (ce serait réintroduire le mélange carte/résultats).
     if snapshot and str(snapshot).strip():
-        from api.models import Simulation
-        from api.services.gpkg_versions import (
-            resoudre_snapshot_pour_lecture, GpkgSimulationError)
-        from api.services.simulation_service import (
-            ContexteSimulation, charger_resultat_simulation,
-            est_simulation_valide)
         from sqlalchemy import or_
+
+        from api.models import Simulation
+        from api.services.gpkg_versions import GpkgSimulationError, resoudre_snapshot_pour_lecture
+        from api.services.simulation_service import (
+            ContexteSimulation,
+            charger_resultat_simulation,
+            est_simulation_valide,
+        )
         try:
             proj_snap = _resoudre_projet_pour_simulation(db, org_id, None)
         except ProjetAmbigu as _e:

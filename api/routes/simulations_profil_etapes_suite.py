@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -11,14 +10,7 @@ Objet : Étapes anomalies/alertes/HGL du profil en long (extrait verbatim de
 """
 
 import logging
-import math
 from typing import Any, Dict, Optional
-
-import geopandas as gpd
-import networkx as nx
-import pandas as pd
-
-from src.domain.moteur_swmm.constants import _clean_node_id
 
 logger = logging.getLogger("swmm_platform.routes.simulations_profil")
 
@@ -257,7 +249,7 @@ def _etape_alertes(ctx):
                 "node": s["node_id"],
                 "message": f"🟡 Regard {s['node_id']} : Surcharge hydraulique en cheminée{flow_txt}",
                 "observations": f"Conduite en charge sous pression (+{pression} m au-dessus de la génératrice sup).",
-                "recommandation": f"Vérifier l'effet de remous aval et tester un élargissement de section."
+                "recommandation": "Vérifier l'effet de remous aval et tester un élargissement de section."
             })
         elif cond and cond.get("flow_ratio", 0) >= 0.8:
             alerts.append({

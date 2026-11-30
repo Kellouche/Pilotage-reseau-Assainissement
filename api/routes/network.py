@@ -9,20 +9,20 @@ Objet : Endpoints de gestion du réseau physique (nœuds, conduites, regards, ex
 """
 
 import logging
-from fastapi import APIRouter, Depends, HTTPException, status, Query, UploadFile, File, Form, Response
-from sqlalchemy.orm import Session
-from typing import List, Optional
 from pathlib import Path
+from typing import List, Optional
 
-from api.database import get_db
-from api import schemas, crud
-from api.models import Project, Organization
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
+from sqlalchemy.orm import Session
+
+from api import crud, schemas
 from api.core.security import (
-    get_tenant_context,
-    get_tenant_context_optional,
-    require_role,
     TenantContext,
+    get_tenant_context,
+    require_role,
 )
+from api.database import get_db
+from api.models import Project
 
 logger = logging.getLogger(__name__)
 
@@ -36,7 +36,7 @@ def _enregistrer_version_gpkg(db: Session, project, gpkg_path, filename_original
     strict=True : un GPKG invalide fait échouer la requête (HTTP 400).
     Les erreurs de stockage sont journalisées sans bloquer le flux legacy.
     """
-    from api.services.gpkg_versions import enregistrer_version_gpkg, GpkgInvalide
+    from api.services.gpkg_versions import GpkgInvalide, enregistrer_version_gpkg
     try:
         return enregistrer_version_gpkg(
             db, project, gpkg_path,
@@ -120,6 +120,7 @@ def create_regard(
 
 from api.websocket import manager
 
+
 @router.patch("/regards/{regard_id}", response_model=schemas.RegardResponse)
 async def update_regard(
     regard_id: str,
@@ -138,10 +139,10 @@ async def update_regard(
     )
     if not updated:
         raise HTTPException(status_code=404, detail="Ressource introuvable")
-        
+
     msg = f"Objet : Regard {updated.code or updated.id} modifié par {user_id} [{updated.longitude},{updated.latitude}]"
     await manager.broadcast(msg)
-    
+
     return updated.to_dict()
 
 
@@ -233,10 +234,10 @@ async def update_conduite(
     )
     if not updated:
         raise HTTPException(status_code=404, detail="Ressource introuvable")
-        
+
     msg = f"Objet : Conduite {updated.fid or updated.id} modifiée par {user_id} [0.0,0.0]"
     await manager.broadcast(msg)
-    
+
     return updated.to_dict()
 
 
@@ -399,7 +400,7 @@ async def upload_network_gpkg(
         # Règle CRS : un GeoPackage sans projection déclarée est refusé tant
         # que l'utilisateur n'a pas renseigné `crs` — sinon toutes les mesures
         # spatiales (longueurs, surfaces, profils) seraient faussées.
-        from api.services.gpkg_versions import detecter_crs_gpkg, appliquer_crs_gpkg
+        from api.services.gpkg_versions import appliquer_crs_gpkg, detecter_crs_gpkg
         crs_resultat = detecter_crs_gpkg(target_path)
         if crs_resultat is None:
             if not crs:

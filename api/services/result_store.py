@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -25,7 +24,7 @@ import hashlib
 import json
 import logging
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from enum import Enum
 from typing import Any, Dict, List, Mapping, Optional, Union
 
@@ -212,7 +211,7 @@ class ResultStore:
                 content_type = "application/json"
         elif isinstance(payload, str):
             data = payload.encode("utf-8")
-        elif isinstance(payload, (bytes, bytearray)):
+        elif isinstance(payload, bytes | bytearray):
             data = bytes(payload)
         else:
             raise ResultStoreError(
@@ -392,7 +391,7 @@ class ResultStore:
             "org_id": ref.org_id,
             "project_id": ref.project_id,
             "simulation_id": ref.simulation_id,
-            "generated_at": datetime.now(timezone.utc).isoformat(),
+            "generated_at": datetime.now(UTC).isoformat(),
             "execution": etat_execution,
             "etat": "PARTIAL" if attendus_manquants else "PERSISTED",
             "attendus": attendus,
@@ -519,7 +518,7 @@ class ResultStore:
             "seq": len(historique) + 1,
             "remplace_sha256": ancien_sha,
             "apercu_sha256": nouveau_sha_apercu,
-            "at": datetime.now(timezone.utc).isoformat(),
+            "at": datetime.now(UTC).isoformat(),
         })
         data["_revision_history"] = historique
 

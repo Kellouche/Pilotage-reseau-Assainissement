@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 Tests de l'étape 3A — référence métier stable des bassins (bassin_ref).
 
@@ -14,13 +13,11 @@ import uuid
 from pathlib import Path
 
 import pytest
-from sqlalchemy.exc import IntegrityError
-
 from api.database import SessionLocal
-from api.models import Organization, Project, Cluster, Regard
-from api.services.bassin_reference import resoudre_bassin
+from api.models import Cluster, Organization, Project, Regard
 from api.routes.clusters import _purger_clusters_du_projet
-
+from api.services.bassin_reference import resoudre_bassin
+from sqlalchemy.exc import IntegrityError
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -357,6 +354,7 @@ def test_simulation_run_request_accepte_bassin_ref():
 def test_cle_cache_inclut_bassin_ref_sans_casser_legacy(tmp_path):
     """bassin_ref entre dans l'empreinte seulement si fourni ; sinon hash inchangé."""
     from types import SimpleNamespace
+
     from api.services import simulation_service as svc
     with tempfile.TemporaryDirectory() as td:
         f = Path(td) / "r.gpkg"

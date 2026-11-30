@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ANALYSE LECTURE SEULE — Correspondance Cluster ORM ↔ bassins GPKG (étape 3A).
 
@@ -16,9 +15,9 @@ from typing import Any, Dict, List, Optional
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from sqlalchemy import select  # noqa: E402
 from api.database import SessionLocal  # noqa: E402
-from api.models import Project, Cluster  # noqa: E402
+from api.models import Cluster, Project  # noqa: E402
+from sqlalchemy import select  # noqa: E402
 
 
 def _normaliser(s: Any) -> str:

@@ -8,17 +8,14 @@ Objet : Endpoints d'analyse altimétrique et découpage topographique MNT
 ================================================================================
 """
 
-from fastapi import APIRouter, HTTPException, BackgroundTasks, Depends
-from typing import Dict, Any, Optional
-import os
 import logging
+import os
 from datetime import datetime
-from api.core.security import require_role, TenantContext
 
-from src.domain.extracteur_contours import (
-    extract_contours_from_dem,
-    clipper_contours
-)
+from fastapi import APIRouter, Depends, HTTPException
+from src.domain.extracteur_contours import clipper_contours, extract_contours_from_dem
+
+from api.core.security import TenantContext, require_role
 
 logger = logging.getLogger(__name__)
 
@@ -77,7 +74,7 @@ async def analyser_bassins_mnt(
 
         # Règle CRS : un raster sans projection déclarée rendrait toutes les
         # surfaces/surfaciques des contours fausses — on bloque explicitement.
-        import rasterio
+        import rasterio  # noqa: F401
         with rasterio.open(dem_path) as src_check:
             if src_check.crs is None:
                 raise HTTPException(
@@ -98,9 +95,9 @@ async def analyser_bassins_mnt(
 
         # Étape 2: Déterminer l'aire d'étude (pour l'instant, utiliser les bounds du DEM)
         # Dans une version future, on croisera avec les couches réseau
-        from shapely.geometry import box
         import geopandas as gpd
-        import rasterio
+        import rasterio  # noqa: F401
+        from shapely.geometry import box
 
         with rasterio.open(dem_path) as src:
             bounds = src.bounds
@@ -216,25 +213,25 @@ async def get_mnt_statut(
     }
 
     try:
-        import rasterio
+        import rasterio  # noqa: F401
         dependances["rasterio"] = True
     except ImportError:
         pass
 
     try:
-        import geopandas
+        import geopandas  # noqa: F401
         dependances["geopandas"] = True
     except ImportError:
         pass
 
     try:
-        import numpy
+        import numpy  # noqa: F401
         dependances["numpy"] = True
     except ImportError:
         pass
 
     try:
-        import skimage
+        import skimage  # noqa: F401
         dependances["skimage"] = True
     except ImportError:
         pass

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -13,19 +12,17 @@ Trois niveaux :
 ================================================================================
 """
 
-import io
 import contextlib
-import os
+import io
 from datetime import datetime, timedelta
 from pathlib import Path
 
 import pytest
-
 from src.domain.apports_dwf import PROFILS_DWF
 from src.domain.moteur_swmm.dwf_injection import (
+    _index_calendaire,
     construire_injection_dwf,
     empreinte_apports_dwf,
-    _index_calendaire,
 )
 
 DEBUT = datetime(2026, 1, 1, 0, 0, 0)   # jeudi (convention .inp)
@@ -141,7 +138,7 @@ def test_serie_couvre_toute_la_duree():
     assert max(instants) >= fin
     # pas de trou > 1 h entre points consécutifs distincts
     uni = sorted(set(instants))
-    for a, b in zip(uni, uni[1:]):
+    for a, b in zip(uni, uni[1:], strict=False):
         assert (b - a) <= timedelta(hours=1, seconds=1)
 
 
@@ -354,9 +351,8 @@ def test_swmm_multi_apports_noeuds():
 def test_preparer_apports_isolation_projet(tmp_path):
     """La résolution ne retourne que les apports actifs du projet/org."""
     from api.database import SessionLocal
-    from api.models import Organization, Project, ApportDwf
-    from api.services.apports_dwf_service import (
-        resoudre_apports_dwf, preparer_apports_pour_simulation)
+    from api.models import ApportDwf, Organization, Project
+    from api.services.apports_dwf_service import preparer_apports_pour_simulation, resoudre_apports_dwf
 
     db = SessionLocal()
     pref = "p13svc"
@@ -409,9 +405,10 @@ def test_preparer_apports_isolation_projet(tmp_path):
 
 def test_cache_extra_params_dwf():
     """L'empreinte des apports entre dans params_dict → clés distinctes."""
-    from types import SimpleNamespace
-    from api.services.simulation_service import generer_cle_cache_simulation
     import tempfile
+    from types import SimpleNamespace
+
+    from api.services.simulation_service import generer_cle_cache_simulation
     with tempfile.NamedTemporaryFile(suffix=".gpkg", delete=False) as f:
         f.write(b"x")
         gp = Path(f.name)

@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -11,13 +10,12 @@ Objet : Traitement géométrique et hydraulique des tronçons et canalisations
 """
 
 import logging
-from typing import List, Dict, Optional
+from typing import Dict, List, Optional
 
 import geopandas as gpd
 from shapely.geometry import Point
-
-from src.infrastructure.config import TARGET_CRS, SHAPE_MAP
 from src.domain.aides import trouver_noeud_plus_proche
+from src.infrastructure.config import SHAPE_MAP, TARGET_CRS
 
 logger = logging.getLogger(__name__)
 
@@ -45,7 +43,7 @@ class ProcesseurConduites:
             compteur_id = 0
             nb_ignores = 0
 
-            for idx, ligne in gdf_proj.iterrows():
+            for _idx, ligne in gdf_proj.iterrows():
                 geoms_a_traiter = []
 
                 if ligne.geometry:

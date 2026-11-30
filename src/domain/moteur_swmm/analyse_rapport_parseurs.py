@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -9,9 +8,8 @@ Objet : Parseurs .rpt SWMM : Node Depth Summary, maxima noeuds, coherence pluie/
 ================================================================================
 """
 
-import re
 import logging
-from typing import Dict, Any
+from typing import Any, Dict
 
 logger = logging.getLogger("swmm_platform.moteur_swmm.analyse_rapport")
 

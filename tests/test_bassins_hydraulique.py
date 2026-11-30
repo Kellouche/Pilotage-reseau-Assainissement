@@ -8,13 +8,11 @@ Objet : Tests de cohérence hydraulique et débits de pointe par bassin versant
 ================================================================================
 """
 
-import pytest
 import networkx as nx
-from shapely.geometry import Point, LineString
-from src.domain.detecteur_clusters import (
-    identifier_exutoires,
-    partitionner_bassins_exclusifs
-)
+import pytest
+from shapely.geometry import LineString, Point
+from src.domain.detecteur_clusters import identifier_exutoires, partitionner_bassins_exclusifs
+
 
 @pytest.fixture
 def reseau_test():

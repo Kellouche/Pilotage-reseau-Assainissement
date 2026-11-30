@@ -10,10 +10,12 @@ Garantit la rigueur des données d'entrée hydrauliques (Human-in-the-Loop).
 """
 
 import logging
-from datetime import datetime, timezone
-from typing import List, Dict, Any, Optional
+from datetime import UTC, datetime
+from typing import Any, Dict, List, Optional
+
 from sqlalchemy.orm import Session
-from api.models import Project, NodeCoteValidation
+
+from api.models import NodeCoteValidation, Project
 
 logger = logging.getLogger("swmm_platform.services.cotes_suspectes")
 
@@ -40,8 +42,9 @@ def synchroniser_cotes_suspectes_projet(db: Session, project: Project) -> List[N
     et les consigne dans la table node_cote_validations (statut 'a_valider') sans modifier le GPKG.
     Préserve strictement les validations existantes déjà effectuées par l'utilisateur.
     """
-    from api.services.profil_topo_service import _charger_topo_pour_profil
     from pathlib import Path
+
+    from api.services.profil_topo_service import _charger_topo_pour_profil
 
     if not project or not project.source_gpkg_key:
         return []
@@ -140,7 +143,7 @@ def valider_cotes_suspectes_service(
     Chaque item : { "node_id": str, "champ": str, "action": "valider"|"conserve_brut", "valeur_validee": float|None }
     """
     modifies = []
-    maintenant = datetime.now(timezone.utc)
+    maintenant = datetime.now(UTC)
 
     for item in validations:
         nid = str(item.get("node_id"))

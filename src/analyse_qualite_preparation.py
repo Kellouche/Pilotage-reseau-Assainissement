@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -10,9 +9,7 @@ Objet : Preparation vectorisee des troncons pour la boucle audit qualite
 ================================================================================
 """
 
-from typing import Any, Dict
 import pandas as pd
-
 from src.analyse_qualite_helpers import _clean_id, _resoudre_colonne
 
 
@@ -84,7 +81,7 @@ def _preparer_troncs(pipes, pipes_m, wgs_pipes, map_pipes, resolveur_noeuds):
 
     upstream_connections = set()
     downstream_connections = set()
-    for _u, _d in zip(u_l, d_l):
+    for _u, _d in zip(u_l, d_l, strict=False):
         if _u:
             upstream_connections.add(_u)
         if _d:

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -21,7 +20,6 @@ import os
 import shutil
 import sqlite3
 import tempfile
-import uuid
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple, Union
 
@@ -29,7 +27,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from api.core.storage import get_storage, ArtifactStore, StorageError
+from api.core.storage import ArtifactStore, StorageError, get_storage
 
 logger = logging.getLogger("swmm_platform.services.gpkg_versions")
 
@@ -294,7 +292,7 @@ def _stocker_version(db: Session, org_id: str, project_id: str, sha256: str,
     gpkg_versions + met à jour le pointeur projet, le tout de façon atomique.
     Retourne l'objet GpkgVersion.
     """
-    from api.models import GpkgVersion, Project
+    from api.models import Project
 
     store = _store()
     key = cle_version_gpkg(org_id, project_id, sha256)
@@ -369,7 +367,6 @@ def enregistrer_version_gpkg(
         meta = {}
 
     sha = sha256_fichier(source)
-    taille = source.stat().st_size
 
     existante = _version_existe(db, project.id, sha)
     if existante is not None:

@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -14,7 +13,6 @@ from typing import Optional
 
 import geopandas as gpd
 from shapely.geometry import Point
-
 from src.infrastructure.config import BUFFER_DISTANCE
 
 

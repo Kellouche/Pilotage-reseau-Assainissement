@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -10,17 +9,15 @@ Objet : Analyse écoulement vs terrain : inversions pente, azimut, contexte proj
 """
 
 import logging
-import re
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, Optional
 
 import geopandas as gpd
 import numpy as np
 
 logger = logging.getLogger(__name__)
 from api.services.aux_altimetrie_apercu import calculer_apercu_terrain
-from api.services.aux_altimetrie_regards import charger_regards_terrain, _normaliser_code_regard
-
+from api.services.aux_altimetrie_regards import _normaliser_code_regard, charger_regards_terrain
 
 PENTE_INVERSION_FORT_PCT = 1.0     # terrain monte > 1 % le long du flux
 PENTE_INVERSION_MOYEN_PCT = 0.3    # ... > 0,3 %
@@ -286,5 +283,5 @@ def analyser_ecoulement_projet(db, org_id: str, project_id: str, layer_id: str) 
 
 
 # ---------------------------------------------------------------------------
-# P2 — candidats de raccordement pour regards orphelins (SHP.md §9)
+# P2 — candidats de raccordement pour regards orphelins (docs/SHP.md §9)
 # ---------------------------------------------------------------------------

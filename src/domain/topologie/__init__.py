@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 Package : topologie — résolution canonique des nœuds du réseau.
 Source unique de vérité pour la connectivité extrémité -> nœud
@@ -13,8 +12,8 @@ from src.domain.topologie.resolution_noeuds import (
     PROV_ID,
     PROV_SNAP,
     PROV_SPATIAL,
-    ResolutionNoeud,
     ResoluteurNoeuds,
+    ResolutionNoeud,
 )
 
 __all__ = [

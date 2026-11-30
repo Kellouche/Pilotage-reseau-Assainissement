@@ -9,21 +9,15 @@ Objet : Endpoints de contrôle qualité topologique et audit de connectivité
 """
 
 import asyncio
-import hashlib
-from fastapi import APIRouter, BackgroundTasks, HTTPException, Depends, Query
-from sqlalchemy.orm import Session
-from typing import Dict, Any, Optional, Tuple
-import json
-import os
-import csv
-import sqlite3
-from pathlib import Path
 from datetime import datetime
+from typing import Any, Dict, Optional
 
-from api.database import get_db
-from api.models import Project
-from api.core.security import require_role, TenantContext
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.orm import Session
 from src.analyse_qualite_gpkg import analyser_qualite_gpkg
+
+from api.core.security import TenantContext, require_role
+from api.database import get_db
 
 router = APIRouter(prefix="/qualite", tags=["Qualité réseau"])
 
@@ -34,22 +28,24 @@ router = APIRouter(prefix="/qualite", tags=["Qualité réseau"])
 # qualite_scores.py / qualite_conduites.py (règle modularité ≤600 lignes).
 # ---------------------------------------------------------------------------
 from api.services.qualite_cache_service import (  # noqa: F401
+    STATUTS_ANOMALIE_VALIDES,
     _appliquer_statuts_anomalies,
     _cache_qualite,
     _cache_topologie,
     _charger_cache_disque,
+    _cle_anomalie,
     _construire_contexte_terrain_qualite,
     _empreinte_couches_aux,
     _get_disk_cache_path,
     _projet_et_version,
     _sauvegarder_cache_disque,
-    _cle_anomalie,
-    STATUTS_ANOMALIE_VALIDES,
     get_active_project_and_gpkg,
     reinitialiser_cache_qualite,
 )
 from api.services.qualite_config_service import (  # noqa: F401
     config_effective as config_qualite_effective,
+)
+from api.services.qualite_config_service import (
     config_pour_contexte,
     empreinte_config,
 )
@@ -248,9 +244,9 @@ async def diagnostic_tunnel(
         G = _get_graph(db, org_id=ctx.org_id)
         if not G:
             return {"anomalies_count": 0, "orphelins_count": 0, "anomalies": []}
-            
+
         anomalies_topologiques = G.graph.get('anomalies_topologiques', [])
-        
+
         # Formater pour le frontend
         formatted_anomalies = []
         for a in anomalies_topologiques:
@@ -259,7 +255,7 @@ async def diagnostic_tunnel(
                 "troncon_id": a.get("troncon_id", "Inconnu"),
                 "detail": a.get("detail", "")
             })
-            
+
         return {
             "anomalies_count": len(formatted_anomalies),
             "orphelins_count": sum(1 for a in formatted_anomalies if a['type'] == 'noeud_orphelin'),
@@ -474,7 +470,7 @@ async def get_synthese_qualite(
     cfg_qualite = rapport.get("config_qualite") or config_qualite_effective(None)
     seuils_q = cfg_qualite.get("seuils", {})
 
-    nb_pipes = stats.get("nb_conduites") or 1
+    stats.get("nb_conduites") or 1
     par_severite = {"critique": 0, "majeure": 0, "mineure": 0, "informatif": 0}
     par_categorie = {}
     nb_a_traiter = 0
@@ -610,8 +606,10 @@ def _calculer_distribution_severite(anomalies: list) -> Dict[str, int]:
     return distribution
 
 # Schéma de réponse pour la documentation automatique
-from pydantic import BaseModel
 from typing import List, Optional
+
+from pydantic import BaseModel
+
 
 class AnomalieResponse(BaseModel):
     type: str

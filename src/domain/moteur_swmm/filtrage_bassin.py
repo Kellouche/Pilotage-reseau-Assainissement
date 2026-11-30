@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -12,11 +11,11 @@ Objet : Extraction et filtrage topologique du sous-réseau amont d'un bassin ver
 import json
 import logging
 from pathlib import Path
-from typing import Dict, Any, Optional, Tuple, Set, Union
-import pandas as pd
-import geopandas as gpd
+from typing import Any, Dict, Optional, Set, Tuple, Union
 
-from src.domain.moteur_swmm.constants import _clean_node_id, _EXUTOIRES_MAP_CACHE
+import geopandas as gpd
+import pandas as pd
+from src.domain.moteur_swmm.constants import _EXUTOIRES_MAP_CACHE, _clean_node_id
 
 logger = logging.getLogger("swmm_platform.moteur_swmm.filtrage_bassin")
 
@@ -76,7 +75,7 @@ def extraire_sous_reseau_bassin(
     cache_file = Path(gpkg_path).with_suffix(".clusters_cache.json")
     if not target_ex_id and cache_file.exists():
         try:
-            with open(cache_file, "r", encoding="utf-8") as fc:
+            with open(cache_file, encoding="utf-8") as fc:
                 cdata = json.load(fc)
             feats = cdata.get("bassins_geojson", {}).get("features", [])
             matched_fp = None
@@ -262,7 +261,7 @@ def extraire_sous_reseau_bassin(
         regards = regards[regards.apply(lambda r: _clean_node_id(r.get("Code")) in clean_target_nodes, axis=1)].copy()
 
         if len(canalisations) == 0:
-            from shapely.geometry import Point, LineString
+            from shapely.geometry import LineString, Point
             ex_pt = ex_info.get("geometry")
             if ex_pt is None or (hasattr(ex_pt, 'is_empty') and ex_pt.is_empty):
                 if G_topo and G_topo.has_node(target_ex_id) and G_topo.nodes[target_ex_id].get("geometry"):

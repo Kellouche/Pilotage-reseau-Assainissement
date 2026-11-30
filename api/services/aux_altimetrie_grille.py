@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -12,8 +11,7 @@ Objet : Grille IDW pré-calculée, lookup elevation par coordonnées (extrait de
 import io
 import logging
 import re
-from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, Optional, Tuple
 
 import geopandas as gpd
 import numpy as np
@@ -25,10 +23,9 @@ from pyproj import Transformer
 from scipy.spatial import cKDTree
 
 from api.services.aux_layers_service import (
-    cle_couche_aux,
     _store,
+    cle_couche_aux,
 )
-
 
 RESOLUTION_CIBLE_M = 30.0          # maille ~30 m
 K_VOISINS_IDW = 8                  # voisins pour l'interpolation
@@ -312,7 +309,7 @@ def _confiance(distance_m: float) -> str:
 def elevation(org_id: str, project_id: str, layer_id: str, lng: float, lat: float) -> Dict[str, Any]:
     """
     Cote terrain estimée par IDW bilinéaire + distance au point topo le plus
-    proche + niveau de confiance. COTE TERRAIN ≠ FOND DE REGARD (SHP.md §5).
+    proche + niveau de confiance. COTE TERRAIN ≠ FOND DE REGARD (docs/SHP.md §5).
     """
     grille = _charger_grille(org_id, project_id, layer_id)
     if grille is None:
@@ -381,5 +378,5 @@ def elevation(org_id: str, project_id: str, layer_id: str, lng: float, lat: floa
 
 
 # ---------------------------------------------------------------------------
-# Artefact dérivé : cote terrain + pente par regard (SHP.md §7)
+# Artefact dérivé : cote terrain + pente par regard (docs/SHP.md §7)
 # ---------------------------------------------------------------------------

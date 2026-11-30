@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -13,7 +12,6 @@ Objet : Tests P0-01/P0-02/P0-03 — secret JWT sans défaut codé en dur,
 import importlib
 
 import pytest
-
 
 # ---------------------------------------------------------------------------
 # P0-01 — Secret JWT
@@ -115,8 +113,8 @@ def test_cookies_samesite_invalide_retombe_sur_lax(monkeypatch):
 
 def test_cors_origine_non_listee_sans_acao():
     """Une origine absente de la liste blanche ne reçoit pas d'ACAO."""
-    from fastapi.testclient import TestClient
     from api.main import app
+    from fastapi.testclient import TestClient
     client = TestClient(app)
     resp = client.get("/health", headers={"Origin": "http://origine-inconnue.example"})
     assert "access-control-allow-origin" not in resp.headers
@@ -124,8 +122,8 @@ def test_cors_origine_non_listee_sans_acao():
 
 def test_cors_origine_whitelist_avec_acoes():
     """Une origine de la liste blanche reçoit l'ACAO écho."""
-    from fastapi.testclient import TestClient
     from api.main import app
+    from fastapi.testclient import TestClient
     client = TestClient(app)
     resp = client.get("/health", headers={"Origin": "http://localhost:5002"})
     assert resp.headers.get("access-control-allow-origin") == "http://localhost:5002"

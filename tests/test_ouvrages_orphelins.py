@@ -8,10 +8,11 @@ Objet : Tests de détection et filtrage des tronçons déconnectés
 ================================================================================
 """
 
-import pytest
 from pathlib import Path
-from src.domain.ouvrages_orphelins import detecter_ouvrages_orphelins_proches
+
+import pytest
 from src.domain.agents_expertise import AgentFinancierEtVariantes
+from src.domain.ouvrages_orphelins import detecter_ouvrages_orphelins_proches
 
 
 def test_detecter_ouvrages_orphelins_cluster_85():

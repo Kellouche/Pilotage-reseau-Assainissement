@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -10,28 +9,35 @@ Objet : Outil d'analyse qualité et de validation des couches GeoPackage
 """
 
 import os
+
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 os.environ.setdefault("OMP_NUM_THREADS", "1")
 
-import re
-from pathlib import Path
-from typing import Dict, Any, List, Optional
 from datetime import datetime
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
 import geopandas as gpd
 import pandas as pd
-import numpy as np
-
-from src.domain.topologie.resolution_noeuds import (
-    ResoluteurNoeuds, PROV_ID, PROV_ALIAS, PROV_ALIAS_AUTO, PROV_SNAP, PROV_ABSENT,
-)
-
-
 from src.analyse_qualite_helpers import (  # noqa: F401
-    _clean_id, _safe_float, _index_colonnes_bas, _resoudre_colonne,
-    _col_val, _vers_metres_gdf, _point_geom, _points_extremite,
-    _construire_resolveur, _resoudre_extremite,
+    _clean_id,
+    _col_val,
+    _construire_resolveur,
+    _index_colonnes_bas,
+    _point_geom,
+    _points_extremite,
+    _resoudre_colonne,
+    _resoudre_extremite,
+    _safe_float,
+    _vers_metres_gdf,
 )
 from src.analyse_qualite_preparation import _preparer_troncs  # noqa: F401
+from src.domain.topologie.resolution_noeuds import (
+    PROV_ALIAS,
+    PROV_ALIAS_AUTO,
+    PROV_ID,
+    PROV_SNAP,
+)
 
 
 def analyser_qualite_gpkg(gpkg_path: Path, project_name: str = "Projet Actif",
@@ -181,15 +187,15 @@ def analyser_qualite_gpkg(gpkg_path: Path, project_name: str = "Projet Actif",
 
         _res_holder = {}
 
-        def _statut_extremite(nid_brut, _cle):
+        def _statut_extremite(nid_brut, _cle, _points=points, _holder=_res_holder):
             """Retourne (manque: bool, severite: str, detail: str)."""
             stats_conn["extremites_total"] += 1
             if resolveur_noeuds is None:
                 # Repli : ancien contrôle textuel strict
                 manque = not nid_brut or nid_brut not in valid_nodes
                 return manque, "majeure", "introuvable (contrôle strict)"
-            res, a_point = _resoudre_extremite(resolveur_noeuds, nid_brut, points)
-            _res_holder[_cle] = res
+            res, a_point = _resoudre_extremite(resolveur_noeuds, nid_brut, _points)
+            _holder[_cle] = res
             if res.resolu:
                 stats_conn[res.provenance] = stats_conn.get(res.provenance, 0) + 1
                 return False, "", ""
@@ -230,7 +236,7 @@ def analyser_qualite_gpkg(gpkg_path: Path, project_name: str = "Projet Actif",
                 "id_conduite": cid,
                 "type": "troncon_orphelin",
                 "severite": "mineure",
-                "description": f"Tronçon complètement isolé du graphe hydraulique",
+                "description": "Tronçon complètement isolé du graphe hydraulique",
                 "latitude": lat,
                 "longitude": lon
             })
@@ -428,7 +434,7 @@ def analyser_qualite_gpkg(gpkg_path: Path, project_name: str = "Projet Actif",
     # Calcul des scores
     total_anomalies_brutes = sum(len(v) for v in anomalies.values())
     elements_touches = set()
-    for cat, items in anomalies.items():
+    for _cat, items in anomalies.items():
         for item in items:
             elements_touches.add(item.get("id_conduite", "unknown"))
 
@@ -521,7 +527,7 @@ def analyser_qualite_gpkg(gpkg_path: Path, project_name: str = "Projet Actif",
     # informatives + bonus de la pire sévérité — pilote le tri de la
     # file d'anomalies (priorisation chantier).
     criticite_troncons: Dict[str, Dict[str, Any]] = {}
-    for cat, items in anomalies.items():
+    for _cat, items in anomalies.items():
         for a in items:
             if a.get("severite") == "informatif":
                 continue

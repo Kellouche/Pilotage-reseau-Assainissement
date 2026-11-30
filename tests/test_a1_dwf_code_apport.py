@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -14,19 +13,19 @@ Couvre :
 ================================================================================
 """
 
-from datetime import datetime, timezone
-from pathlib import Path
 import uuid
+from datetime import UTC, datetime
+from pathlib import Path
+
 import geopandas as gpd
 import pytest
+from api.core.auth import create_access_token, hash_password
+from api.database import Base, SessionLocal, engine
+from api.main import app
+from api.models import ApportDwf, Membership, Organization, Project, User
+from api.services.apports_dwf_service import backfill_codes_apports
 from shapely.geometry import Point
 from starlette.testclient import TestClient
-
-from api.main import app
-from api.database import SessionLocal, engine, Base
-from api.models import Organization, User, Membership, Project, ApportDwf
-from api.core.auth import hash_password, create_access_token
-from api.services.apports_dwf_service import generer_code_apport, backfill_codes_apports
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -110,7 +109,7 @@ def test_generation_automatique_code_sequentiel(ctx_a1):
     """Vérifie que la création d'apports sans code génère AP-YYYY-0001 puis AP-YYYY-0002."""
     client = TestClient(app)
     pid = ctx_a1["proj1"].id
-    annee = datetime.now(timezone.utc).year
+    annee = datetime.now(UTC).year
 
     # Création apport 1
     r1 = client.post(

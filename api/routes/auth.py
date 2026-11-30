@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -9,54 +8,46 @@ Objet : Endpoints d'authentification JWT, inscription, connexion et sessions
 ================================================================================
 """
 
-from datetime import datetime, timezone, timedelta
+import logging
 import os
 import secrets
-import logging
 import threading
 import time
 from collections import deque
-from typing import Dict, List, Optional, Tuple
-from pydantic import BaseModel
-from fastapi import APIRouter, Depends, HTTPException, status, Response, Request, Query
-from sqlalchemy import select, delete
+from datetime import UTC, datetime, timedelta
+from typing import Dict, Optional, Tuple
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from api.database import get_db
-from api.models import User, Organization, Membership, ApiKey
-from api.core.mailer import send_activation_email
 from api.core.auth import (
-    create_user_with_org,
-    check_user_credentials,
-    create_access_token,
-    create_refresh_token,
-    decode_token,
-    generate_api_key,
-    is_academic_email,
-    hacher_code_verification,
-    code_verification_valide,
     ACCESS_TOKEN_EXPIRE_MINUTES,
     REFRESH_TOKEN_EXPIRE_DAYS,
+    check_user_credentials,
+    code_verification_valide,
+    create_access_token,
+    create_refresh_token,
+    create_user_with_org,
+    decode_token,
+    hacher_code_verification,
+    is_academic_email,
 )
-from api.core.security import get_tenant_context, require_role, TenantContext
+from api.core.mailer import send_activation_email
 from api.core.quotas import (
     normalize_plan_name,
-    get_organization_features,
-    get_trial_status,
 )
+from api.database import get_db
+from api.models import Organization, User
 from api.schemas_auth import (
-    RegisterRequest,
     LoginRequest,
-    TokenResponse,
-    RefreshTokenRequest,
-    UserSummary,
     OrgSummary,
-    ApiKeyCreateRequest,
-    ApiKeySummary,
-    ApiKeyCreatedResponse,
-    UserMeResponse,
-    VerifyCodeRequest,
+    RefreshTokenRequest,
+    RegisterRequest,
     ResendCodeRequest,
+    TokenResponse,
+    UserSummary,
+    VerifyCodeRequest,
 )
 
 logger = logging.getLogger(__name__)
@@ -207,7 +198,7 @@ def register(
             email_verified=False,
         )
         user.verification_code = hacher_code_verification(code)
-        user.verification_code_expires_at = datetime.now(timezone.utc) + timedelta(minutes=15)
+        user.verification_code_expires_at = datetime.now(UTC) + timedelta(minutes=15)
         user.verification_attempts = 0
         db.commit()
     except ValueError as e:
@@ -261,7 +252,7 @@ def verify_email_code(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Utilisateur introuvable.")
 
     if not user.email_verified:
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         if not user.verification_code:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
@@ -287,7 +278,7 @@ def verify_email_code(
         # Note : en sqlite datetime peut être naïf ou conscient, gestion robuste :
         exp = user.verification_code_expires_at
         if exp and exp.tzinfo is None:
-            exp = exp.replace(tzinfo=timezone.utc)
+            exp = exp.replace(tzinfo=UTC)
         if exp and exp < now:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
@@ -361,7 +352,7 @@ def resend_verification_code(
 
     code = f"{secrets.randbelow(1000000):06d}"
     user.verification_code = hacher_code_verification(code)
-    user.verification_code_expires_at = datetime.now(timezone.utc) + timedelta(minutes=15)
+    user.verification_code_expires_at = datetime.now(UTC) + timedelta(minutes=15)
     user.verification_attempts = 0
     db.commit()
 
@@ -414,7 +405,7 @@ def login(
 
     # SÉCURITÉ : Si l'utilisateur n'a pas validé son email, bloquer tout jeton de session et exiger le code
     if not user.email_verified:
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         code = f"{secrets.randbelow(1000000):06d}"
         user.verification_code = hacher_code_verification(code)
         user.verification_code_expires_at = now + timedelta(minutes=15)
@@ -524,7 +515,7 @@ def refresh_token(
     # changement de mot de passe (comparaison avec le claim iat).
     if user.password_changed_at is not None:
         iat = decoded.get("iat") or 0
-        pwd_changed_ts = user.password_changed_at.replace(tzinfo=timezone.utc).timestamp() \
+        pwd_changed_ts = user.password_changed_at.replace(tzinfo=UTC).timestamp() \
             if user.password_changed_at.tzinfo is None else user.password_changed_at.timestamp()
         if iat and float(iat) < pwd_changed_ts:
             raise HTTPException(
@@ -561,10 +552,10 @@ def logout(response: Response):
 # dans api/routes/auth_profile.py (découpage règle des 600 lignes). Les tests
 # et imports historiques depuis api.routes.auth continuent de fonctionner.
 from api.routes.auth_profile import (  # noqa: E402,F401
-    update_user_profile,
     change_user_password,
+    create_new_api_key,
     get_current_user_profile,
     list_api_keys,
-    create_new_api_key,
     revoke_api_key,
+    update_user_profile,
 )

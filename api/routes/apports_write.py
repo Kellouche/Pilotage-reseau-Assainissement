@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -10,45 +9,31 @@ Objet : Endpoints ecriture des apports DWF : creation, modification, revalidatio
 """
 
 import logging
-from pathlib import Path
-from typing import Optional, Set, Any, List, Dict
+from typing import Optional
 
-import geopandas as gpd
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
-from api.database import get_db
-from api.models import ApportDwf, ApportDwfHistory, Project
 from api.core.security import TenantContext, get_tenant_context, require_role
-from api.schemas import (
-    ApportDwfCreate, ApportDwfUpdate, ApportDwfResponse, ProfilDwfInfo,
-    ApportDwfHistoryResponse, ApportDwfHistoryPage,
-)
-from api.services.apports_dwf_history_service import (
-    enregistrer_historique_apport,
-    lister_historique_apport,
-)
-from api.services.apports_dwf_service import generer_code_apport
-from api.services.simulation_service import (
-    _resoudre_projet_pour_simulation,
-    resoudre_gpkg_effectif_pour_projet,
-    resoudre_gpkg_effectif_pour_projet_avec_meta,
-    ContexteSimulationIntrouvable,
-    ProjetAmbigu,
-)
+from api.database import get_db
+from api.models import ApportDwf, Project
 from api.routes import apports as _apports_core
 from api.routes.apports import (
     _apport_scoped,
-    _contexte_noeuds,
-    _filtre_snapshot_apports,
-    _natural_sort_key,
-    _noeuds_cluster_gpkg,
-    _noeuds_connectes_gpkg,
     _noeuds_valides_projet,
     _resoudre_projet,
-    _valider_noeud,
     _valider_noeud_et_version,
 )
+from api.schemas import (
+    ApportDwfCreate,
+    ApportDwfHistoryPage,
+    ApportDwfResponse,
+    ApportDwfUpdate,
+)
+from api.services.apports_dwf_history_service import (
+    lister_historique_apport,
+)
+from api.services.apports_dwf_service import generer_code_apport
 
 logger = logging.getLogger(__name__)
 
@@ -125,8 +110,7 @@ def creer_apport(
 
 def _calculer_debit(apport: ApportDwf) -> None:
     """Calcule/actualise debit_moyen_m3s selon le mode de détermination."""
-    from src.domain.apports_dwf import (
-        DEBIT_SPECIFIQUE_DEFAUT_L_HAB_J, eh_vers_debit_m3s)
+    from src.domain.apports_dwf import DEBIT_SPECIFIQUE_DEFAUT_L_HAB_J, eh_vers_debit_m3s
     if apport.mode_determination == "eh":
         if apport.debit_specifique_l_hab_j is None:
             apport.debit_specifique_l_hab_j = DEBIT_SPECIFIQUE_DEFAUT_L_HAB_J

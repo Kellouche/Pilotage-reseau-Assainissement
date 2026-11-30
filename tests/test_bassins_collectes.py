@@ -11,10 +11,9 @@ Objet : Tests d'intégrité des bassins collectés et exutoires
 import geopandas as gpd
 import networkx as nx
 from shapely.geometry import LineString, Point
-
 from src.domain.detecteur_clusters import (
-    determiner_nom_bassin,
     calculer_polygone_urbain_estime,
+    determiner_nom_bassin,
     partitionner_bassins_exclusifs,
     proposer_raccordement_exutoire,
     tracer_cluster_depuis_exutoire,

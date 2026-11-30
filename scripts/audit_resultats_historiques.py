@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 Audit 3C.5 — inventaire et classification des résultats historiques.
 

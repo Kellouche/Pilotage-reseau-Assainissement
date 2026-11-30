@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -234,7 +233,7 @@ def construire_injection_dwf(
                 methode = "DWF"
                 detail = {"pattern": None, "q_base_m3s": q_dwf}
 
-            for a, f, q in membres_dwf:
+            for a, _f, q in membres_dwf:
                 resultat["apports_meta"].append({
                     "apport_id": a.get("id"),
                     "node_id": nid,
@@ -264,7 +263,7 @@ def construire_injection_dwf(
                 resultat["inflow_lines"].append(
                     f"{nid:<16} FLOW        {ts_name:<16} FLOW      "
                     f"1.0        1.0        0.0        ")
-                for a, f, q in reste:
+                for a, _f, q in reste:
                     resultat["apports_meta"].append({
                         "apport_id": a.get("id"),
                         "node_id": nid,

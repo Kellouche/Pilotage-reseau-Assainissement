@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -10,9 +9,9 @@ Objet : Façade de compatibilité de l'analyseur .rpt SWMM — code réparti dan
 ================================================================================
 """
 
+from src.domain.moteur_swmm.analyse_rapport_enrichissements import *  # noqa: F401,F403
+from src.domain.moteur_swmm.analyse_rapport_impl import *  # noqa: F401,F403
 from src.domain.moteur_swmm.analyse_rapport_parseurs import *  # noqa: F401,F403
 from src.domain.moteur_swmm.analyse_rapport_parseurs import (  # noqa: F401
     _lire_node_depth_summary,
 )
-from src.domain.moteur_swmm.analyse_rapport_enrichissements import *  # noqa: F401,F403
-from src.domain.moteur_swmm.analyse_rapport_impl import *  # noqa: F401,F403

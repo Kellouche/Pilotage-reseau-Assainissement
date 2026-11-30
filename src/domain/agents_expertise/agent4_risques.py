@@ -8,7 +8,8 @@ Objet : Agent Expert 4 : Cartographie et évaluation multidimensionnelle des ris
 ================================================================================
 """
 
-from typing import Dict, Any, List
+from typing import Any, Dict
+
 from .common import formater_cout_dzd
 
 
@@ -63,10 +64,10 @@ class AgentGestionRisques:
                     prob = f"Goulot refoulant vers le Regard {d_node} ({fn_d.get('hours_flooded', 0.0)} h d'inondation)"
                 elif is_bottleneck:
                     motif = "Étranglement géométrique majeur & mise en charge"
-                    prob = f"Rupture brutale de section générant un remous amont critique"
+                    prob = "Rupture brutale de section générant un remous amont critique"
                 else:
                     motif = f"Surcharge extrême ({int(flow_ratio*100)}% de capacité)"
-                    prob = f"Collecteur sous pression maximale avec risque de refoulement en surface"
+                    prob = "Collecteur sous pression maximale avec risque de refoulement en surface"
 
                 actions_p1.append({
                     "priorite": "P1",

@@ -12,12 +12,12 @@ import json
 import logging
 from collections import OrderedDict
 from pathlib import Path
-from typing import Dict, Any, List, Optional, Tuple, Union
+from typing import Any, Dict, Optional, Union
 
 import geopandas as gpd
 import numpy as np
 import pyproj
-from shapely.geometry import Point, shape, LineString, box
+from shapely.geometry import LineString, box, shape
 from shapely.ops import transform, unary_union
 
 logger = logging.getLogger(__name__)
@@ -110,7 +110,7 @@ def detecter_ouvrages_orphelins_proches(
     cdata = entree.get("cdata")
     if cdata is None:
         try:
-            with open(cache_path, "r", encoding="utf-8") as f:
+            with open(cache_path, encoding="utf-8") as f:
                 cdata = json.load(f)
         except Exception as e:
             logger.error("Erreur lecture clusters_cache: %s", e)
@@ -268,7 +268,7 @@ def detecter_ouvrages_orphelins_proches(
             meilleur_dist = 999999.0
             meilleur_crosses = True
 
-            for r_idx, cand_r in regards_cands.iterrows():
+            for _r_idx, cand_r in regards_cands.iterrows():
                 d_c = float(cand_r.geometry.distance(pt))
                 c_line = LineString([cand_r.geometry, pt])
                 crosses = False

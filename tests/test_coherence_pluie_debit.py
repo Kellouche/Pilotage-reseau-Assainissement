@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 Test de non-régression : Cohérence Pluie-Débit et parsing de l'Outfall Loading Summary
 Vérifie que :
@@ -8,9 +7,8 @@ Vérifie que :
 3. Le ratio rationnel Q_sim / Q_rat et les messages associés sont fidèles et hydrauliquement justes.
 """
 
-from src.domain.moteur_swmm.analyse_rapport import analyser_rapport_swmm_impl, calculer_coherence_pluie_debit
 from api.services.simulation_service import corriger_pic_depuis_timeseries
-
+from src.domain.moteur_swmm.analyse_rapport import analyser_rapport_swmm_impl
 
 RPT_OUTFALL_SAMPLE = """
   EPA STATISTICAL WATER MANAGEMENT MODEL - VERSION 5.2.4

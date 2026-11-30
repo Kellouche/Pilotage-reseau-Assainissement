@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Module : État physique du réseau (Colmatage & Vieillissement)
@@ -10,7 +9,6 @@ Objet  : Calcule les ajustements hydrauliques SWMM 5.2 (section FILLED_CIRCULAR,
 
 import re
 from typing import Any, Dict, Optional, Tuple
-
 
 PRESETS_ETAT_RESEAU: Dict[str, Dict[str, Any]] = {
     "nominal": {

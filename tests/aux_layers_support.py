@@ -1,25 +1,18 @@
-# -*- coding: utf-8 -*-
 """
 Support partagé des tests de couches SIG « satellite » : fixtures et helpers.
 """
 
-import io
-import json
-import zipfile
 from pathlib import Path
 
 import geopandas as gpd
 import numpy as np
 import pytest
-from shapely.geometry import Point
-from starlette.testclient import TestClient
-
 from api.core.auth import create_access_token, hash_password
 from api.database import SessionLocal
-from api.main import app
-from api.models import GpkgVersion, Membership, Organization, Project, ProjectAuxLayer, User
-from api.services import aux_altimetrie_service as alt
+from api.models import Membership, Organization, Project, ProjectAuxLayer, User
 from api.services import aux_layers_service as svc
+from shapely.geometry import Point
+
 
 @pytest.fixture
 def db():
@@ -70,7 +63,7 @@ def _topo_gdf(n=40, spread=3000.0):
     lons, lats = t.transform(xs, ys)
     return gpd.GeoDataFrame(
         {"Field4": zs, "nom": [f"PT{i}" for i in range(n)]},
-        geometry=[Point(lo, la) for lo, la in zip(lons, lats)],
+        geometry=[Point(lo, la) for lo, la in zip(lons, lats, strict=False)],
         crs="EPSG:4326",
     )
 

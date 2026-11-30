@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -12,9 +11,8 @@ Objet : Tests P0-06 — protection CSRF : requête mutante authentifiée par
 """
 
 import pytest
-from fastapi.testclient import TestClient
-
 from api.main import app
+from fastapi.testclient import TestClient
 
 
 @pytest.fixture(scope="module")

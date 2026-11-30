@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -9,50 +8,47 @@ Objet : Resultats par bassin : simulation, historique, validation buffer, agents
 ================================================================================
 """
 
-from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy.orm import Session
-from typing import List, Optional, Any, Dict
 import json
 import logging
+from typing import List, Optional
+
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.orm import Session
 
 logger = logging.getLogger(__name__)
 
 from pydantic import BaseModel
+
 from api import crud
+from api.core.security import TenantContext, get_tenant_context, require_role
 from api.database import get_db
-from api.core.security import get_tenant_context, TenantContext, require_role
 
 router = APIRouter(prefix="/simulations")
 
-from api.services.simulation_service import (
-    generer_cle_cache_simulation as _generer_cle_cache_simulation,
-    get_cache_simulation_file as _get_cache_simulation_file,
-    est_simulation_valide as _est_simulation_valide,
-    charger_cache_simulation as _charger_cache_simulation,
-    charger_resultat_simulation as _charger_resultat_simulation,
-    sauvegarder_simulation as _sauvegarder_simulation,
-    charger_derniere_simulation_disque_ou_db as _charger_derniere_simulation_disque_ou_db,
-    iter_fichiers_cache_simulation as _iter_fichiers_cache_simulation,
-    resoudre_gpkg_effectif_pour_projet as _resoudre_gpkg_effectif_pour_projet,
-    construire_reponse_simulation as _construire_reponse_simulation,
-    resoudre_contexte_projet as _resoudre_contexte_projet,
-    _resoudre_projet_pour_simulation,
-    executer_moteur_swmm as _executer_moteur_swmm,
-    resoudre_simulation_courante,
-    ContexteSimulationIntrouvable,
-    ProjetAmbigu,
-    ContexteProjetIntrouvable,
-)
 from api.routes.simulations_contexte import (
     _contexte_simulation_autorise,
-    _fichier_cache_appartenant,
     _gpkg_demo_autorise,
-    _gpkg_partage_entre_projets,
     _identite_bassin_du_cache,
-    _mode_demo_reseau,
     _org_id_requete,
-    _projet_pour_export_repli,
     _signaler_mismatch_version_gpkg,
+)
+from api.services.simulation_service import (
+    ContexteSimulationIntrouvable,
+    ProjetAmbigu,
+    _resoudre_projet_pour_simulation,
+    resoudre_simulation_courante,
+)
+from api.services.simulation_service import (
+    construire_reponse_simulation as _construire_reponse_simulation,
+)
+from api.services.simulation_service import (
+    est_simulation_valide as _est_simulation_valide,
+)
+from api.services.simulation_service import (
+    iter_fichiers_cache_simulation as _iter_fichiers_cache_simulation,
+)
+from api.services.simulation_service import (
+    resoudre_gpkg_effectif_pour_projet as _resoudre_gpkg_effectif_pour_projet,
 )
 
 
@@ -72,11 +68,10 @@ def get_bassin_simulation(
     Supporte la recherche par cluster_id numérique (ex: 92) ou nom (ex: 25_ouvrages_speciaux_348883).
     """
     from api.services.gpkg_versions import (
-        resoudre_gpkg_pour_simulation,
         GpkgSimulationError,
+        resoudre_gpkg_pour_simulation,
     )
     from api.services.simulation_service import (
-        resoudre_simulation_courante,
         _resoudre_projet_pour_simulation,
     )
 
@@ -209,7 +204,7 @@ def get_bassin_simulation(
             recent_files = all_files[:35]
             for candidate in recent_files:
                 try:
-                    with open(candidate, "r", encoding="utf-8") as cf:
+                    with open(candidate, encoding="utf-8") as cf:
                         cd = json.load(cf)
                     cm = cd.get("meta") or {}
                     c_nom = str(cm.get("cluster_nom") or "").strip().lower()
@@ -226,7 +221,7 @@ def get_bassin_simulation(
         matching_files.sort(key=lambda x: x.stat().st_mtime, reverse=True)
         for fpath in matching_files:
             try:
-                with open(fpath, "r", encoding="utf-8") as f:
+                with open(fpath, encoding="utf-8") as f:
                     data = json.load(f)
                 # Garde anti-legacy : le nom de fichier peut contenir
                 # l'id en sous-chaîne ; meta.cluster_id du résultat
@@ -403,10 +398,9 @@ def validate_simulation_buffer(
     `_DERNIERE_SIMULATION` n'est plus mutée ni lue ici.
     """
     from api.services.simulation_service import (
-        resoudre_simulation_courante,
-        persister_resultat_simulation,
         ContexteSimulationIntrouvable,
         ProjetAmbigu,
+        persister_resultat_simulation,
     )
 
     org_id = _org_id_requete(tenant)

@@ -8,15 +8,12 @@ Objet : Parseur et lecteur de fichiers de modélisation SWMM au format .INP
 ================================================================================
 """
 
-import os
-import re
 import logging
 from pathlib import Path
-from typing import Dict, Any, List, Optional, Tuple, Union
+from typing import Any, Dict, List, Optional, Tuple, Union
 
 import geopandas as gpd
-from shapely.geometry import Point, LineString, Polygon
-import pyproj
+from shapely.geometry import LineString, Point, Polygon
 
 logger = logging.getLogger(__name__)
 
@@ -75,7 +72,7 @@ def parser_fichier_inp(inp_path: Union[str, Path]) -> Dict[str, Any]:
     sections: Dict[str, List[str]] = {}
     current_sec = None
 
-    with open(inp_path, "r", encoding="utf-8", errors="ignore") as f:
+    with open(inp_path, encoding="utf-8", errors="ignore") as f:
         for raw_line in f:
             line = raw_line.strip()
             if not line:
@@ -311,7 +308,7 @@ def convertir_inp_vers_gpkg(
         parts = line.split()
         if len(parts) >= 4:
             s_id = parts[0].strip()
-            rg_id = parts[1].strip()
+            parts[1].strip()
             out_node = parts[2].strip()
             try:
                 area_ha = float(parts[3])

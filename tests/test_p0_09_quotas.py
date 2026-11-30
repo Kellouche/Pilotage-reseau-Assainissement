@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -11,23 +10,21 @@ Objet : Tests P0-09 — quotas de plan branchés : taille réseau, nombre de
 ================================================================================
 """
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Optional
 
 import pytest
+from api.core.quotas import (
+    check_concurrent_simulations_quota,
+    check_network_size_quota,
+    check_projects_count_quota,
+    check_simulations_per_month_quota,
+)
+from api.database import Base
+from api.models import Job, Organization, Project, Simulation
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
-
-from api.database import Base
-from api.models import Organization, Project, Job, Simulation
-from api.core.quotas import (
-    check_network_size_quota,
-    check_projects_count_quota,
-    check_concurrent_simulations_quota,
-    check_simulations_per_month_quota,
-)
-
 
 # Base SQLite en mémoire isolée (même motif que test_p0_05_email_code)
 test_engine = create_engine(
@@ -80,7 +77,7 @@ def _job(db: Session, org: Organization, status_job: str = "pending",
 
 
 def _sim(db: Session, org: Organization, quand: Optional[datetime] = None) -> Simulation:
-    s = Simulation(org_id=org.id, created_at=quand or datetime.now(timezone.utc))
+    s = Simulation(org_id=org.id, created_at=quand or datetime.now(UTC))
     db.add(s)
     db.commit()
     return s
@@ -112,7 +109,7 @@ def test_network_size_quota_exploitation_illimite(db):
 
 def test_network_size_quota_essai_expire(db):
     org = _org(db, "taille-expire", "demo", status="trial")
-    org.license_valid_until = datetime.now(timezone.utc) - timedelta(days=1)
+    org.license_valid_until = datetime.now(UTC) - timedelta(days=1)
     db.commit()
     ok, motif = check_network_size_quota(org, 10)
     assert ok is False
@@ -173,7 +170,7 @@ def test_projects_count_quota_exploitation_illimite(db):
 ])
 def test_concurrent_simulations_quota_limite_par_plan(db, plan, max_concurrent):
     org = _org(db, f"conc-{plan}", plan)
-    for i in range(max_concurrent):
+    for _i in range(max_concurrent):
         _job(db, org, status_job="pending")
     ok, motif = check_concurrent_simulations_quota(db, org)
     assert ok is False
@@ -225,7 +222,7 @@ def test_simulations_per_month_quota_sous_la_limite(db):
 
 def test_simulations_per_month_quota_mois_precedent_ignore(db):
     org = _org(db, "mensuel-ancien", "demo")
-    ancien = datetime.now(timezone.utc).replace(day=1) - timedelta(days=1)
+    ancien = datetime.now(UTC).replace(day=1) - timedelta(days=1)
     for _ in range(60):
         _sim(db, org, quand=ancien)
     ok, _ = check_simulations_per_month_quota(db, org)

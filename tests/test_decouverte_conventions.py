@@ -1,24 +1,18 @@
-# -*- coding: utf-8 -*-
 """Tests de la découverte automatique des conventions (alias par noyau + snap)."""
 
-import json
-from pathlib import Path
 
-import pytest
 
+from src.domain.topologie import PROV_ALIAS_AUTO, ResoluteurNoeuds
 from src.domain.topologie.decouverte_conventions import (
-    noyaux_candidats,
-    index_noeuds_numeriques,
-    resoudre_noyau,
-    decouvrir_conventions,
-    chemin_cache_conventions,
-    charger_conventions,
-    conventions_par_defaut,
     SNAP_TOLERANCE_BASE_M,
-    MIN_OCCURRENCES_ALIAS,
-    SEUIL_CONFIRMATION_ALIAS_M,
+    charger_conventions,
+    chemin_cache_conventions,
+    conventions_par_defaut,
+    decouvrir_conventions,
+    index_noeuds_numeriques,
+    noyaux_candidats,
+    resoudre_noyau,
 )
-from src.domain.topologie import ResoluteurNoeuds, PROV_ALIAS_AUTO, PROV_SNAP
 
 
 def _noeuds():
@@ -183,8 +177,7 @@ def test_resolveur_priorite_id_sur_noyau():
 # ---------------------------------------------------------------------------
 
 def test_cache_conventions_roundtrip(tmp_path):
-    from src.domain.topologie.decouverte_conventions import (
-        _enregistrer_conventions)
+    from src.domain.topologie.decouverte_conventions import _enregistrer_conventions
     gpkg = tmp_path / "reseau.gpkg"
     gpkg.write_bytes(b"fake-gpkg-content")
     conv = {
@@ -204,8 +197,7 @@ def test_cache_conventions_roundtrip(tmp_path):
 
 
 def test_cache_conventions_invalide_si_fichier_change(tmp_path):
-    from src.domain.topologie.decouverte_conventions import (
-        _enregistrer_conventions)
+    from src.domain.topologie.decouverte_conventions import _enregistrer_conventions
     gpkg = tmp_path / "reseau.gpkg"
     gpkg.write_bytes(b"contenu-v1")
     _enregistrer_conventions(gpkg, conventions_par_defaut())

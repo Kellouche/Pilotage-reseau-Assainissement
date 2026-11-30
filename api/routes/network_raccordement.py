@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -16,12 +15,10 @@ import struct
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-import geopandas as gpd
-import numpy as np
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from api.core.security import require_role, TenantContext
+from api.core.security import TenantContext, require_role
 from api.database import get_db
 from api.services.qualite_cache_service import (
     get_active_project_and_gpkg,
@@ -117,13 +114,14 @@ def raccorder_noeud_orphelin(
     """
     from shapely.geometry import LineString, MultiLineString, Point
     from shapely.strtree import STRtree
+
     from api.routes.clusters import _get_graph
     from api.routes.qualite_conduites import (
+        _normaliser_nom_colonne,
         _obtenir_couches_metriques,
         _obtenir_topologie_cachee,
-        _trouver_conduite_par_id,
-        _normaliser_nom_colonne,
         _resoudre_table_canalisations_gpkg,
+        _trouver_conduite_par_id,
     )
 
     role = str((payload or {}).get("role") or "").strip().lower()
@@ -234,8 +232,9 @@ def raccorder_noeud_orphelin(
         def _propret(val):
             try:
                 import math
+
                 import pandas as pd
-                if val is None or (not isinstance(val, (str, bytes)) and pd.isna(val)):
+                if val is None or (not isinstance(val, str | bytes) and pd.isna(val)):
                     return None
                 if isinstance(val, float) and not math.isfinite(val):
                     return None
@@ -337,7 +336,7 @@ def raccorder_noeud_orphelin(
             ).fetchone()
             if not rowid_r:
                 raise HTTPException(status_code=500, detail="Ligne du tronçon introuvable.")
-            set_parts = [f'"geom" = ?', f'"{col_amont}" = ?', f'"{col_aval}" = ?']
+            set_parts = ['"geom" = ?', f'"{col_amont}" = ?', f'"{col_aval}" = ?']
             params_upd = [_geom_vers_blob(MultiLineString([ligne1]), srs_id),
                           str(gu), str(noeud_id)]
             for col_long in ("Longeur", "LINEAIRE", "longueur"):

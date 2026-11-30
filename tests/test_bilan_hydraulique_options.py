@@ -9,9 +9,9 @@ Objet : Tests des options du bilan hydraulique et formatage monétaire DZD
 """
 
 import pytest
-from src.domain.moteur_swmm import MoteurSWMM
-from src.domain.agents_expertise import AgentSyntheseExecutive
 from api.routes.simulations import _construire_reponse_simulation
+from src.domain.agents_expertise import AgentSyntheseExecutive
+from src.domain.moteur_swmm import MoteurSWMM
 
 
 def test_moteur_swmm_bilan_hydraulique_options():
@@ -23,19 +23,19 @@ def test_moteur_swmm_bilan_hydraulique_options():
   *******************************************************************
   *                         EPA SWMM 5.2.4                          *
   *******************************************************************
-  
+
   WARNING 04: minimum elevation drop used for Conduit C1
-  
+
   *************************
   Routing Continuity Errors
   *************************
   Routing Continuity Error ... -0.05 %
-  
+
   ************************
   Runoff Continuity Errors
   ************************
   Runoff Continuity Error ... 0.12 %
-  
+
   ****************************
   Outfall Loading Summary
   ****************************
@@ -43,7 +43,7 @@ def test_moteur_swmm_bilan_hydraulique_options():
                      %             CMS         CMS         10^6 ltr
   ------------------------------------------------------------------
   OUTFALL_1          95.2          0.820       1.580       12.450
-  
+
   ****************************
   Link Flow Summary
   ****************************
@@ -52,7 +52,7 @@ def test_moteur_swmm_bilan_hydraulique_options():
   ------------------------------------------------------------------------------------
   C1                 CONDUIT   0.450      0 01:15       0.95       0.75     0.65
   C_RACC_1           CONDUIT   1.325      0 01:20       1.20       0.82     0.70
-  
+
   ****************************
   Node Inflow Summary
   ****************************
@@ -185,7 +185,7 @@ def test_invariance_hydrologique_q_genere_rationnel():
                      %             CMS         CMS         10^6 ltr
   ------------------------------------------------------------------
   OUTFALL_1          95.2          0.020       0.038       0.150
-  
+
   ****************************
   Link Flow Summary
   ****************************

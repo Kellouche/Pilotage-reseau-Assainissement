@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -9,24 +8,24 @@ Objet : Gestion des licences d'exploitation, quotas et clés d'activation
 ================================================================================
 """
 
-from datetime import datetime
 import logging
+from datetime import datetime
 from typing import List, Optional
-from fastapi import APIRouter, Depends, HTTPException, status, Response, Request, UploadFile, File, Form, Query
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile, status
 from pydantic import BaseModel, Field
-from sqlalchemy import select, desc
+from sqlalchemy import desc, select
 from sqlalchemy.orm import Session
 
-from api.database import get_db
-from api.models import Organization, PurchaseOrder, User
-from api.core.security import get_tenant_context, require_role, TenantContext
 from api.core.licensing import (
-    submit_purchase_order,
     activate_license_token,
     check_license_validity,
-    calculate_default_amount_dzd,
+    submit_purchase_order,
 )
-from api.core.proforma import generate_proforma_pdf, generate_purchase_order_pdf
+from api.core.proforma import generate_proforma_pdf
+from api.core.security import TenantContext, get_tenant_context, require_role
+from api.database import get_db
+from api.models import PurchaseOrder
 
 logger = logging.getLogger(__name__)
 

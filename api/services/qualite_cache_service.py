@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -11,20 +10,13 @@ Objet : Cache qualite (rapport + topologie) et helpers de resolution projet/GPKG
 
 import hashlib
 import json
-import os
-import sqlite3
-import csv
 from pathlib import Path
-from datetime import datetime
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, Optional, Tuple
 
-from fastapi import Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
-from api.database import get_db
+from api.core.security import TenantContext
 from api.models import Project
-from api.core.security import require_role, TenantContext, get_tenant_context
-
 
 _cache_qualite = {
     "gpkg_path": None,
@@ -85,7 +77,7 @@ def _charger_cache_disque(gpkg_path: Path, empreinte_aux: str = "",
         cache_file = _get_disk_cache_path(gpkg_path)
         if cache_file.exists():
             if cache_file.stat().st_mtime >= gpkg_path.stat().st_mtime:
-                with open(cache_file, "r", encoding="utf-8") as f:
+                with open(cache_file, encoding="utf-8") as f:
                     rapport = json.load(f)
                 # Invalider les rapports produits par un ancien moteur,
                 # par d'autres versions des couches auxiliaires ou avec

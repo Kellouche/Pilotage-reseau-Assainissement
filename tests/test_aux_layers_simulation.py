@@ -1,36 +1,30 @@
-# -*- coding: utf-8 -*-
 """
 Tests résolution altimétrie & versioning GPKG (ex-test_aux_layers.py)
 """
 
-import io
-import json
-import zipfile
-from pathlib import Path
 
 import geopandas as gpd
-import numpy as np
-import pytest
+from api.core.auth import create_access_token, hash_password
+from api.main import app
+from api.models import GpkgVersion, Membership, Organization, ProjectAuxLayer, User
 from shapely.geometry import Point
 from starlette.testclient import TestClient
 
-from api.core.auth import create_access_token, hash_password
-from api.database import SessionLocal
-from api.main import app
-from api.models import GpkgVersion, Membership, Organization, Project, ProjectAuxLayer, User
-from api.services import aux_altimetrie_service as alt
-from api.services import aux_layers_service as svc
-
 from tests.aux_layers_support import (
-    _ecrire_fichier, _gpkg_regards, _h, _importer_topo,
-    _topo_gdf, _uid, db, org_projet,
+    _ecrire_fichier,
+    _h,
+    _importer_topo,
+    _topo_gdf,
+    _uid,
+    db,
+    org_projet,
 )
+
 
 def test_resoudre_altimetrie_noeuds_mode_terrain():
     """Option C — elevations_terrain : cotes injectées, nœud non couvert
     estimé par voisinage (jamais de repli datum 100 m), provenance tracée."""
-    import geopandas as gpd
-    from shapely.geometry import LineString, Point
+    from shapely.geometry import LineString
     from src.domain.moteur_swmm.assainissement_topologique import (
         _resoudre_altimetrie_noeuds,
     )
@@ -153,7 +147,7 @@ def test_endpoint_delete_couche(db, org_projet, tmp_path):
     assert any(c["id"] == layer_id for c in r.json()["couches"])
 
     # Artefact stocké présent avant suppression
-    from api.services.aux_layers_service import cle_couche_aux, _store
+    from api.services.aux_layers_service import _store, cle_couche_aux
     cle = cle_couche_aux(org_projet["org"].id, pid, layer_id, "layer.gpkg")
     assert _store().exists(cle)
 

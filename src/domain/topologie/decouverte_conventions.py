@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Module : Découverte automatique des conventions de nommage et de snap
@@ -23,12 +22,11 @@ import json
 import logging
 import math
 import re
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
-
 from src.domain.moteur_swmm.constants import _clean_node_id
 
 logger = logging.getLogger("swmm_platform.topologie.decouverte")
@@ -241,7 +239,7 @@ def decouvrir_conventions(
         },
         "snap_tolerance_m": round(snap_tol, 2),
         "statistiques": stats,
-        "decouvert_le": datetime.now(timezone.utc).isoformat(),
+        "decouvert_le": datetime.now(UTC).isoformat(),
     }
     if alias_actif:
         logger.info(

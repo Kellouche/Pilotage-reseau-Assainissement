@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -9,12 +8,12 @@ Objet : Vérifie le rejet anonyme (401), le contrôle RBAC (403),
 """
 
 import pytest
-from fastapi.testclient import TestClient
-from api.main import app
-from api.database import SessionLocal
-from api.models import Organization, User, Membership, Project
-from api.models_terrain import Inspection, Incident
 from api.core.auth import create_access_token
+from api.database import SessionLocal
+from api.main import app
+from api.models import Membership, Organization, Project, User
+from api.models_terrain import Incident, Inspection
+from fastapi.testclient import TestClient
 
 
 @pytest.fixture

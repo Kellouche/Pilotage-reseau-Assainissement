@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -10,21 +9,23 @@ Objet : Tests unitaires et d'intégration pour le Time Slider (Phase 6.B)
 """
 
 import os
+
 os.environ["TESTING"] = "true"
 
-import pytest
-from fastapi import HTTPException
-from api.database import SessionLocal
-from src.domain.moteur_swmm.timeseries_extractor import extraire_series_temporelles
-from src.domain.moteur_swmm.execution_solver import executer_solver_swmm
-from api.routes.simulations import get_simulation_timeseries
-from types import SimpleNamespace
-from api.models import Organization, Project, Simulation
 import json
-import uuid
-from datetime import datetime, timezone
 import tempfile
+import uuid
+from datetime import UTC, datetime
 from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+from api.database import SessionLocal
+from api.models import Organization, Project, Simulation
+from api.routes.simulations import get_simulation_timeseries
+from fastapi import HTTPException
+from src.domain.moteur_swmm.execution_solver import executer_solver_swmm
+from src.domain.moteur_swmm.timeseries_extractor import extraire_series_temporelles
 
 
 def test_extraire_series_temporelles_fichier_inexistant():
@@ -40,6 +41,7 @@ def test_indices_pics_surcharge_injection():
     échantillonnés réguliers (sinon la surcharge « rouge » n'apparaît
     jamais dans l'animation alors que le .rpt l'a captée)."""
     from datetime import datetime, timedelta
+
     from src.domain.moteur_swmm.timeseries_extractor import (
         _indices_pics_surcharge,
     )
@@ -81,7 +83,7 @@ def test_extraire_series_temporelles_capture_pic_surcharge_bref():
     """Intégration : sur un .out réel avec surcharge, le maximum CAPACITY de
     chaque conduite critique (≥ 0.8) est retrouvé dans les steps échantillonnés."""
     pyswmm = pytest.importorskip("pyswmm")
-    from pyswmm import Simulation, Output
+    from pyswmm import Output, Simulation
     from swmm.toolkit.shared_enum import LinkAttribute
 
     inp = """[TITLE]
@@ -314,7 +316,7 @@ def test_endpoint_timeseries_avec_donnees():
                 scenario_pluie="pluie_decennale", duree_heures=4.0,
                 results_s3_key=str(fjson.resolve()),
                 summary_kpis={"cluster_id": 1, "parameters": {}},
-                created_at=datetime.now(timezone.utc),
+                created_at=datetime.now(UTC),
             )
             db.add(sim)
             db.commit()
@@ -379,7 +381,7 @@ def test_endpoint_timeseries_filtres_identite_stable():
                 exutoire_noeud="EX_1",
                 bassin_ref="exutoire:EX_1",
                 summary_kpis={"cluster_id": "EX_1", "parameters": {}},
-                created_at=datetime.now(timezone.utc),
+                created_at=datetime.now(UTC),
             )
             db.add(sim)
             db.commit()

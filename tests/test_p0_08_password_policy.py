@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
@@ -13,16 +12,9 @@ Objet : Tests P0-08 — politique de mots de passe (longueur min configurable,
 
 import subprocess
 import sys
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
-from fastapi import HTTPException, Response
-from sqlalchemy import create_engine, select
-from sqlalchemy.orm import Session, sessionmaker
-from sqlalchemy.pool import StaticPool
-
-from api.database import Base
-from api.models import Organization, User
 from api.core.auth import (
     PASSWORD_MIN_LENGTH,
     create_refresh_token,
@@ -30,10 +22,15 @@ from api.core.auth import (
     validate_password_strength,
 )
 from api.core.security import TenantContext
-from api.routes.auth import register, refresh_token
-from api.routes.auth_profile import change_user_password, PasswordChangeRequest
-from api.schemas_auth import RegisterRequest, RefreshTokenRequest
-
+from api.database import Base
+from api.models import Organization, User
+from api.routes.auth import refresh_token, register
+from api.routes.auth_profile import PasswordChangeRequest, change_user_password
+from api.schemas_auth import RefreshTokenRequest, RegisterRequest
+from fastapi import HTTPException, Response
+from sqlalchemy import create_engine, select
+from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.pool import StaticPool
 
 # Base SQLite en mémoire isolée (même motif que test_p0_05_email_code)
 test_engine = create_engine(
@@ -137,7 +134,7 @@ class TestRevocationRefresh:
 
     def test_nouveau_refresh_apres_changement_accepte(self, db):
         user = _user(db, "revoke2.p008@alger-vrd.dz")
-        user.password_changed_at = datetime.now(timezone.utc) - timedelta(minutes=5)
+        user.password_changed_at = datetime.now(UTC) - timedelta(minutes=5)
         db.commit()
 
         refresh = create_refresh_token({"sub": user.id, "email": user.email})

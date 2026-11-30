@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 MIGRATION CONTRÔLÉE — Cluster.bassin_ref (étape 3A).
 
@@ -22,19 +21,19 @@ Usage :
 import json
 import sys
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from sqlalchemy import select  # noqa: E402
 from api.database import SessionLocal  # noqa: E402
-from api.models import Project, Cluster  # noqa: E402
+from api.models import Cluster, Project  # noqa: E402
+from sqlalchemy import select  # noqa: E402
 
 from analyse_bassin_refs import (  # noqa: E402
-    _trouver_cache_gpkg,
     _extraire_bassins_geojson,
     _normaliser,
+    _trouver_cache_gpkg,
 )
 
 PREFIX_EXUTOIRE = "exutoire:"
