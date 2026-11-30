@@ -1,0 +1,18 @@
+---
+name: Tâche
+description: Demande de fonctionnalité ou tâche roadmap
+labels: [enhancement]
+---
+
+## Objectif
+
+<!-- Quel besoin métier ou quelle tâche de la roadmap (P0/P1/P2/P3-XX) ? -->
+
+## Critères d'acceptation
+
+- [ ]
+- [ ]
+
+## Hors périmètre
+
+<!-- Ce qui ne doit PAS être traité dans cette tâche. -->

@@ -1,0 +1,22 @@
+---
+name: Bug
+description: Déclarer un dysfonctionnement
+labels: [bug]
+---
+
+## Comportement attendu
+
+## Comportement observé
+
+## Étapes de reproduction
+
+1.
+2.
+3.
+
+## Contexte
+
+- Navigateur / version :
+- Rôle utilisateur (owner / admin / engineer / viewer) :
+- Plan de l'organisation (demo / bet / exploitation) :
+- Erreurs console / capture d'écran :

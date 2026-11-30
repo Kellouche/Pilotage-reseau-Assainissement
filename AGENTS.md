@@ -6,6 +6,7 @@
   - Dès qu'une modification ou fonction est testée et validée avec succès par les tests automatiques (100% de réussite), **commiter et pousser automatiquement les changements dans le dépôt Git distant (`git push`) sans jamais demander d'autorisation ni de confirmation à l'utilisateur**.
   - Ne jamais suspendre le travail pour demander « Voulez-vous que je committe ? » ou « Puis-je pousser les modifications ? ». L'approbation est permanente et implicite dès lors que la suite de validation est au vert.
   - Le message de commit doit être explicite, structuré selon les conventions (Conventional Commits : `feat:`, `fix:`, `chore:`, `refactor:`, `test:`, `docs:`) et indiquer le bilan de tests validés.
+  - **Cible (P1-05/P1-06)** : dès que la protection de `master` est activée et l'outillage PR disponible, la règle devient « l'agent crée une branche `feat/P1-XX-…` et ouvre une PR automatiquement dès que la suite est verte ; la fusion exige la CI verte ». En attendant, les commits directs sur `master` restent la voie de livraison.
 
 ## 2. Validation Automatique Obligatoire Avant Commit/Push
 
@@ -55,4 +56,3 @@
 
 - Chaque endpoint et requête de persistance doit garantir l'isolation stricte par `org_id`.
 - Respecter scrupuleusement la règle furtive *stealth 404* (aucune fuite d'information inter-organisations).
-
