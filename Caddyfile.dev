@@ -1,0 +1,19 @@
+# =============================================================================
+# DrainPilot 5.2 — Caddyfile.dev (développement, HTTP simple)
+# =============================================================================
+
+http://localhost:8080 {
+	encode zstd gzip
+
+	request_body {
+		max_size 512MB
+	}
+
+	timeouts {
+		read_body 10m
+		write 10m
+		idle 30m
+	}
+
+	reverse_proxy web:5002
+}

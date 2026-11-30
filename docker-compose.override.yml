@@ -1,0 +1,51 @@
+# =============================================================================
+# DrainPilot 5.2 — docker-compose.override.yml (P1-28, développement)
+# Usage : docker compose -f docker-compose.yml -f docker-compose.override.yml --profile dev up -d
+# Écrase les réglages de production : code monté, rechargement, ports ouverts.
+# =============================================================================
+
+services:
+  web:
+    build:
+      context: .
+      target: runtime
+    # Monte le code source pour itération sans rebuild (uvicorn --reload)
+    volumes:
+      - ./:/app
+      - /app/__pycache__
+      - /app/.venv
+    environment:
+      API_RELOAD: "true"
+      APP_ENV: development
+      DRAINPILOT_SILENT: "true"
+      STORAGE_BACKEND: local
+      STORAGE_LOCAL_ROOT: /app/uploads/artifacts
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      SMTP_TLS: "false"
+      CELERY_TASK_ALWAYS_EAGER: "false"
+    # Port direct pour debug (le trafic nominal passe par caddy)
+    ports:
+      - "5002:5002"
+    command: []   # ENTRYPOINT api par défaut ; API_RELOAD=true → uvicorn --reload
+
+  worker:
+    volumes:
+      - ./:/app
+      - /app/__pycache__
+    environment:
+      APP_ENV: development
+      STORAGE_BACKEND: local
+      STORAGE_LOCAL_ROOT: /app/uploads/artifacts
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      SMTP_TLS: "false"
+
+  # Caddy en HTTP simple sur :8080 (pas de TLS en dev)
+  caddy:
+    ports: !reset
+      - "8080:80"
+    volumes:
+      - ./Caddyfile.dev:/etc/caddy/Caddyfile:ro
+      - caddydata:/data
+      - caddyconfig:/config

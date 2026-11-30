@@ -1,0 +1,176 @@
+# =============================================================================
+# DrainPilot 5.2 — docker-compose.yml (P1-27)
+#
+#   Production :  docker compose up -d
+#   Développement : docker compose -f docker-compose.yml -f docker-compose.override.yml --profile dev up -d
+#
+# Réseaux : `frontend` (caddy ↔ web) et `backend` (web/worker ↔ db/redis/minio).
+# db, redis et minio ne sont JAMAIS exposés à l'hôte (pas de `ports:`).
+# Prérequis : copier .env.production.example vers .env et renseigner les secrets.
+# =============================================================================
+
+name: drainpilot
+
+x-s3-env: &s3-env
+  STORAGE_BACKEND: ${STORAGE_BACKEND:-s3}
+  S3_ENDPOINT_URL: http://minio:9000
+  S3_REGION_NAME: ${S3_REGION_NAME:-us-east-1}
+  S3_BUCKET_NAME: ${S3_BUCKET_NAME:-swmm-platform-artifacts}
+  AWS_ACCESS_KEY_ID: ${MINIO_ROOT_USER:-swmm_minio}
+  AWS_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:?Définir MINIO_ROOT_PASSWORD dans .env}
+
+x-app-env: &app-env
+  env_file:
+    - path: .env
+      required: false
+  environment: *s3-env
+
+services:
+  # ------------------------------------------------------------------ base
+  db:
+    image: postgis/postgis:16-3.4
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DB_USER:-swmm_app}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Définir DB_PASSWORD dans .env}
+      POSTGRES_DB: ${DB_NAME:-swmm_platform}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks: [backend]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    # Pas de ports: — joint uniquement via le réseau backend
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redisdata:/data
+    networks: [backend]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+  minio:
+    image: minio/minio:latest
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-swmm_minio}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?Définir MINIO_ROOT_PASSWORD dans .env}
+    volumes:
+      - miniodata:/data
+    networks: [backend]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:9000/minio/health/live || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  minio-init:
+    image: minio/mc:latest
+    depends_on:
+      minio:
+        condition: service_healthy
+    networks: [backend]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-swmm_minio}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?Définir MINIO_ROOT_PASSWORD dans .env}
+      S3_BUCKET_NAME: ${S3_BUCKET_NAME:-swmm-platform-artifacts}
+    entrypoint: >
+      /bin/sh -c "
+      mc alias set local http://minio:9000 \"$$MINIO_ROOT_USER\" \"$$MINIO_ROOT_PASSWORD\" &&
+      mc mb --ignore-existing \"local/$$S3_BUCKET_NAME\" &&
+      mc anonymous set none \"local/$$S3_BUCKET_NAME\"
+      "
+    restart: "no"
+
+  # ------------------------------------------------------------------ app
+  web:
+    build:
+      context: .
+      target: runtime
+    image: drainpilot-api:latest
+    restart: unless-stopped
+    <<: *app-env
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+    networks: [frontend, backend]
+    # Pas de ports: — seul caddy publie 80/443
+
+  worker:
+    build:
+      context: .
+      target: runtime
+    image: drainpilot-api:latest
+    restart: unless-stopped
+    <<: *app-env
+    command: ["worker"]
+    environment:
+      <<: *s3-env
+      CELERY_CONCURRENCY: ${CELERY_CONCURRENCY:-2}
+      CELERY_LOGLEVEL: ${CELERY_LOGLEVEL:-info}
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+      web:
+        condition: service_started
+    networks: [backend]
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 4G
+        reservations:
+          memory: 1G
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddydata:/data
+      - caddyconfig:/config
+    depends_on:
+      - web
+    networks: [frontend]
+
+  # ------------------------------------------------------------- dev only
+  mailpit:
+    image: axllent/mailpit:latest
+    profiles: ["dev"]
+    restart: unless-stopped
+    ports:
+      - "1025:1025"   # SMTP
+      - "8025:8025"   # UI web
+    networks: [backend]
+
+volumes:
+  pgdata:
+  redisdata:
+  miniodata:
+  caddydata:
+  caddyconfig:
+
+networks:
+  frontend:
+  backend:

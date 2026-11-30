@@ -211,33 +211,34 @@
 - [x] **P1-21 · P2 · M — Sécurité dans la CI** _(fait 2026-12-01 — job `security` : `pip-audit -r requirements/base.txt` (bloquant, 0 vuln. au 2026-12-01), `bandit -ll -ii` (23 findings acquittés : autoescape Jinja, SHA-1 `usedforsecurity=False`, `/tmp`→`tempfile`, 12×`# nosec B608` identifiants GPKG), `npm audit --omit=dev`, `gitleaks-action` ; `trivy` renvoyé à P1-31)_
   - Jobs : `pip-audit`, `npm audit --omit=dev`, `gitleaks`, `bandit` (niveau moyen+) ; analyse d'image Docker (`trivy`) ajoutée en `P1-31`.
   - CA : rapport en artefact ; échec sur vulnérabilité haute non acquittée.
-- [ ] **P1-22 · P2 · M — Playwright en CI**
+- [x] **P1-22 · P2 · M — Playwright en CI** _(fait 2026-12-01 — job `e2e` : API via webServer Playwright, `map-smoke.spec.ts` réécrit pour le cockpit unifié + helper `e2e/helpers.ts` (register → dev_code → verify-email → cookies) ; spec obsolète (`#detect-cluster-btn` disparu avec l'ancienne map) remplacée par les assertions cockpit réelles ; vert en local)_
   - Actions : job démarrant l'API (compose ou direct) puis exécutant `e2e/map-smoke.spec.ts` à chaque PR et la suite complète en nuit (`schedule`) ; traces en artefact.
+  - Reste : déclencheur `schedule` nocturne pour la suite e2e complète (les autres specs datent d'avant le cockpit unifié et nécessitent une réécriture — cf. P2).
 - [ ] **P1-23 · P3 · S — Couverture** : `pytest --cov` avec rapport ; seuil initial = niveau actuel (pas de dégradation), objectif 80 % sur `api/core` fixé en P2.
 - [ ] **P1-24 · P3 · S — Badges README** (CI, couverture) et statut visible.
 
 ### 3.6 Conteneurisation
 
-- [ ] **P1-25 · P1 · L — `Dockerfile` multi-étapes**
+- [x] **P1-25 · P1 · L — `Dockerfile` multi-étapes** _(fait 2026-12-01 — `Dockerfile` : stage `builder` (pip --prefix depuis `requirements/api.txt` locké), stage `runtime` python:3.12-slim, user non-root `appuser`, `PYTHONDONTWRITEBYTECODE`, threads BLAS=1, `HEALTHCHECK /health`, `ENTRYPOINT docker/entrypoint.sh` → `alembic upgrade head` + uvicorn (`SERVICE=api`) ou celery (`SERVICE=worker`) ; build validé par le job `docker` de la CI ; `docker run` `/health` relevant de P1-32)_
   - Étapes : `builder` (compilation, wheels), `runtime` (image mince), utilisateur non-root, `PYTHONDONTWRITEBYTECODE`, `OPENBLAS_NUM_THREADS=1`/`OMP_NUM_THREADS=1` (voir `docs/04` §1.3), `HEALTHCHECK`, `ENTRYPOINT` exécutant les migrations puis `uvicorn`/`gunicorn`.
   - Cibles : `api` et `worker` partageant la même base.
   - CA : `docker build` réussit ; `docker run` répond à `/health` ; image < taille cible notée.
-- [ ] **P1-26 · P1 · S — `.dockerignore`** (exclure `.git`, `tests/`, `docs/`, `mobile/`, `node_modules`, `*.db`, `*.gpkg` volumineux, `logs/`, `output/`).
-- [ ] **P1-27 · P1 · L — `docker-compose.yml`**
+- [x] **P1-26 · P1 · S — `.dockerignore`** _(fait 2026-12-01 — exclut `.git`, `tests/`, `docs/`, `mobile/`, `node_modules`, `*.db`, `*.gpkg`, `data/`, `uploads/`, `logs/`, `.env*`, `__pycache__`)_
+- [x] **P1-27 · P1 · L — `docker-compose.yml`** _(fait 2026-12-01 — services `web`, `worker`, `db` PostGIS 16, `redis` 7 AOF, `minio` + `minio-init` (bucket), `caddy`, `mailpit` (profil `dev`) ; réseaux `frontend`/`backend`, db/redis/minio sans ports hôte, volumes nommés, `depends_on: service_healthy`, healthchecks, `restart: unless-stopped`, limites worker (2 CPU / 4G) ; `docker compose config` validé dans les 2 modes ; `up` réel non testé — Docker Desktop arrêté)_
   - Services : `web`, `worker`, `db` (PostGIS 16), `redis` (7, persistance AOF), `minio`, `minio-init` (création du bucket), `caddy`, `mailpit` (profil dev).
   - Exigences : réseaux dédiés (le `db`, `redis` et `minio` non exposés à l'hôte en production), volumes nommés, `depends_on` avec `condition: service_healthy`, healthchecks pour chaque service, politique `restart: unless-stopped`, limites de ressources du worker.
   - CA : `docker compose up -d` sur machine vierge → `/health` = healthy en moins de N minutes (valeur notée).
-- [ ] **P1-28 · P2 · S — `docker-compose.override.yml` de développement** (montage du code, rechargement, ports ouverts, mailpit).
-- [ ] **P1-29 · P1 · M — Reverse proxy Caddy**
+- [x] **P1-28 · P2 · S — `docker-compose.override.yml` de développement** _(fait 2026-12-01 — code monté `./:/app`, `API_RELOAD=true`, `STORAGE_BACKEND=local`, SMTP→mailpit, port 5002 direct, `Caddyfile.dev` HTTP sur :8080)_
+- [x] **P1-29 · P1 · M — Reverse proxy Caddy** _(fait 2026-12-01 — `Caddyfile` : domaine paramétrable `{$APP_DOMAIN}` (TLS auto Let's Encrypt), `encode zstd gzip`, `request_body max_size 512MB`, timeouts exports 10m, `reverse_proxy web:5002` (WebSocket géré nativement) ; `Caddyfile.dev` HTTP pour le dev ; non validé en run réel — Docker arrêté)_
   - Actions : `Caddyfile` (TLS automatique ou certificat fourni pour l'on-premise, compression, limite de taille d'upload alignée sur le GPKG max, timeouts adaptés aux exports longs, en-têtes de sécurité si non faits dans l'app, WebSocket `/api/v1/jobs/ws/*`).
   - CA : accès HTTPS fonctionnel, WebSocket de job opérationnel derrière le proxy.
-- [ ] **P1-30 · P2 · M — Premier démarrage guidé**
+- [x] **P1-30 · P2 · M — Premier démarrage guidé** _(fait 2026-12-01 — `scripts/bootstrap.py` idempotent : super-admin via `BOOTSTRAP_ADMIN_*` (validation politique MDP), bucket S3/MinIO via boto3, no-op si STORAGE_BACKEND=local ; `scripts/bootstrap.sh` détecte conteneur web / venv / python3 ; cible `make bootstrap`)_
   - Actions : script `scripts/bootstrap.sh` (ou commande `make bootstrap`) créant le premier super-administrateur, le bucket et les données de démo ; idempotent.
-- [ ] **P1-31 · P2 · S — Scan d'image** (`trivy image`) dans la CI ; CA : 0 vulnérabilité critique non acquittée.
+- [ ] **P1-31 · P2 · S — Scan d'image** (`trivy image`) dans la CI ; CA : 0 vulnérabilité critique non acquittée. _(à faire une fois l'image construite — nécessite Docker en CI ou image publiée)_
 - [ ] **P1-32 · P2 · M — Smoke test compose en CI**
   - Actions : job lançant `docker compose up -d`, attendant `healthy`, jouant un scénario minimal (inscription → login → import démo → simulation → téléchargement `.inp`).
   - CA : job vert à chaque PR touchant `Dockerfile`, `docker-compose*.yml` ou `requirements/`.
-- [ ] **P1-33 · P3 · S — `Makefile`** (`make up`, `make down`, `make test`, `make lint`, `make logs`, `make psql`, `make backup`).
+- [x] **P1-33 · P3 · S — `Makefile`** _(fait 2026-12-01 — `make up|dev|down|down-volumes|restart|logs|psql|bootstrap|migrate|test|lint|fmt|build` + `make help`)_
 
 ### 3.7 Base de données
 

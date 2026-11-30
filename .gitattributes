@@ -19,3 +19,11 @@
 *.shp binary
 *.shx binary
 *.dbf binary
+
+# Fichiers consommés par Linux/Docker — LF obligatoire
+Dockerfile        text eol=lf
+docker-compose*.yml text eol=lf
+Caddyfile*        text eol=lf
+.dockerignore     text eol=lf
+Makefile          text eol=lf
+*.ts              text eol=lf
