@@ -39,9 +39,18 @@ class QualiteReseau(QualiteReseauConnectivite, QualiteReseauDetecteursPhysiques)
     """Module principal pour l'analyse de la qualité des données réseau."""
 
     def __init__(self, db_url: str = None):
-        self.db_url = db_url or _url_base_par_defaut()
-        self.engine = create_engine(self.db_url)
-        self.SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=self.engine)
+        if db_url:
+            # URL explicite (tests, outils) : moteur dédié
+            self.db_url = db_url
+            self.engine = create_engine(self.db_url)
+            self.SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=self.engine)
+        else:
+            # P1-66 : réutilise le moteur applicatif unique (api/database.py)
+            # au lieu d'ouvrir un second pool vers la même base.
+            from api.database import SessionLocal as _SessionApp
+            self.db_url = _url_base_par_defaut()
+            self.engine = None
+            self.SessionLocal = _SessionApp
 
     def analyser_reseau_complet(self) -> Dict[str, Any]:
         """Analyse le réseau et renvoie le rapport.
@@ -254,7 +263,7 @@ class QualiteReseau(QualiteReseauConnectivite, QualiteReseauDetecteursPhysiques)
             print("Aucune anomalie détectée - pas d'export nécessaire")
 
     def fermer_connexion(self):
-        if hasattr(self, 'engine'):
+        if getattr(self, "engine", None) is not None:
             self.engine.dispose()
 
     def __enter__(self):

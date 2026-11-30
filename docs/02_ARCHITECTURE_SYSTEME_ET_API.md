@@ -120,6 +120,11 @@ Les ADRs font foi — ils sont conservés intacts dans [`adr/`](adr/). Cette sec
 **Décision** : MVP strict sur la chaîne de valeur BET/régie (multi-tenant, qualité SIG, MNT, SWMM asynchrone, mobile essentiel, exports PDF) ; qualité de l'eau physico-chimique, IoT/SCADA et RTC avancé différés.
 → [adr/0008-perimetre-mvp-saas.md](adr/0008-perimetre-mvp-saas.md) — *détaillé aussi dans Doc 1 §6*
 
+### ADR 0010 — Évaluation Row-Level Security (RLS)
+
+**Décision** : RLS PostgreSQL évalué comme seconde ligne de défense multi-tenant — **différé, non généralisé** ; l'isolation `org_id` applicative + stealth 404 + tests d'isolation reste la défense de référence ; prototype SQL et plan de mesure conservés pour activation future.
+→ [adr/0010-row-level-security-evaluation.md](adr/0010-row-level-security-evaluation.md)
+
 ---
 
 ## 3. Modèle de Données & Gestion Géospatiale

@@ -43,8 +43,10 @@ if _is_test:
         connect_args={"check_same_thread": False} if _is_sqlite_test else {"connect_timeout": 2},
     )
 else:
-    # Tenter PostgreSQL avec un timeout court (2s), sinon fallback SQLite
-    try:
+    # P1-34 : en production, PostgreSQL est OBLIGATOIRE — aucun repli
+    # silencieux vers SQLite (démarrage refusé si la base est injoignable).
+    # En development, repli SQLite avec avertissement visible.
+    if settings.app_env == "production":
         engine = create_engine(
             DATABASE_URL,
             echo=settings.sql_echo,
@@ -52,18 +54,38 @@ else:
             pool_pre_ping=True,
             pool_size=5,
             max_overflow=10,
-            connect_args={"connect_timeout": 2} if "postgres" in DATABASE_URL else {}
+            pool_recycle=1800,
+            connect_args={"connect_timeout": 5} if "postgres" in DATABASE_URL else {},
         )
         with engine.connect() as conn:
             conn.execute(text("SELECT 1"))
-        print("[DB] PostgreSQL connecté avec succès")
-    except Exception:
-        engine = create_engine(
-            SQLITE_URL,
-            echo=False,
-            future=True,
-            connect_args={"check_same_thread": False}
-        )
+        print("[DB] PostgreSQL connecté (production)")
+    else:
+        # Tenter PostgreSQL avec un timeout court (2s), sinon fallback SQLite
+        try:
+            engine = create_engine(
+                DATABASE_URL,
+                echo=settings.sql_echo,
+                future=True,
+                pool_pre_ping=True,
+                pool_size=5,
+                max_overflow=10,
+                connect_args={"connect_timeout": 2} if "postgres" in DATABASE_URL else {}
+            )
+            with engine.connect() as conn:
+                conn.execute(text("SELECT 1"))
+            print("[DB] PostgreSQL connecté avec succès")
+        except Exception:
+            print(
+                "[DB] ATTENTION : PostgreSQL injoignable — repli sur SQLite local "
+                "(INTERDIT en production, voir P1-34)."
+            )
+            engine = create_engine(
+                SQLITE_URL,
+                echo=False,
+                future=True,
+                connect_args={"check_same_thread": False}
+            )
 
 # Session locale
 SessionLocal = sessionmaker(

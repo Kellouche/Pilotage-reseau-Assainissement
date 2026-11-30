@@ -4,7 +4,9 @@
 [![FastAPI](https://img.shields.io/badge/Backend-FastAPI%200.115-teal.svg)](https://fastapi.tiangolo.com)
 [![Leaflet HD](https://img.shields.io/badge/Frontend-Leaflet%20HD%20Cockpit-green.svg)](https://leafletjs.com)
 [![Multi-Tenant](https://img.shields.io/badge/Architecture-Multi--Tenant%20Stealth%20404-orange.svg)]()
-[![Tests](https://img.shields.io/badge/Tests-100%25%20Validés-success.svg)]()
+[![CI](https://github.com/Kellouche/Pilotage-reseau-Assainissement/actions/workflows/ci.yml/badge.svg)](https://github.com/Kellouche/Pilotage-reseau-Assainissement/actions/workflows/ci.yml)
+[![Tests](https://img.shields.io/badge/Tests-790%20verts-success.svg)]()
+[![Couverture](https://img.shields.io/badge/Couverture-68%25%20(pytest--cov)-blue.svg)]()
 
 > **DrainPilot 5.2** est la plateforme SaaS industrielle de référence pour l'audit patrimonial, le diagnostic de qualité géospatiale, la modélisation hydrodynamique certifiée EPA SWMM 5.2 (Saint-Venant 1D) et la gestion de crise pluviale des réseaux d'assainissement et d'eaux pluviales.
 

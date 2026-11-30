@@ -85,13 +85,19 @@ async def lifespan(app: FastAPI):
 
     if not _is_test:
         # Démarrage
-        print("[API] Initialisation de la base de données...")
-        try:
-            init_db()
-            print("[API] Base de données prête")
-        except Exception as e:
-            print(f"[API] ERREUR DB: {e}")
-            print("[API] L'API démarrera sans DB (mode démo)")
+        if settings.app_env == "production":
+            # P1-35 : le schéma est géré exclusivement par Alembic
+            # (entrypoint conteneur : `alembic upgrade head`). Pas de
+            # create_all ni de migrations douces implicites en production.
+            print("[API] Mode production — schéma Alembic (upgrade head requis au déploiement)")
+        else:
+            print("[API] Initialisation de la base de données...")
+            try:
+                init_db()
+                print("[API] Base de données prête")
+            except Exception as e:
+                print(f"[API] ERREUR DB: {e}")
+                print("[API] L'API démarrera sans DB (mode démo)")
 
         # Warm-up asynchrone du graphe
         async def warmup_graph():

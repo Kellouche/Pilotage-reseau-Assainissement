@@ -214,8 +214,8 @@
 - [x] **P1-22 · P2 · M — Playwright en CI** _(fait 2026-12-01 — job `e2e` : API via webServer Playwright, `map-smoke.spec.ts` réécrit pour le cockpit unifié + helper `e2e/helpers.ts` (register → dev_code → verify-email → cookies) ; spec obsolète (`#detect-cluster-btn` disparu avec l'ancienne map) remplacée par les assertions cockpit réelles ; vert en local)_
   - Actions : job démarrant l'API (compose ou direct) puis exécutant `e2e/map-smoke.spec.ts` à chaque PR et la suite complète en nuit (`schedule`) ; traces en artefact.
   - Reste : déclencheur `schedule` nocturne pour la suite e2e complète (les autres specs datent d'avant le cockpit unifié et nécessitent une réécriture — cf. P2).
-- [ ] **P1-23 · P3 · S — Couverture** : `pytest --cov` avec rapport ; seuil initial = niveau actuel (pas de dégradation), objectif 80 % sur `api/core` fixé en P2.
-- [ ] **P1-24 · P3 · S — Badges README** (CI, couverture) et statut visible.
+- [x] **P1-23 · P3 · S — Couverture** _(fait 2026-12-01 — `pytest --cov=api --cov=src --cov=workers` dans le job `tests` : rapport `term` + `coverage.xml` (artefact), `--cov-fail-under=65` (niveau mesuré 68 % — marge pour variabilité plateforme) ; `pytest-cov` ajouté à `requirements/dev.in`/`dev.txt` ; objectif 80 % sur `api/core` reste fixé en P2)_
+- [x] **P1-24 · P3 · S — Badges README** _(fait 2026-12-01 — badge CI GitHub Actions (`ci.yml`), badge Tests 790 verts, badge Couverture 68 %)_.
 
 ### 3.6 Conteneurisation
 
@@ -242,15 +242,14 @@
 
 ### 3.7 Base de données
 
-- [ ] **P1-34 · P1 · M — PostgreSQL obligatoire en production**
+- [x] **P1-34 · P1 · M — PostgreSQL obligatoire en production** _(fait 2026-12-01 — `api/database.py` : en `APP_ENV=production`, engine PG sans repli SQLite (connexion testée au démarrage, échec = refus) + `pool_recycle=1800` ; en dev, repli SQLite avec avertissement `[DB] ATTENTION` visible ; `src/qualite_reseau.py` réutilise désormais le moteur applicatif unique (suppression du second pool, P1-66 partiel) ; `/health` retourne déjà `degraded` si la base tombe)_
   - Fichier : couche base (`api/database.py` ou équivalent) — supprimer le repli silencieux vers SQLite en `production` ; SQLite autorisé uniquement pour `development`/`test` et avec avertissement visible.
   - CA : en `production`, base injoignable → démarrage refusé ; `/health` `degraded` si la base devient indisponible en cours d'exécution. Supprimer aussi le second moteur de `src/qualite_reseau.py` (voir `P1-66`).
-- [ ] **P1-35 · P1 · M — Migrations Alembic de référence**
+- [ ] **P1-35 · P1 · M — Migrations Alembic de référence** _(en cours — `api/main.py` : en production, `init_db()` (create_all + migrations douces) n'est plus appelé, le schéma vient d'`alembic upgrade head` (entrypoint conteneur) ; `alembic check` en CI détecte la dérive ; reste : vérifier qu'`upgrade head` sur base vide couvre 100 % des tables (la CI `tests-postgres` le valide implicitement))_
   - Actions : vérifier que `alembic upgrade head` crée un schéma complet sur base vide (aujourd'hui des tables peuvent être créées par `create_all`) ; supprimer toute création implicite hors Alembic en production ; documenter la procédure d'upgrade.
   - CA : base vide + `upgrade head` → toutes les routes critiques fonctionnent ; `alembic check` propre. _(Confirmé : `Base.metadata.create_all()` s'exécute à l'initialisation, `api/database.py` l.101.)_
-- [ ] **P1-36 · P2 · M — Index et requêtes**
-  - Actions : revue des index composites `org_id`-premier (ADR 0002) sur toutes les tables métier ; `EXPLAIN` sur les 10 requêtes les plus fréquentes ; configurer le pool (`pool_size`, `max_overflow`, `pool_pre_ping`, `pool_recycle`).
-- [ ] **P1-37 · P2 · M — Évaluation RLS PostgreSQL** (défense en profondeur ADR 0002) : prototype sur 2 tables, mesure d'impact, décision consignée dans l'ADR 0010 ; ne pas généraliser avant décision.
+- [ ] **P1-36 · P2 · M — Index et requêtes** _(en cours — pool production configuré (`pool_size=5`, `max_overflow=10`, `pool_pre_ping`, `pool_recycle=1800`) ; reste : revue des index composites `org_id`-premier et `EXPLAIN` des 10 requêtes fréquentes)_
+- [x] **P1-37 · P2 · M — Évaluation RLS PostgreSQL** _(fait 2026-12-01 — **ADR 0010** : prototype SQL sur `projects`/`simulations`, analyse d'impact (coûts `SET LOCAL`/policy non indexable, fail-closed), plan de mesure <15 % sur requêtes chaudes ; **décision : différé, non généralisé** — isolation applicative `org_id` + stealth 404 + tests d'isolation restent la référence ; garde-fous immédiats : revue des requêtes sans `org_id` + audit `pg_stat_activity`)_
 
 ### 3.8 Calcul asynchrone (Celery)
 

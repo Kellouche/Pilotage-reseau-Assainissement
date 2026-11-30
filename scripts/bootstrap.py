@@ -12,11 +12,10 @@ Objet : Premier démarrage guidé — super-admin, bucket S3, données de démo.
 import os
 import sys
 
-from sqlalchemy import select
-
 from api.core.auth import create_user_with_org, validate_password_strength
 from api.database import SessionLocal
 from api.models import User
+from sqlalchemy import select
 
 
 def assurer_superadmin(session, email: str, password: str, full_name: str) -> str:
