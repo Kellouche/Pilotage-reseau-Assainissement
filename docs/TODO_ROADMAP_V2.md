@@ -253,14 +253,8 @@
 
 ### 3.8 Calcul asynchrone (Celery)
 
-- [ ] **P1-38 · P1 · L — `/simulations/run` en tâche Celery**
-  - Fichiers : `api/routes/simulations.py` (ligne ~243, route synchrone), `workers/swmm_tasks.py`.
-  - Actions : la route renvoie `202 + job_id` ; l'ancien comportement synchrone reste disponible derrière un drapeau de test (`SIM_SYNC_FOR_TESTS`) ; le résultat est écrit dans le store d'artefacts ; le cache de simulation existant (`simulation_cache_service`) reste respecté.
-  - CA : lancement d'une simulation sans bloquer un thread web ; le même résultat que l'ancien mode (Golden Master identique).
-- [ ] **P1-39 · P1 · M — Adapter le frontend au mode asynchrone**
-  - Fichiers : `static/js/app/simulation_ui.js`, `sim_blocking_overlay.html`.
-  - Actions : interrogation de `/jobs/{id}` ou WebSocket, barre de progression, gestion des états `PENDING/RUNNING/FAILED/CANCELLED`, annulation, reprise après rechargement de page.
-  - CA : validation Playwright d'une simulation complète, 0 erreur console.
+- [x] **P1-38 · P1 · L — `/simulations/run` en tâche Celery** _(fait 2026-12-01 — route async par défaut : `202 + job_id` via `lancer_run_async` (`api/routes/simulations_run_async.py`) ; validations conservées (projet 409/404, quotas, bassin 422, isolé 422, stealth 404, broker 503) ; identités duales ORM `cluster_id` / moteur `moteur_cluster_id` + `cluster_id_brut` pour parité d'empreinte de cache ; `executer_en_async` : cache-hit avant moteur, champs `bassin_ref`/`exutoire_noeud` persistés ; sync conservé derrière `SIM_SYNC_FOR_TESTS` (conftest) ; **bug latent corrigé** : filtre DWF par cluster résolvait mal la PK ORM → apports silencieusement ignorés (422 contourné) — `apports_dwf_service` essaie `exutoire_noeud`/`bassin_ref` puis brut, et ne vide plus les apports si non résoluble ; 7 tests `test_p1_38_run_async.py` ; E2E navigateur : 202→job→completed→resultat 200)_
+- [x] **P1-39 · P1 · M — Adapter le frontend au mode asynchrone** _(fait 2026-12-01 — `static/js/app/simulation_ui_async.js` : polling `GET /jobs/{id}` (1,5→5 s), progression dans l'overlay + `sim-status-message`, fetch `/simulations/{id}/resultat` puis réutilisation du traitement existant ; job persisté `localStorage.swmm_sim_job_courant` + `repriseJobSimulationAsync()` au chargement (reprise après F5, restauration via `chargerDerniereSimulation`) ; `/resultat` distingue vrai cache-hit via `cache_hit` ; validation Playwright : simulation complète 202→résultats affichés, 0 erreur console)_
 - [ ] **P1-40 · P1 · M — Robustesse des tâches**
   - Réglages Celery : `task_acks_late`, `worker_prefetch_multiplier=1`, `task_time_limit` / `task_soft_time_limit` ; reprise après arrêt du worker ; idempotence (clé de job) ; nombre de simulations concurrentes cohérent avec `max_concurrent_simulations` (`P0-09`) ; nettoyage des fichiers temporaires.
   - CA : arrêt brutal du worker pendant un calcul → le job passe en `FAILED` (ou est repris) ; aucune simulation « fantôme » `RUNNING`.

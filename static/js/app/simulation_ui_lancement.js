@@ -207,6 +207,21 @@
                     err.dwfIncompatibles = errDwfIncompatibles;
                     throw err;
                 }
+                // LOT P1-39 — POST /run est asynchrone par défaut : 202 +
+                // job_id. Le suivi du job (progression, résultat) est
+                // délégué à simulation_ui_async.js qui renvoie le même
+                // payload résultat que l'ancien mode synchrone.
+                if (r.status === 202) {
+                    const accepted = await r.json();
+                    statusDiv.innerHTML = '⏳ <b>Simulation acceptée — en file d\'attente de calcul...</b>';
+                    if (typeof window.suivreJobSimulationAsync === 'function') {
+                        return window.suivreJobSimulationAsync(accepted, {
+                            statusDiv: statusDiv,
+                            clusterId: clusterId
+                        });
+                    }
+                    throw new Error('Module de suivi asynchrone indisponible.');
+                }
                 return r.json();
             })
             .then(data => {

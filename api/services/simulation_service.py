@@ -244,6 +244,15 @@ def executer_en_async(
             f"Cluster {cluster_id_effectif} incohérent avec le projet "
             f"{project_id} / organisation {org_id}.")
 
+    # LOT P1-38 — /simulations/run async : `cluster_id` reste l'identité
+    # ORM (validation multi-tenant ci-dessus) tandis que le moteur SWMM
+    # peut exiger une autre identité (exutoire_noeud, index GPKG) résolue
+    # depuis `bassin_ref`. `moteur_cluster_id` transporte cette identité
+    # moteur ; absent → cluster_id (comportement historique inchangé).
+    moteur_cluster_id = params_bruts.get("moteur_cluster_id")
+    if moteur_cluster_id is None or str(moteur_cluster_id).strip() == "":
+        moteur_cluster_id = cluster_id_effectif
+
     # 5. Ligne Simulation : existante (créée par la route, id = job_id) ou
     #    créée à la demande — toujours rattachée à org/projet vérifiés.
     sim = db.get(Simulation, simulation_id) if simulation_id else None
@@ -270,14 +279,16 @@ def executer_en_async(
     #    identité retirée des paramètres utilisateur.
     params_exec = dict(params_bruts)
     for cle_identite in ("org_id", "project_id", "simulation_id",
-                         "network_id", "swmm_bin"):
+                         "network_id", "swmm_bin", "moteur_cluster_id",
+                         "exutoire_noeud", "bassin_ref_resolu",
+                         "cluster_id_brut"):
         params_exec.pop(cle_identite, None)
     params_exec["scenario_key"] = (
         params_exec.pop("scenario_pluie", None)
         or params_exec.get("scenario_key")
         or "pluie_decennale"
     )
-    params_exec["cluster_id"] = cluster_id_effectif
+    params_exec["cluster_id"] = moteur_cluster_id
 
     # 6bis. LOT P1.3/P1.4 — apports DWF actifs du projet (org/projet vérifiés
     #    ci-dessus), validés STRICTEMENT contre la version GPKG résolue à
@@ -320,6 +331,12 @@ def executer_en_async(
         k: v for k, v in params_exec.items()
         if not isinstance(v, dict | list) or k == "raccordements_orphelins"
     })
+    # LOT P1-38 — parité d'empreinte avec le chemin synchrone : le hash
+    # lit `cluster_id` BRUT (valeur envoyée par le client), pas l'identité
+    # ORM/moteur résolue. `cluster_id_brut` n'est fourni que par la route
+    # /run ; les autres appelants conservent le comportement historique.
+    if "cluster_id_brut" in params_bruts:
+        _ns.cluster_id = params_bruts["cluster_id_brut"]
     # LOT P1.4.1 — empreinte fraîche de la version résolue réutilisée
     # comme identité de contenu (un seul hash, valeur identique partout).
     _sha_gpkg_connu = (version_meta or {}).get("sha256")
@@ -327,28 +344,50 @@ def executer_en_async(
         gpkg_path, _ns, extra_params=info_cache_dwf,
         gpkg_sha256=_sha_gpkg_connu)
 
+    # LOT P1-38 — idempotence async : même contrat que le synchrone,
+    # un cache valide pour le même cluster moteur/param_hash évite de
+    # relancer le moteur ; la Simulation (job) est tout de même soldée
+    # et le ResultStore réécrit (contenu identique, artefacts durables).
+    cache_file = get_cache_simulation_file(
+        gpkg_path, moteur_cluster_id, param_hash,
+        gpkg_sha256=_sha_gpkg_connu)
+    resultat = None
+    if not params_exec.get("force_recalculate"):
+        _cached = charger_cache_simulation(
+            gpkg_path, moteur_cluster_id, param_hash,
+            gpkg_sha256=_sha_gpkg_connu)
+        if _cached and _resultatdeclare_projet(_cached, proj):
+            logger.info(
+                "Simulation async restaurée depuis le cache (cluster %s, hash %s)",
+                moteur_cluster_id, param_hash)
+            resultat = dict(_cached)
+            # Traçabilité : /resultat distingue un vrai cache-hit d'un
+            # calcul frais (évite le bandeau « restauré » intempestif).
+            resultat["cache_hit"] = True
+
     debut = datetime.now(UTC)
-    try:
+    if resultat is None:
         try:
-            from api.services.cotes_suspectes_service import obtenir_map_validations_projet
-            vmap = obtenir_map_validations_projet(db, proj.id, proj.org_id)
-            cotes_validees_dict = {
-                nid: ent["profondeur"]["valeur_validee"]
-                for nid, ent in vmap.items()
-                if "profondeur" in ent and ent["profondeur"].get("statut") == "valide"
-                and ent["profondeur"].get("valeur_validee") is not None
-            }
-            if cotes_validees_dict:
-                params_exec["cotes_validations"] = cotes_validees_dict
+            try:
+                from api.services.cotes_suspectes_service import obtenir_map_validations_projet
+                vmap = obtenir_map_validations_projet(db, proj.id, proj.org_id)
+                cotes_validees_dict = {
+                    nid: ent["profondeur"]["valeur_validee"]
+                    for nid, ent in vmap.items()
+                    if "profondeur" in ent and ent["profondeur"].get("statut") == "valide"
+                    and ent["profondeur"].get("valeur_validee") is not None
+                }
+                if cotes_validees_dict:
+                    params_exec["cotes_validations"] = cotes_validees_dict
+            except Exception:
+                pass
+            resultat = executer_moteur_swmm(
+                gpkg_path, params_exec, execution_mode="celery",
+                garde_fou_config=getattr(proj, "garde_fou_config", None))
         except Exception:
-            pass
-        resultat = executer_moteur_swmm(
-            gpkg_path, params_exec, execution_mode="celery",
-            garde_fou_config=getattr(proj, "garde_fou_config", None))
-    except Exception:
-        sim.status = "failed"
-        db.commit()
-        raise
+            sim.status = "failed"
+            db.commit()
+            raise
     execution_time = round(
         (datetime.now(UTC) - debut).total_seconds(), 2)
 
@@ -374,19 +413,19 @@ def executer_en_async(
             **params_exec["altimetrie_meta"],
             "nature": "estimee_interpolation_idw",
         }
-    if getattr(cluster, "exutoire_noeud", None):
+    if getattr(cluster, "exutoire_noeud", None) or params_bruts.get("exutoire_noeud"):
         from api.services.gpkg_versions import exutoire_present_dans_gpkg
+        _exutoire_coh = getattr(cluster, "exutoire_noeud", None) or params_bruts.get("exutoire_noeud")
         prov["coherence"] = {
-            "exutoire_noeud": cluster.exutoire_noeud,
+            "exutoire_noeud": _exutoire_coh,
             "exutoire_present_dans_version": exutoire_present_dans_gpkg(
-                gpkg_path, cluster.exutoire_noeud),
-            "bassin_ref": getattr(cluster, "bassin_ref", None),
+                gpkg_path, _exutoire_coh),
+            "bassin_ref": (getattr(cluster, "bassin_ref", None)
+                           or params_bruts.get("bassin_ref_resolu")
+                           or params_bruts.get("bassin_ref")),
         }
 
     # 9. Cache de calcul + ligne Simulation (même format que le synchrone)
-    cache_file = get_cache_simulation_file(
-        gpkg_path, cluster_id_effectif, param_hash,
-        gpkg_sha256=_sha_gpkg_connu)
     try:
         cache_file.parent.mkdir(parents=True, exist_ok=True)
         with open(cache_file, "w", encoding="utf-8") as f:
@@ -396,7 +435,7 @@ def executer_en_async(
 
     kpis_summary = {
         "param_hash": param_hash,
-        "cluster_id": cluster_id_effectif,
+        "cluster_id": moteur_cluster_id,
         "scenario_key": params_dict.get("scenario_key"),
         "parameters": params_dict,
         "peak_outflow_m3s": resultat.get("peak_outflow_m3s"),
@@ -415,8 +454,11 @@ def executer_en_async(
     sim.results_s3_key = str(cache_file.resolve())
     sim.gpkg_version_id = version_meta.get("version_id") if proj else None
     sim.gpkg_sha256 = version_meta.get("sha256")
-    sim.bassin_ref = getattr(cluster, "bassin_ref", None)
-    sim.exutoire_noeud = getattr(cluster, "exutoire_noeud", None)
+    sim.bassin_ref = (getattr(cluster, "bassin_ref", None)
+                      or params_bruts.get("bassin_ref_resolu")
+                      or params_bruts.get("bassin_ref"))
+    sim.exutoire_noeud = (getattr(cluster, "exutoire_noeud", None)
+                          or params_bruts.get("exutoire_noeud"))
     sim.summary_kpis = kpis_summary
     sim.execution_time_seconds = execution_time
     db.commit()

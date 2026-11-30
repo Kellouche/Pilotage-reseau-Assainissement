@@ -265,15 +265,38 @@ def preparer_apports_pour_simulation(
     if apports and cluster_id is not None and str(cluster_id).strip().lower() not in ("", "tous", "all", "null", "undefined") and gpkg_path:
         try:
             from api.routes.apports import _noeuds_cluster_gpkg
-            c_nodes = _noeuds_cluster_gpkg(Path(gpkg_path), str(cluster_id))
+            # `cluster_id` peut être la PK ORM : la résolution spatiale
+            # attend l'identité moteur (exutoire_noeud, index, nom). On
+            # essaie d'abord les références métier persistées du cluster,
+            # puis la valeur brute — le premier jeu de nœuds non vide
+            # l'emporte (jamais de filtrage silencieux par identité
+            # non résoluble).
+            candidats_cid = [str(cluster_id)]
+            try:
+                from api.models import Cluster as _ClusterModele
+                _cl_row = db.get(_ClusterModele, int(cluster_id))
+            except (TypeError, ValueError):
+                _cl_row = None
+            if _cl_row is not None:
+                for _ref in (getattr(_cl_row, "exutoire_noeud", None),
+                             getattr(_cl_row, "bassin_ref", None)):
+                    if _ref and str(_ref) not in candidats_cid:
+                        candidats_cid.insert(0, str(_ref))
+            c_nodes = set()
+            for _cid_c in candidats_cid:
+                c_nodes = _noeuds_cluster_gpkg(Path(gpkg_path), _cid_c)
+                if c_nodes:
+                    break
             if c_nodes:
                 apports = [
                     a for a in apports
                     if str(a.get("node_id") or "").strip() in c_nodes
                     or str(a.get("node_id") or "").strip().removesuffix(".0") in c_nodes
                 ]
-            else:
-                apports = []
+            # Identité cluster non résoluble dans le GPKG : on NE filtre
+            # PAS — vider les apports ici contournerait la validation de
+            # version (rejet 422) et ignorerait silencieusement des DWF.
+            # La validation d'estampillage s'applique à tous les apports.
         except Exception as _ex_cl:
             logger.warning("Filtrage DWF par cluster_id=%s ignoré: %s", cluster_id, _ex_cl)
     apports_retenus = apports

@@ -125,7 +125,15 @@ def run_native_swmm_simulation(
 
     LOT P0.1 — authentification stricte, organisation et projet résolus
     explicitement dans le périmètre du tenant (jamais de repli global).
+
+    LOT P1-38 — par défaut la route est ASYNCHRONE : 202 + job_id, le
+    moteur SWMM tourne dans le worker Celery. Le chemin synchrone
+    historique reste disponible derrière `SIM_SYNC_FOR_TESTS` (tests).
     """
+    from config.settings import env as _env
+    if _env("SIM_SYNC_FOR_TESTS").lower() not in ("1", "true", "yes"):
+        from api.routes.simulations_run_async import lancer_run_async
+        return lancer_run_async(payload, db, tenant)
 
     # 1. Résolution du projet et du GeoPackage via le service métier unique
     org_id = _org_id_requete(tenant)

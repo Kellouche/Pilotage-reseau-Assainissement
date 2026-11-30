@@ -1,0 +1,23 @@
+{
+  "fichier": {
+    "taille": 8425472,
+    "mtime": 1775054994.0
+  },
+  "conventions": {
+    "version": 1,
+    "alias_noyau": {
+      "actif": false,
+      "max_dist_m": 2.5,
+      "occurrences": 0
+    },
+    "snap_tolerance_m": 0.5,
+    "statistiques": {
+      "extremites_evaluees": 95,
+      "echecs_avec_point": 95,
+      "alias_valides": 0,
+      "alias_ambigus": 0,
+      "snap_candidats": 6
+    },
+    "decouvert_le": "2026-11-24T00:35:42.770132+00:00"
+  }
+}

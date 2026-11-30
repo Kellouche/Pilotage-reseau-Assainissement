@@ -372,7 +372,7 @@ def get_simulation_resultat(
         data["project_name"] = ctx.project.name
     _signaler_mismatch_version_gpkg(data, ctx, ctx.project)
     return _construire_reponse_simulation(
-        data, cached=True,
+        data, cached=bool(data.get("cache_hit")),
         simulation_id=(ctx.simulation.id if ctx.simulation is not None else simulation_id))
 
 

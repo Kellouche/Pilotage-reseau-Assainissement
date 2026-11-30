@@ -18,6 +18,10 @@ os.environ["TESTING"] = "true"
 os.environ["DATABASE_URL"] = os.environ.get(
     "TEST_DATABASE_URL", "sqlite:///./test_swmm_platform.db"
 )
+# P1-38 : POST /simulations/run est asynchrone par défaut ; la suite
+# conserve le chemin synchrone historique (les tests async dédiés
+# désactivent ce drapeau via monkeypatch).
+os.environ["SIM_SYNC_FOR_TESTS"] = "true"
 
 from api.database import Base, engine
 from api.models import *  # noqa: F401, F403

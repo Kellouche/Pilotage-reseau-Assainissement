@@ -24,6 +24,11 @@ def test_setup(tmp_path, monkeypatch):
     """Prépare deux organisations distinctes (Tenant A et Tenant B) et configure le store local."""
     monkeypatch.setenv("STORAGE_LOCAL_ROOT", str(tmp_path / "storage"))
     monkeypatch.setenv("CELERY_TASK_ALWAYS_EAGER", "true")
+    # P1-38 — le cache de simulation est content-adressé : deux tests sur
+    # un GPKG factice identique partageraient la même entrée. Isolation
+    # par tmp_path (GPKG_CACHE_DIR est relu à chaque accès).
+    import api.services.gpkg_versions as _gv
+    monkeypatch.setattr(_gv, "GPKG_CACHE_DIR", tmp_path / ".gpkg_cache")
 
     db = SessionLocal()
 
