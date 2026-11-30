@@ -170,7 +170,7 @@ def exutoire_present_dans_gpkg(gpkg_path: Path, exutoire_noeud: Optional[str]) -
                 for clause, params in zip(clauses, params_list, strict=False):
                     try:
                         row = conn.execute(
-                            f'SELECT 1 FROM "{table}" WHERE {clause} LIMIT 1',
+                            f'SELECT 1 FROM "{table}" WHERE {clause} LIMIT 1',  # nosec B608
                             params,
                         ).fetchone()
                         if row:

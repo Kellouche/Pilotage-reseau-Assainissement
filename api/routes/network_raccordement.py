@@ -296,7 +296,7 @@ def raccorder_noeud_orphelin(
             placeholders = ", ".join(["?"] * (len(cols_sql) + 1))
             col_list = ", ".join(f'"{c}"' for c in cols_sql) + ', "geom"'
             params = [vals.get(c) for c in cols_sql] + [_geom_vers_blob(mls, srs_id)]
-            cur.execute(f'INSERT INTO "{table_name}" ({col_list}) VALUES ({placeholders})', params)
+            cur.execute(f'INSERT INTO "{table_name}" ({col_list}) VALUES ({placeholders})', params)  # nosec B608
             return {"id_amont": str(id_am), "id_aval": str(id_av),
                     "longueur_m": round(float(ligne.length), 1)}
 
@@ -332,7 +332,7 @@ def raccorder_noeud_orphelin(
             # Mise à jour du tronçon : géométrie amont + aval = orphelin,
             # attributs normalisés dans le sens d'écoulement (gu → orphelin).
             rowid_r = cur.execute(
-                f'SELECT rowid FROM "{table_name}" LIMIT 1 OFFSET ?', [pos]
+                f'SELECT rowid FROM "{table_name}" LIMIT 1 OFFSET ?', [pos]  # nosec B608
             ).fetchone()
             if not rowid_r:
                 raise HTTPException(status_code=500, detail="Ligne du tronçon introuvable.")
@@ -345,7 +345,7 @@ def raccorder_noeud_orphelin(
                     set_parts.append(f'"{reel}" = ?')
                     params_upd.append(round(float(ligne1.length), 3))
             cur.execute(
-                f'UPDATE "{table_name}" SET {", ".join(set_parts)} WHERE rowid = ?',
+                f'UPDATE "{table_name}" SET {", ".join(set_parts)} WHERE rowid = ?',  # nosec B608
                 params_upd + [rowid_r[0]])
 
             vals_lia = _attrs_liaison(str(noeud_id), str(gv), ligne2.length,
@@ -354,7 +354,7 @@ def raccorder_noeud_orphelin(
             placeholders = ", ".join(["?"] * (len(cols_sql) + 1))
             col_list = ", ".join(f'"{c}"' for c in cols_sql) + ', "geom"'
             params = [vals_lia.get(c) for c in cols_sql] + [_geom_vers_blob(MultiLineString([ligne2]), srs_id)]
-            cur.execute(f'INSERT INTO "{table_name}" ({col_list}) VALUES ({placeholders})', params)
+            cur.execute(f'INSERT INTO "{table_name}" ({col_list}) VALUES ({placeholders})', params)  # nosec B608
 
             liaisons.append({"id_amont": str(noeud_id), "id_aval": str(gv),
                              "longueur_m": round(float(ligne2.length), 1)})

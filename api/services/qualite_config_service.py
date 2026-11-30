@@ -72,4 +72,4 @@ def empreinte_config(cfg: Optional[Dict[str, Any]]) -> str:
     """
     payload = {"v": 2, "cfg": cfg or {}}
     brut = json.dumps(payload, sort_keys=True, separators=(",", ":"))
-    return hashlib.sha1(brut.encode("utf-8")).hexdigest()
+    return hashlib.sha1(brut.encode("utf-8"), usedforsecurity=False).hexdigest()

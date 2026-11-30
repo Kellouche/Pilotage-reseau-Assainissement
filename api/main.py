@@ -336,7 +336,7 @@ def read_root(request: Request, db=Depends(get_db)):
 
 _jinja_env = jinja2.Environment(
     loader=jinja2.FileSystemLoader("templates"),
-    autoescape=False
+    autoescape=True
 )
 
 def _render_cockpit_html(template_name: str = "index.html") -> str:

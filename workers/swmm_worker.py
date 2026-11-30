@@ -10,7 +10,9 @@ Objet : Worker d'exécution des calculs lourds SWMM en arrière-plan
 
 import logging
 import os
+import shutil
 import subprocess
+import tempfile
 
 logger = logging.getLogger(__name__)
 
@@ -49,13 +51,14 @@ def run_swmm_simulation(job_id: str, cluster_id: int, parameters: dict = None):
             exutoire = exutoires[0]
             cluster_edges = tracer_cluster_depuis_exutoire(G, exutoire["noeud"])
 
-        # 3. Générer fichier .inp pour SWMM
-        inp_path = f"/tmp/swmm_{job_id}.inp"
+        # 3. Générer fichier .inp pour SWMM (répertoire temporaire dédié)
+        tmp_dir = tempfile.mkdtemp(prefix="swmm_worker_")
+        inp_path = os.path.join(tmp_dir, "swmm.inp")
         generate_swmm_inp(cluster_edges, inp_path, parameters or {})
 
         # 4. Exécuter SWMM (subprocess)
-        out_path = f"/tmp/swmm_{job_id}.out"
-        rpt_path = f"/tmp/swmm_{job_id}.rpt"
+        out_path = os.path.join(tmp_dir, "swmm.out")
+        rpt_path = os.path.join(tmp_dir, "swmm.rpt")
 
         swmm_exe = parameters.get("swmm_path", "swmm5") if parameters else "swmm5"
         cmd = [swmm_exe, inp_path, out_path, rpt_path]
@@ -69,12 +72,8 @@ def run_swmm_simulation(job_id: str, cluster_id: int, parameters: dict = None):
         # 5. Parser output
         results = parse_swmm_output(out_path, rpt_path)
 
-        # 6. Nettoyer fichiers temporaires
-        for f in [inp_path, out_path, rpt_path]:
-            try:
-                os.remove(f)
-            except Exception:
-                pass
+        # 6. Nettoyer le répertoire temporaire
+        shutil.rmtree(tmp_dir, ignore_errors=True)
 
         logger.info(f"[SWMM Worker] Job {job_id}: terminé avec succès")
         return {

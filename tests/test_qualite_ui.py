@@ -22,7 +22,11 @@ def test_qualite_ui_structure_et_contrat():
     client = TestClient(app)
     db = SessionLocal()
     try:
-        user = db.query(User).first()
+        user = (
+            db.query(User)
+            .filter(User.email_verified.is_(True), User.is_active.is_(True))
+            .first()
+        )
         token = create_access_token({"sub": user.id if user else "test_user", "type": "access"})
         client.cookies.set("access_token", token)
 

@@ -64,7 +64,7 @@ def _trouver_rowid_conduite_gpkg(cur: sqlite3.Cursor, table_name: str, id_condui
     """Recherche le rowid d'une conduite de façon infaillible (aligné sur l'index C_idx d'analyse_qualite_gpkg)."""
     # 1. Correspondance par colonne identifiant si renseignée
     try:
-        cur.execute(f'SELECT rowid FROM "{table_name}" WHERE "{col_id}" = ?', [str(id_conduite)])
+        cur.execute(f'SELECT rowid FROM "{table_name}" WHERE "{col_id}" = ?', [str(id_conduite)])  # nosec B608
         r = cur.fetchone()
         if r and r[0]:
             return r[0]
@@ -76,7 +76,7 @@ def _trouver_rowid_conduite_gpkg(cur: sqlite3.Cursor, table_name: str, id_condui
     if m:
         idx = int(m.group(1)) - 1
         if idx >= 0:
-            cur.execute(f'SELECT rowid FROM "{table_name}" LIMIT 1 OFFSET ?', [idx])
+            cur.execute(f'SELECT rowid FROM "{table_name}" LIMIT 1 OFFSET ?', [idx])  # nosec B608
             r = cur.fetchone()
             if r and r[0]:
                 return r[0]
@@ -85,7 +85,7 @@ def _trouver_rowid_conduite_gpkg(cur: sqlite3.Cursor, table_name: str, id_condui
     try:
         idx = int(id_conduite) - 1
         if idx >= 0:
-            cur.execute(f'SELECT rowid FROM "{table_name}" LIMIT 1 OFFSET ?', [idx])
+            cur.execute(f'SELECT rowid FROM "{table_name}" LIMIT 1 OFFSET ?', [idx])  # nosec B608
             r = cur.fetchone()
             if r and r[0]:
                 return r[0]
@@ -95,7 +95,7 @@ def _trouver_rowid_conduite_gpkg(cur: sqlite3.Cursor, table_name: str, id_condui
     # 4. Fallback fid_1 ou fid
     for fid_col in ["fid_1", "fid"]:
         try:
-            cur.execute(f'SELECT rowid FROM "{table_name}" WHERE "{fid_col}" = ?', [id_conduite])
+            cur.execute(f'SELECT rowid FROM "{table_name}" WHERE "{fid_col}" = ?', [id_conduite])  # nosec B608
             r = cur.fetchone()
             if r and r[0]:
                 return r[0]
@@ -253,7 +253,7 @@ async def inverser_sens_conduite(
             raise HTTPException(status_code=404, detail=f"Conduite {id_conduite} introuvable dans le GeoPackage.")
 
         # Lire les valeurs actuelles
-        cur.execute(f'SELECT "{col_amont}", "{col_aval}" FROM "{table_name}" WHERE rowid = ?', [rowid])
+        cur.execute(f'SELECT "{col_amont}", "{col_aval}" FROM "{table_name}" WHERE rowid = ?', [rowid])  # nosec B608
         row = cur.fetchone()
         if not row:
             conn.close()
@@ -264,7 +264,7 @@ async def inverser_sens_conduite(
 
         # Permuter amont et aval
         cur.execute(
-            f'UPDATE "{table_name}" SET "{col_amont}" = ?, "{col_aval}" = ? WHERE rowid = ?',
+            f'UPDATE "{table_name}" SET "{col_amont}" = ?, "{col_aval}" = ? WHERE rowid = ?',  # nosec B608
             [nouvel_amont, nouvel_aval, rowid]
         )
         conn.commit()

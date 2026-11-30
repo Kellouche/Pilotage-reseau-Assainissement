@@ -59,6 +59,71 @@ jobs:
           python-version: ${{ env.PYTHON_VERSION }}
       - run: python scripts/check_docs_links.py docs README.md AGENTS.md TODO.md TODO_Qualite.md SHP.md
 
+  migrations:
+    name: migrations (alembic up/down/check)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_USER: swmm_app
+          POSTGRES_PASSWORD: ci_password
+          POSTGRES_DB: swmm_platform
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U swmm_app -d swmm_platform"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DB_HOST: localhost
+      DB_PORT: "5432"
+      DB_NAME: swmm_platform
+      DB_USER: swmm_app
+      DB_PASSWORD: ci_password
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+      - run: pip install -r requirements/base.txt
+      - name: upgrade head sur base vide
+        run: alembic upgrade head
+      - name: downgrade -1 puis upgrade head (réversibilité)
+        run: |
+          alembic downgrade -1
+          alembic upgrade head
+      - name: alembic check (aucun écart modèle ↔ migrations)
+        run: alembic check
+
+  security:
+    name: security (pip-audit, bandit, npm audit, gitleaks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+      - name: pip-audit
+        run: |
+          pip install pip-audit bandit
+          pip-audit -r requirements/base.txt
+          bandit -r api src workers -ll -ii
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: npm audit
+        run: npm audit --omit=dev
+      - name: gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITLEAKS_ENABLE_SUMMARY: "true"
+
   tests:
     name: tests (pytest + golden-master)
     runs-on: ubuntu-latest
@@ -116,4 +181,83 @@ jobs:
           path: |
             test_swmm_platform.db
             data/.gpkg_cache
+          if-no-files-found: ignore
+
+  tests-postgres:
+    name: tests tenant sur PostgreSQL (P1-18)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_USER: swmm_app
+          POSTGRES_PASSWORD: ci_password
+          POSTGRES_DB: swmm_platform_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U swmm_app -d swmm_platform_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql+psycopg2://swmm_app:ci_password@localhost:5432/swmm_platform_test
+      TEST_DATABASE_URL: postgresql+psycopg2://swmm_app:ci_password@localhost:5432/swmm_platform_test
+      GPKG_PATH: ${{ github.workspace }}/tests/data/golden_dataset/golden_network.gpkg
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+      - name: Dépendances système GDAL/GEOS/PROJ
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgdal-dev libgeos-dev libproj-dev gdal-bin
+      - name: Installation des dépendances Python
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pytest
+      - name: Schéma via migrations
+        run: alembic upgrade head
+      - name: Suite d'isolation multi-tenant sur PostgreSQL
+        run: >-
+          pytest -q
+          tests/test_auth_multitenant.py
+          tests/test_clusters_corrections_isolation.py
+          tests/test_downloads_inp_rpt_isolation.py
+
+  e2e:
+    name: e2e Playwright (map-smoke)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+      - name: Dépendances système GDAL/GEOS/PROJ
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgdal-dev libgeos-dev libproj-dev gdal-bin
+      - name: Dépendances Python
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Dépendances Node + navigateurs Playwright
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Smoke e2e (map-smoke authentifié)
+        run: npx playwright test e2e/map-smoke.spec.ts
+      - name: Traces Playwright en cas d'échec
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-traces
+          path: test-results/
           if-no-files-found: ignore

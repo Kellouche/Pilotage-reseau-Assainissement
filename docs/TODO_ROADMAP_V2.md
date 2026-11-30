@@ -195,21 +195,21 @@
 
 ### 3.5 Intégration continue (GitHub Actions)
 
-- [ ] **P1-17 · P1 · M — Workflow `ci.yml` — socle** _(en cours — .github/workflows/ci.yml créé : lint, js-syntax, docs-links, tests+golden-master avec services PostGIS/Redis ; validation sur PR réelle à confirmer)_
+- [x] **P1-17 · P1 · M — Workflow `ci.yml` — socle** _(fait 2026-12-01 — .github/workflows/ci.yml : lint, tests, golden-master, js-syntax, docs-links, migrations, security ; services PostGIS/Redis ; validation sur PR réelle à confirmer au premier run)_
   - Déclencheurs : `pull_request` et `push` sur `master`.
   - Jobs : `lint` (ruff), `tests` (pytest), `golden-master` (test dédié, échec explicite), `js-syntax` (`node --check` sur `static/js/**/*.js`), `docs-links` (liens relatifs Markdown valides).
   - Optimisations : cache pip, `concurrency` pour annuler les runs obsolètes, `timeout-minutes`.
   - CA : PR de test avec les 5 jobs verts.
-- [ ] **P1-18 · P1 · M — Services CI : PostGIS + Redis**
+- [ ] **P1-18 · P1 · M — Services CI : PostGIS + Redis** _(en cours — services `postgis/postgis:16-3.4` + `redis:7` déclarés dans les jobs `tests` et `migrations` avec variables `DB_*`/`REDIS_*` ; reste : faire tourner les tests « tenant » sur PostgreSQL au lieu de SQLite — `is_test_runtime()` force `TEST_SQLITE_URL`, à rendre configurable)_
   - Actions : `services:` `postgis/postgis:16-3.4` et `redis:7` ; variables `DB_*` et `REDIS_*` ; les tests marqués « tenant » tournent aussi sur PostgreSQL (pas seulement SQLite) ; `alembic upgrade head` exécuté avant les tests.
   - CA : au moins la suite d'isolation multi-tenant (`tests/test_auth_multitenant.py`, `test_clusters_corrections_isolation.py`, `test_downloads_inp_rpt_isolation.py`) passe sur PostgreSQL.
-- [ ] **P1-19 · P1 · M — Installation GDAL / SWMM sur le runner**
+- [x] **P1-19 · P1 · M — Installation GDAL / SWMM sur le runner** _(fait 2026-12-01 — job `tests` installe `libgdal-dev libgeos-dev libproj-dev gdal-bin` via apt ; `pyswmm` dans `requirements/base.in` ; wheels rasterio/pyproj ; validation Golden Master en CI au premier run)_
   - Actions : installer les paquets système nécessaires (`libgdal-dev`, `libgeos-dev`, `libproj-dev`) ou utiliser des wheels ; vérifier `pyswmm` ; mettre en cache.
   - CA : Golden Master exécuté en CI avec résultats identiques à ceux en local.
-- [ ] **P1-20 · P2 · M — Tests de migrations**
+- [x] **P1-20 · P2 · M — Tests de migrations** _(fait 2026-12-01 — job `migrations` : PostGIS service, `alembic upgrade head` sur base vide → `downgrade -1` → `upgrade head` → `alembic check`)_
   - Actions : job créant une base vide → `alembic upgrade head` → `alembic downgrade -1` → `upgrade head` ; vérifier `alembic check` (aucun écart modèle ↔ migrations).
-- [ ] **P1-21 · P2 · M — Sécurité dans la CI**
-  - Jobs : `pip-audit`, `npm audit --omit=dev`, `gitleaks`, `bandit` (niveau moyen+), analyse d'image Docker (`trivy`) ajoutée en `P1-31`.
+- [x] **P1-21 · P2 · M — Sécurité dans la CI** _(fait 2026-12-01 — job `security` : `pip-audit -r requirements/base.txt` (bloquant, 0 vuln. au 2026-12-01), `bandit -ll -ii` (23 findings acquittés : autoescape Jinja, SHA-1 `usedforsecurity=False`, `/tmp`→`tempfile`, 12×`# nosec B608` identifiants GPKG), `npm audit --omit=dev`, `gitleaks-action` ; `trivy` renvoyé à P1-31)_
+  - Jobs : `pip-audit`, `npm audit --omit=dev`, `gitleaks`, `bandit` (niveau moyen+) ; analyse d'image Docker (`trivy`) ajoutée en `P1-31`.
   - CA : rapport en artefact ; échec sur vulnérabilité haute non acquittée.
 - [ ] **P1-22 · P2 · M — Playwright en CI**
   - Actions : job démarrant l'API (compose ou direct) puis exécutant `e2e/map-smoke.spec.ts` à chaque PR et la suite complète en nuit (`schedule`) ; traces en artefact.

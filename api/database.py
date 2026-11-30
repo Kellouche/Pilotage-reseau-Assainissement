@@ -8,7 +8,7 @@ Objet : Gestionnaire de connexions PostgreSQL / PostGIS et SQLite local
 ================================================================================
 """
 
-from config.settings import DATABASE_URL, is_test_runtime, settings
+from config.settings import DATABASE_URL, env, is_test_runtime, settings
 from sqlalchemy import create_engine, event, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
@@ -32,12 +32,15 @@ SQLITE_URL = "sqlite:///./swmm_platform.db"
 TEST_SQLITE_URL = "sqlite:///./test_swmm_platform.db"
 
 if _is_test:
-    # Les tests automatiques utilisent exclusivement la base de test éphémère
+    # Les tests automatiques utilisent la base de test : SQLite par défaut,
+    # PostgreSQL quand TEST_DATABASE_URL est défini (CI multi-tenant, P1-18).
+    _test_url = env("TEST_DATABASE_URL") or TEST_SQLITE_URL
+    _is_sqlite_test = _test_url.startswith("sqlite")
     engine = create_engine(
-        TEST_SQLITE_URL,
+        _test_url,
         echo=False,
         future=True,
-        connect_args={"check_same_thread": False}
+        connect_args={"check_same_thread": False} if _is_sqlite_test else {"connect_timeout": 2},
     )
 else:
     # Tenter PostgreSQL avec un timeout court (2s), sinon fallback SQLite

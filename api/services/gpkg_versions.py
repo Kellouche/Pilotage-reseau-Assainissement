@@ -99,7 +99,7 @@ def _trouver_couche(noms: List[str], mots_cles: List[str], exclusions: Optional[
 
 def _compter_lignes(cursor: sqlite3.Cursor, table: str) -> int:
     try:
-        return int(cursor.execute(f'SELECT COUNT(*) FROM "{table}"').fetchone()[0])
+        return int(cursor.execute(f'SELECT COUNT(*) FROM "{table}"').fetchone()[0])  # nosec B608
     except sqlite3.Error:
         return 0
 

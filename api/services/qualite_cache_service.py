@@ -62,7 +62,7 @@ def _empreinte_couches_aux(db: Session, ctx: TenantContext) -> str:
             f"{l.id}:{l.type}:{l.statut}:{l.storage_key}:{l.nb_features}:{l.gpkg_version_id}"
             for l in layers
         )
-        return hashlib.sha1(brut.encode("utf-8")).hexdigest() if brut else ""
+        return hashlib.sha1(brut.encode("utf-8"), usedforsecurity=False).hexdigest() if brut else ""
     except Exception:
         return ""
 
@@ -118,7 +118,7 @@ def _cle_anomalie(categorie: str, anomalie: Dict[str, Any], version_id: str) -> 
     objet = "|".join(str(anomalie.get(k) or "") for k in (
         "id_conduite", "id_amont", "id_aval", "fid", "id_regard", "node_id"))
     brut = f"{categorie}|{objet}|{version_id or 'sans_version'}"
-    return hashlib.sha1(brut.encode("utf-8")).hexdigest()
+    return hashlib.sha1(brut.encode("utf-8"), usedforsecurity=False).hexdigest()
 
 
 def _appliquer_statuts_anomalies(rapport: Dict[str, Any], db: Session,

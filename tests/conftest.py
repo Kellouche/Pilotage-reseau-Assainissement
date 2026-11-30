@@ -13,7 +13,11 @@ import os
 import pytest
 
 os.environ["TESTING"] = "true"
-os.environ["DATABASE_URL"] = "sqlite:///./test_swmm_platform.db"
+# P1-18 : TEST_DATABASE_URL permet de jouer la suite sur PostgreSQL (CI) ;
+# par défaut, base SQLite de test dédiée.
+os.environ["DATABASE_URL"] = os.environ.get(
+    "TEST_DATABASE_URL", "sqlite:///./test_swmm_platform.db"
+)
 
 from api.database import Base, engine
 from api.models import *  # noqa: F401, F403

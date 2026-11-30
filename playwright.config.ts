@@ -1,17 +1,25 @@
 import { defineConfig, devices } from '@playwright/test';
 
+const isWindows = process.platform === 'win32';
+
 export default defineConfig({
   testDir: './e2e',
   timeout: 30000,
   use: {
-    baseURL: 'http://localhost:5002',
+    baseURL: process.env.E2E_BASE_URL || 'http://127.0.0.1:5002',
     viewport: { width: 1280, height: 720 },
   },
   webServer: {
-    command: '.venv\\Scripts\\python.exe run_server.py',
+    command: isWindows
+      ? '.venv\\Scripts\\python.exe run_server.py'
+      : 'python run_server.py',
     port: 5002,
     timeout: 120000,
-    reuseExistingServer: true,
+    reuseExistingServer: !process.env.CI,
+    env: {
+      API_RELOAD: 'false',
+      APP_ENV: 'development',
+    },
   },
   projects: [
     {
