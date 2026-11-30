@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-11-29
+Date de modification : 2026-11-30
 Objet : Endpoints scores/statistiques qualite, validation incrementale, export CSV et etat du cache (extraits de routes/qualite.py).
 ================================================================================
 """
@@ -89,7 +89,7 @@ async def get_statistiques_reseau(
 
 
 @router.post("/valider-incremental", response_model=Dict[str, Any])
-async def valider_incremental(
+def valider_incremental(
     request: Dict[str, Any],
     ctx: TenantContext = Depends(require_role("engineer"))
 ):
@@ -114,7 +114,7 @@ async def valider_incremental(
 
 
 @router.get("/scores-bassins", response_model=Dict[str, Any])
-async def get_scores_qualite_par_bassin(
+def get_scores_qualite_par_bassin(
     db: Session = Depends(get_db),
     ctx: TenantContext = Depends(require_role("viewer"))
 ):
@@ -235,7 +235,7 @@ async def get_scores_qualite_par_bassin(
 
 
 @router.post("/export-csv")
-async def exporter_anomalies_csv(
+def exporter_anomalies_csv(
     background_tasks: BackgroundTasks,
     ctx: TenantContext = Depends(require_role("viewer"))
 ):
@@ -268,7 +268,7 @@ async def exporter_anomalies_csv(
 
 
 @router.get("/cache/status")
-async def get_cache_status(
+def get_cache_status(
     ctx: TenantContext = Depends(require_role("viewer"))
 ):
     """
@@ -298,7 +298,7 @@ async def get_cache_status(
 
 
 @router.delete("/cache")
-async def clear_cache(
+def clear_cache(
     ctx: TenantContext = Depends(require_role("admin"))
 ):
     """
@@ -313,7 +313,7 @@ async def clear_cache(
 # ---------------------------------------------------------------------------
 
 
-async def _export_async(fichier_destination: str):
+def _export_async(fichier_destination: str):
     """Fonction d'export asynchrone au format CSV."""
     try:
         global _cache_qualite

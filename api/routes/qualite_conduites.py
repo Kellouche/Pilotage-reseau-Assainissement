@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-11-27
+Date de modification : 2026-11-30
 Objet : Endpoints de consultation et correction d'attributs de conduites (GPKG RW, noeuds candidats, contexte reseau) — extraits de routes/qualite.py.
 ================================================================================
 """
@@ -106,7 +106,7 @@ def _trouver_rowid_conduite_gpkg(cur: sqlite3.Cursor, table_name: str, id_condui
 
 
 @router.patch("/conduites/{id_conduite}", response_model=Dict[str, Any])
-async def modifier_attributs_conduite(
+def modifier_attributs_conduite(
     id_conduite: str,
     payload: Dict[str, Any],
     db: Session = Depends(get_db),
@@ -188,7 +188,7 @@ async def modifier_attributs_conduite(
     cle_anomalie = payload.get("cle_anomalie")
     if cle_anomalie:
         try:
-            await definir_statut_anomalie_par_cle(
+            definir_statut_anomalie_par_cle(
                 cle_anomalie=cle_anomalie,
                 request={"statut": "corrige", "commentaire": payload.get("commentaire") or f"Attributs mis à jour ({', '.join(champs_modifies)})"},
                 db=db,
@@ -210,7 +210,7 @@ async def modifier_attributs_conduite(
 
 
 @router.post("/conduites/{id_conduite}/inverser-sens", response_model=Dict[str, Any])
-async def inverser_sens_conduite(
+def inverser_sens_conduite(
     id_conduite: str,
     request: Optional[Dict[str, Any]] = None,
     db: Session = Depends(get_db),
@@ -285,7 +285,7 @@ async def inverser_sens_conduite(
     if cle_anomalie:
         try:
             commentaire = (request or {}).get("commentaire") or f"Sens d'écoulement inversé : {ancien_amont}➔{ancien_aval} devenu {nouvel_amont}➔{nouvel_aval}"
-            await definir_statut_anomalie_par_cle(
+            definir_statut_anomalie_par_cle(
                 cle_anomalie=cle_anomalie,
                 request={"statut": "corrige", "commentaire": commentaire},
                 db=db,
@@ -386,7 +386,7 @@ def _trouver_conduite_par_id(pipes, id_conduite):
 
 
 @router.get("/conduites/{id_conduite}/noeuds-candidats", response_model=Dict[str, Any])
-async def obtenir_noeuds_candidats_conduite(
+def obtenir_noeuds_candidats_conduite(
     id_conduite: str,
     db: Session = Depends(get_db),
     ctx: TenantContext = Depends(require_role("viewer"))
@@ -429,7 +429,7 @@ async def obtenir_noeuds_candidats_conduite(
 
 
 @router.get("/conduites/{id_conduite}/contexte-reseau", response_model=Dict[str, Any])
-async def contexte_reseau_local_conduite(
+def contexte_reseau_local_conduite(
     id_conduite: str,
     rayon_m: float = Query(20.0, ge=5.0, le=200.0,
                            description="Rayon du périmètre local autour du tronçon suspect (m)"),

@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-29
+Date de modification : 2026-11-30
 Objet : Vérification et respect des quotas de calculs et stockage multi-tenant
 ================================================================================
 """
@@ -26,6 +26,7 @@ PLAN_PROFILES: Dict[str, Dict[str, Any]] = {
         "max_nodes": 2000,
         "trial_days": 14,
         "max_concurrent_simulations": 1,
+        "max_simulation_minutes": 5,
         "max_projects": 3,
         "max_simulations_per_month": 50,
         "max_members": 2,
@@ -41,6 +42,7 @@ PLAN_PROFILES: Dict[str, Dict[str, Any]] = {
         "max_nodes": 500,
         "trial_days": None,
         "max_concurrent_simulations": 1,
+        "max_simulation_minutes": 5,
         "max_projects": 3,
         "max_simulations_per_month": 50,
         "max_members": 1,  # Compte individuel strict
@@ -56,6 +58,7 @@ PLAN_PROFILES: Dict[str, Dict[str, Any]] = {
         "max_nodes": 15000,
         "trial_days": None,
         "max_concurrent_simulations": 3,
+        "max_simulation_minutes": 15,
         "max_projects": 25,
         "max_simulations_per_month": 300,
         "max_members": 5,  # Jusqu'à 5 collaborateurs
@@ -71,6 +74,7 @@ PLAN_PROFILES: Dict[str, Dict[str, Any]] = {
         "max_nodes": None,  # Réseau communal complet
         "trial_days": None,
         "max_concurrent_simulations": 10,
+        "max_simulation_minutes": 25,
         "max_projects": None,  # Patrimoine global multi-secteurs
         "max_simulations_per_month": None,  # Illimité
         "max_members": 15,  # Équipe technique du service assainissement
@@ -402,3 +406,13 @@ def get_assignable_roles(actor_role: str, plan_name: str) -> List[Tuple[str, str
         ]
 
     return []
+
+
+def get_simulation_timeout_seconds(org: Optional[Organization]) -> int:
+    """
+    LOT P1-41 — délai maximal de calcul par plan (secondes), borné par
+    la limite dure Celery (task_time_limit = 1800 s) côté worker.
+    """
+    plan = get_plan_limits(org.billing_plan) if org else {}
+    minutes = plan.get("max_simulation_minutes", 25)
+    return int(minutes) * 60

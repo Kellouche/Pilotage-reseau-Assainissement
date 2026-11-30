@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-11-27
+Date de modification : 2026-11-30
 Objet : Centre d'aide : documentation Markdown rendue en HTML (extrait de api/main.py)
 ================================================================================
 """
@@ -51,7 +51,7 @@ def _aide_docs_listing() -> list:
 
 
 @router.get("/aide", response_class=HTMLResponse)
-async def page_aide(request: Request, db=Depends(get_db)):
+def page_aide(request: Request, db=Depends(get_db)):
     """Centre d'aide : documentation produit/technique rendue pour les utilisateurs."""
     from api.main import _get_authenticated_user
     user = _get_authenticated_user(request, db)
@@ -69,7 +69,7 @@ async def page_aide(request: Request, db=Depends(get_db)):
 
 
 @router.get("/aide/docs")
-async def aide_docs_index(request: Request, db=Depends(get_db)):
+def aide_docs_index(request: Request, db=Depends(get_db)):
     """Index JSON des documents exposés dans le centre d'aide."""
     from api.main import _get_authenticated_user
     user = _get_authenticated_user(request, db)
@@ -80,7 +80,7 @@ async def aide_docs_index(request: Request, db=Depends(get_db)):
 
 
 @router.get("/aide/doc/{doc_path:path}", response_class=HTMLResponse)
-async def aide_doc_render(doc_path: str, request: Request, db=Depends(get_db)):
+def aide_doc_render(doc_path: str, request: Request, db=Depends(get_db)):
     """Rend un document Markdown normatif en fragment HTML.
 
     Whitelist stricte : uniquement docs/*.md et docs/adr/*.md.

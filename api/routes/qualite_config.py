@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-29
-Date de modification : 2026-11-29
+Date de modification : 2026-11-30
 Objet : Paramétrage de l'audit qualité par projet (seuils détecteurs,
         grille de poids sévérité, seuils du verdict) — persisté sur
         projects.qualite_config, défauts dans src/qualite_seuils.py.
@@ -38,7 +38,7 @@ router = APIRouter(prefix="/qualite", tags=["Qualité réseau — Configuration"
 
 
 @router.get("/config", response_model=Dict[str, Any])
-async def lire_config_qualite(
+def lire_config_qualite(
     db: Session = Depends(get_db),
     ctx: TenantContext = Depends(require_role("viewer"))
 ):
@@ -60,7 +60,7 @@ async def lire_config_qualite(
 
 
 @router.put("/config", response_model=Dict[str, Any])
-async def ecrire_config_qualite(
+def ecrire_config_qualite(
     request: Dict[str, Any],
     db: Session = Depends(get_db),
     ctx: TenantContext = Depends(require_role("engineer"))

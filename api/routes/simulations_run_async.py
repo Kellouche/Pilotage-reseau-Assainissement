@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-12-01
-Date de modification : 2026-12-01
+Date de modification : 2026-11-30
 Objet : Lanceur asynchrone Celery pour POST /simulations/run (LOT P1-38).
 
 La route /run conserve l'exécution synchrone derrière le drapeau
@@ -251,13 +251,18 @@ def lancer_run_async(payload: Any, db: Session,
     # 7. Publication Celery — JAMAIS d'exécution synchrone de repli
     try:
         from workers.tasks.swmm_tasks import run_swmm_simulation_task
-        run_swmm_simulation_task.delay(
-            job_id=job.id,
-            org_id=org_id,
-            network_id=proj.id,
-            scenario_pluie=scenario_pluie,
-            duree_heures=duree_heures,
-            parameters=parametres_worker,
+        run_swmm_simulation_task.apply_async(
+            kwargs={
+                "job_id": job.id,
+                "org_id": org_id,
+                "network_id": proj.id,
+                "scenario_pluie": scenario_pluie,
+                "duree_heures": duree_heures,
+                "parameters": parametres_worker,
+            },
+            # LOT P1-41 — task_id = job_id : POST /jobs/{id}/cancel peut
+            # révoquer la tâche Celery par revoke(job_id).
+            task_id=job.id,
         )
     except Exception as exc:
         logger.error(

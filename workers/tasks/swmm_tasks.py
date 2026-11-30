@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-08
+Date de modification : 2026-11-30
 Objet : Tâches asynchrones de simulation hydraulique SWMM
 ================================================================================
 
@@ -25,6 +25,7 @@ from typing import Any, Dict, Optional
 
 from api.core.jobs import update_job
 from api.database import SessionLocal
+from api.models import Job
 
 from workers.celery_app import celery_app
 
@@ -50,10 +51,18 @@ def run_swmm_simulation_task(
     """
     params = parameters or {}
     db = SessionLocal()
+    job_courant = None
 
     logger.info("Démarrage de la simulation SWMM: job_id=%s, org_id=%s, network_id=%s", job_id, org_id, network_id)
 
     try:
+        # LOT P1-41 — un job déjà annulé (ou réinjecté après terminate)
+        # sort immédiatement sans relancer le moteur.
+        job_courant = db.get(Job, job_id)
+        if job_courant is not None and job_courant.status == "cancelled":
+            logger.info("Job %s annulé avant exécution — abandon", job_id)
+            return {"status": "cancelled", "simulation_id": job_id}
+
         # Étape 0 : Cohérence des identifiants transmis par la route
         params_project_id = params.get("project_id")
         params_simulation_id = params.get("simulation_id")
@@ -93,7 +102,13 @@ def run_swmm_simulation_task(
             message="Résolution du contexte organisation/projet et du GPKG versionné...",
         )
 
+        from api.core.jobs import controler_interruption
+        from api.core.quotas import get_simulation_timeout_seconds
+        from api.models import Organization
         from api.services.simulation_service import executer_en_async
+        _org = db.get(Organization, org_id)
+        controle = controler_interruption(
+            job_id, timeout_s=get_simulation_timeout_seconds(_org))
         update_job(
             db,
             job_id,
@@ -108,6 +123,7 @@ def run_swmm_simulation_task(
             cluster_id=params.get("cluster_id"),
             parameters=params,
             simulation_id=job_id,
+            controle_interruption=controle,
         )
 
         # Étape 6 : Clôture du Job avec succès
@@ -141,6 +157,14 @@ def run_swmm_simulation_task(
     except Exception as e:
         logger.exception("Échec simulation SWMM job_id=%s : %s", job_id, e)
         error_msg = str(e)
+        # LOT P1-41 — ne jamais écraser un 'cancelled' posé par
+        # l'endpoint d'annulation (l'interruption du solveur lève
+        # SimulationInterrompue qui atterrit ici).
+        if job_courant is not None:
+            db.refresh(job_courant)
+            if job_courant.status == "cancelled":
+                logger.info("Job %s annulé en cours de route — conservé", job_id)
+                return {"status": "cancelled", "simulation_id": job_id}
         update_job(
             db,
             job_id,

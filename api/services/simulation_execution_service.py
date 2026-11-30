@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-11-27
+Date de modification : 2026-11-30
 Objet : Exécution des simulations : sauvegarde/persistance DB, moteur SWMM (PySWMM), réponse métier, contexte de simulation.
 ================================================================================
 """
@@ -410,6 +410,7 @@ def executer_moteur_swmm(
     params: Dict[str, Any],
     execution_mode: str = "sync",
     garde_fou_config: Optional[Dict[str, Any]] = None,
+    controle_interruption=None,
 ) -> Dict[str, Any]:
     """
     Point d'entrée métier unique : prépare le scénario (BMS) puis exécute
@@ -446,6 +447,7 @@ def executer_moteur_swmm(
         altimetrie_meta=params.get("altimetrie_meta"),
         cotes_validations=params.get("cotes_validations"),
         etat_reseau=params.get("etat_reseau"),
+        controle_interruption=controle_interruption,
     )
 
     return corriger_pic_depuis_timeseries(resultat)

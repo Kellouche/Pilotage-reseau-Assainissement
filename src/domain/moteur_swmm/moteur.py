@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-08
+Date de modification : 2026-11-30
 Objet : Classe orchestratrice principale MoteurSWMM pour la modélisation hydrodynamique
 ================================================================================
 """
@@ -188,6 +188,7 @@ class MoteurSWMM:
         altimetrie_meta: Optional[Dict[str, Any]] = None,
         cotes_validations: Optional[Dict[str, float]] = None,
         etat_reseau: Optional[Dict[str, Any]] = None,
+        controle_interruption=None,
     ) -> Dict[str, Any]:
         """
         Exécute la simulation complète avec pyswmm et extrait les KPIs hydrauliques.
@@ -230,7 +231,9 @@ class MoteurSWMM:
         if isinstance(garde_fou_config, dict) and garde_fou_config:
             meta["garde_fou_config"] = garde_fou_config
 
-        rpt_text, _, timeseries = executer_solver_swmm(inp_content, return_timeseries=True)
+        rpt_text, _, timeseries = executer_solver_swmm(
+            inp_content, return_timeseries=True,
+            controle_interruption=controle_interruption)
         kpis = self._analyser_rapport_swmm(rpt_text, meta)
         kpis["timeseries"] = timeseries or {}
         # P0 — maxima .rpt (pas de routage) injectés dans node_hydraulics

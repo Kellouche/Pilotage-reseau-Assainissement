@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-08
+Date de modification : 2026-11-30
 Objet : Worker d'exécution des calculs lourds SWMM en arrière-plan
 ================================================================================
 """
@@ -53,27 +53,29 @@ def run_swmm_simulation(job_id: str, cluster_id: int, parameters: dict = None):
 
         # 3. Générer fichier .inp pour SWMM (répertoire temporaire dédié)
         tmp_dir = tempfile.mkdtemp(prefix="swmm_worker_")
-        inp_path = os.path.join(tmp_dir, "swmm.inp")
-        generate_swmm_inp(cluster_edges, inp_path, parameters or {})
+        try:
+            inp_path = os.path.join(tmp_dir, "swmm.inp")
+            generate_swmm_inp(cluster_edges, inp_path, parameters or {})
 
-        # 4. Exécuter SWMM (subprocess)
-        out_path = os.path.join(tmp_dir, "swmm.out")
-        rpt_path = os.path.join(tmp_dir, "swmm.rpt")
+            # 4. Exécuter SWMM (subprocess)
+            out_path = os.path.join(tmp_dir, "swmm.out")
+            rpt_path = os.path.join(tmp_dir, "swmm.rpt")
 
-        swmm_exe = parameters.get("swmm_path", "swmm5") if parameters else "swmm5"
-        cmd = [swmm_exe, inp_path, out_path, rpt_path]
+            swmm_exe = parameters.get("swmm_path", "swmm5") if parameters else "swmm5"
+            cmd = [swmm_exe, inp_path, out_path, rpt_path]
 
-        logger.info(f"[SWMM Worker] Exécution: {' '.join(cmd)}")
-        result = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
+            logger.info(f"[SWMM Worker] Exécution: {' '.join(cmd)}")
+            result = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
 
-        if result.returncode != 0:
-            raise RuntimeError(f"SWMM failed: {result.stderr}")
+            if result.returncode != 0:
+                raise RuntimeError(f"SWMM failed: {result.stderr}")
 
-        # 5. Parser output
-        results = parse_swmm_output(out_path, rpt_path)
-
-        # 6. Nettoyer le répertoire temporaire
-        shutil.rmtree(tmp_dir, ignore_errors=True)
+            # 5. Parser output
+            results = parse_swmm_output(out_path, rpt_path)
+        finally:
+            # 6. Nettoyer le répertoire temporaire (LOT P1-40 — y compris
+            #    en cas d'exception : plus de résidus swmm_worker_*).
+            shutil.rmtree(tmp_dir, ignore_errors=True)
 
         logger.info(f"[SWMM Worker] Job {job_id}: terminé avec succès")
         return {

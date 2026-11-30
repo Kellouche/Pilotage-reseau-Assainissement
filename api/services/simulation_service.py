@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-11
-Date de modification : 2026-11-27
+Date de modification : 2026-11-30
 Objet : Service métier unique de simulation hydraulique SWMM.
 
 Orchestre la résolution du projet/GPKG, la préparation du scénario (BMS inclus),
@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
 
 from sqlalchemy.orm import Session
+from src.domain.moteur_swmm.execution_solver import SimulationInterrompue
 
 # ---------------------------------------------------------------------------
 # Facade de compatibilité — implémentations extraites en sous-modules
@@ -187,6 +188,7 @@ def executer_en_async(
     cluster_id: Any = None,
     parameters: Optional[Dict[str, Any]] = None,
     simulation_id: Optional[str] = None,
+    controle_interruption=None,
 ) -> Dict[str, Any]:
     """
     Exécute une simulation SWMM pour le worker Celery via le service métier
@@ -274,6 +276,13 @@ def executer_en_async(
         )
         db.add(sim)
         db.commit()
+    else:
+        # LOT P1-40 — idempotence : une Simulation 'failed'/'running'
+        # héritée d'une tentative orpheline repasse 'running' à la
+        # relance (acks_late + reject_on_worker_lost).
+        if getattr(sim, "status", None) != "running":
+            sim.status = "running"
+            db.commit()
 
     # 6. Contrat de paramètres moteur (noms SimulationRunRequest) —
     #    identité retirée des paramètres utilisateur.
@@ -383,7 +392,20 @@ def executer_en_async(
                 pass
             resultat = executer_moteur_swmm(
                 gpkg_path, params_exec, execution_mode="celery",
-                garde_fou_config=getattr(proj, "garde_fou_config", None))
+                garde_fou_config=getattr(proj, "garde_fou_config", None),
+                controle_interruption=controle_interruption)
+        except SimulationInterrompue as e:
+            # LOT P1-41 — annulation utilisateur → 'cancelled' ;
+            # dépassement de délai → 'failed' (timeout explicite).
+            sim.status = ("cancelled" if e.motif == "cancelled"
+                          else "failed")
+            if e.motif != "cancelled":
+                sim.summary_kpis = {
+                    **(sim.summary_kpis or {}),
+                    "error": f"Délai maximal de calcul dépassé ({e.motif}).",
+                }
+            db.commit()
+            raise
         except Exception:
             sim.status = "failed"
             db.commit()

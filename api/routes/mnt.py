@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-08
+Date de modification : 2026-11-30
 Objet : Endpoints d'analyse altimétrique et découpage topographique MNT
 ================================================================================
 """
@@ -31,7 +31,7 @@ _cache_mnt = {
 
 
 @router.post("/analyser-bassins")
-async def analyser_bassins_mnt(
+def analyser_bassins_mnt(
     dem_path: str,
     contour_interval: float = 10.0,
     force_refresh: bool = False,
@@ -153,7 +153,7 @@ async def analyser_bassins_mnt(
 
 
 @router.get("/cache/status")
-async def get_cache_mnt_status(
+def get_cache_mnt_status(
     ctx: TenantContext = Depends(require_role("viewer"))
 ):
     """
@@ -183,7 +183,7 @@ async def get_cache_mnt_status(
 
 
 @router.delete("/cache")
-async def clear_cache_mnt(
+def clear_cache_mnt(
     ctx: TenantContext = Depends(require_role("admin"))
 ):
     """
@@ -199,7 +199,7 @@ async def clear_cache_mnt(
 
 
 @router.get("/statut")
-async def get_mnt_statut(
+def get_mnt_statut(
     ctx: TenantContext = Depends(require_role("viewer"))
 ):
     """

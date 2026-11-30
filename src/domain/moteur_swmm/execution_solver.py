@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-08
+Date de modification : 2026-11-30
 Objet : Exécution du solveur hydrodynamique EPA SWMM 5.2 via pyswmm
 ================================================================================
 """
@@ -20,7 +20,20 @@ except ImportError:
 logger = logging.getLogger("swmm_platform.moteur_swmm.execution_solver")
 
 
-def executer_solver_swmm(inp_content: str, return_timeseries: bool = False):
+class SimulationInterrompue(RuntimeError):
+    """
+    LOT P1-41 — interruption coopérative du solveur : annulation
+    utilisateur ('cancelled') ou dépassement du délai par plan
+    ('timeout'). `motif` est lu par la couche Job/Simulation.
+    """
+
+    def __init__(self, motif: str):
+        super().__init__(f"Simulation interrompue : {motif}")
+        self.motif = motif
+
+
+def executer_solver_swmm(inp_content: str, return_timeseries: bool = False,
+                         controle_interruption=None):
     """
     Écrit le fichier .inp temporaire, invoque pyswmm.Simulation et lit le rapport .rpt.
     Si return_timeseries=True, extrait également les données dynamiques du .out pour le Time Slider.
@@ -45,11 +58,20 @@ def executer_solver_swmm(inp_content: str, return_timeseries: bool = False):
     try:
         logger.info("Lancement du moteur EPA SWMM 5.2 via pyswmm sur %s", tmp_inp)
         with Simulation(tmp_inp) as sim:
-            try:
-                sim.execute()
-            except Exception:
-                for _ in sim:
-                    pass
+            if controle_interruption is None:
+                try:
+                    sim.execute()
+                except Exception:
+                    for _ in sim:
+                        pass
+            else:
+                # LOT P1-41 — exécution pas à pas avec point d'arrêt
+                # coopératif : le callable retourne 'cancelled',
+                # 'timeout' ou None à chaque pas de temps routé.
+                for _pas in sim:
+                    motif = controle_interruption()
+                    if motif:
+                        raise SimulationInterrompue(motif)
 
         rpt_text = ""
         if os.path.exists(rpt_path):

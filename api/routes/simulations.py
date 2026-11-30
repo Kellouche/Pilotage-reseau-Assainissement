@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-29
+Date de modification : 2026-11-30
 Objet : Endpoints de lancement de simulation SWMM 5.2 et restitution des résultats
 ================================================================================
 """
@@ -137,13 +137,18 @@ def launch_simulation(
     # 3. Publier la tâche Celery — JAMAIS d'exécution synchrone de repli
     try:
         from workers.tasks.swmm_tasks import run_swmm_simulation_task
-        run_swmm_simulation_task.delay(
-            job_id=job.id,
-            org_id=org_id,
-            network_id=project_id,
-            scenario_pluie=scenario_pluie,
-            duree_heures=duree_heures,
-            parameters=parametres_worker,
+        run_swmm_simulation_task.apply_async(
+            kwargs={
+                "job_id": job.id,
+                "org_id": org_id,
+                "network_id": project_id,
+                "scenario_pluie": scenario_pluie,
+                "duree_heures": duree_heures,
+                "parameters": parametres_worker,
+            },
+            # LOT P1-41 — task_id = job_id : POST /jobs/{id}/cancel peut
+            # révoquer la tâche Celery par revoke(job_id).
+            task_id=job.id,
         )
     except Exception as exc:
         logger.error(

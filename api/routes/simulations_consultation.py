@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-11-27
+Date de modification : 2026-11-30
 Objet : Endpoints de consultation : time series, recherche d'élément réseau, résultats et statuts de simulation (extraits de simulations.py).
 ================================================================================
 """
@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 from api import crud, schemas
 from api.core.security import TenantContext, get_tenant_context
 from api.database import get_db
+from api.models import Job
 from api.routes.simulations_contexte import (
     _gpkg_demo_autorise,
     _identite_bassin_du_cache,
@@ -500,6 +501,18 @@ def cancel_simulation(
 
     if sim.status.lower() in ["pending", "running"]:
         sim.status = "cancelled"
+        # LOT P1-41 — solder aussi le Job lié (id = simulation_id) pour
+        # que le polling frontend et le quota de concurrence se libèrent.
+        job = db.get(Job, sim.id)
+        if job is not None and job.status in ("pending", "queued", "running"):
+            job.status = "cancelled"
+            job.message = "Simulation annulée par l'utilisateur."
+            try:
+                from workers.celery_app import celery_app
+                celery_app.control.revoke(sim.id, terminate=True,
+                                          signal="SIGTERM")
+            except Exception:
+                pass
         db.commit()
         return None
 

@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-29
+Date de modification : 2026-11-30
 Objet : Endpoints de contrôle qualité topologique et audit de connectivité
 ================================================================================
 """
@@ -53,7 +53,7 @@ from api.services.qualite_config_service import (
 # Cache global pour éviter de recalculer à chaque requête
 
 @router.post("/anomalies/statut", response_model=Dict[str, Any])
-async def definir_statut_anomalie(
+def definir_statut_anomalie(
     request: Dict[str, Any],
     db: Session = Depends(get_db),
     ctx: TenantContext = Depends(require_role("engineer"))
@@ -112,7 +112,7 @@ async def definir_statut_anomalie(
 
 
 @router.post("/anomalies/{cle_anomalie}/statut", response_model=Dict[str, Any])
-async def definir_statut_anomalie_par_cle(
+def definir_statut_anomalie_par_cle(
     cle_anomalie: str,
     request: Dict[str, Any],
     db: Session = Depends(get_db),
@@ -125,11 +125,11 @@ async def definir_statut_anomalie_par_cle(
     """
     corps = dict(request or {})
     corps["cle_anomalie"] = cle_anomalie
-    return await definir_statut_anomalie(corps, db, ctx)
+    return definir_statut_anomalie(corps, db, ctx)
 
 
 @router.get("/statuts", response_model=Dict[str, Any])
-async def lister_statuts_anomalies(
+def lister_statuts_anomalies(
     db: Session = Depends(get_db),
     ctx: TenantContext = Depends(require_role("viewer"))
 ):
@@ -229,7 +229,7 @@ async def analyser_qualite_reseau(
 
 
 @router.get("/diagnostic", response_model=Dict[str, Any])
-async def diagnostic_tunnel(
+def diagnostic_tunnel(
     ctx: TenantContext = Depends(require_role("viewer")),
     db: Session = Depends(get_db)
 ):

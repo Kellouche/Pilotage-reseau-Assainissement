@@ -22,16 +22,24 @@ from tests.async_jobs_support import _construire_tenant, init_db_schema, test_se
 # ============================================================
 
 class _FakeTacheCelery:
-    """Substitut de tâche Celery : capture les arguments de .delay()."""
+    """Substitut de tâche Celery : capture .delay() et apply_async()."""
 
     def __init__(self, erreur=None):
         self.appels = []
+        self.task_ids = []
         self.erreur = erreur
 
     def delay(self, **kwargs):
         if self.erreur is not None:
             raise self.erreur
         self.appels.append(kwargs)
+        return "fake-task-id"
+
+    def apply_async(self, kwargs=None, task_id=None, **_kw):
+        if self.erreur is not None:
+            raise self.erreur
+        self.appels.append(dict(kwargs or {}))
+        self.task_ids.append(task_id)
         return "fake-task-id"
 
 

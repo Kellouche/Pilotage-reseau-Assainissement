@@ -3,12 +3,13 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-08
+Date de modification : 2026-11-30
 Objet : Endpoints de suivi des jobs asynchrones Celery et calculs de fond
 ================================================================================
 """
 
 import asyncio
+import logging
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, WebSocket, WebSocketDisconnect, status
@@ -18,6 +19,8 @@ from api.core.jobs import get_job, list_jobs
 from api.core.security import TenantContext, get_tenant_context, require_role
 from api.database import SessionLocal, get_db
 from api.models import Job
+
+logger = logging.getLogger("swmm_platform.routes.jobs")
 
 router = APIRouter(prefix="/jobs", tags=["Jobs & Tâches Asynchrones"])
 
@@ -69,6 +72,56 @@ def get_job_status(
     return job.to_dict()
 
 
+@router.post("/{job_id}/cancel", response_model=dict)
+def cancel_job(
+    job_id: str,
+    tenant: TenantContext = Depends(get_tenant_context),
+    db: Session = Depends(get_db),
+):
+    """
+    LOT P1-41 — annulation d'un job en file ou en cours :
+    - Job → 'cancelled', Simulation liée (id = job_id) → 'cancelled' ;
+    - révocation Celery du worker (task_id = job_id) avec terminate ;
+    - le solveur coopératif (controle_interruption) interrompt le
+      calcul au prochain pas de temps routé même sans terminate.
+    Idempotent : un job déjà soldé renvoie son statut sans erreur.
+    Cloisonnement strict par organisation (stealth 404).
+    """
+    from api.models import Simulation
+
+    job = get_job(db=db, job_id=job_id, org_id=tenant.org.id)
+    if not job:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Tâche introuvable",
+        )
+
+    if job.status in ("completed", "failed", "cancelled"):
+        return {"job_id": job.id, "status": job.status,
+                "detail": "Job déjà soldé — aucune action."}
+
+    job.status = "cancelled"
+    job.message = "Simulation annulée par l'utilisateur."
+    db.commit()
+
+    sim = db.get(Simulation, job_id)
+    if sim is not None and sim.status in ("pending", "running"):
+        sim.status = "cancelled"
+        db.commit()
+
+    # Révocation effective côté broker (task_id = job_id, voir routes
+    # de lancement). En mode eager ou broker indisponible, le contrôle
+    # coopératif en base suffit à interrompre le solveur.
+    try:
+        from workers.celery_app import celery_app
+        celery_app.control.revoke(job_id, terminate=True, signal="SIGTERM")
+    except Exception:
+        logger.debug("Revoke Celery impossible pour job %s", job_id, exc_info=True)
+
+    logger.info("Job annulé : id=%s org=%s", job_id, tenant.org.id)
+    return {"job_id": job.id, "status": "cancelled"}
+
+
 @router.websocket("/ws/{job_id}")
 async def websocket_job_progress(
     websocket: WebSocket,
@@ -77,7 +130,7 @@ async def websocket_job_progress(
 ):
     """
     Canal WebSocket temps réel diffusant les mises à jour de progression d'un Job.
-    Se ferme automatiquement dès que la tâche est terminée (completed ou failed).
+    Se ferme automatiquement dès que la tâche est soldée (completed, failed ou cancelled).
     Cloisonné strictement par organisation.
     """
     await websocket.accept()
@@ -107,7 +160,7 @@ async def websocket_job_progress(
                         "error": job.error_message,
                     })
 
-                if job.status in ("completed", "failed"):
+                if job.status in ("completed", "failed", "cancelled"):
                     break
             finally:
                 db.close()

@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-08
+Date de modification : 2026-11-30
 Objet : Tâches asynchrones de traitement et découpage altimétrique MNT
 ================================================================================
 """
@@ -15,15 +15,19 @@ import tempfile
 import time
 from typing import Any, Dict, Optional
 
-from api.core.jobs import update_job
+from api.core.jobs import controler_interruption, update_job
 from api.core.storage import get_storage
 from api.database import SessionLocal
-from api.models import Regard
+from api.models import Job, Regard
 from sqlalchemy import select
 
 from workers.celery_app import celery_app
 
 logger = logging.getLogger("swmm_platform.workers.mnt")
+
+
+class _InterruptionMnt(RuntimeError):
+    """Interruption coopérative de la tâche MNT (annulation utilisateur)."""
 
 
 @celery_app.task(bind=True, name="workers.tasks.mnt_tasks.run_mnt_extraction_task")
@@ -42,10 +46,21 @@ def run_mnt_extraction_task(
     start_time = time.time()
     db = SessionLocal()
     storage = get_storage()
+    job_courant = None
 
     logger.info("Démarrage analyse MNT : job_id=%s, org_id=%s, dem_key=%s", job_id, org_id, dem_key)
 
     try:
+        # LOT P1-42 — même garantie que le worker SWMM : un job déjà
+        # annulé (ou réinjecté après terminate) sort sans travailler.
+        job_courant = db.get(Job, job_id)
+        if job_courant is not None and job_courant.status == "cancelled":
+            logger.info("Job MNT %s annulé avant exécution — abandon", job_id)
+            return {"status": "cancelled", "analysis_key": None}
+
+        # Contrôle coopératif : interruption au prochain palier d'étape.
+        controle = controler_interruption(job_id)
+
         # Étape 1 : Initialisation et téléchargement du raster
         update_job(
             db,
@@ -54,6 +69,10 @@ def run_mnt_extraction_task(
             status="running",
             message="Téléchargement du raster MNT depuis le stockage d'artefacts...",
         )
+
+        motif = controle()
+        if motif:
+            raise _InterruptionMnt(f"Analyse MNT interrompue : {motif}")
 
         with tempfile.TemporaryDirectory() as tmp_dir:
             local_raster = os.path.join(tmp_dir, "dem.tif")
@@ -92,10 +111,16 @@ def run_mnt_extraction_task(
                     import rasterio
                     with rasterio.open(local_raster) as src:
                         for r in regards:
+                            motif = controle()
+                            if motif:
+                                raise _InterruptionMnt(
+                                    f"Analyse MNT interrompue : {motif}")
                             if r.longitude is not None and r.latitude is not None:
                                 for val in src.sample([(r.longitude, r.latitude)]):
                                     if val[0] > -9999:
                                         elevations.append(float(val[0]))
+                except _InterruptionMnt:
+                    raise
                 except Exception as e:
                     logger.warning("Lecture rasterio échouée, fallback calcul : %s", e)
 
@@ -153,6 +178,14 @@ def run_mnt_extraction_task(
     except Exception as e:
         logger.exception("Échec analyse MNT job_id=%s : %s", job_id, e)
         error_msg = str(e)
+        # LOT P1-42 — ne jamais écraser un 'cancelled' posé par
+        # l'endpoint d'annulation.
+        if job_courant is not None:
+            db.refresh(job_courant)
+            if job_courant.status == "cancelled":
+                logger.info("Job MNT %s annulé en cours de route — conservé",
+                            job_id)
+                return {"status": "cancelled", "analysis_key": None}
         update_job(
             db,
             job_id,

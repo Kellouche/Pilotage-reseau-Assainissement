@@ -99,10 +99,12 @@ def _spy_moteur(monkeypatch, resultat=None, erreur=None):
     """Espionne executer_moteur_swmm (frontière moteur) et prouve les appels réels."""
     appels = []
 
-    def fake(gpkg_path, params, execution_mode="sync", garde_fou_config=None):
+    def fake(gpkg_path, params, execution_mode="sync", garde_fou_config=None,
+             controle_interruption=None):
         appels.append({"gpkg_path": gpkg_path, "params": dict(params),
                        "execution_mode": execution_mode,
-                       "garde_fou_config": garde_fou_config})
+                       "garde_fou_config": garde_fou_config,
+                       "controle_interruption": controle_interruption})
         if erreur is not None:
             raise erreur
         return dict(resultat if resultat is not None else _resultat_moteur_fake())
