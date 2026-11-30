@@ -18,7 +18,7 @@
 - **[03 — Ingénierie Hydraulique & SWMM 5.2](docs/03_INGENIERIE_HYDRAULIQUE_ET_SWMM.md)** : Saint-Venant 1D/DYNWAVE, Voronoï & Horton, référentiel pluviométrique Algérie (ANRH/ONA), découverte adaptative des conventions GPKG, chaîne canonique à 6 provenances, restitution `.inp` fidèle, réconciliation 1:1, diagnostic HGL.
 - **[04 — Exploitation, Opérations & Roadmap](docs/04_EXPLOITATION_OPERATIONS_ET_ROADMAP.md)** : commandes de démarrage, mode silencieux, CI/CD Zero-Prompt Git, protocole MCP Playwright, inventaire du dépôt, feuille de route 2026–2029.
 - **[Dossier des Décisions d'Architecture (ADR)](docs/adr/)** : ADR 0001 à 0008 (Auth Argon2id, Multi-tenancy, Celery, MinIO S3, Docker, etc.) — registre immuable.
-- **[Spécification Couches Satellites & Pochoir (SHP.md)](SHP.md)** : Architecture des données SIG externes, altimétrie IDW et extraction par pochoir.
+- **[Spécification Couches Satellites & Pochoir (docs/SHP.md)](docs/SHP.md)** : Architecture des données SIG externes, altimétrie IDW et extraction par pochoir.
 - **Archive historique** : les 18 documents sources consolidés sont conservés dans [`docs/_archive_historique/`](docs/_archive_historique/) (ne pas modifier).
 
 ---
@@ -29,7 +29,7 @@
 - **Téléversement Direct** : Prise en charge native des fichiers **GeoPackage (`.gpkg`)** et des fichiers **EPA SWMM (`.inp`)** avec conversion automatique et transparente vers GeoPackage.
 - **Versionnement Immuable (Snapshots)** : Chaque import génère une empreinte SHA-256 avec archivage sécurisé. Les simulations historiques pointent toujours sur le snapshot exact producteur.
 - **Bibliothèque de Benchmarks Embarqués** : Chargement instantané des modèles de référence EPA (Example 1 Drainage, Example 3 Unitaire & DVO, Example 4 Rétention, Example 6 Techniques Alternatives LID), Quartier Démo (59 regards) et Master Métropole (+11 000 tronçons).
-- **Couches Satellites Auxiliaires ([SHP.md](SHP.md))** : Import piloté de Shapefiles `.shp` complets (avec `.shx/.dbf/.prj/.cpg` ou sous forme de `.zip`), GeoJSON et GPKG externes (cadastre, voirie, cours d'eau, réseaux divers) sans impacter le modèle de calcul.
+- **Couches Satellites Auxiliaires ([SHP.md](docs/SHP.md))** : Import piloté de Shapefiles `.shp` complets (avec `.shx/.dbf/.prj/.cpg` ou sous forme de `.zip`), GeoJSON et GPKG externes (cadastre, voirie, cours d'eau, réseaux divers) sans impacter le modèle de calcul.
 
 ### 2. Outil SIG d'Extraction par Pochoir Spatial
 - **Découpage Géométrique à la Volée** : Sélection spatiale d'une zone d'étude par un polygone GeoJSON (tracé interactif ou importé).

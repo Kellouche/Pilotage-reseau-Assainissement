@@ -1,0 +1,119 @@
+# =============================================================================
+# Projet : DrainPilot 5.2 - CI GitHub Actions (P1-17 / P1-18)
+# Déclencheurs : pull_request et push sur master.
+# Jobs : lint (ruff), tests (pytest), golden-master, js-syntax, docs-links.
+# Services : PostgreSQL 16 + Redis 7 (P1-18 — la suite tourne aussi sur PG
+# via les tests marqués quand DATABASE_URL pointe vers le service).
+# =============================================================================
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.12"
+  API_RELOAD: "false"
+  TESTING: "true"
+
+jobs:
+  lint:
+    name: lint (ruff)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+      - run: pip install ruff==0.9.6
+      - run: ruff check .
+      - run: python -m compileall -q api src workers config scripts run_api.py run_server.py
+
+  js-syntax:
+    name: js-syntax (node --check)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: node --check sur static/**/*.js
+        run: find static -name '*.js' -print0 | xargs -0 -n1 node --check
+
+  docs-links:
+    name: docs-links (liens Markdown)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: python scripts/check_docs_links.py docs README.md AGENTS.md TODO.md TODO_Qualite.md SHP.md
+
+  tests:
+    name: tests (pytest + golden-master)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_USER: swmm_app
+          POSTGRES_PASSWORD: ci_password
+          POSTGRES_DB: swmm_platform
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U swmm_app -d swmm_platform"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      DB_HOST: localhost
+      DB_PORT: "5432"
+      DB_NAME: swmm_platform
+      DB_USER: swmm_app
+      DB_PASSWORD: ci_password
+      REDIS_HOST: localhost
+      REDIS_PORT: "6379"
+      GPKG_PATH: ${{ github.workspace }}/tests/data/golden_dataset/golden_network.gpkg
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+      - name: Dépendances système GDAL/GEOS/PROJ
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgdal-dev libgeos-dev libproj-dev gdal-bin
+      - name: Installation des dépendances Python
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pytest pytest-cov
+      - name: Golden Master (filet de sécurité hydraulique)
+        run: pytest tests/test_golden_master.py -v
+      - name: Suite complète
+        run: pytest -q
+      - name: Upload des artefacts de test en cas d'échec
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pytest-artifacts
+          path: |
+            test_swmm_platform.db
+            data/.gpkg_cache
+          if-no-files-found: ignore

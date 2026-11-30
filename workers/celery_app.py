@@ -8,15 +8,15 @@ Objet : Instance et configuration de l'application Celery
 ================================================================================
 """
 
-import os
-
 from celery import Celery
+from config.settings import env as _env
+from config.settings import settings
 
-broker_url = os.environ.get("CELERY_BROKER_URL", os.environ.get("REDIS_URL", "redis://localhost:6379/0"))
-result_backend = os.environ.get("CELERY_RESULT_BACKEND", os.environ.get("REDIS_URL", "redis://localhost:6379/1"))
-
-# En mode test ou environnement léger sans Redis démarré, autoriser l'exécution synchrone
-always_eager = os.environ.get("CELERY_TASK_ALWAYS_EAGER", "False").lower() in ("1", "true", "yes")
+# CELERY_TASK_ALWAYS_EAGER est lu à l'import (comme avant) : les tests le
+# surchargent avant l'import de ce module.
+broker_url = _env("CELERY_BROKER_URL") or _env("REDIS_URL") or settings.celery_broker_url
+result_backend = _env("CELERY_RESULT_BACKEND") or settings.celery_result_backend
+always_eager = _env("CELERY_TASK_ALWAYS_EAGER", "False").lower() in ("1", "true", "yes")
 
 celery_app = Celery(
     "swmm_platform_worker",

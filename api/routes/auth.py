@@ -9,7 +9,6 @@ Objet : Endpoints d'authentification JWT, inscription, connexion et sessions
 """
 
 import logging
-import os
 import secrets
 import threading
 import time
@@ -17,6 +16,7 @@ from collections import deque
 from datetime import UTC, datetime, timedelta
 from typing import Dict, Optional, Tuple
 
+from config.settings import env
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -87,7 +87,7 @@ def _code_dev_expose() -> bool:
     En production, seul l'e-mail contient le code — sinon la vérification
     serait contournable en lisant la réponse API.
     """
-    return os.getenv("APP_ENV", "development").strip().lower() != "production"
+    return env("APP_ENV", "development").strip().lower() != "production"
 
 
 def _parametres_cookies() -> Tuple[bool, str]:
@@ -95,8 +95,8 @@ def _parametres_cookies() -> Tuple[bool, str]:
 
     SameSite=None impose Secure=True (exigence navigateur).
     """
-    prod = os.getenv("APP_ENV", "development").strip().lower() == "production"
-    samesite = os.getenv("COOKIE_SAMESITE", "lax").strip().lower()
+    prod = env("APP_ENV", "development").strip().lower() == "production"
+    samesite = env("COOKIE_SAMESITE", "lax").strip().lower()
     if samesite not in ("lax", "strict", "none"):
         samesite = "lax"
     secure = prod or samesite == "none"

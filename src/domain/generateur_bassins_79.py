@@ -40,7 +40,8 @@ from src.domain.graphe_reseau import construire_graphe
 
 def _log_part(*args, **kwargs):
     """Affiche les logs d'ingénierie sauf si le mode silencieux est actif."""
-    if os.getenv("DRAINPILOT_SILENT", "").lower() not in ("1", "true", "yes"):
+    from config.settings import env
+    if env("DRAINPILOT_SILENT").lower() not in ("1", "true", "yes"):
         print(*args, **kwargs)
 
 

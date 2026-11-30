@@ -154,48 +154,48 @@
 
 ### 3.2 Hygiène du dépôt & workflow de contribution
 
-- [ ] **P1-05 · P1 · S — Protéger `master`**
+- [ ] **P1-05 · P1 · S — Protéger `master`** _(action admin GitHub manuelle requise — pas de `gh`/token dans l'environnement agent ; à exécuter par le propriétaire du dépôt)_
   - Actions (GitHub → Settings → Branches) : PR obligatoire, au moins 1 approbation (ou auto-approbation documentée si projet à une personne), checks CI requis, historique linéaire, interdiction du push direct, suppression des branches après fusion.
   - CA : un `git push origin master` direct est refusé.
-- [ ] **P1-06 · P1 · S — Adapter la règle « Zero-Prompt Git »**
+- [x] **P1-06 · P1 · S — Adapter la règle « Zero-Prompt Git »** _(fait 2026-11-30 — AGENTS.md §1 + docs/04 §2.1 : branche + PR auto, merge sur CI verte)_
   - Fichiers : `AGENTS.md` §1, `docs/04` §2.1.
   - Actions : la règle devient « l'agent crée une branche et ouvre une PR automatiquement dès que la suite est verte ; la fusion exige la CI verte ». Conserver Conventional Commits avec identifiant de tâche.
   - CA : texte mis à jour et cohérent dans les deux fichiers.
-- [ ] **P1-07 · P2 · S — Modèles GitHub**
+- [x] **P1-07 · P2 · S — Modèles GitHub** _(fait 2026-11-30 — PR template, issue templates bug/task, CODEOWNERS)_
   - Créer `.github/pull_request_template.md` (checklist DoD §0.2), `.github/ISSUE_TEMPLATE/` (bug, tâche), `.github/CODEOWNERS`.
-- [ ] **P1-08 · P2 · S — Pré-commit**
+- [x] **P1-08 · P2 · S — Pré-commit** _(fait 2026-11-30 — .pre-commit-config.yaml : ruff, check-yaml, end-of-file-fixer, detect-secrets baseline)_
   - Créer `.pre-commit-config.yaml` : `ruff` (lint + format), `check-yaml`, `end-of-file-fixer`, `detect-secrets` ou `gitleaks`, interdiction des fichiers > 2 Mo hors `data/` et `tests/data/`.
   - CA : `pre-commit run --all-files` passe (ou liste des corrections tracée).
-- [ ] **P1-09 · P2 · M — Configuration `ruff` et dette de lint**
+- [x] **P1-09 · P2 · M — Configuration `ruff` et dette de lint** _(fait 2026-11-30 — pyproject.toml [tool.ruff], 1721 corrections, 0 violation, 778/778 tests)_
   - Créer `pyproject.toml` (section `[tool.ruff]`, `[tool.pytest.ini_options]` migrée depuis `pytest.ini`) ; règles de base (`E`, `F`, `I`, `B`) ; ignorer provisoirement les fichiers historiques au-delà de 600 lignes ; fixer un plan de réduction.
   - CA : `ruff check .` sans erreur bloquante.
 
 ### 3.3 Configuration & secrets
 
-- [ ] **P1-10 · P1 · M — Centraliser la configuration (`pydantic-settings`)**
+- [x] **P1-10 · P1 · M — Centraliser la configuration (`pydantic-settings`)** _(fait 2026-11-30 — `Settings` typée dans config/settings.py, ~45 variables, `env()` dynamique pour les réglages surchargés à chaud ; 0 `os.getenv` hors settings.py ; 12 tests `test_p1_config.py`)_
   - Fichier : `config/settings.py`.
   - Actions : une classe `Settings` typée lisant l'environnement ; sections `app`, `db`, `redis`, `s3`, `auth`, `smtp`, `cors` ; validation au démarrage ; `APP_ENV` ∈ {`development`, `test`, `production`}.
   - CA : plus aucun `os.getenv` en dehors de `config/settings.py` (vérifié par `grep` dans la CI).
-- [ ] **P1-11 · P1 · S — Échec rapide en production**
+- [x] **P1-11 · P1 · S — Échec rapide en production** _(fait 2026-11-30 — `_echec_rapide_production` dans Settings : JWT/DB_PASSWORD/SMTP requis, STORAGE_BACKEND=s3 exige AWS_*, API_RELOAD/CELERY_EAGER/MODE_DEMO interdits ; ValueError au démarrage)_
   - Actions : en `production`, refuser le démarrage si une variable obligatoire manque (JWT, DB, Redis, S3, SMTP), si `API_RELOAD=true`, si `CELERY_TASK_ALWAYS_EAGER=true`, si `DRAINPILOT_MODE_DEMO_RESEAU=true`. ~~`TENANT_ENFORCEMENT`~~ — flag supprimé le 2026-11-29 (mode `audit` jamais consommé : code mort, Lot A1 terminé).
   - CA : tests de démarrage avec configuration incomplète.
-- [ ] **P1-12 · P2 · S — Gabarits d'environnement**
+- [x] **P1-12 · P2 · S — Gabarits d'environnement** _(fait 2026-11-30 — .env.production.example, secrets « à générer »)_
   - Créer `.env.example` (dev, nettoyé en `P0-14`) et `.env.production.example` (valeurs factices, commentaires, indication « à générer » pour chaque secret).
-- [ ] **P1-13 · P2 · S — Secrets Docker**
+- [x] **P1-13 · P2 · S — Secrets Docker** _(fait 2026-11-30 — `<NOM>_FILE` supporté pour 7 secrets dans Settings._charger_secrets_depuis_fichiers ; documenté dans .env.production.example avec exemples openssl)_
   - Actions : supporter la lecture de `*_FILE` (ex. `JWT_SECRET_KEY_FILE=/run/secrets/jwt`) dans `Settings` ; documenter la génération (`openssl rand -hex 32`).
 
 ### 3.4 Dépendances & reproductibilité
 
-- [ ] **P1-14 · P1 · M — Séparer et figer les dépendances**
+- [x] **P1-14 · P1 · M — Séparer et figer les dépendances** _(fait 2026-11-30 — requirements/{base,api,worker,dev}.{in,txt} via `uv pip compile --generate-hashes` ; api/worker partagent la base (monolithe) ; pyswmm+python-multipart+email-validator+pydantic-settings ajoutés ; requirements*.txt racine = pointeurs)_
   - Créer `requirements/base.txt`, `requirements/api.txt`, `requirements/worker.txt` (ou groupes `pyproject`), `requirements/dev.txt` ; générer un lock (`pip-compile` ou `uv pip compile`) avec hashes.
   - Actions : ajouter `pyswmm`, `python-multipart` et `email-validator` (**les trois manquent** : sans eux l'application ne démarre pas — constaté en P1-01) et toute autre dépendance réellement importée ; retirer l'inutile (`flask`, `folium` : 0 usage actif).
   - CA : `pip install -r requirements/api.txt` dans un environnement vierge puis `pytest -q` au vert.
 - [x] **P1-15 · P2 · S — Fixer la version de Python** _(fait 2026-11-29 — `.python-version` = `3.12` ; sera consommé par le Dockerfile `P1-25` et la matrice CI `P1-17`)_
-- [ ] **P1-16 · P2 · S — Dépendabot / Renovate** : mises à jour hebdomadaires pip, npm, GitHub Actions, Docker.
+- [x] **P1-16 · P2 · S — Dépendabot / Renovate** _(fait 2026-11-30 — .github/dependabot.yml : pip + github-actions + docker hebdo)_ : mises à jour hebdomadaires pip, npm, GitHub Actions, Docker.
 
 ### 3.5 Intégration continue (GitHub Actions)
 
-- [ ] **P1-17 · P1 · M — Workflow `ci.yml` — socle**
+- [ ] **P1-17 · P1 · M — Workflow `ci.yml` — socle** _(en cours — .github/workflows/ci.yml créé : lint, js-syntax, docs-links, tests+golden-master avec services PostGIS/Redis ; validation sur PR réelle à confirmer)_
   - Déclencheurs : `pull_request` et `push` sur `master`.
   - Jobs : `lint` (ruff), `tests` (pytest), `golden-master` (test dédié, échec explicite), `js-syntax` (`node --check` sur `static/js/**/*.js`), `docs-links` (liens relatifs Markdown valides).
   - Optimisations : cache pip, `concurrency` pour annuler les runs obsolètes, `timeout-minutes`.

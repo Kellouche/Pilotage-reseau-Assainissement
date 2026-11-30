@@ -1,6 +1,2 @@
-# Exigences de développement / qualité (non déployées en production)
-# Install : .venv/Scripts/pip install -r requirements-dev.txt
-pytest==9.2.0
-ruff==0.9.6
-pre-commit==4.2.0
-detect-secrets==1.5.0
+# dependances de developpement — voir requirements/dev.in et requirements/dev.txt
+-r requirements/dev.txt

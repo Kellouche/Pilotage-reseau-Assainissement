@@ -35,7 +35,9 @@ STORAGE_KIND_ARTIFACT = "ARTIFACT_STORE"
 STORAGE_KIND_LEGACY = "LEGACY_LOCAL"
 
 # Répertoire de matérialisation locale des versions (atomique, par empreinte)
-GPKG_CACHE_DIR = Path(os.environ.get("GPKG_CACHE_DIR", "data/.gpkg_cache"))
+from config.settings import env as _env_setting
+
+GPKG_CACHE_DIR = Path(_env_setting("GPKG_CACHE_DIR", "data/.gpkg_cache"))
 
 # Mots-clés de couches requis — alignés sur src/domain/graphe_reseau._trouver_couche
 _MOTS_CLES_REGARDS = ["regard"]

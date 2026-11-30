@@ -527,14 +527,18 @@ def get_storage(backend: Optional[str] = None, root_dir: Optional[str] = None) -
     Par défaut en dev/test : LocalStore dans 'uploads/artifacts'.
     En production : S3Store configuré via variables d'environnement.
     """
-    mode = backend or os.environ.get("STORAGE_BACKEND", "local").lower()
+    # Lecture dynamique : STORAGE_* sont surchargés à chaud par les tests
+    # (monkeypatch.setenv) — voir config.settings.env (P1-10).
+    from config.settings import env as _env
+
+    mode = backend or _env("STORAGE_BACKEND", "local").lower()
 
     if mode == "s3":
-        bucket = os.environ.get("S3_BUCKET_NAME", "swmm-platform-artifacts")
-        endpoint = os.environ.get("S3_ENDPOINT_URL")
-        region = os.environ.get("S3_REGION_NAME", "eu-west-3")
-        access_key = os.environ.get("AWS_ACCESS_KEY_ID")
-        secret_key = os.environ.get("AWS_SECRET_ACCESS_KEY")
+        bucket = _env("S3_BUCKET_NAME", "swmm-platform-artifacts")
+        endpoint = _env("S3_ENDPOINT_URL") or None
+        region = _env("S3_REGION_NAME", "eu-west-3")
+        access_key = _env("AWS_ACCESS_KEY_ID") or None
+        secret_key = _env("AWS_SECRET_ACCESS_KEY") or None
         return S3Store(
             bucket_name=bucket,
             endpoint_url=endpoint,
@@ -543,7 +547,7 @@ def get_storage(backend: Optional[str] = None, root_dir: Optional[str] = None) -
             secret_key=secret_key,
         )
 
-    target_root = root_dir or os.environ.get("STORAGE_LOCAL_ROOT", "uploads/artifacts")
+    target_root = root_dir or _env("STORAGE_LOCAL_ROOT", "uploads/artifacts")
     return LocalStore(root_dir=target_root)
 
 

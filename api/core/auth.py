@@ -11,7 +11,6 @@ Objet : Logique d'authentification, hachage de mots de passe et gestion des toke
 import hashlib
 import hmac
 import logging
-import os
 import re
 import secrets
 import sys
@@ -21,6 +20,7 @@ from typing import Any, Dict, Optional, Tuple
 import jwt
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
+from config.settings import env, is_test_runtime, settings
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -29,7 +29,7 @@ from api.models import ApiKey, Membership, Organization, Project, User
 logger = logging.getLogger(__name__)
 
 # Détection de l'environnement de test pour accélérer Argon2id
-_is_test = "pytest" in sys.modules or os.environ.get("TESTING") == "true"
+_is_test = "pytest" in sys.modules or is_test_runtime()
 
 # Hasher Argon2id configuré selon la RFC 9106 (profil recommandé)
 _ph = PasswordHasher(
@@ -44,8 +44,11 @@ _ph = PasswordHasher(
 # Production : JWT_SECRET_KEY obligatoire (>= 32 caractères), sinon échec
 # au démarrage. Hors production : secret éphémère aléatoire (les sessions
 # sont invalidées à chaque redémarrage — comportement voulu).
-_APP_ENV = os.getenv("APP_ENV", "development").strip().lower()
-_JWT_SECRET = os.getenv("JWT_SECRET_KEY", "").strip()
+# Lecture dynamique (env) : le secret peut être rechargé par importlib.reload
+# dans les tests et fournie via JWT_SECRET_KEY_FILE en production (.env est
+# déjà injecté dans os.environ par load_dotenv au démarrage).
+_APP_ENV = env("APP_ENV", "development").strip().lower()
+_JWT_SECRET = env("JWT_SECRET_KEY", "").strip()
 if _JWT_SECRET:
     if len(_JWT_SECRET) < 32:
         raise RuntimeError(
@@ -66,12 +69,12 @@ else:
     )
 JWT_ALGORITHM = "HS256"
 # P0-08 : durées de session configurables par environnement
-ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("JWT_ACCESS_TOKEN_TTL_MINUTES", str(60 * 24 * 7)))
-REFRESH_TOKEN_EXPIRE_DAYS = int(os.getenv("JWT_REFRESH_TOKEN_TTL_DAYS", "30"))
+ACCESS_TOKEN_EXPIRE_MINUTES = settings.jwt_access_token_ttl_minutes
+REFRESH_TOKEN_EXPIRE_DAYS = settings.jwt_refresh_token_ttl_days
 
 # P0-08 : politique de mots de passe — longueur minimale configurable
 # (défaut 10) et refus des mots de passe courants.
-PASSWORD_MIN_LENGTH = int(os.getenv("PASSWORD_MIN_LENGTH", "10"))
+PASSWORD_MIN_LENGTH = settings.password_min_length
 
 COMMON_PASSWORDS = frozenset({
     "12345678", "123456789", "1234567890", "password", "password1", "password12",

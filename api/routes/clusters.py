@@ -35,8 +35,8 @@ _GRAPH_STATUS = "pending"  # pending | building | ready | error
 
 def _log_cluster(*args, **kwargs):
     """Affiche les logs d'analyse des clusters sauf si le mode silencieux est actif."""
-    import os
-    if os.getenv("DRAINPILOT_SILENT", "").lower() not in ("1", "true", "yes"):
+    from config.settings import env
+    if env("DRAINPILOT_SILENT").lower() not in ("1", "true", "yes"):
         print(*args, **kwargs)
 
 

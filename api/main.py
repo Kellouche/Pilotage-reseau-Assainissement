@@ -9,7 +9,6 @@ Objet : Application FastAPI principale, middlewares, CORS et montage des routeur
 """
 
 import os
-import sys
 
 # Stabilisation mémoire OpenBLAS / OpenMP sur Windows
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
@@ -22,7 +21,14 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 import jinja2
-from config.settings import APP_DESCRIPTION, APP_NAME, APP_VERSION
+from config.settings import (
+    APP_DESCRIPTION,
+    APP_NAME,
+    APP_VERSION,
+    env,
+    is_test_runtime,
+    settings,
+)
 from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
@@ -75,7 +81,7 @@ from api.routes import (
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    _is_test = "pytest" in sys.modules or os.getenv("TESTING") == "true" or os.getenv("PYTEST_CURRENT_TEST") is not None
+    _is_test = is_test_runtime()
 
     if not _is_test:
         # Démarrage
@@ -131,7 +137,7 @@ app.mount("/static", StaticFiles(directory="static"), name="static")
 # CORS — P0-03 : liste blanche explicite, plus de "*" avec credentials.
 # Origines lues depuis CORS_ALLOWED_ORIGINS (séparées par des virgules) ;
 # à défaut, les origines de développement locales.
-_cors_origines_env = os.getenv("CORS_ALLOWED_ORIGINS", "")
+_cors_origines_env = settings.cors_allowed_origins
 origins = [o.strip() for o in _cors_origines_env.split(",") if o.strip()] or [
     "http://localhost:5000",
     "http://localhost:3000",
@@ -178,7 +184,7 @@ async def anti_cache_static_middleware(request: Request, call_next):
 # pour le navigateur (cookies et localStorage non partagés) → sessions
 # « 401 croisées » en dev. On redirige les alias locaux vers l'hôte
 # canonique (APP_CANONICAL_HOST, défaut 127.0.0.1) pour unifier la session.
-_CANONICAL_HOST = os.getenv("APP_CANONICAL_HOST", "127.0.0.1").strip() or "127.0.0.1"
+_CANONICAL_HOST = settings.app_canonical_host.strip() or "127.0.0.1"
 _LOCAL_HOST_ALIASES = {"localhost", "::1", "[::1]"}
 
 
@@ -257,7 +263,7 @@ async def security_headers_middleware(request: Request, call_next):
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
     # HSTS uniquement hors développement (inutile — voire gênant — en HTTP local)
-    if os.getenv("APP_ENV", "development") != "development":
+    if env("APP_ENV", "development") != "development":
         response.headers["Strict-Transport-Security"] = (
             "max-age=31536000; includeSubDomains"
         )

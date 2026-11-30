@@ -15,7 +15,7 @@ from pathlib import Path
 # Ajouter le répertoire src au path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from config import settings
+from config.settings import DATABASE_URL
 from src.qualite_reseau import QualiteReseau
 
 
@@ -28,7 +28,7 @@ def test_phase1_complete():
 
     try:
         # Initialiser
-        qualite = QualiteReseau(settings.DATABASE_URL)
+        qualite = QualiteReseau(DATABASE_URL)
 
         print("\n✓ Connexion à la base de données établie")
 

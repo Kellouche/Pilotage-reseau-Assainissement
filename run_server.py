@@ -22,7 +22,7 @@ import subprocess
 import time
 
 import uvicorn
-from config.settings import API_HOST, API_PORT
+from config.settings import API_HOST, API_PORT, env
 
 
 def kill_process_on_port(port, silent=False):
@@ -53,7 +53,7 @@ if __name__ == "__main__":
     args, unknown = parser.parse_known_args()
 
     # Détection mode silencieux via flag ou variable d'environnement
-    is_silent = args.silent or (os.getenv("DRAINPILOT_SILENT", "").lower() in ("1", "true", "yes"))
+    is_silent = args.silent or (env("DRAINPILOT_SILENT").lower() in ("1", "true", "yes"))
     if is_silent:
         os.environ["DRAINPILOT_SILENT"] = "1"
         # Ajuster les loggers Python
@@ -80,7 +80,7 @@ if __name__ == "__main__":
 
     while True:
         try:
-            reload_mode = os.getenv("API_RELOAD", "true").lower() in ("true", "1", "yes")
+            reload_mode = env("API_RELOAD", "true").lower() in ("true", "1", "yes")
             log_level = "warning" if is_silent else "info"
             access_log = not is_silent
 

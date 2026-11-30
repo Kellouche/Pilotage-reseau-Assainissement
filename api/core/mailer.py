@@ -9,28 +9,23 @@ Objet : Service d'envoi de courriels transactionnels et notifications d'alertes
 """
 
 import logging
-import os
 import smtplib
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from typing import Optional, Tuple
 
-from config.settings import ROOT_DIR
-from dotenv import load_dotenv
+from config.settings import is_test_runtime, settings
 
 logger = logging.getLogger(__name__)
 
 
 def _get_smtp_config() -> Tuple[Optional[str], int, Optional[str], Optional[str], str, bool]:
-    """Charge dynamiquement la configuration SMTP depuis les variables d'environnement / .env."""
-    load_dotenv(dotenv_path=ROOT_DIR / ".env", override=False)
-    host = os.getenv("SMTP_HOST")
-    port = int(os.getenv("SMTP_PORT", "587"))
-    user = os.getenv("SMTP_USER")
-    password = os.getenv("SMTP_PASSWORD")
-    sender = os.getenv("SMTP_FROM", user or "activation@swmm-platform.dz")
-    tls = os.getenv("SMTP_TLS", "true").lower() == "true"
-    return host, port, user, password, sender, tls
+    """Configuration SMTP depuis Settings (P1-10) — .env déjà chargé au démarrage."""
+    host = settings.smtp_host or None
+    user = settings.smtp_user or None
+    password = settings.smtp_password or None
+    sender = settings.smtp_from or user or "activation@swmm-platform.dz"
+    return host, settings.smtp_port, user, password, sender, settings.smtp_tls
 
 
 def send_activation_email(to_email: str, code: str, full_name: str = "") -> bool:
@@ -39,14 +34,7 @@ def send_activation_email(to_email: str, code: str, full_name: str = "") -> bool
     Si le serveur SMTP est configuré, envoie le courriel réel.
     Sinon, bascule en mode simulation locale pour le développement.
     """
-    import sys
-    _is_test = (
-        "pytest" in sys.modules
-        or any("pytest" in arg for arg in sys.argv)
-        or os.getenv("TESTING") == "true"
-        or os.getenv("PYTEST_CURRENT_TEST") is not None
-    )
-    if _is_test:
+    if is_test_runtime():
         print(f"[MAILER] Mode test actif : envoi d'email simulé pour {to_email} (code: {code})")
         return True
 

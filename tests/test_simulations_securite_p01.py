@@ -241,7 +241,11 @@ def test_demo_service_nivel(ctx_securite, monkeypatch):
     with pytest.raises(ContexteSimulationIntrouvable):
         resoudre_contexte_projet(db, org_d_id, autoriser_demo=False)
 
-    monkeypatch.setattr("config.settings.MODE_DEMO_RESEAU", True)
+    # P1-10 : `config.settings` expose l'instance Settings — la constante
+    # MODULE MODE_DEMO_RESEAU se patche via importlib (module sys.modules).
+    import importlib
+    monkeypatch.setattr(importlib.import_module("config.settings"),
+                        "MODE_DEMO_RESEAU", True)
     ctx = resoudre_contexte_projet(db, org_d_id, autoriser_demo=True)
     assert ctx.gpkg_path is not None
     assert ctx.gpkg_path.name == "demo_reseau.gpkg"

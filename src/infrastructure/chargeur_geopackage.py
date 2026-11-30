@@ -10,22 +10,15 @@ Objet : Module de chargement et d'extraction des couches GeoPackage (.gpkg)
 """
 
 import json
-import os
 import sqlite3
-from pathlib import Path
 
 import geopandas as gpd
 import numpy as np
+from config.settings import GPKG_PATH  # noqa: F401  (ré-export historique)
 from src.infrastructure.config import TARGET_CRS
 from src.infrastructure.labels_rues import construire_labels_rues
 from src.infrastructure.orientation_conduites import orienter_conduites
 
-GPKG_PATH = Path(
-    os.getenv(
-        "GPKG_PATH",
-        str(Path(__file__).resolve().parents[2] / "data" / "demo_reseau.gpkg"),
-    )
-)
 WGS84 = "EPSG:4326"
 
 LAYER_PATTERNS = {

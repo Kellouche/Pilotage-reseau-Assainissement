@@ -8,10 +8,7 @@ Objet : Gestionnaire de connexions PostgreSQL / PostGIS et SQLite local
 ================================================================================
 """
 
-import os
-import sys
-
-from config.settings import DATABASE_URL
+from config.settings import DATABASE_URL, is_test_runtime, settings
 from sqlalchemy import create_engine, event, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
@@ -28,12 +25,7 @@ def set_sqlite_pragma(dbapi_connection, connection_record):
         cursor.execute("PRAGMA foreign_keys=ON")
         cursor.close()
 
-_is_test = (
-    "pytest" in sys.modules
-    or any("pytest" in arg for arg in sys.argv)
-    or os.getenv("TESTING") == "true"
-    or os.getenv("PYTEST_CURRENT_TEST") is not None
-)
+_is_test = is_test_runtime()
 
 # Bases de données SQLite locales : isolation stricte entre tests et développement
 SQLITE_URL = "sqlite:///./swmm_platform.db"
@@ -52,7 +44,7 @@ else:
     try:
         engine = create_engine(
             DATABASE_URL,
-            echo=os.getenv("SQL_ECHO", "False").lower() == "true",
+            echo=settings.sql_echo,
             future=True,
             pool_pre_ping=True,
             pool_size=5,

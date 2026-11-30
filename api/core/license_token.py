@@ -14,11 +14,11 @@ import binascii
 import hashlib
 import json
 import logging
-import os
 import secrets
 from datetime import UTC, datetime
 from typing import Any, Dict, Optional, Tuple
 
+from config.settings import env
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import (
     Ed25519PrivateKey,
@@ -38,7 +38,7 @@ PREFIXE_JETON = "SP-LIC2."
 
 def _cle_privee() -> Optional[Ed25519PrivateKey]:
     """Clé privée de signature — disponible UNIQUEMENT côté émission (opérateur)."""
-    raw = os.getenv("LICENSE_PRIVATE_KEY_B64", "").strip()
+    raw = env("LICENSE_PRIVATE_KEY_B64", "").strip()
     if not raw:
         return None
     try:
@@ -50,7 +50,8 @@ def _cle_privee() -> Optional[Ed25519PrivateKey]:
 
 def _cle_publique() -> Ed25519PublicKey:
     """Clé publique de vérification — embarquée ou fournie par LICENSE_PUBLIC_KEY_B64."""
-    raw = os.getenv("LICENSE_PUBLIC_KEY_B64", "").strip() or _CLE_PUBLIQUE_DEV_B64
+    raw = (env("LICENSE_PUBLIC_KEY_B64", "").strip()
+           or _CLE_PUBLIQUE_DEV_B64)
     return Ed25519PublicKey.from_public_bytes(base64.b64decode(raw))
 
 
