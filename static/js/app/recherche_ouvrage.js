@@ -304,6 +304,9 @@
         if (!box) return;
         var _urlRecherche = `/api/v1/simulations/recherche-element?q=${encodeURIComponent(requete)}`;
         if (typeof window._urlAvecSnapshot === 'function') _urlRecherche = window._urlAvecSnapshot(_urlRecherche);
+        // Indicateur de chargement : le 1er appel peut construire la topo
+        // GPKG à froid (~10-15 s) — sans feedback, la palette semble morte.
+        box.innerHTML = '<div style="padding:10px 14px;color:#38bdf8;font-size:0.78rem;"><i class="fas fa-circle-notch fa-spin me-1"></i>Recherche en cours…</div>';
         fetch(_urlRecherche)
             .then(r => r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status)))
             .then(data => {
@@ -345,9 +348,10 @@
                     });
                 });
             })
-            .catch(() => {
+            .catch((err) => {
                 if (seq !== _seq) return;
-                box.innerHTML = '<div style="padding:10px 14px;color:#f87171;font-size:0.78rem;">Recherche indisponible.</div>';
+                const detail = err && err.message ? ' (' + err.message + ')' : '';
+                box.innerHTML = '<div style="padding:10px 14px;color:#f87171;font-size:0.78rem;">Recherche indisponible' + detail + '.</div>';
             });
     }
 
