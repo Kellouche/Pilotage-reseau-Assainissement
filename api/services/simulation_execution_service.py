@@ -167,13 +167,38 @@ def supprimer_simulation(simulation: Any, db: Session) -> Dict[str, Any]:
                        getattr(simulation, "id", "?"), e)
 
     # 2. Fichier cache disque (results_s3_key = chemin local du cache)
+    #    Le cache est ADRESSÉ PAR CONTENU et PARTAGÉ : plusieurs lignes
+    #    Simulation (même bassin/scénario, runs répétés) peuvent pointer
+    #    vers le même fichier. Ne le supprimer que si AUCUNE autre ligne
+    #    ne le référence — sinon les survivantes gardent une référence
+    #    pendante et le profil/time-slider retombent silencieusement sur
+    #    une simulation plus ancienne (cotes synthétiques, mauvais bassin).
     try:
         cle = getattr(simulation, "results_s3_key", None)
         if cle:
-            p = Path(str(cle))
-            if p.is_file():
-                p.unlink()
-                statut["cache"] = True
+            from api.models_simulation import Simulation as _Sim
+            _cle_norm = str(cle).replace("/", "\\").lower()
+            _q = db.query(_Sim.results_s3_key).filter(
+                _Sim.results_s3_key.isnot(None),
+                _Sim.id != getattr(simulation, "id", None))
+            if getattr(simulation, "project_id", None):
+                _q = _q.filter(_Sim.project_id == simulation.project_id)
+            elif getattr(simulation, "org_id", None):
+                _q = _q.filter(_Sim.org_id == simulation.org_id)
+            partage = any(
+                str(_k[0]).replace("/", "\\").lower() == _cle_norm
+                for _k in _q.all())
+            if partage:
+                statut["cache"] = "partage"
+                logger.info(
+                    "Suppression sim %s : cache %s conservé (référencé par "
+                    "une autre simulation).",
+                    getattr(simulation, "id", "?"), str(cle)[-60:])
+            else:
+                p = Path(str(cle))
+                if p.is_file():
+                    p.unlink()
+                    statut["cache"] = True
     except Exception as e:
         logger.warning("Suppression cache disque impossible (sim %s): %s",
                        getattr(simulation, "id", "?"), e)
