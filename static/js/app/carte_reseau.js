@@ -576,6 +576,11 @@ window.basculerMenuPlusOutils = function(e) {
     if (!m) return;
     const ouvrir = m.style.display === 'none';
     m.style.display = ouvrir ? 'flex' : 'none';
+    // Exclusion mutuelle avec le menu pochoir
+    if (ouvrir) {
+        const mp = document.getElementById('menu-pochoir');
+        if (mp) mp.style.display = 'none';
+    }
     // Refermer le tiroir dès qu'un outil interne est choisi
     if (ouvrir && !m._closeOnSelectBind) {
         m._closeOnSelectBind = true;

@@ -52,6 +52,11 @@
         if (!m) return;
         const ouvrir = m.style.display === 'none';
         m.style.display = ouvrir ? 'flex' : 'none';
+        // Exclusion mutuelle avec le tiroir « Plus d'outils »
+        if (ouvrir) {
+            const mo = $id('menu-plus-outils');
+            if (mo) mo.style.display = 'none';
+        }
         if (ouvrir && !P._docClose) {
             P._docClose = true;
             document.addEventListener('click', _fermerMenuDoc);
