@@ -120,13 +120,21 @@
                 if (/^\d+$/.test(s) || /^Bassin\s+\d+$/i.test(s)) return true;
                 return !!(cidStr && (s === String(cidStr) || s.toLowerCase() === String(cidStr).toLowerCase()));
             };
+            // Même nettoyage que le dropdown (« 25_ouvrages_speciaux_348883 »
+            // → « Ouvrage 348883 ») : la barre du haut affichait le nom
+            // technique brut alors que le reste de l'UI le nettoie.
+            const _nettoyer = (n) => (
+                typeof _nettoyerNomTechniqueBassin === 'function'
+                    ? _nettoyerNomTechniqueBassin(n)
+                    : n
+            );
             const _depuis = (m) => {
                 if (!m) return '';
                 const n = String(m.bassin_nom || m.cluster_nom || '').trim();
                 return _ressembleAId(n) ? '' : n;
             };
             const direct = _depuis(meta);
-            if (direct) return direct;
+            if (direct) return _nettoyer(direct);
             const _cands = [];
             if (window._simulationsCache && cidStr) {
                 _cands.push(window._simulationsCache[cidStr]);
@@ -141,14 +149,14 @@
                 const _nm = _depuis(_cm);
                 // N'emprunter le nom que si l'identité correspond
                 if (_nm && (cidStr === _cidM || _nm === cidStr || _nm.toLowerCase() === String(cidStr).toLowerCase() || !_cidM)) {
-                    return _nm;
+                    return _nettoyer(_nm);
                 }
             }
-            if (window._bassinNoms && cidStr && window._bassinNoms[cidStr]) return window._bassinNoms[cidStr];
+            if (window._bassinNoms && cidStr && window._bassinNoms[cidStr]) return _nettoyer(window._bassinNoms[cidStr]);
             const _p = window._bassinProperties && cidStr ? window._bassinProperties[cidStr] : null;
             if (_p) {
                 const _pn = String(_p.nom_affiche || _p.nom || _p.nom_exutoire || _p.bassin_nom || '').trim();
-                if (_pn && !/^Bassin\s+\d+$/i.test(_pn)) return _pn;
+                if (_pn && !/^Bassin\s+\d+$/i.test(_pn)) return _nettoyer(_pn);
             }
             return cidStr ? `Bassin ${cidStr}` : 'Tous les bassins';
         }

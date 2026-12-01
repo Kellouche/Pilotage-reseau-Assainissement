@@ -145,6 +145,13 @@ def get_profil_en_long(
         resoudre_simulation_courante,
     )
 
+    import time as _time
+    _t_debut = _time.monotonic()
+    _etapes_temps: Dict[str, float] = {}
+
+    def _lap(nom: str):
+        _etapes_temps[nom] = round(_time.monotonic() - _t_debut, 2)
+
     org_id = _org_id_requete(tenant)
 
     # Projet résolu de façon non ambiguë + GPKG courant (fallback lecture seule)
@@ -218,6 +225,7 @@ def get_profil_en_long(
         # (_charger_topo_pour_profil) — ~10 s de construction une seule fois
         # par version de GPKG au lieu de chaque appel.
         _topo = _charger_topo_pour_profil(active_gpkg)
+        _lap("topo")
         node_index = _topo["node_index"]
         canalisations = _topo["canalisations"]
         G = _topo["G"]
@@ -228,6 +236,7 @@ def get_profil_en_long(
         # (inondation/revanche/atteint_terrain) reste réservée aux cotes
         # altimétriques vérifiées du GPKG.
         terrain_aux = _terrain_aux_pour_profil(db, org_id, proj, _topo)
+        _lap("terrain_aux")
         terrain_par_code = ((terrain_aux or {}).get("artefact") or {}).get("regards") or {}
 
         if len(G.edges) == 0:
@@ -307,6 +316,7 @@ def get_profil_en_long(
             try:
                 synchroniser_cotes_suspectes_projet(db, proj)
                 validations_map = obtenir_map_validations_projet(db, proj.id, org_id)
+                _lap("cotes_suspectes")
             except Exception as e_cs:
                 logger.warning("Erreur synchronisation cotes suspectes: %s", e_cs)
 
@@ -344,6 +354,8 @@ def get_profil_en_long(
                 "node_aval": dst,
                 "cotes_suspectes": cotes_suspectes_bloquantes,
             }
+
+        _lap("chemin")
 
         # Couverture du chemin : la « dernière » simulation completed peut
         # être un cluster sectorisé qui ne couvre pas le chemin demandé
@@ -415,6 +427,7 @@ def get_profil_en_long(
                     sim_data = _meilleure
             except Exception as e_cov:
                 logger.warning("Recherche simulation couvrante impossible: %s", e_cov)
+        _lap("couverture_sim")
 
         # Récupérer les élévations nodales depuis la simulation ou le MNT
         node_elevs: Dict[str, float] = {}
@@ -471,6 +484,7 @@ def get_profil_en_long(
         "terrain_par_code": terrain_par_code,
         "validations_map": validations_map,
     })
+        _lap("segments")
 
         # Ajouter le dernier nœud (aval) sans conduit sortant
         # (il est déjà ajouté dans la boucle)
@@ -529,6 +543,11 @@ def get_profil_en_long(
         "segments": segments,
         "sim_data": sim_data,
     })
+        _lap("hgl_altimetrie")
+        logger.info(
+            "Profil en long %s→%s : %d tronçons en %.2f s — %s",
+            src, dst, len(path_nodes) - 1,
+            _time.monotonic() - _t_debut, _etapes_temps)
 
         return {
             "status": "success",
