@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-11-24
- * Date de modification : 2026-11-24
+ * Date de modification : 2026-12-01
  * Objet : Anomalies sur carte : marqueurs, badges zoom, menu contextuel, export et panneau draggable — extrait de profil_long.js (découpage 600 lignes)
  * ================================================================================
  */
@@ -399,6 +399,14 @@ function _afficherMenuAnomaliesProfil(domEvent) {
     // même bascule que le menu contextuel de la carte.
     if (window._simCtxActif && window._ajouterItemInfobullesSim) {
         window._ajouterItemInfobullesSim(menu);
+        const sep = document.createElement('div');
+        sep.style.cssText = 'height:1px;background:rgba(148,163,184,0.25);margin:4px 6px;';
+        menu.appendChild(sep);
+    }
+
+    // Réafficher le dernier profil en long s'il est en mémoire
+    if (typeof window._ajouterItemProfilLong === 'function') {
+        window._ajouterItemProfilLong(menu);
         const sep = document.createElement('div');
         sep.style.cssText = 'height:1px;background:rgba(148,163,184,0.25);margin:4px 6px;';
         menu.appendChild(sep);

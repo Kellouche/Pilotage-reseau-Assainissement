@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-04-20
- * Date de modification : 2026-11-24
+ * Date de modification : 2026-12-01
  * Objet : Module interactif de calcul et tracé de profil en long hydraulique (Phase 6.A)
  * ================================================================================
  */
@@ -561,3 +561,29 @@ function forcerTraceProfilBrut() {
     if (!data) return;
     chargerProfilLong(data.node_amont, data.node_aval, true);
 }
+
+/**
+ * Réaffiche le dernier profil en long calculé sans nouveau calcul.
+ * Appelée par l'item « Afficher le profil » des menus contextuels carte —
+ * actif uniquement quand un profil est en mémoire (lastData).
+ */
+window.afficherProfilLongDernier = function () {
+    const data = window.profilLongState && window.profilLongState.lastData;
+    if (!data) return false;
+    const panel = document.getElementById('panel-profil-long');
+    const valView = document.getElementById('profil-validation-cotes-view');
+    const chartWrapper = document.getElementById('profil-chart-wrapper');
+    if (valView) valView.style.display = 'none';
+    if (chartWrapper) chartWrapper.style.display = 'block';
+    if (panel) panel.style.display = 'flex';
+    if (typeof _initProfilLongDraggable === 'function') {
+        _initProfilLongDraggable();
+    }
+    if (typeof afficherProfilLong === 'function') {
+        afficherProfilLong(data);
+    }
+    if (typeof _centrerPanelProfil === 'function') {
+        _centrerPanelProfil();
+    }
+    return true;
+};

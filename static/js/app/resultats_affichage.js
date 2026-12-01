@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-04-20
- * Date de modification : 2026-11-08
+ * Date de modification : 2026-12-01
  * Objet : Affichage des résultats hydrauliques SWMM, coloration des conduites et surcharges
  * ================================================================================
  */
@@ -73,6 +73,41 @@ window._ajouterItemInfobullesSim = function (menu) {
     return item;
 };
 
+// Construit l'élément « Afficher le profil » réutilisable dans les menus
+// contextuels carte : actif uniquement si un profil est en mémoire
+// (profilLongState.lastData) — sinon grisé, sans action.
+window._ajouterItemProfilLong = function (menu) {
+    const item = document.createElement('button');
+    item.type = 'button';
+    item.style.cssText = 'display:flex;align-items:center;gap:8px;width:100%;text-align:left;'
+        + 'background:none;border:none;color:#e2e8f0;padding:7px 10px;border-radius:6px;'
+        + 'cursor:pointer;font-size:0.8rem;';
+    const _dispo = function () {
+        return !!(window.profilLongState && window.profilLongState.lastData);
+    };
+    const _rendu = function () {
+        const ok = _dispo();
+        item.innerHTML = '<span style="width:14px;text-align:center;flex:none;">'
+            + (ok ? '📊' : '—') + '</span> Afficher le profil';
+        item.style.opacity = ok ? '1' : '0.45';
+        item.style.cursor = ok ? 'pointer' : 'default';
+    };
+    _rendu();
+    item.onmouseenter = function () { if (_dispo()) item.style.background = 'rgba(56,189,248,0.15)'; };
+    item.onmouseleave = function () { item.style.background = 'none'; };
+    item.onclick = function (ev) {
+        ev.stopPropagation();
+        if (!_dispo()) return;
+        if (typeof window.afficherProfilLongDernier === 'function') {
+            window.afficherProfilLongDernier();
+        }
+        if (typeof _masquerMenuInfobullesSim === 'function') _masquerMenuInfobullesSim();
+        if (typeof _menuAnomaliesProfilHide === 'function') _menuAnomaliesProfilHide();
+    };
+    menu.appendChild(item);
+    return item;
+};
+
 // Menu contextuel « Infobulles » — affiché au clic droit sur la carte
 // lorsque des résultats de simulation sont affichés (hors menu anomalies).
 function _afficherMenuInfobullesSim(domEvent) {
@@ -88,6 +123,12 @@ function _afficherMenuInfobullesSim(domEvent) {
         + 'font-family:"Plus Jakarta Sans",sans-serif;';
 
     window._ajouterItemInfobullesSim(menu);
+    if (typeof window._ajouterItemProfilLong === 'function') {
+        const sep = document.createElement('div');
+        sep.style.cssText = 'height:1px;background:rgba(148,163,184,0.25);margin:4px 6px;';
+        menu.appendChild(sep);
+        window._ajouterItemProfilLong(menu);
+    }
 
     menu.style.left = Math.max(4, Math.min(x + 6, window.innerWidth - 200)) + 'px';
     menu.style.top = Math.max(4, Math.min(y + 6, window.innerHeight - 90)) + 'px';
