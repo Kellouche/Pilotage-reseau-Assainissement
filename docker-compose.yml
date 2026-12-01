@@ -25,6 +25,16 @@ x-app-env: &app-env
       required: false
   environment: *s3-env
 
+# P1-56 — rotation des journaux conteneurs : json-file borné (10 Mo × 3 fichiers
+# = 30 Mo max par service). Conservation : les logs structurés JSON restent
+# disponibles via `docker compose logs` ; l'archivage long terme relève de la
+# collecte centralisée (promtail/ Loki — voir docs d'exploitation).
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   # ------------------------------------------------------------------ base
   db:
@@ -64,6 +74,9 @@ services:
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:-swmm_minio}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?Définir MINIO_ROOT_PASSWORD dans .env}
+      # P1-55 — métriques Prometheus natives exposées sur le réseau backend
+      # privé (minio n'a aucun port publié ; sans effet hors monitoring).
+      MINIO_PROMETHEUS_AUTH_TYPE: ${MINIO_PROMETHEUS_AUTH_TYPE:-public}
     volumes:
       - miniodata:/data
     networks: [backend]
@@ -93,6 +106,7 @@ services:
 
   # ------------------------------------------------------------------ app
   web:
+    logging: *default-logging
     build:
       context: .
       target: runtime
@@ -108,8 +122,15 @@ services:
         condition: service_completed_successfully
     networks: [frontend, backend]
     # Pas de ports: — seul caddy publie 80/443
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request,sys;r=urllib.request.urlopen('http://127.0.0.1:5002/ready',timeout=6);sys.exit(0 if r.status==200 else 1)\" || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 40s
 
   worker:
+    logging: *default-logging
     build:
       context: .
       target: runtime
@@ -164,12 +185,64 @@ services:
       - "8025:8025"   # UI web
     networks: [backend]
 
+  # -------------------------------------------------------- monitoring (P1-55)
+  # Profil optionnel : docker compose --profile monitoring up -d
+  # Grafana publié sur 127.0.0.1:3000 uniquement (admin : GRAFANA_ADMIN_PASSWORD).
+  prometheus:
+    image: prom/prometheus:v2.53.1
+    profiles: ["monitoring"]
+    restart: unless-stopped
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.retention.time=15d"
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheusdata:/prometheus
+    depends_on:
+      - web
+    networks: [backend]
+    logging: *default-logging
+
+  postgres-exporter:
+    image: prometheuscommunity/postgres-exporter:v0.17.1
+    profiles: ["monitoring"]
+    restart: unless-stopped
+    environment:
+      # URL-encoder DB_PASSWORD s'il contient @ : / ? # etc.
+      DATA_SOURCE_NAME: postgresql://${DB_USER:-swmm_app}:${DB_PASSWORD}@db:5432/${DB_NAME:-swmm_platform}?sslmode=disable
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [backend]
+    logging: *default-logging
+
+  grafana:
+    image: grafana/grafana:11.3.0
+    profiles: ["monitoring"]
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Définir GRAFANA_ADMIN_PASSWORD dans .env pour le profil monitoring}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafanadata:/var/lib/grafana
+    depends_on:
+      - prometheus
+    networks: [backend]
+    logging: *default-logging
+
 volumes:
   pgdata:
   redisdata:
   miniodata:
   caddydata:
   caddyconfig:
+  prometheusdata:
+  grafanadata:
 
 networks:
   frontend:

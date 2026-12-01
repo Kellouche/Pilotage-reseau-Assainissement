@@ -39,6 +39,63 @@ from api.services.simulation_service import (
 logger = logging.getLogger(__name__)
 
 
+def _persister_cluster_pour_resolution(db: Session, org_id: str,
+                                       project_id: str,
+                                       resolution) -> int:
+    """
+    Matérialise la ligne Cluster ORM minimale quand la résolution ne trouve
+    aucun cluster persisté — cas fréquent : le frontend recalcule la
+    sectorisation avec `persist=false` (pas de verrou SQLite) donc aucune
+    ligne Cluster n'existe pour le projet.
+
+    Le worker n'exige que l'existence de la ligne (org_id + network_id) ;
+    les statistiques seront complétées par le prochain recalcul persisté.
+    Retourne l'id ORM ou None si aucun ancrage (exutoire) n'est disponible.
+    """
+    from sqlalchemy import or_
+
+    from api.models import Cluster
+
+    exutoire = resolution.exutoire_noeud
+    bassin_ref = resolution.bassin_ref
+    if resolution.statut == "RESOLU_MANUEL":
+        # Bassin manuel : ancrage par bassin_ref uniquement (pas
+        # d'exutoire de graphe — le moteur résout via M_<id>).
+        if not bassin_ref:
+            return None
+    elif exutoire:
+        exutoire = str(exutoire)
+        bassin_ref = bassin_ref or f"exutoire:{exutoire}"
+    else:
+        return None
+
+    conditions = [Cluster.bassin_ref == bassin_ref]
+    if exutoire:
+        conditions.append(Cluster.exutoire_noeud == exutoire)
+    existant = db.query(Cluster).filter(
+        Cluster.network_id == project_id,
+        or_(*conditions),
+    ).first()
+    if existant is not None:
+        return existant.id
+
+    cluster = Cluster(
+        org_id=org_id,
+        network_id=project_id,
+        nom=resolution.cluster_nom or exutoire or "Bassin",
+        exutoire_noeud=exutoire,
+        bassin_ref=bassin_ref,
+    )
+    db.add(cluster)
+    db.flush()
+    logger.info(
+        "Cluster ORM matérialisé pour simulation async : id=%s projet=%s "
+        "exutoire=%s bassin_ref=%s",
+        cluster.id, project_id, exutoire, bassin_ref,
+    )
+    return cluster.id
+
+
 def _resoudre_cluster_orm(db: Session, org_id: str, proj: Any,
                           gpkg_path: Any, payload: Any):
     """
@@ -64,6 +121,11 @@ def _resoudre_cluster_orm(db: Session, org_id: str, proj: Any,
                 detail=f"Bassin non résolu ({resolution.statut}) : {resolution.detail}"
             )
         cluster_orm_id = resolution.cluster_orm_id
+        if cluster_orm_id is None:
+            # Sectorisation non persistée (persist=false côté carte) :
+            # matérialiser la ligne ORM minimale au lieu de rejeter.
+            cluster_orm_id = _persister_cluster_pour_resolution(
+                db, org_id, proj.id, resolution)
         if cluster_orm_id is None:
             raise HTTPException(
                 status_code=422,
@@ -109,15 +171,24 @@ def _resoudre_cluster_orm(db: Session, org_id: str, proj: Any,
         db=db, network_id=proj.id, ref=str(payload.cluster_id),
         gpkg_path=gpkg_path,
     )
-    if (resolution.statut in ("AMBIGU", "NON_TROUVE")
-            or resolution.cluster_orm_id is None):
+    if (resolution.statut in ("AMBIGU", "NON_TROUVE")):
         raise HTTPException(
             status_code=422,
             detail=("Bassin non résolu pour l'exécution asynchrone : "
                     f"{resolution.detail or resolution.statut}")
         )
-    _verifier_cluster_org(db, resolution.cluster_orm_id, org_id, proj.id)
-    return (resolution.cluster_orm_id,
+    cluster_orm_id = resolution.cluster_orm_id
+    if cluster_orm_id is None:
+        cluster_orm_id = _persister_cluster_pour_resolution(
+            db, org_id, proj.id, resolution)
+    if cluster_orm_id is None:
+        raise HTTPException(
+            status_code=422,
+            detail=("Bassin non résolu pour l'exécution asynchrone : "
+                    f"{resolution.detail or resolution.statut}")
+        )
+    _verifier_cluster_org(db, cluster_orm_id, org_id, proj.id)
+    return (cluster_orm_id,
             resolution.cluster_id_moteur or payload.cluster_id,
             resolution.bassin_ref, resolution.exutoire_noeud)
 
@@ -265,6 +336,33 @@ def lancer_run_async(payload: Any, db: Session,
             task_id=job.id,
         )
     except Exception as exc:
+        # Mode eager (dev, CELERY_TASK_ALWAYS_EAGER) : apply_async exécute
+        # la tâche en ligne — l'exception peut venir du MOTEUR (INP
+        # invalide, apports DWF incompatibles…), pas du broker. Le worker a
+        # alors déjà marqué le job 'failed' avec l'erreur réelle : on
+        # renvoie 202 pour que le frontend sonde /jobs/{id} et affiche la
+        # vraie cause au lieu d'un 503 « service indisponible » muet.
+        try:
+            db.expire(job)
+            db.refresh(job)
+        except Exception:
+            pass
+        if getattr(job, "status", None) == "failed":
+            logger.info(
+                "Tâche exécutée en ligne (eager) et échouée : job=%s "
+                "org=%s — erreur réelle dans job.error_message",
+                job.id, org_id,
+            )
+            return JSONResponse(
+                status_code=status.HTTP_202_ACCEPTED,
+                content={
+                    "job_id": job.id,
+                    "simulation_id": sim_obj.id,
+                    "status": "failed",
+                    "cluster_id": cluster_orm_id,
+                    "project_id": proj.id,
+                },
+            )
         logger.error(
             "Échec de publication Celery pour /run job %s (org %s) : %s",
             job.id, org_id, exc,

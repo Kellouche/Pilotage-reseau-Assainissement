@@ -10,11 +10,8 @@ Objet : Endpoints d'authentification JWT, inscription, connexion et sessions
 
 import logging
 import secrets
-import threading
-import time
-from collections import deque
 from datetime import UTC, datetime, timedelta
-from typing import Dict, Optional, Tuple
+from typing import Optional, Tuple
 
 from config.settings import env
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
@@ -55,30 +52,35 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/auth", tags=["Authentification & Multi-Tenant"])
 
 # ---------------------------------------------------------------------------
-# P0-05 — limitation de /resend-code : 1 demande / minute et 5 / heure
-# par adresse e-mail. Fenêtre glissante en mémoire (mono-worker ; le
-# limiteur Redis mutualisé arrive avec P1-44).
+# P0-05 / P1-44 — limitation de /resend-code : 1 demande / minute et 5 / heure
+# par adresse e-mail, sur fenêtre glissante PARTAGÉE (Redis, repli mémoire)
+# — compteur identique pour tous les workers uvicorn.
 # ---------------------------------------------------------------------------
 _RESEND_MIN_INTERVALLE_S = 60.0
 _RESEND_MAX_PAR_HEURE = 5
 _RESEND_FENETRE_S = 3600.0
-_resend_historique: Dict[str, deque] = {}
-_resend_verrou = threading.Lock()
+from api.core.rate_limit import get_limiter as _get_limiter
+
+_RESEND_MIN = _get_limiter("resend_min", max_hits=1, window_s=_RESEND_MIN_INTERVALLE_S)
+_RESEND_HEURE = _get_limiter("resend_h", max_hits=_RESEND_MAX_PAR_HEURE, window_s=_RESEND_FENETRE_S)
+_LOGIN = _get_limiter("login", max_hits=10, window_s=300.0)
 
 
 def _resend_autorise(email: str) -> Tuple[bool, int]:
-    """Retourne (autorisé, retry_after_secondes). Enregistre la demande si OK."""
-    now = time.monotonic()
-    with _resend_verrou:
-        historique = _resend_historique.setdefault(email, deque())
-        while historique and now - historique[0] > _RESEND_FENETRE_S:
-            historique.popleft()
-        if historique and now - historique[-1] < _RESEND_MIN_INTERVALLE_S:
-            return False, int(_RESEND_MIN_INTERVALLE_S - (now - historique[-1])) + 1
-        if len(historique) >= _RESEND_MAX_PAR_HEURE:
-            return False, int(_RESEND_FENETRE_S - (now - historique[0])) + 1
-        historique.append(now)
-        return True, 0
+    """Retourne (autorisé, retry_after_secondes). Enregistre la demande si OK.
+
+    peek+record : un refus (minute OU heure) n'enregistre aucun hit —
+    le quota n'est consommé que par une demande réellement servie.
+    """
+    ok_min, retry_min = _RESEND_MIN.peek(f"min:{email}")
+    if not ok_min:
+        return False, retry_min
+    ok_h, retry_h = _RESEND_HEURE.peek(f"h:{email}")
+    if not ok_h:
+        return False, retry_h
+    _RESEND_MIN.record(f"min:{email}")
+    _RESEND_HEURE.record(f"h:{email}")
+    return True, 0
 
 
 def _code_dev_expose() -> bool:
@@ -375,6 +377,17 @@ def login(
     Authentifie l'utilisateur par e-mail et mot de passe (vérification Argon2id).
     Génère les jetons JWT et configure la session HTTP-Only.
     """
+    # P1-44 — anti force-brute : 10 tentatives / 5 min par e-mail,
+    # compteur partagé Redis entre workers.
+    _email_login = (payload.email or "").strip().lower()
+    _ok_login, _retry_login = _LOGIN.allow(f"login:{_email_login}")
+    if not _ok_login:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Trop de tentatives de connexion. Veuillez patienter avant de réessayer.",
+            headers={"Retry-After": str(_retry_login)},
+        )
+
     user, auth_status = check_user_credentials(db, payload.email, payload.password)
     if auth_status in ("not_found", "invalid_password"):
         raise HTTPException(

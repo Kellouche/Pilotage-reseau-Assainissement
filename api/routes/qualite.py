@@ -9,6 +9,7 @@ Objet : Endpoints de contrôle qualité topologique et audit de connectivité
 """
 
 import asyncio
+import logging
 from datetime import datetime
 from typing import Any, Dict, Optional
 
@@ -51,6 +52,8 @@ from api.services.qualite_config_service import (
 )
 
 # Cache global pour éviter de recalculer à chaque requête
+
+logger = logging.getLogger(__name__)
 
 @router.post("/anomalies/statut", response_model=Dict[str, Any])
 def definir_statut_anomalie(
@@ -221,7 +224,7 @@ async def analyser_qualite_reseau(
         return _appliquer_statuts_anomalies(rapport, db, ctx)
 
     except Exception as e:
-        print(f"Erreur lors de l'analyse qualité: {e}")
+        logger.error(f"Erreur lors de l'analyse qualité: {e}")
         raise HTTPException(
             status_code=500,
             detail=f"Erreur lors de l'analyse de qualité: {str(e)}"

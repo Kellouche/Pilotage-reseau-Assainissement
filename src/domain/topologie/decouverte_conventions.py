@@ -18,6 +18,7 @@ Objet : Le système découvre SEUL les alias d'identifiants (ex. 'RJ_12' -> '12'
 ================================================================================
 """
 
+import hashlib
 import json
 import logging
 import math
@@ -311,6 +312,118 @@ def _enregistrer_conventions(gpkg_path: Any, conventions: Dict[str, Any]) -> Non
 
 
 # ---------------------------------------------------------------------------
+# Persistance partagée en base (P1-46 — multi-conteneurs, ADR 0009)
+# ---------------------------------------------------------------------------
+#
+# Le fichier `<gpkg>.conventions.json` reste le cache local (repli hors-ligne,
+# tests unitaires) ; la table `conventions_reseau` est la source partagée entre
+# workers/web. La clé est l'empreinte SHA-256 du contenu (content-addressed,
+# donc identique quel que soit le conteneur) ; les fichiers matérialisés du
+# cache GPKG portent déjà leur sha en nom (<sha256>.gpkg) — on l'exploite sans
+# re-hachage. Repli `sig:<taille>:<mtime>` si le hachage échoue.
+
+_MEMO_CLES_CONVENTIONS: Dict[str, str] = {}
+
+
+def _sha256_fichier(path: Path) -> Optional[str]:
+    try:
+        h = hashlib.sha256()
+        with open(path, "rb") as f:
+            for chunk in iter(lambda: f.read(1024 * 1024), b""):
+                h.update(chunk)
+        return h.hexdigest()
+    except OSError:
+        return None
+
+
+def _cle_contenu(gpkg_path: Any) -> Optional[str]:
+    """Clé content-addressed du GPKG : sha256 du contenu (mémoïsée par fichier)."""
+    p = Path(gpkg_path)
+    try:
+        st = p.stat()
+    except OSError:
+        return None
+    sig = f"{p.resolve()}|{st.st_size}|{st.st_mtime_ns}"
+    if sig in _MEMO_CLES_CONVENTIONS:
+        return _MEMO_CLES_CONVENTIONS[sig]
+    # Nom déjà content-addressed : <64-hex>.gpkg (cache de matérialisation)
+    if re.fullmatch(r"[0-9a-fA-F]{64}", p.stem):
+        cle = p.stem.lower()
+    else:
+        cle = _sha256_fichier(p)
+    if cle is None:
+        cle = f"sig:{st.st_size}:{st.st_mtime_ns}"
+    if len(_MEMO_CLES_CONVENTIONS) > 512:
+        _MEMO_CLES_CONVENTIONS.clear()
+    _MEMO_CLES_CONVENTIONS[sig] = cle
+    return cle
+
+
+def _conventions_db_lire(cle: Optional[str]) -> Optional[Dict[str, Any]]:
+    if not cle:
+        return None
+    try:
+        from api.database import SessionLocal
+        from api.models import ConventionReseau
+        from sqlalchemy import select
+    except Exception:
+        return None
+    db = None
+    try:
+        db = SessionLocal()
+        row = db.execute(
+            select(ConventionReseau).where(ConventionReseau.cle == cle)
+        ).scalars().first()
+        if row is None:
+            return None
+        return dict(row.payload) if isinstance(row.payload, dict) else None
+    except Exception as e:
+        logger.debug("[conventions] Lecture DB impossible : %s", e)
+        return None
+    finally:
+        if db is not None:
+            db.close()
+
+
+def _conventions_db_ecrire(cle: Optional[str], conventions: Dict[str, Any]) -> None:
+    if not cle:
+        return
+    try:
+        from api.database import SessionLocal
+        from api.models import ConventionReseau
+        from sqlalchemy import select
+        from sqlalchemy.exc import IntegrityError
+    except Exception:
+        return
+    db = None
+    try:
+        db = SessionLocal()
+        row = db.execute(
+            select(ConventionReseau).where(ConventionReseau.cle == cle)
+        ).scalars().first()
+        if row is not None:
+            if row.payload != conventions:
+                row.payload = conventions
+                db.commit()
+            return
+        db.add(ConventionReseau(cle=cle, payload=conventions))
+        try:
+            db.commit()
+        except IntegrityError:
+            db.rollback()  # course : une autre session a inséré la même clé
+    except Exception as e:
+        logger.debug("[conventions] Écriture DB impossible : %s", e)
+        if db is not None:
+            try:
+                db.rollback()
+            except Exception:
+                pass
+    finally:
+        if db is not None:
+            db.close()
+
+
+# ---------------------------------------------------------------------------
 # Découverte depuis un GeoPackage (index de nœuds + extrémités complets)
 # ---------------------------------------------------------------------------
 
@@ -450,15 +563,25 @@ def _decouvrir_depuis_gpkg(gpkg_path: Path) -> Dict[str, Any]:
 def obtenir_conventions(gpkg_path: Any) -> Dict[str, Any]:
     """
     Point d'entrée unique : retourne les conventions du GeoPackage,
-    depuis le cache si valide, sinon les découvre et les persiste.
+    depuis le cache partagé (base) puis le cache fichier local si valide,
+    sinon les découvre et les persiste dans les deux niveaux.
     Ne lève jamais d'exception (repli sur les défauts).
     """
     try:
+        p = Path(gpkg_path)
+        if not p.exists():
+            return conventions_par_defaut()
+        cle = _cle_contenu(p)
+        partage = _conventions_db_lire(cle)
+        if partage:
+            return partage
         cached = charger_conventions(gpkg_path)
         if cached:
+            _conventions_db_ecrire(cle, cached)
             return cached
-        conv = _decouvrir_depuis_gpkg(Path(gpkg_path))
+        conv = _decouvrir_depuis_gpkg(p)
         _enregistrer_conventions(gpkg_path, conv)
+        _conventions_db_ecrire(cle, conv)
         return conv
     except Exception as e:
         logger.warning("[conventions] Découverte impossible pour %s : %s",

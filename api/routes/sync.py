@@ -8,6 +8,7 @@ Objet : Endpoints de synchronisation bidirectionnelle mobile/terrain et bureau
 ================================================================================
 """
 
+import logging
 from datetime import datetime
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
@@ -24,6 +25,8 @@ router = APIRouter(prefix="/sync", tags=["Synchronisation"])
 # ============================================================
 # DELTA DOWNLOAD (client → server: "what changed since T?")
 # ============================================================
+
+logger = logging.getLogger(__name__)
 
 @router.get("/delta", response_model=schemas.DeltaResponse)
 def get_delta(
@@ -69,10 +72,14 @@ def get_delta(
 # DELTA UPLOAD (client → server: "here are my changes")
 # ============================================================
 
-import time
 
-_SYNC_RATE_LIMITS = {}
+
+from api.core.rate_limit import get_limiter
+
 SYNC_COOLDOWN_SECONDS = 5
+# P1-44 — fenêtre glissante partagée Redis (repli mémoire) : le compteur
+# est identique pour tous les workers uvicorn, plus de dict par process.
+_SYNC_LIMITER = get_limiter("sync_push", max_hits=1, window_s=SYNC_COOLDOWN_SECONDS)
 
 @router.post("/push", response_model=schemas.SyncAck)
 def push_changes(
@@ -88,15 +95,14 @@ def push_changes(
     actor_id = getattr(ctx.actor, "id", None) if ctx.actor else "user"
     user_id = str(actor_id or ctx.org_id)
 
-    # Rate limiting par utilisateur / organisation
-    now = time.time()
-    last_sync = _SYNC_RATE_LIMITS.get(user_id, 0)
-    if now - last_sync < SYNC_COOLDOWN_SECONDS:
+    # Rate limiting par utilisateur / organisation (partagé inter-workers)
+    autorise, retry_after = _SYNC_LIMITER.allow(user_id)
+    if not autorise:
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail=f"Rate limit exceeded. Please wait {SYNC_COOLDOWN_SECONDS - int(now - last_sync)}s before next sync."
+            detail=f"Rate limit exceeded. Please wait {retry_after}s before next sync.",
+            headers={"Retry-After": str(retry_after)},
         )
-    _SYNC_RATE_LIMITS[user_id] = now
 
     accepted = 0
     rejected = 0
@@ -186,7 +192,7 @@ def push_changes(
             })
             rejected += 1
         except Exception as e:
-            print(f"[SYNC ERROR] Failed to update {change.layer} {change.feature_id}: {repr(e)}")
+            logger.error(f"[SYNC ERROR] Failed to update {change.layer} {change.feature_id}: {repr(e)}")
             import traceback
             traceback.print_exc()
             rejected += 1
@@ -195,7 +201,7 @@ def push_changes(
     new_version = crud.get_max_version(db, "regards", org_id=ctx.org_id)
     new_version = max(new_version, crud.get_max_version(db, "conduites", org_id=ctx.org_id))
 
-    print(f"Push completed: accepted={accepted}, rejected={rejected}")
+    logger.info(f"Push completed: accepted={accepted}, rejected={rejected}")
 
     # Notifier les clients WebSocket des modifications
     if accepted > 0:
@@ -229,7 +235,7 @@ def push_changes(
                         message = f"Objet : Regard {code} [{coord_x:.6f},{coord_y:.6f}] -- {timestamp}"
                         messages.append(message)
                 except Exception as e:
-                    print(f"Erreur récupération regard {feature_id}: {e}")
+                    logger.error(f"Erreur récupération regard {feature_id}: {e}")
 
             elif layer == "conduites":
                 try:
@@ -252,7 +258,7 @@ def push_changes(
                         message = f"Objet : Conduite {fid} [{coord_x:.6f},{coord_y:.6f}] -- {timestamp}"
                         messages.append(message)
                 except Exception as e:
-                    print(f"Erreur récupération conduite {feature_id}: {e}")
+                    logger.error(f"Erreur récupération conduite {feature_id}: {e}")
 
             change_index += 1
 
@@ -263,12 +269,12 @@ def push_changes(
         summary_message = f"Modifications synchronisées: {accepted} acceptées"
         if total_modified > 1:
             summary_message += f" ({total_modified} points modifiés)"
-        print(f"Sending broadcast: {summary_message}")
+        logger.info(f"Sending broadcast: {summary_message}")
         background_tasks.add_task(manager.broadcast, summary_message)
 
         # Puis diffuser chaque message détaillé
         for message in messages:
-            print(f"Sending broadcast: {message}")
+            logger.info(f"Sending broadcast: {message}")
             background_tasks.add_task(manager.broadcast, message)
 
     return {

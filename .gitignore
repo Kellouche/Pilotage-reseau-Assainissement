@@ -64,6 +64,7 @@ output/
 exports/
 uploads/
 .simulation_cache/
+data/.shared_cache/
 data/.gpkg_cache/
 *.clusters_cache.json
 *.subcatchments_cache.json
@@ -73,3 +74,4 @@ elements_orphelins.geojson
 # Windows system files
 nul
 coverage.xml
+*.conventions.json

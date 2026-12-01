@@ -291,7 +291,7 @@ def _calculate_clusters(db: Session, persist: bool = True, chemin_gpkg: Optional
     # 3. ── Partition hydraulique : bassins exclusifs sans inclusion ─────
     #    Conforme à la littérature : chaque bassin draine vers son exutoire,
     #    pas de chevauchement, pas d'inclusion, série et parallèle gérés.
-    print("[cluster] Partition hydraulique des bassins…", flush=True)
+    logger.info("[cluster] Partition hydraulique des bassins…")
     bassins_par_exutoire, troncons_orphelines_set, attribution = \
         partitionner_bassins_hydrauliques(G, exutoires_physiques)
 

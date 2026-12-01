@@ -36,8 +36,9 @@ _GRAPH_STATUS = "pending"  # pending | building | ready | error
 def _log_cluster(*args, **kwargs):
     """Affiche les logs d'analyse des clusters sauf si le mode silencieux est actif."""
     from config.settings import env
+    kwargs.pop("flush", None)  # print() legacy — logger n'accepte pas ce kwarg
     if env("DRAINPILOT_SILENT").lower() not in ("1", "true", "yes"):
-        print(*args, **kwargs)
+        logger.info(*args, **kwargs)
 
 
 def _get_current_user_from_request(request: Request, db: Session):
@@ -90,12 +91,24 @@ def _get_graph(chemin_gpkg: Optional[str] = None):
     else:
         cache_key = "default"
     if cache_key not in _GRAPH_CACHES or _GRAPH_CACHES[cache_key] is None:
+        # LOT P1-45 — second niveau partagé (disque pickle) : un worker
+        # ayant déjà construit ce graphe (même sha256|chemin) le sert
+        # aux autres sans recalcul ni redémarrage.
+        from api.core.shared_cache import get_shared_cache
+        _partage = get_shared_cache("graphe_reseau", max_items=16)
+        G_partage = _partage.get(cache_key)
+        if G_partage is not None:
+            _GRAPH_CACHES[cache_key] = G_partage
+            _GRAPH_STATUS = "ready"
+            _log_cluster(f"[clusters] Graph served from shared disk cache for {cache_key}.", flush=True)
+            return G_partage
         _GRAPH_STATUS = "building"
         try:
             from src.domain.graphe_reseau import construire_graphe
             _log_cluster(f"[clusters] Building graph for {cache_key}...", flush=True)
             G = construire_graphe(chemin_gpkg)
             _GRAPH_CACHES[cache_key] = G
+            _partage.put(cache_key, G)
             _GRAPH_STATUS = "ready"
             _log_cluster(f"[clusters] Graph built and cached for {cache_key}.", flush=True)
         except Exception as e:
@@ -127,6 +140,12 @@ def _reset_graph_cache():
     global _GRAPH_STATUS
     _GRAPH_CACHES.clear()
     _CLUSTERS_CACHE.clear()
+    # LOT P1-45 — le rebuild admin invalide aussi le second niveau disque.
+    try:
+        from api.core.shared_cache import get_shared_cache
+        get_shared_cache("graphe_reseau").invalidate_all()
+    except Exception:
+        pass
     _set_graph_status("pending")
 
 def get_graph_status():

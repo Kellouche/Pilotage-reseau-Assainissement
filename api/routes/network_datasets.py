@@ -177,7 +177,7 @@ def list_available_datasets(
                         "gpkg_path": str(chemin_eff)
                     }
     except Exception as e:
-        print(f"[datasets] Erreur extraction projet actif: {e}", flush=True)
+        logger.error(f"[datasets] Erreur extraction projet actif: {e}")
 
     return {"status": "ok", "datasets": AVAILABLE_DATASETS, "active_project": active_project}
 

@@ -112,6 +112,17 @@ async def upload_aux_layer(
     tenant_ctx: TenantContext = Depends(get_tenant_context),
     db: Session = Depends(get_db),
 ):
+    # P1-44 — anti-abus upload : 30 imports / 10 min par organisation,
+    # compteur partagé Redis entre workers.
+    from api.core.rate_limit import get_limiter
+    _ok_up, _retry_up = get_limiter("upload_aux", 30, 600).allow(
+        f"org:{tenant_ctx.org_id}")
+    if not _ok_up:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Trop d'imports de couches. Veuillez patienter avant de réessayer.",
+            headers={"Retry-After": str(_retry_up)},
+        )
     """
     Import d'une couche SIG satellite — action explicite de l'utilisateur.
 

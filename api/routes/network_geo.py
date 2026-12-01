@@ -76,7 +76,7 @@ def get_network_subcatchments(
                 with open(cache_sub_path, encoding="utf-8") as f:
                     return json.load(f)
         except Exception as e:
-            print(f"[subcatchments] Erreur lecture cache: {e}", flush=True)
+            logger.error(f"[subcatchments] Erreur lecture cache: {e}")
 
     try:
         layers = gpd.list_layers(str(gpkg_path))['name'].tolist()
@@ -99,7 +99,7 @@ def get_network_subcatchments(
                 json.dump(res, f, ensure_ascii=False)
             return res
         except Exception as e:
-            print(f"[subcatchments] Erreur lecture couche sous_bassins_voronoi: {e}", flush=True)
+            logger.error(f"[subcatchments] Erreur lecture couche sous_bassins_voronoi: {e}")
 
     regard_layer = next((l for l in layers if 'regard' in l.lower()), None)
     pipe_layer = next((l for l in layers if any(k in l.lower() for k in ['canalisat', 'conduit', 'pipe', 'troncon']) and 'désaffect' not in l.lower() and 'desaffect' not in l.lower()), None)
@@ -133,7 +133,7 @@ def get_network_subcatchments(
                     pg = pg.to_crs(regards_gdf.crs)
                 emprise_bassin = pg.union_all()
         except Exception as e:
-            print(f"[subcatchments] Emprise pochoir illisible: {e}", flush=True)
+            logger.info(f"[subcatchments] Emprise pochoir illisible: {e}")
             emprise_bassin = None
 
     gh = GenerateurHydrologie()

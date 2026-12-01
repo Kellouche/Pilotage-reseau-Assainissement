@@ -107,7 +107,9 @@ def download_artifact(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Artefact introuvable",
             )
-        presigned_url = storage.generate_presigned_url(clean_key, expires_in=1800)
+        # P1-49 — URL pré-signée à durée courte (15 min) : une URL fuitée
+        # dans les logs/navigateur expire vite ; le endpoint re-émet à la demande.
+        presigned_url = storage.generate_presigned_url(clean_key, expires_in=900)
         return RedirectResponse(url=presigned_url, status_code=status.HTTP_307_TEMPORARY_REDIRECT)
 
     raise HTTPException(status_code=500, detail="Backend de stockage non supporté")

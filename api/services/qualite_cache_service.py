@@ -10,6 +10,7 @@ Objet : Cache qualite (rapport + topologie) et helpers de resolution projet/GPKG
 
 import hashlib
 import json
+import logging
 from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
 
@@ -39,6 +40,8 @@ _cache_topologie = {
     "rejets_m": None
 }
 
+
+logger = logging.getLogger(__name__)
 
 def _empreinte_couches_aux(db: Session, ctx: TenantContext) -> str:
     """
@@ -87,7 +90,7 @@ def _charger_cache_disque(gpkg_path: Path, empreinte_aux: str = "",
                         and rapport.get("_empreinte_config", "") == empreinte_config):
                     return rapport
     except Exception as e:
-        print(f"[CACHE QUALITE] Erreur lecture cache disque: {e}")
+        logger.error(f"[CACHE QUALITE] Erreur lecture cache disque: {e}")
     return None
 
 
@@ -141,7 +144,7 @@ def _appliquer_statuts_anomalies(rapport: Dict[str, Any], db: Session,
                 a["cle_anomalie"] = cle
                 a["statut"] = statuts.get(cle, "a_traiter")
     except Exception as e:
-        print(f"[QUALITE] Statuts anomalies indisponibles : {e}")
+        logger.info(f"[QUALITE] Statuts anomalies indisponibles : {e}")
     return rapport
 
 
@@ -190,7 +193,7 @@ def _construire_contexte_terrain_qualite(db: Session, ctx: TenantContext) -> Opt
             "layer_nom": getattr(_couche, "nom", None),
         }
     except Exception as e:
-        print(f"[QUALITE] Contexte terrain indisponible : {e}")
+        logger.info(f"[QUALITE] Contexte terrain indisponible : {e}")
         return None
 
 
@@ -200,7 +203,7 @@ def _sauvegarder_cache_disque(gpkg_path: Path, rapport: Dict[str, Any]):
         with open(cache_file, "w", encoding="utf-8") as f:
             json.dump(rapport, f, ensure_ascii=False)
     except Exception as e:
-        print(f"[CACHE QUALITE] Erreur ecriture cache disque: {e}")
+        logger.error(f"[CACHE QUALITE] Erreur ecriture cache disque: {e}")
 
 
 def reinitialiser_cache_qualite(gpkg_path: Optional[Path] = None):

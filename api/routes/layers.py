@@ -8,6 +8,7 @@ Objet : Endpoint /api/v1/layers : couches GeoJSON avec cache et snapshots (extra
 ================================================================================
 """
 
+import logging
 import math
 from typing import Optional
 
@@ -20,6 +21,8 @@ from api.models import Project
 
 router = APIRouter()
 
+
+logger = logging.getLogger(__name__)
 
 _LAYERS_CACHE = {}
 _GDF_CACHE = {}
@@ -149,6 +152,21 @@ def get_layers(
     except Exception:
         pass
 
+    # LOT P1-45 — second niveau partagé (disque pickle) : les GDF et la
+    # réponse complète sont servis aux autres workers sans recalcul.
+    from api.core.shared_cache import get_shared_cache
+    _partage_gdf = get_shared_cache("layers_gdf", max_items=8)
+    _partage_layers = get_shared_cache("layers_json", max_items=16)
+
+    if cache_key not in _GDF_CACHE and has_bounds:
+        gdf_partage = _partage_gdf.get(cache_key)
+        if gdf_partage is not None:
+            _GDF_CACHE[cache_key] = gdf_partage
+    if cache_key not in _LAYERS_CACHE and not has_bounds:
+        res_partage = _partage_layers.get(cache_key)
+        if res_partage is not None:
+            _LAYERS_CACHE[cache_key] = res_partage
+
     if cache_key in _LAYERS_CACHE and not has_bounds:
         res = dict(_LAYERS_CACHE[cache_key])
         res["project_name"] = project_name
@@ -188,7 +206,7 @@ def get_layers(
     try:
         layers = gpd.list_layers(gpkg_target)['name'].tolist()
     except Exception as e:
-        print(f"[ERROR] Impossible de lister les couches de {gpkg_target}: {e}")
+        logger.error(f"[ERROR] Impossible de lister les couches de {gpkg_target}: {e}")
         return _with_snapshot(empty_response)
 
     for key, motcle in KEYWORDS.items():
@@ -217,7 +235,7 @@ def get_layers(
             result["couches"][key] = geojson
             result["compteurs"][key] = len(geojson.get('features', []))
         except Exception as e:
-            print(f"[ERROR] {key}: {e}")
+            logger.error(f"[ERROR] {key}: {e}")
             result["couches"][key] = {"type": "FeatureCollection", "features": []}
             result["compteurs"][key] = 0
             gdf_cache_temp[key] = gpd.GeoDataFrame()
@@ -238,8 +256,10 @@ def get_layers(
         result["bbox"] = [[total_bounds[1], total_bounds[0]], [total_bounds[3], total_bounds[2]]]
 
     _GDF_CACHE[cache_key] = gdf_cache_temp
+    _partage_gdf.put(cache_key, gdf_cache_temp)
     if not has_bounds:
         _LAYERS_CACHE[cache_key] = result
+        _partage_layers.put(cache_key, result)
 
     return _with_snapshot(result)
 

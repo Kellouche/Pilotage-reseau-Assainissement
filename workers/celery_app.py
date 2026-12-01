@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-30
+Date de modification : 2026-12-30
 Objet : Instance et configuration de l'application Celery
 ================================================================================
 """
@@ -11,7 +11,12 @@ Objet : Instance et configuration de l'application Celery
 import logging
 
 from celery import Celery
-from celery.signals import worker_ready
+from celery.signals import (
+    before_task_publish,
+    task_prerun,
+    worker_process_init,
+    worker_ready,
+)
 from config.settings import env as _env
 from config.settings import settings
 
@@ -30,6 +35,7 @@ celery_app = Celery(
     include=[
         "workers.tasks.swmm_tasks",
         "workers.tasks.mnt_tasks",
+        "workers.tasks.maintenance_tasks",
     ],
 )
 
@@ -52,7 +58,65 @@ celery_app.conf.update(
     # fantôme après un arrêt brutal.
     task_acks_late=True,
     task_reject_on_worker_lost=True,
+    # P1-46 — purge quotidienne des caches locaux reconstituables
+    # (data/.gpkg_cache, data/.shared_cache) ; active si un beat est lancé.
+    beat_schedule={
+        "purge-caches-locaux-quotidien": {
+            "task": "workers.tasks.maintenance.purger_caches_locaux",
+            "schedule": 86400.0,
+            "kwargs": {"age_max_heures": 24 * 7},
+        },
+        # P1-48 — rétention des artefacts de simulation selon le plan
+        "purge-resultats-expires-quotidien": {
+            "task": "workers.tasks.maintenance.purger_resultats_expires",
+            "schedule": 86400.0,
+        },
+    },
 )
+
+
+@before_task_publish.connect
+def _injecter_request_id_avant_envoi(headers=None, **_kwargs):
+    """
+    P1-51 — côté API (processus publiant) : propage le X-Request-ID de la
+    requête HTTP dans les en-têtes du message Celery pour corrélation.
+    No-op hors contexte HTTP (request_id = '-').
+    """
+    try:
+        if headers is None:
+            return
+        from api.core.request_context import request_id_courant
+        rid = request_id_courant()
+        if rid and rid != "-":
+            headers["X-Request-ID"] = rid
+    except Exception:
+        pass
+
+
+@task_prerun.connect
+def _lier_request_id_celery(task_id=None, task=None, **_kwargs):
+    """
+    P1-51 — côté worker : relit X-Request-ID depuis les en-têtes du message
+    et l'expose aux logs JSON de la tâche (contexte contextvars).
+    """
+    try:
+        from api.core.request_context import request_id_ctx
+        headers = getattr(getattr(task, "request", None), "headers", None) or {}
+        rid = headers.get("X-Request-ID") or headers.get("x-request-id")
+        if rid:
+            request_id_ctx.set(str(rid)[:64])
+    except Exception:
+        pass
+
+
+@worker_process_init.connect
+def _init_suivi_erreurs_worker(**_kwargs):
+    """P1-54 — Sentry dans le processus worker (no-op sans SENTRY_DSN)."""
+    try:
+        from api.core.error_tracking import initialiser_suivi_erreurs_worker
+        initialiser_suivi_erreurs_worker()
+    except Exception as exc:
+        logger.warning("Suivi d'erreurs worker impossible : %s", exc)
 
 
 @worker_ready.connect

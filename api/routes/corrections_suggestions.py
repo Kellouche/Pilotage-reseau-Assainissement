@@ -10,6 +10,8 @@ Objet : Endpoints de suggestions et profil de pente des conduites
 """
 
 
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
@@ -22,8 +24,12 @@ from api.routes.corrections import (
     _unavailable_suggestion,
 )
 
+logger = logging.getLogger(__name__)
+
 router = APIRouter()
 
+
+logger = logging.getLogger(__name__)
 
 @router.get("/hybride/suggestable_fids")
 def suggestable_fids(
@@ -224,7 +230,7 @@ def suggestion_hybride(
 
                     # accept hydraulic suggestion only if S_req is within hydraulically reasonable bounds
                     # Recommended bounds: between 0.05% and 5% (0.0005 - 0.05)
-                    print(f"[HYD] diam={diam}, diam_m={diam_m}, n={n}, R={R}, denom={denom}, S_req={S_req}, pente_pct={pente_pct}, delta={delta}")
+                    logger.info(f"[HYD] diam={diam}, diam_m={diam_m}, n={n}, R={R}, denom={denom}, S_req={S_req}, pente_pct={pente_pct}, delta={delta}")
                     # Diameter-based hydraulic bounds
                     # diam_m in meters
                     try:

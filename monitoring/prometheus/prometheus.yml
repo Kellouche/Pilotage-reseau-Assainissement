@@ -1,0 +1,33 @@
+# =============================================================================
+# DrainPilot 5.2 — Prometheus (profil compose « monitoring », P1-55)
+#
+# Cibles :
+#   - drainpilot-api   : GET /metrics de l'API (P1-53 — autorisé car IP privée
+#                        du réseau Docker ; METRICS_TOKEN non requis ici)
+#   - postgres         : postgres-exporter (métriques base)
+#   - minio            : métriques natives MinIO (MINIO_PROMETHEUS_AUTH_TYPE)
+# =============================================================================
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: drainpilot-api
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["web:5002"]
+        labels:
+          service: drainpilot-api
+
+  - job_name: postgres
+    static_configs:
+      - targets: ["postgres-exporter:9187"]
+        labels:
+          service: postgres
+
+  - job_name: minio
+    metrics_path: /minio/v1/metrics/cluster
+    static_configs:
+      - targets: ["minio:9000"]
+        labels:
+          service: minio

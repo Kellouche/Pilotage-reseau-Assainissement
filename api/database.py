@@ -8,10 +8,14 @@ Objet : Gestionnaire de connexions PostgreSQL / PostGIS et SQLite local
 ================================================================================
 """
 
+import logging
+
 from config.settings import DATABASE_URL, env, is_test_runtime, settings
 from sqlalchemy import create_engine, event, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
+
+logger = logging.getLogger("swmm_platform.db")
 
 
 @event.listens_for(Engine, "connect")
@@ -59,7 +63,7 @@ else:
         )
         with engine.connect() as conn:
             conn.execute(text("SELECT 1"))
-        print("[DB] PostgreSQL connecté (production)")
+        logger.info("PostgreSQL connecté (production)")
     else:
         # Tenter PostgreSQL avec un timeout court (2s), sinon fallback SQLite
         try:
@@ -74,10 +78,10 @@ else:
             )
             with engine.connect() as conn:
                 conn.execute(text("SELECT 1"))
-            print("[DB] PostgreSQL connecté avec succès")
+            logger.info("PostgreSQL connecté avec succès")
         except Exception:
-            print(
-                "[DB] ATTENTION : PostgreSQL injoignable — repli sur SQLite local "
+            logger.warning(
+                "PostgreSQL injoignable — repli sur SQLite local "
                 "(INTERDIT en production, voir P1-34)."
             )
             engine = create_engine(
@@ -238,4 +242,4 @@ def init_db():
     except Exception:
         pass
 
-    print("[DB] Tables initialisées avec succès")
+    logger.info("Tables initialisées avec succès")

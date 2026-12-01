@@ -35,7 +35,8 @@ def send_activation_email(to_email: str, code: str, full_name: str = "") -> bool
     Sinon, bascule en mode simulation locale pour le développement.
     """
     if is_test_runtime():
-        print(f"[MAILER] Mode test actif : envoi d'email simulé pour {to_email} (code: {code})")
+        # P1-50 : jamais de code ni d'email en clair dans les logs
+        logger.info("Mode test actif : email d'activation simulé pour %s", _masquer_email(to_email))
         return True
 
     smtp_host, smtp_port, smtp_user, smtp_password, smtp_from, smtp_tls = _get_smtp_config()
@@ -101,7 +102,7 @@ SWMM Platform SaaS
             msg.attach(MIMEText(text_content, "plain", "utf-8"))
             msg.attach(MIMEText(html_content, "html", "utf-8"))
 
-            logger.info("Tentative d'envoi SMTP à %s via %s:%s...", to_email, smtp_host, smtp_port)
+            logger.info("Tentative d'envoi SMTP à %s via %s:%s...", _masquer_email(to_email), smtp_host, smtp_port)
             server = smtplib.SMTP(smtp_host, smtp_port, timeout=12)
             if smtp_tls:
                 server.starttls()
@@ -110,22 +111,28 @@ SWMM Platform SaaS
             server.sendmail(smtp_from, [to_email], msg.as_string())
             server.quit()
 
-            logger.info("Email d'activation expédié avec succès à %s", to_email)
-            print(f"[MAILER] Email réel expédié avec succès à {to_email}")
+            logger.info("Email d'activation expédié avec succès à %s", _masquer_email(to_email))
             return True
         except Exception as e:
-            logger.error("Erreur lors de l'envoi SMTP réel à %s : %s", to_email, e)
-            print(f"[MAILER] ERREUR envoi SMTP réel à {to_email}: {e}")
+            logger.error("Erreur lors de l'envoi SMTP réel à %s : %s", _masquer_email(to_email), e)
 
     # 2. Mode Développement / Simulation locale (fallback)
-    print("\n" + "=" * 60)
-    print("📧 [SWMM Platform — Simulation d'envoi d'e-mail]")
-    print(f"Destinataire : {to_email}")
-    print(f"Objet        : {subject}")
-    print(f"Code généré  : {code}")
-    print("Durée        : Valable 15 minutes")
-    if not (smtp_host and smtp_user and smtp_password):
-        print("Note         : Serveur SMTP non configuré dans .env. Mode simulation actif.")
-    print("=" * 60 + "\n", flush=True)
+    # P1-50 : le code n'est JAMAIS journalisé — en dev il est exposé par
+    # l'API (dev_code) ; l'email est masqué (donnée personnelle).
+    logger.warning(
+        "Mode simulation email actif — destinataire=%s "
+        "(code non journalisé, voir dev_code en dev)",
+        _masquer_email(to_email))
 
     return True
+
+
+def _masquer_email(email: str) -> str:
+    """Masque un email pour les logs : u***@d***.ex (jamais de donnée personnelle en clair)."""
+    try:
+        local, domain = str(email).split("@", 1)
+        d_parts = domain.split(".")
+        return f"{local[:1]}***@{d_parts[0][:1]}***" + (
+            "." + ".".join(d_parts[1:]) if len(d_parts) > 1 else "")
+    except Exception:
+        return "***"

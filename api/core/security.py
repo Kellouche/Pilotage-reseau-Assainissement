@@ -61,6 +61,11 @@ PUBLIC_ALLOWLIST = {
     ("GET", "/aide/doc/{doc_path:path}"),
     # Santé et métadonnées d'API
     ("GET", "/health"),
+    ("GET", "/ready"),
+    # P1-53 — /metrics : pas de dépendance tenant (sonde infra) ; l'accès
+    # est restreint dans la route elle-même (loopback/IP privées ou
+    # Bearer METRICS_TOKEN, sinon stealth 404).
+    ("GET", "/metrics"),
     ("GET", "/api/info"),
     # Documentation OpenAPI
     ("GET", "/openapi.json"),
@@ -148,6 +153,7 @@ def get_tenant_context(
             )
         api_key, org = res
         role = "admin" if "admin" in api_key.scopes else "engineer" if "write" in api_key.scopes else "viewer"
+        _poser_contexte_log(org.id, getattr(api_key, "created_by_id", None) or getattr(api_key, "id", None))
         return TenantContext(actor=api_key, org=org, role=role, is_api_key=True)
 
     # 2. Cas Jeton JWT Utilisateur
@@ -208,7 +214,18 @@ def get_tenant_context(
             detail="Organisation inactive ou inaccessible.",
         )
 
+    _poser_contexte_log(org.id, user.id)
     return TenantContext(actor=user, org=org, role=target_membership.role, is_api_key=False)
+
+
+def _poser_contexte_log(org_id: Any, user_id: Any) -> None:
+    """P1-50 — alimente le contexte de logs JSON (org_id/user_id de la requête)."""
+    try:
+        from api.core.request_context import org_id_ctx, user_id_ctx
+        org_id_ctx.set(str(org_id))
+        user_id_ctx.set(str(user_id) if user_id else "-")
+    except Exception:
+        pass
 
 
 def get_tenant_context_optional(

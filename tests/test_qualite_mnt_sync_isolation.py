@@ -184,8 +184,8 @@ def test_sync_session_registered(qms_isolation_setup):
 
 
 def test_sync_push_creates_and_isolates_records(qms_isolation_setup):
-    from api.routes.sync import _SYNC_RATE_LIMITS
-    _SYNC_RATE_LIMITS.clear()
+    from api.routes.sync import _SYNC_LIMITER
+    _SYNC_LIMITER.reset_pour_tests()
 
     client = TestClient(app)
     headers_a = {"Authorization": f"Bearer {qms_isolation_setup['token_eng_a']}"}
@@ -212,7 +212,7 @@ def test_sync_push_creates_and_isolates_records(qms_isolation_setup):
     assert resp_a.json()["accepted"] == 1
 
     # Verify that Org B cannot see this new regard in delta
-    _SYNC_RATE_LIMITS.clear()
+    _SYNC_LIMITER.reset_pour_tests()
     resp_b_delta = client.get("/api/v1/sync/delta?since_version=0&tables=regards", headers=headers_b)
     assert resp_b_delta.status_code == 200
     b_codes = [c["changes"].get("code") for c in resp_b_delta.json()["changes"]]

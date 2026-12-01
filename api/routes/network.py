@@ -335,6 +335,16 @@ async def upload_network_gpkg(
     tenant_ctx: TenantContext = Depends(get_tenant_context),
     db: Session = Depends(get_db)
 ):
+    # P1-44 — anti-abus upload : 10 envois GPKG/INP / 10 min par organisation.
+    from api.core.rate_limit import get_limiter
+    _ok_up, _retry_up = get_limiter("upload_gpkg", 10, 600).allow(
+        f"org:{tenant_ctx.org_id}")
+    if not _ok_up:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Trop d'envois de réseau. Veuillez patienter avant de réessayer.",
+            headers={"Retry-After": str(_retry_up)},
+        )
     """
     Téléverse un fichier GeoPackage (.gpkg) ou EPA SWMM (.inp) pour le projet actif.
 

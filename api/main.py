@@ -16,11 +16,15 @@ os.environ.setdefault("MKL_NUM_THREADS", "1")
 os.environ.setdefault("OMP_NUM_THREADS", "1")
 
 import asyncio
+import logging
 import secrets
+import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 import jinja2
+
+logger = logging.getLogger("swmm_platform.api")
 from config.settings import (
     APP_DESCRIPTION,
     APP_NAME,
@@ -84,45 +88,53 @@ async def lifespan(app: FastAPI):
     _is_test = is_test_runtime()
 
     if not _is_test:
+        # P1-50 — journalisation structurée JSON (prod) / texte (dev)
+        from api.core.logging_config import configure_logging
+        configure_logging()
+
+        # P1-54 — suivi d'erreurs externe (Sentry) si SENTRY_DSN défini
+        from api.core.error_tracking import initialiser_suivi_erreurs
+        initialiser_suivi_erreurs()
+
         # Démarrage
         if settings.app_env == "production":
             # P1-35 : le schéma est géré exclusivement par Alembic
             # (entrypoint conteneur : `alembic upgrade head`). Pas de
             # create_all ni de migrations douces implicites en production.
-            print("[API] Mode production — schéma Alembic (upgrade head requis au déploiement)")
+            logger.info("Mode production — schéma Alembic (upgrade head requis au déploiement)")
         else:
-            print("[API] Initialisation de la base de données...")
+            logger.info("Initialisation de la base de données...")
             try:
                 init_db()
-                print("[API] Base de données prête")
+                logger.info("Base de données prête")
             except Exception as e:
-                print(f"[API] ERREUR DB: {e}")
-                print("[API] L'API démarrera sans DB (mode démo)")
+                logger.error("ERREUR DB: %s", e)
+                logger.warning("L'API démarrera sans DB (mode démo)")
 
         # Warm-up asynchrone du graphe
         async def warmup_graph():
             try:
                 from api.routes.clusters import _get_graph
                 await asyncio.to_thread(_get_graph)
-                print("[API] Cache graphe prêt ✓")
+                logger.info("Cache graphe prêt")
             except Exception as e:
-                print(f"[API] ERREUR warmup graphe: {e}")
+                logger.error("ERREUR warmup graphe: %s", e)
 
         # Warm-up asynchrone des couches GeoJSON
         async def warmup_layers():
             try:
                 demo_path = Path("data/demo_reseau.gpkg")
                 if demo_path.exists():
-                    print("[API] Données de démonstration prêtes ✓")
+                    logger.info("Données de démonstration prêtes")
             except Exception as e:
-                print(f"[API] ERREUR warmup couches: {e}")
+                logger.error("ERREUR warmup couches: %s", e)
 
         asyncio.create_task(warmup_graph())
         asyncio.create_task(warmup_layers())
 
     yield
     if not _is_test:
-        print("[API] Arrêt de l'API...")
+        logger.info("Arrêt de l'API")
 
 
 # ============================================================
@@ -157,7 +169,8 @@ app.add_middleware(
     allow_origins=origins,
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allow_headers=["Authorization", "Content-Type", "X-Requested-With", "X-CSRF-Token", "Accept"],
+    allow_headers=["Authorization", "Content-Type", "X-Requested-With", "X-CSRF-Token",
+                   "X-Request-ID", "X-Organization-Id", "Accept"],
 )
 
 @app.middleware("http")
@@ -207,6 +220,57 @@ async def canonical_host_redirect_middleware(request: Request, call_next):
     return await call_next(request)
 
 
+@app.middleware("http")
+async def request_id_middleware(request: Request, call_next):
+    """
+    P1-51 — propager/générer X-Request-ID : reprise de l'en-tête client si
+    présent (borné), sinon UUID ; contexte contextvars pour les logs JSON et
+    en-tête de réponse pour la corrélation côté client.
+    """
+    from api.core.request_context import contexte_requete, request_id_depuis_headers
+    debut = asyncio.get_event_loop().time()
+    with contexte_requete(request_id=request_id_depuis_headers(request.headers)) as rid:
+        response = await call_next(request)
+        response.headers["X-Request-ID"] = rid
+        try:
+            logger.info(
+                "%s %s -> %s",
+                request.method, request.url.path, response.status_code,
+                extra={
+                    "route": f"{request.method} {request.url.path}",
+                    "duration_ms": round((asyncio.get_event_loop().time() - debut) * 1000, 1),
+                })
+        except Exception:
+            pass
+        return response
+
+
+# P1-53 — Métriques Prometheus : compteurs/durées HTTP + sondes métier.
+@app.middleware("http")
+async def metrics_middleware(request: Request, call_next):
+    from api.core.metrics import (
+        HTTP_IN_FLIGHT,
+        observer_requete,
+        route_label,
+    )
+    if request.url.path == "/metrics":
+        return await call_next(request)
+    HTTP_IN_FLIGHT.inc()
+    debut = time.perf_counter()
+    try:
+        response = await call_next(request)
+    finally:
+        HTTP_IN_FLIGHT.dec()
+    try:
+        observer_requete(
+            request.method, route_label(request.url.path),
+            response.status_code, time.perf_counter() - debut,
+        )
+    except Exception:
+        pass
+    return response
+
+
 # P0-06 — Protection CSRF (double-submit cookie). Une requête mutante /api/
 # authentifiée par COOKIE access_token (sans Bearer) doit renvoyer l'en-tête
 # X-CSRF-Token identique au cookie csrf_token posé à la connexion. Les appels
@@ -232,7 +296,29 @@ async def csrf_protection_middleware(request: Request, call_next):
                 status_code=403,
                 content={"detail": "Jeton CSRF manquant ou invalide."},
             )
-    return await call_next(request)
+    response = await call_next(request)
+    # Auto-guérison : une session cookie-auth ancienne (antérieure à P0-06 ou
+    # cookie perdu) n'a pas de csrf_token — on en pose un sur la réponse pour
+    # que les mutations suivantes passent (le jeton n'est pas lié à la
+    # session : il suffit qu'il soit lu par le JS et renvoyé à l'identique).
+    try:
+        if ("access_token" in request.cookies
+                and not request.cookies.get("csrf_token")):
+            from api.core.auth import REFRESH_TOKEN_EXPIRE_DAYS
+            from api.routes.auth import _parametres_cookies
+            secure, samesite = _parametres_cookies()
+            response.set_cookie(
+                key="csrf_token",
+                value=secrets.token_urlsafe(32),
+                max_age=REFRESH_TOKEN_EXPIRE_DAYS * 24 * 3600,
+                httponly=False,
+                samesite=samesite,
+                secure=secure,
+                path="/",
+            )
+    except Exception:
+        pass
+    return response
 
 
 # P0-07 — En-têtes de sécurité HTTP. La CSP autorise les CDN actuellement
@@ -477,6 +563,86 @@ def health_check(db=Depends(get_db)):
         "graph_cache": graph_status,
         "api": "ok"
     }
+
+
+@app.get("/ready")
+def ready_check(db=Depends(get_db)):
+    """
+    P1-52 — sonde de disponibilité : base, Redis, stockage, worker Celery.
+    - `healthy` : toutes les dépendances critiques répondent ;
+    - `degraded` : une dépendance non bloquante est en cause (détail `checks`) ;
+    - `unhealthy` : la base est injoignable (impossible de servir les requêtes).
+    """
+    from sqlalchemy import text
+
+    checks: dict = {}
+    pire = "healthy"
+
+    def _degrade(cle: str, detail: str):
+        nonlocal pire
+        checks[cle] = {"status": "error", "detail": detail}
+        if pire == "healthy":
+            pire = "degraded"
+
+    # 1. Base de données — critique
+    try:
+        db.execute(text("SELECT 1"))
+        checks["database"] = {"status": "ok"}
+    except Exception as e:
+        checks["database"] = {"status": "error", "detail": str(e)[:200]}
+        return JSONResponse(
+            {"status": "unhealthy", "checks": checks}, status_code=503)
+
+    # 2. Redis (broker + rate-limit partagé) — non bloquant (repli mémoire)
+    try:
+        from api.core.rate_limit import _client_redis
+        client = _client_redis()
+        if client is not None and client.ping():
+            checks["redis"] = {"status": "ok"}
+        else:
+            _degrade("redis", "client indisponible ou pas de réponse")
+    except Exception as e:
+        _degrade("redis", str(e)[:200])
+
+    # 3. Stockage artefacts — sonde écriture/suppression d'une clé technique
+    try:
+        from api.core.storage import get_storage
+        store = get_storage()
+        cle_sonde = "__healthcheck__/probe.txt"
+        store.put_bytes(cle_sonde, b"ok")
+        store.delete(cle_sonde)
+        checks["storage"] = {"status": "ok", "backend": type(store).__name__}
+    except Exception as e:
+        _degrade("storage", str(e)[:200])
+
+    # 4. Worker Celery joignable — non bloquant (les jobs restent 'pending')
+    try:
+        from workers.celery_app import celery_app
+        reponses = celery_app.control.inspect(timeout=1.0).ping() or {}
+        if reponses:
+            checks["celery_workers"] = {"status": "ok", "workers": len(reponses)}
+        else:
+            _degrade("celery_workers", "aucun worker ne répond au ping")
+    except Exception as e:
+        _degrade("celery_workers", str(e)[:200])
+
+    return {"status": pire, "checks": checks}  # degraded → 200 (service maintenu)
+
+
+@app.get("/metrics")
+def metrics_endpoint(request: Request):
+    """
+    P1-53 — exposition Prometheus. Restreinte au réseau interne ou au jeton
+    METRICS_TOKEN (Bearer) ; sinon stealth 404 pour ne pas divulguer
+    l'existence de l'endpoint.
+    """
+    from api.core.metrics import client_autorise_metriques, contenu_metriques
+    client_host = request.client.host if request.client else None
+    if not client_autorise_metriques(
+            client_host, request.headers.get("authorization")):
+        return JSONResponse({"detail": "Introuvable."}, status_code=404)
+    corps, content_type = contenu_metriques()
+    return Response(content=corps, media_type=content_type)
 
 
 # ============================================================

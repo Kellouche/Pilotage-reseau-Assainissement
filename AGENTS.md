@@ -33,18 +33,20 @@
   4. Si le correctif s'avère impossible dans le périmètre de la modification, **rendre un compte exhaustif et documenté** : erreur constatée, capture/trace, cause identifiée, contournement éventuel, et ticket de suivi — jamais un silence.
 - Une modification « validée » sans passage navigateur sur la zone touchée n'est pas une modification validée.
 
-### 2.2 Vérification du serveur en mode silencieux — à chaque contribution
+### 2.2 Serveur API toujours actif — règle permanente
 
-- **À chaque contribution (commit/push), vérifier que le serveur API local tourne en mode silencieux** :
+- **Le serveur API local DOIT être lancé en permanence pendant toute session de travail** — à chaque début de session, à chaque reprise après interruption, et à chaque contribution (commit/push). Ne jamais poursuivre une tâche en supposant qu'il tourne : le vérifier.
+- **Vérification obligatoire avant tout test navigateur ou appel API** :
   - `API_RELOAD=false` (pas de WatchFiles, pas de spam de logs) ;
   - sortie redirigée vers `logs/api_server.log` ;
-  - port défini par `API_PORT` dans `config/settings.py` ;
+  - port défini par `API_PORT` dans `config/settings.py` (5002) ;
   - `GET /health` doit répondre HTTP 200.
-- **Si le serveur n'est pas lancé ou ne répond pas : le démarrer silencieusement** avant de poursuivre les tests, sans demander de permission :
+- **Si le serveur n'est pas lancé ou ne répond pas : le démarrer silencieusement** avant de poursuivre, sans demander de permission. **Toujours avec l'interpréteur du venv** (`.venv\Scripts\python` — le Python système n'a pas les dépendances) :
   ```bash
-  API_RELOAD=false python run_api.py > logs/api_server.log 2>&1 &
+  API_RELOAD=false .venv/Scripts/python run_api.py > logs/api_server.log 2>&1 &
   ```
   puis vérifier `http://127.0.0.1:<API_PORT>/health` → HTTP 200.
+- Après chaque modification du code backend, **redémarrer le serveur** pour charger le nouveau code avant validation.
 - Ne jamais laisser un serveur en mode `--reload` ou avec la console polluée par des logs de debug pour une session de validation.
 
 ## 3. Règle d'Invariance Hydraulique & Scientifique

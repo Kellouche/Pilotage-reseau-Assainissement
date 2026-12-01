@@ -10,6 +10,7 @@ Objet : Endpoints scores/statistiques qualite, validation incrementale, export C
 
 import asyncio
 import csv
+import logging
 import os
 from datetime import datetime
 from typing import Any, Dict
@@ -29,6 +30,8 @@ from api.services.qualite_config_service import config_pour_contexte
 
 router = APIRouter(prefix="/qualite", tags=["Qualité réseau — Scores & exports"])
 
+
+logger = logging.getLogger(__name__)
 
 @router.get("/scores", response_model=Dict[str, Any])
 async def get_scores_qualite(
@@ -319,7 +322,7 @@ def _export_async(fichier_destination: str):
         global _cache_qualite
 
         if _cache_qualite["rapport"] is None:
-            print("Aucun rapport disponible pour l'export")
+            logger.info("Aucun rapport disponible pour l'export")
             return
 
         rapport = _cache_qualite["rapport"]
@@ -337,7 +340,7 @@ def _export_async(fichier_destination: str):
                         item.get("longitude", "")
                     ])
 
-        print(f"Export CSV termine: {fichier_destination}")
+        logger.info(f"Export CSV termine: {fichier_destination}")
 
     except Exception as e:
-        print(f"Erreur lors de l'export CSV: {e}")
+        logger.error(f"Erreur lors de l'export CSV: {e}")

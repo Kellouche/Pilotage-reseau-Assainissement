@@ -1,0 +1,12 @@
+# =============================================================================
+# DrainPilot 5.2 — Grafana : datasource Prometheus provisionné (P1-55)
+# =============================================================================
+apiVersion: 1
+
+datasources:
+  - name: Prometheus
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true
+    editable: false

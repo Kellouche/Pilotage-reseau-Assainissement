@@ -320,3 +320,48 @@ class QualiteAnomalieStatut(Base):
             "created_at": self.created_at.isoformat() if self.created_at else None,
             "updated_at": self.updated_at.isoformat() if self.updated_at else None,
         }
+
+
+class BassinManuel(Base):
+    """
+    Bassin versant déclaré manuellement (correction experte), ex-manual_overrides.
+
+    P1-46 : remplace les fichiers `data/manual_overrides*.json` pour un
+    fonctionnement multi-conteneurs sans volume partagé. `bassin_id` est la
+    séquence par organisation exposée historiquement ('M_<id>') ; `payload`
+    conserve le dictionnaire complet pour compatibilité avec les consommateurs.
+    `org_id`/`project_id` sont des colonnes logiques (pas de FK) : les tests et
+    scripts peuvent utiliser des identifiants synthétiques.
+    """
+    __tablename__ = "bassins_manuels"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_gen_uuid)
+    org_id: Mapped[str] = mapped_column(String(64), index=True, nullable=False)
+    project_id: Mapped[Optional[str]] = mapped_column(String(36), index=True, nullable=True)
+    bassin_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    payload: Mapped[Dict[str, Any]] = mapped_column(JSON, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utc_now, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utc_now, onupdate=_utc_now, nullable=False)
+
+    __table_args__ = (
+        UniqueConstraint("org_id", "bassin_id", name="uq_bassin_manuel_org_bassin"),
+    )
+
+
+class ConventionReseau(Base):
+    """
+    Conventions de topologie découvertes pour un GeoPackage (ex-<fichier>.conventions.json).
+
+    P1-46 : cache partagé multi-conteneurs. `cle` est l'empreinte SHA-256 du
+    contenu GPKG (content-addressed → cohérent entre workers) ou, à défaut de
+    hachage possible, une signature `sig:<taille>:<mtime>` locale. Le contenu
+    étant déterministe, une entrée par empreinte suffit — pas de cloisonnement
+    org nécessaire (le GPKG versionné est déjà rattaché à son projet).
+    """
+    __tablename__ = "conventions_reseau"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_gen_uuid)
+    cle: Mapped[str] = mapped_column(String(96), unique=True, nullable=False)
+    payload: Mapped[Dict[str, Any]] = mapped_column(JSON, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utc_now, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utc_now, onupdate=_utc_now, nullable=False)

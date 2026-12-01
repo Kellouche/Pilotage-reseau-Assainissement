@@ -1,0 +1,16 @@
+# =============================================================================
+# DrainPilot 5.2 — Grafana : provisioning du tableau de bord DrainPilot (P1-55)
+# =============================================================================
+apiVersion: 1
+
+providers:
+  - name: drainpilot
+    orgId: 1
+    folder: DrainPilot
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 30
+    allowUiUpdates: true
+    options:
+      path: /var/lib/grafana/dashboards
+      foldersFromFilesStructure: false

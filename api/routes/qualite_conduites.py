@@ -8,6 +8,7 @@ Objet : Endpoints de consultation et correction d'attributs de conduites (GPKG R
 ================================================================================
 """
 
+import logging
 import re
 import sqlite3
 from pathlib import Path
@@ -25,8 +26,12 @@ from api.services.qualite_cache_service import (
     reinitialiser_cache_qualite,
 )
 
+logger = logging.getLogger(__name__)
+
 router = APIRouter(prefix="/qualite", tags=["Qualité réseau — Conduites"])
 
+
+logger = logging.getLogger(__name__)
 
 def _connecter_gpkg_rw(gpkg_file: Path) -> sqlite3.Connection:
     """Ouvre une connexion SQLite RW avec fonctions spatiales factices pour contourner les triggers GPKG sans SpatiaLite."""
@@ -195,7 +200,7 @@ def modifier_attributs_conduite(
                 ctx=ctx
             )
         except Exception as e:
-            print(f"[QUALITE] Erreur mise à jour statut anomalie : {e}")
+            logger.error(f"[QUALITE] Erreur mise à jour statut anomalie : {e}")
 
     # 4. Invalidation du cache pour actualisation des calculs
     reinitialiser_cache_qualite(gpkg_file)
@@ -292,7 +297,7 @@ def inverser_sens_conduite(
                 ctx=ctx
             )
         except Exception as e:
-            print(f"[QUALITE] Erreur mise à jour statut anomalie : {e}")
+            logger.error(f"[QUALITE] Erreur mise à jour statut anomalie : {e}")
 
     # Invalidation du cache qualité
     reinitialiser_cache_qualite(gpkg_file)
@@ -350,7 +355,7 @@ def _obtenir_topologie_cachee(gpkg_file: Path):
         _cache_topologie["rejets_m"] = _vers_metres_gdf(rejets) if rejets is not None else None
         return resolveur, pipes, regards, rejets
     except Exception as e:
-        print(f"[QUALITE] Erreur chargement topologie : {e}")
+        logger.error(f"[QUALITE] Erreur chargement topologie : {e}")
         return None, None, None, None
 
 

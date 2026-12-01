@@ -17,11 +17,17 @@ from api.core.auth import hacher_code_verification
 from api.database import Base
 from api.models import User
 from api.routes.auth import (
-    _resend_historique,
+    _RESEND_HEURE,
+    _RESEND_MIN,
     register,
     resend_verification_code,
     verify_email_code,
 )
+
+
+def _reset_limiters_resend():
+    _RESEND_MIN.reset_pour_tests()
+    _RESEND_HEURE.reset_pour_tests()
 from api.schemas_auth import RegisterRequest, ResendCodeRequest, VerifyCodeRequest
 from fastapi import HTTPException, Response, status
 from sqlalchemy import create_engine
@@ -77,7 +83,7 @@ def test_code_stocke_sous_forme_empreinte(db):
 
 def test_cinq_echecs_invalident_le_code(db):
     """5 codes erronés -> invalidation ; le bon code est ensuite refusé."""
-    _resend_historique.clear()
+    _reset_limiters_resend()
     reg = _inscrire(db, "attempts.test@alger-vrd.dz")
     bon_code = reg.dev_code
     email = "attempts.test@alger-vrd.dz"
@@ -108,7 +114,7 @@ def test_cinq_echecs_invalident_le_code(db):
 
 def test_nouveau_code_reinitialise_les_tentatives(db):
     """Un resend remet le compteur à zéro et remplace l'empreinte."""
-    _resend_historique.clear()
+    _reset_limiters_resend()
     _inscrire(db, "reset.test@alger-vrd.dz")
     email = "reset.test@alger-vrd.dz"
 
@@ -132,7 +138,7 @@ def test_nouveau_code_reinitialise_les_tentatives(db):
 
 def test_resend_limite_une_par_minute(db):
     """Deux resend immédiats -> 429 + Retry-After."""
-    _resend_historique.clear()
+    _reset_limiters_resend()
     _inscrire(db, "ratelimit.test@alger-vrd.dz")
     email = "ratelimit.test@alger-vrd.dz"
 
@@ -160,19 +166,21 @@ def test_dev_code_masque_en_production(db, monkeypatch):
 
 def test_resend_limite_cinq_par_heure(db):
     """5 envois dans l'heure -> 6e refusé ; fenêtre glissante débloque."""
-    _resend_historique.clear()
+    _reset_limiters_resend()
     _inscrire(db, "quota.test@alger-vrd.dz")
     email = "quota.test@alger-vrd.dz"
 
     # Simule 5 envois il y a ~10 min (hors intervalle 1 min, dans l'heure)
     ancien = time.monotonic() - 600
-    _resend_historique[email] = deque([ancien - i * 90 for i in range(5)])
+    _RESEND_HEURE._memoire[f"h:{email}"] = deque(
+        [ancien - i * 90 for i in range(5)])
 
     with pytest.raises(HTTPException) as exc:
         resend_verification_code(ResendCodeRequest(email=email), db)
     assert exc.value.status_code == status.HTTP_429_TOO_MANY_REQUESTS
 
     # Fenêtre écoulée -> autorisé à nouveau
-    _resend_historique[email] = deque([time.monotonic() - 3700])
+    _RESEND_HEURE._memoire[f"h:{email}"] = deque(
+        [time.monotonic() - 3700])
     ok = resend_verification_code(ResendCodeRequest(email=email), db)
     assert ok["status"] == "ok"
