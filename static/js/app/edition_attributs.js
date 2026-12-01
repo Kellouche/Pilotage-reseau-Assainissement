@@ -134,7 +134,7 @@
 
         function afficherInfoBassin(clusterId) {
             const infoDiv = document.getElementById('bassin-info');
-            if (!_activeClusterLayer || clusterId === null || clusterId === undefined || clusterId === '') {
+            if (clusterId === null || clusterId === undefined || clusterId === '') {
                 infoDiv.innerHTML = '';
                 const miniStatsEl = document.getElementById('mini-stats');
                 if (miniStatsEl && window._rawNetworkData && window._rawNetworkData.compteurs) {
@@ -147,9 +147,14 @@
                 }
                 return;
             }
+            // Un bassin est sélectionné : le bandeau doit le refléter MÊME si
+            // la couche cluster n'est pas encore matérialisée (restauration
+            // au rechargement) — sinon le panneau latéral reste sur
+            // « Réseau : … » pendant que la barre du haut affiche le bassin.
             let nb = 0;
             let longueur = 0;
             let bassinProperties = null;
+            if (_activeClusterLayer && typeof _activeClusterLayer.eachLayer === 'function') {
             _activeClusterLayer.eachLayer(layer => {
                 const f = layer.feature;
                 if (!f) return;
@@ -161,6 +166,14 @@
                     bassinProperties = f.properties;
                 }
             });
+            }
+            // Repli sur le dictionnaire indexé quand la couche cluster
+            // n'est pas encore matérialisée (restauration au chargement).
+            if (!bassinProperties && window._bassinProperties) {
+                bassinProperties = window._bassinProperties[clusterId]
+                    || window._bassinProperties[String(clusterId)]
+                    || null;
+            }
             if (bassinProperties) {
                 nb = bassinProperties.nb_conduites !== undefined ? bassinProperties.nb_conduites : (bassinProperties.nb_troncons ?? nb);
                 longueur = bassinProperties.longueur_totale_m !== undefined ? bassinProperties.longueur_totale_m : longueur;
@@ -181,7 +194,12 @@
                     displaySurf = window._dernierResultatSimulation.meta.total_area_ha;
                 }
             }
-            const nom = _bassinNoms && _bassinNoms[clusterId] ? _bassinNoms[clusterId] : `Bassin ${clusterId}`;
+            // Même nom que la barre du haut (_nomMetierBassin, nettoyé des
+            // identifiants techniques SIG) — fini les libellés divergents
+            // entre le panneau latéral et la barre horizontale.
+            const nom = (typeof _nomMetierBassin === 'function')
+                ? _nomMetierBassin(clusterId, null)
+                : ((_bassinNoms && _bassinNoms[clusterId]) ? _bassinNoms[clusterId] : `Bassin ${clusterId}`);
             const surfHa = displaySurf !== null ? `${displaySurf} ha` : 'N/A';
             const nbReg = (bassinProperties && bassinProperties.nb_regards !== undefined && bassinProperties.nb_regards !== null) ? bassinProperties.nb_regards : 'N/A';
             const nbOrph = (bassinProperties && bassinProperties.nb_regards_orphelins !== undefined && bassinProperties.nb_regards_orphelins !== null) ? bassinProperties.nb_regards_orphelins : 0;
