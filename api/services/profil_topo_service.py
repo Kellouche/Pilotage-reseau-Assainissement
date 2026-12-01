@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-24
-Date de modification : 2026-11-24
+Date de modification : 2026-12-01
 Objet : Chargement topo GPKG mutualisé (graphe + index regards) pour le profil
         en long hydraulique et la recherche d'éléments réseau — cache LRU
 ================================================================================
@@ -18,8 +18,9 @@ from typing import Any, Dict
 #
 # Sans cache, chaque appel à /profil-en-long reconstruisait le graphe
 # topologique complet depuis le GPKG (~10 s pour 10k nœuds) — plus lent que
-# la sectorisation des 122 bassins. Les GPKG du cache sont immuables
-# (nom = SHA-256) : la clé inclut néanmoins mtime+taille par sécurité.
+# la sectorisation des 122 bassins. La clé est le SHA-256 du CONTENU :
+# le snapshot GPKG d'une simulation et le GPKG courant du projet, s'ils
+# sont identiques, partagent la même topologie (un seul build par version).
 # Le graphe retourné est une copie indépendante (G.copy()) : l'endpoint
 # peut ajouter des arêtes en repli sans polluer le cache.
 # ---------------------------------------------------------------------------
@@ -74,13 +75,29 @@ def _index_regards_profil(regards) -> Dict[str, Dict[str, Any]]:
 def _charger_topo_pour_profil(gpkg_path: Path) -> Dict[str, Any]:
     """
     Retourne {node_index, G (copie), canalisations} pour un GPKG donné.
-    Construit une fois par version de GPKG (~10 s) puis sert depuis le cache.
+    Construit une fois par VERSION DE CONTENU puis sert depuis le cache.
+
+    Clé = SHA-256 du contenu : deux chemins vers le même réseau (snapshot
+    GPKG de la simulation vs GPKG courant du projet, copies octet-pour-octet)
+    partagent la même topologie — sinon chaque requête /profil-en-long
+    reconstruisait le graphe deux fois (~20 s × 2). Coût du hash ~10 ms
+    sur des GPKG de quelques Mo, négligeable devant les ~20 s de build.
     """
+    import hashlib
+    gpkg_sha = None
     try:
-        st = gpkg_path.stat()
-        cle = f"{gpkg_path}|{st.st_mtime_ns}|{st.st_size}"
+        _h = hashlib.sha256()
+        with open(gpkg_path, "rb") as _fh:
+            for _bloc in iter(lambda: _fh.read(1 << 20), b""):
+                _h.update(_bloc)
+        gpkg_sha = _h.hexdigest()
+        cle = f"sha256:{gpkg_sha}"
     except OSError:
-        cle = str(gpkg_path)
+        try:
+            st = gpkg_path.stat()
+            cle = f"path:{gpkg_path}|{st.st_mtime_ns}|{st.st_size}"
+        except OSError:
+            cle = str(gpkg_path)
 
     with _PROFIL_TOPO_CACHE_LOCK:
         entree = _PROFIL_TOPO_CACHE.get(cle)
@@ -92,16 +109,6 @@ def _charger_topo_pour_profil(gpkg_path: Path) -> Dict[str, Any]:
             "gpkg_sha": entree.get("gpkg_sha"),
             "crs": entree.get("crs"),
         }
-
-    import hashlib
-    try:
-        _h = hashlib.sha256()
-        with open(gpkg_path, "rb") as _fh:
-            for _bloc in iter(lambda: _fh.read(1 << 20), b""):
-                _h.update(_bloc)
-        gpkg_sha = _h.hexdigest()
-    except OSError:
-        gpkg_sha = None
 
     import geopandas as gpd
     from src.domain.graphe_reseau import construire_graphe
