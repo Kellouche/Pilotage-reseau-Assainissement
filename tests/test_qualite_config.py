@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-os.environ.setdefault("TESTING", "true")
+os.environ.setdefault("APP_ENV", "test")
 
 from api.services.qualite_config_service import empreinte_config
 from src.analyse_qualite_gpkg import analyser_qualite_gpkg

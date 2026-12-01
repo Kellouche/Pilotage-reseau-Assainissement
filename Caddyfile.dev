@@ -2,17 +2,24 @@
 # DrainPilot 5.2 — Caddyfile.dev (développement, HTTP simple)
 # =============================================================================
 
-http://localhost:8080 {
+{
+	servers {
+		timeouts {
+			read_header 30s
+			read_body 10m
+			write 10m
+			idle 30m
+		}
+	}
+}
+
+# Écoute sur :80 dans le conteneur — publié en http://localhost:8080 côté hôte
+# (docker-compose.override.yml : "8080:80").
+http://localhost {
 	encode zstd gzip
 
 	request_body {
 		max_size 512MB
-	}
-
-	timeouts {
-		read_body 10m
-		write 10m
-		idle 30m
 	}
 
 	reverse_proxy web:5002

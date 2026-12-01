@@ -39,6 +39,10 @@ ignore = [
 # les noms croisés entre modules de modèles sont des faux positifs F821.
 "api/models*.py" = ["F821"]
 "alembic/env.py" = ["E402"]
+# Lanceurs : le re-exec .venv (venv_guard) doit précéder tout import lourd —
+# E402/I001 structurels et volontaires.
+"run_server.py" = ["E402", "I001"]
+"run_api.py" = ["E402", "I001"]
 
 [tool.pytest.ini_options]
 norecursedirs = [".*", "venv", ".venv", "node_modules", "output", "static", "templates", "mobile", "e2e", "pytest-cache-files-*", "data", "_iso_test"]

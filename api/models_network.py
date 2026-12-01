@@ -71,6 +71,10 @@ class Project(Base):
     __table_args__ = (
         UniqueConstraint("org_id", "slug", name="uq_project_org_slug"),
         Index("ix_project_org_archived", "org_id", "is_archived"),
+        # PAS de FK (même simple) sur gpkg_version_id : cycle ORM
+        # projects <-> gpkg_versions — la migration b2c3d4e5f6a7 crée la
+        # contrainte côté base ; ici on reste cohérent avec le choix
+        # historique du modèle.
     )
 
     def __repr__(self) -> str:

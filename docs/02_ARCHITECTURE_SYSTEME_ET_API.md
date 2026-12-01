@@ -50,7 +50,7 @@
 - **Stockage d'artefacts** : `ArtifactStore` (`api/core/storage.py`) — `LocalStore` en dev, `S3Store` (S3/MinIO) en prod via variables `S3_*`.
 - **Frontend** : cockpit Leaflet HD (`templates/index.html` + `static/js/app/`), cockpit qualité unifié (`/qualite`, intégré à `/map?tab=qualite` ; l'ancienne `/carte` redirige vers `/qualite`), pages dédiées `/tunnel`, centre d'aide `/aide`.
 - **Mobile** : application Flutter officielle sous `mobile/` (voir §5).
-- **Conteneurisation** : architecture cible multi-conteneurs Docker (voir ADR 0005 et Doc 4 §1 — le `docker-compose` de production est un livrable de la phase d'industrialisation).
+- **Conteneurisation** : architecture multi-conteneurs Docker **livrée** (voir ADR 0005 et ADR 0010) — `docker-compose.yml` orchestre web (FastAPI), worker (Celery), db (PostGIS 16), redis, minio (+ `minio-init`), caddy ; profils optionnels `dev` (mailpit) et `monitoring` (Prometheus, postgres-exporter, Grafana) ; images multi-étapes, healthchecks `/ready`, rotation des journaux bornée.
 
 ### Pages web servies
 

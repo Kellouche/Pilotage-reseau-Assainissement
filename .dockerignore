@@ -67,3 +67,6 @@ build/
 bandit_report.json
 async_entry_tmp.py
 _*_tmp.py
+
+# Artefacts transitoires pytest (basetemp)
+pytest-cache-files-*/

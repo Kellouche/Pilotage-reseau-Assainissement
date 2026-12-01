@@ -170,7 +170,7 @@ docker compose exec db psql -U swmm_app -d swmm_platform \
 
 | Date | Exercice | RTO | RPO | Constat |
 |---|---|---|---|---|
-| — | Restauration complète P1-58 | — | — | à planifier avant porte de sortie |
+| 2026-12-01 | Restauration complète P1-58 | ~40 s main + exécution (base témoin `swmm_restore_test` sur pile compose dev) | quotidien (cron 02:30) | **Succès** — `backup.sh` : pg_dump chiffré + miroir MinIO chiffré ; restauration DB : 26 tables, comptages identiques ; archive S3 : sentinelle `restore-test.txt` restaurée à l'identique. Correctifs apportés au script : variable `MC_HOST_*` → `MINIO_ENDPOINT` (conflit avec l'alias implicite `mc`), `--overwrite` retiré, `weekly/`/`monthly/` créés avant rétention. Reste : rejouer sur sauvegarde de production réelle et stockage `BACKUP_DIR` externe |
 
 ## 11. Contacts
 

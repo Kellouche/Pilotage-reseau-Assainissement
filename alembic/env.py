@@ -4,7 +4,10 @@ from logging.config import fileConfig
 from pathlib import Path
 
 from alembic import context
+from alembic.script import ScriptDirectory
 from sqlalchemy import engine_from_config, pool
+from sqlalchemy import inspect as sa_inspect
+from sqlalchemy import text as sa_text
 
 # Injecter le répertoire racine pour importer les modules api et config
 root_dir = Path(__file__).resolve().parent.parent
@@ -79,6 +82,24 @@ def run_migrations_online() -> None:
         context.configure(
             connection=connection, target_metadata=target_metadata
         )
+
+        # P1-35 — base vide : les migrations historiques supposent des tables
+        # legacy pré-existantes et ne peuvent pas construire un schéma from
+        # scratch. Le metadata ORM est la source de vérité (identique à
+        # init_db/create_all utilisé en dev et dans les tests) : on crée
+        # toutes les tables puis on estampille head.
+        if not sa_inspect(connection).get_table_names():
+            target_metadata.create_all(connection)
+            _heads = ScriptDirectory.from_config(config).get_heads()
+            connection.execute(sa_text(
+                "CREATE TABLE IF NOT EXISTS alembic_version "
+                "(version_num VARCHAR(32) NOT NULL PRIMARY KEY)"))
+            for _h in _heads:
+                connection.execute(
+                    sa_text("INSERT INTO alembic_version (version_num) VALUES (:v)"),
+                    {"v": _h})
+            connection.commit()
+            return
 
         with context.begin_transaction():
             context.run_migrations()

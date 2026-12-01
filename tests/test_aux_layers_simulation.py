@@ -127,6 +127,10 @@ def test_couches_scopees_par_version_gpkg(db, org_projet, tmp_path):
         # FK project_aux_layers.gpkg_version_id : couches d'abord
         db.query(ProjectAuxLayer).filter(
             ProjectAuxLayer.project_id == pid).delete(synchronize_session=False)
+        # FK composite projects(gpkg_version_id,id) → gpkg_versions :
+        # détacher le pointeur projet avant de supprimer les versions
+        proj.gpkg_version_id = None
+        db.flush()
         db.query(GpkgVersion).filter(GpkgVersion.id.in_([v1.id, v2.id])).delete(
             synchronize_session=False)
         db.commit()

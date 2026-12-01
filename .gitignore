@@ -15,6 +15,7 @@ venv/
 
 # Logs & Temporary files
 *.log
+logs/
 *.bak
 temp_test.txt
 
@@ -52,6 +53,7 @@ network_map.html
 
 .env
 .env.local
+backups-test/
 .vscode/
 .idea/
 

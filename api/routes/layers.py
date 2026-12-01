@@ -162,10 +162,12 @@ def get_layers(
         gdf_partage = _partage_gdf.get(cache_key)
         if gdf_partage is not None:
             _GDF_CACHE[cache_key] = gdf_partage
+            logger.info("[layers] GDF servi depuis le cache partage L2 (%s)", cache_key[:60])
     if cache_key not in _LAYERS_CACHE and not has_bounds:
         res_partage = _partage_layers.get(cache_key)
         if res_partage is not None:
             _LAYERS_CACHE[cache_key] = res_partage
+            logger.info("[layers] GeoJSON servi depuis le cache partage L2 (%s)", cache_key[:60])
 
     if cache_key in _LAYERS_CACHE and not has_bounds:
         res = dict(_LAYERS_CACHE[cache_key])

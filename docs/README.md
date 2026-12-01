@@ -23,6 +23,8 @@ documents sources conservés pour traçabilité dans `_archive_historique/`
 | [04_EXPLOITATION_OPERATIONS_ET_ROADMAP.md](04_EXPLOITATION_OPERATIONS_ET_ROADMAP.md) | Démarrage, CI/CD, validation MCP, inventaire du dépôt, feuille de route 2026-2029 | Développeur, QA, chef de projet, responsable maintenance |
 | [05_CONTROLE_QUALITE_V2.md](05_CONTROLE_QUALITE_V2.md) | **Spec de refonte** du module Contrôle Qualité : taxonomie, cascade altimétrique 3 niveaux, UI carte, cibles de recette — issue de deux contre-expertises | Ingénieur hydraulicien, BET, développeur reprenant le module |
 | [06_CONFORMITE_DONNEES_PERSONNELLES.md](06_CONFORMITE_DONNEES_PERSONNELLES.md) | Registre des traitements, durées de conservation, droits d'accès/effacement, points ouverts loi 18-07 | DPO, juriste, responsable exploitation, auditeur |
+| [RUNBOOK.md](RUNBOOK.md) | **Exploitation** : démarrage/arrêt, MAJ sans coupure, rotation des secrets, sauvegardes/restauration, diagnostic jobs, incidents types, observabilité | DevOps, exploitant, astreinte |
+| [TODO_ROADMAP_V2.md](TODO_ROADMAP_V2.md) | **Feuille de route de industrialisation** P0→P5 : état d'avancement coché item par item, critères d'acceptation | Chef de projet, développeur, auditeur de livraison |
 
 ## Matrice persona → document → sections utiles
 
@@ -55,10 +57,12 @@ documents sources conservés pour traçabilité dans `_archive_historique/`
 
 ### Développeur / DevOps
 
-1. `04` §1-§2 Démarrage et règles de livraison (mode silencieux, 771 tests, Golden Master)
+1. `04` §1-§2 Démarrage et règles de livraison (mode silencieux, tests, Golden Master)
 2. `02` §1-§3 Architecture, ADRs, modèle de données
 3. `02` §4 Référentiel exhaustif des endpoints
 4. `04` §3 Protocole de validation navigateur MCP obligatoire
+5. `RUNBOOK.md` pour l'exploitation (MAJ, secrets, sauvegardes, incidents)
+6. `TODO_ROADMAP_V2.md` pour le plan de livraison P0→P5
 
 ### Technicien terrain / Exploitation mobile
 

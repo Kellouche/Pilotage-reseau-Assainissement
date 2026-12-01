@@ -23,7 +23,7 @@ from types import SimpleNamespace
 
 import pytest
 
-os.environ["TESTING"] = "true"
+os.environ["APP_ENV"] = "test"
 
 from api.database import SessionLocal
 from api.models import Organization, Project, Simulation

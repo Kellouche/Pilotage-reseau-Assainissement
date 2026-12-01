@@ -12,7 +12,6 @@ Objet : Configuration centralisée (pydantic-settings) — P1-10 / P1-13.
 """
 
 import os
-import sys
 from pathlib import Path
 from typing import ClassVar, Literal
 
@@ -30,13 +29,13 @@ load_dotenv(dotenv_path=ROOT_DIR / ".env")
 
 
 def is_test_runtime() -> bool:
-    """Vrai si le processus s'exécute sous pytest ou avec TESTING=true."""
-    return (
-        "pytest" in sys.modules
-        or "pytest" in " ".join(sys.argv)
-        or os.environ.get("TESTING") == "true"
-        or os.environ.get("PYTEST_CURRENT_TEST") is not None
-    )
+    """Vrai si le processus tourne avec APP_ENV=test (P1-67).
+
+    La détection passe exclusivement par la configuration (`Settings.app_env`)
+    — plus aucune introspection de l'interpréteur (pytest, argv, env TESTING)
+    dans le code de production.
+    """
+    return settings.app_env == "test"
 
 
 class Settings(BaseSettings):

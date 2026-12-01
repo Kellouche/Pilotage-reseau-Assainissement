@@ -13,7 +13,7 @@ from types import SimpleNamespace
 import pytest
 from fastapi.testclient import TestClient
 
-os.environ["TESTING"] = "true"
+os.environ["APP_ENV"] = "test"
 from api.core.auth import create_access_token
 from api.database import SessionLocal
 from api.main import app

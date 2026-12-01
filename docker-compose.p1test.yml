@@ -1,0 +1,17 @@
+# =============================================================================
+# DrainPilot 5.2 — docker-compose.p1test.yml (exercices P1-58/P1-61)
+# Usage : docker compose -f docker-compose.yml -f docker-compose.override.yml \
+#           -f docker-compose.p1test.yml --profile dev up -d
+# Neutralise la publication du port 5002 (un serveur de dev local l'occupe
+# déjà) — l'API reste joignable via Caddy :8080 ou `docker compose exec web`.
+# =============================================================================
+
+services:
+  web:
+    ports: !reset []
+
+  db:
+    # Publication temporaire pour les tests tenant locaux (P1-18) — 5433
+    # évite tout conflit avec un PostgreSQL local.
+    ports:
+      - "127.0.0.1:5433:5432"

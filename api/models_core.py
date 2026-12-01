@@ -231,6 +231,11 @@ class Job(Base):
             "updated_at": self.updated_at.isoformat() if self.updated_at else None,
         }
 
+    __table_args__ = (
+        # P1-36 — quota jobs pending/queued/running par organisation
+        Index("ix_jobs_org_status", "org_id", "status"),
+    )
+
 
 class AuditLog(Base):
     """Journal d'audit pour traçabilité légale, sécurité et conformité."""
@@ -258,6 +263,11 @@ class AuditLog(Base):
             "details": self.details or {},
             "created_at": self.created_at.isoformat() if self.created_at else None,
         }
+
+    __table_args__ = (
+        # P1-36 — listing d'audit par organisation trié par date
+        Index("ix_audit_logs_org_created", "org_id", "created_at"),
+    )
 
 
 class UsageCounter(Base):

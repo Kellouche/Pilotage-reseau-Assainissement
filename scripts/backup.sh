@@ -37,7 +37,7 @@ STAMP="$(date +%Y%m%d-%H%M%S)"
 JOUR_SEMAINE="$(date +%u)"   # 1=lundi … 7=dimanche
 JOUR_MOIS="$(date +%-d)"
 
-mkdir -p "$BACKUP_DIR/daily"
+mkdir -p "$BACKUP_DIR/daily" "$BACKUP_DIR/weekly" "$BACKUP_DIR/monthly"
 
 log() { echo "[$(date -Is)] $*"; }
 
@@ -61,14 +61,21 @@ log "mirror MinIO $S3_BUCKET_NAME -> staging"
 rm -rf "$DUMP_S3_STAGE"
 mkdir -p "$DUMP_S3_STAGE"
 $COMPOSE exec -T minio sh -c 'true' >/dev/null 2>&1 || true   # minio sans mc : miroir via conteneur mc
-MC_IMAGE="${MC_IMAGE:-minio/mc:latest}"
+# NB : ne pas nommer la variable MC_HOST_* — mc l'interpréterait comme un
+# alias implicite sans credentials et écraserait le `mc alias set` ci-dessous.
+MINIO_ENDPOINT="${MINIO_ENDPOINT:-http://minio:9000}"
+MC_IMAGE="${MC_IMAGE:-bitnamilegacy/minio-client:latest}"
 MC_NET="${MC_NETWORK:-drainpilot_backend}"
-docker run --rm --network "$MC_NET" \
-  -e MC_HOST_local="http://minio:9000" \
+# MSYS_NO_PATHCONV : sous Git Bash, /bin/sh et /backup seraient convertis
+# en chemins Windows — le montage -v utilise déjà un chemin hôte Windows.
+MSYS_NO_PATHCONV=1 docker run --rm --entrypoint /bin/sh --network "$MC_NET" \
+  -e MINIO_ENDPOINT="$MINIO_ENDPOINT" \
+  -e MINIO_ROOT_USER="$MINIO_ROOT_USER" \
+  -e MINIO_ROOT_PASSWORD="$MINIO_ROOT_PASSWORD" \
   -v "$DUMP_S3_STAGE:/backup" \
-  "$MC_IMAGE" sh -c '
-    mc alias set local "$MC_HOST_local" "'"$MINIO_ROOT_USER"'" "'"$MINIO_ROOT_PASSWORD"'" &&
-    mc mirror --overwrite "local/'"$S3_BUCKET_NAME"'" /backup
+  "$MC_IMAGE" -c '
+    mc alias set local "$MINIO_ENDPOINT" "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD" &&
+    mc mirror "local/'"$S3_BUCKET_NAME"'" /backup
   '
 tar -C "$DUMP_S3_STAGE" -czf - . \
   | openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:BACKUP_PASSPHRASE \

@@ -10,7 +10,7 @@ Objet : Tests unitaires et d'intégration pour le Time Slider (Phase 6.B)
 
 import os
 
-os.environ["TESTING"] = "true"
+os.environ["APP_ENV"] = "test"
 
 import json
 import tempfile

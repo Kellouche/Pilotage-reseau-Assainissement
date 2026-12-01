@@ -17,7 +17,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-os.environ.setdefault("TESTING", "true")
+os.environ.setdefault("APP_ENV", "test")
 
 from api.database import Base
 from api.models import Organization, Project, QualiteAnomalieStatut

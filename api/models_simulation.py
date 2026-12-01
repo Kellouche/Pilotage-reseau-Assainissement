@@ -19,6 +19,7 @@ from sqlalchemy import (
     DateTime,
     Float,
     ForeignKey,
+    ForeignKeyConstraint,
     Index,
     Integer,
     String,
@@ -88,6 +89,13 @@ class Simulation(Base):
         CheckConstraint(
             "gpkg_version_id IS NULL OR project_id IS NOT NULL",
             name="ck_sim_gpkg_version_requires_project",
+        ),
+        # FK composite tenant (migration b2c3d4e5f6a7) : la version GPKG
+        # référencée doit appartenir au même projet.
+        ForeignKeyConstraint(
+            ["gpkg_version_id", "project_id"],
+            ["gpkg_versions.id", "gpkg_versions.project_id"],
+            name="fk_simulations_gpkg_version_tenant",
         ),
     )
 

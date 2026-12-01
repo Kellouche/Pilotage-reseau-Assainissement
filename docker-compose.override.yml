@@ -24,6 +24,11 @@ services:
       SMTP_PORT: "1025"
       SMTP_TLS: "false"
       CELERY_TASK_ALWAYS_EAGER: "false"
+      # Hôtes internes au réseau compose (env_file .env vise localhost/hôte)
+      DB_HOST: db
+      DB_PORT: "5432"
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
     # Port direct pour debug (le trafic nominal passe par caddy)
     ports:
       - "5002:5002"
@@ -40,10 +45,14 @@ services:
       SMTP_HOST: mailpit
       SMTP_PORT: "1025"
       SMTP_TLS: "false"
+      DB_HOST: db
+      DB_PORT: "5432"
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
 
   # Caddy en HTTP simple sur :8080 (pas de TLS en dev)
   caddy:
-    ports: !reset
+    ports: !override
       - "8080:80"
     volumes:
       - ./Caddyfile.dev:/etc/caddy/Caddyfile:ro

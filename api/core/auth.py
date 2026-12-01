@@ -13,7 +13,6 @@ import hmac
 import logging
 import re
 import secrets
-import sys
 from datetime import UTC, datetime, timedelta
 from typing import Any, Dict, Optional, Tuple
 
@@ -28,8 +27,9 @@ from api.models import ApiKey, Membership, Organization, Project, User
 
 logger = logging.getLogger(__name__)
 
-# Détection de l'environnement de test pour accélérer Argon2id
-_is_test = "pytest" in sys.modules or is_test_runtime()
+# Détection de l'environnement de test pour accélérer Argon2id (P1-67 :
+# APP_ENV=test via Settings — plus d'introspection pytest dans le code).
+_is_test = is_test_runtime()
 
 # Hasher Argon2id configuré selon la RFC 9106 (profil recommandé)
 _ph = PasswordHasher(

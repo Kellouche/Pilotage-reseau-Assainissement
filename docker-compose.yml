@@ -68,9 +68,10 @@ services:
       retries: 10
 
   minio:
-    image: minio/minio:latest
+    # MinIO a retiré ses images publiques de Docker Hub (2025) — la variante
+    # bitnamilegacy reste pullable ; entrypoint/data-dir propres à Bitnami.
+    image: bitnamilegacy/minio:latest
     restart: unless-stopped
-    command: server /data --console-address ":9001"
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:-swmm_minio}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?Définir MINIO_ROOT_PASSWORD dans .env}
@@ -78,7 +79,7 @@ services:
       # privé (minio n'a aucun port publié ; sans effet hors monitoring).
       MINIO_PROMETHEUS_AUTH_TYPE: ${MINIO_PROMETHEUS_AUTH_TYPE:-public}
     volumes:
-      - miniodata:/data
+      - miniodata:/bitnami/minio/data
     networks: [backend]
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://localhost:9000/minio/health/live || exit 1"]
@@ -87,7 +88,7 @@ services:
       retries: 10
 
   minio-init:
-    image: minio/mc:latest
+    image: bitnamilegacy/minio-client:latest
     depends_on:
       minio:
         condition: service_healthy
@@ -96,12 +97,12 @@ services:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:-swmm_minio}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?Définir MINIO_ROOT_PASSWORD dans .env}
       S3_BUCKET_NAME: ${S3_BUCKET_NAME:-swmm-platform-artifacts}
-    entrypoint: >
-      /bin/sh -c "
-      mc alias set local http://minio:9000 \"$$MINIO_ROOT_USER\" \"$$MINIO_ROOT_PASSWORD\" &&
-      mc mb --ignore-existing \"local/$$S3_BUCKET_NAME\" &&
-      mc anonymous set none \"local/$$S3_BUCKET_NAME\"
-      "
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        mc alias set local http://minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD" &&
+        mc mb --ignore-existing "local/$$S3_BUCKET_NAME" &&
+        mc anonymous set none "local/$$S3_BUCKET_NAME"
     restart: "no"
 
   # ------------------------------------------------------------------ app
@@ -152,6 +153,14 @@ services:
       web:
         condition: service_started
     networks: [backend]
+    # Le HEALTHCHECK de l'image cible l'API (/health HTTP) — sans HTTP dans le
+    # worker, on le remplace par un ping Celery via le broker Redis.
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A workers.celery_app inspect ping --timeout 5 2>/dev/null | grep -q pong || exit 1"]
+      interval: 30s
+      timeout: 15s
+      retries: 5
+      start_period: 60s
     deploy:
       resources:
         limits:
@@ -163,6 +172,9 @@ services:
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped
+    environment:
+      # Lu par le placeholder {$APP_DOMAIN:…} du Caddyfile
+      APP_DOMAIN: ${APP_DOMAIN:-app.drainpilot.local}
     ports:
       - "80:80"
       - "443:443"

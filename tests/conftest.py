@@ -12,7 +12,7 @@ import os
 
 import pytest
 
-os.environ["TESTING"] = "true"
+os.environ["APP_ENV"] = "test"  # P1-67 — seul canal de détection (Settings.app_env)
 # P1-18 : TEST_DATABASE_URL permet de jouer la suite sur PostgreSQL (CI) ;
 # par défaut, base SQLite de test dédiée.
 os.environ["DATABASE_URL"] = os.environ.get(
@@ -22,6 +22,10 @@ os.environ["DATABASE_URL"] = os.environ.get(
 # conserve le chemin synchrone historique (les tests async dédiés
 # désactivent ce drapeau via monkeypatch).
 os.environ["SIM_SYNC_FOR_TESTS"] = "true"
+# P1-65 — herméticité : le limiteur de débit bascule sur Redis dès que
+# localhost:6379 répond (backend partagé P1-44) ; les tests injectent le
+# repli mémoire. On force une URL injoignable pour garantir ce repli.
+os.environ["REDIS_URL"] = "redis://127.0.0.1:6390/15"
 
 from api.database import Base, engine
 from api.models import *  # noqa: F401, F403

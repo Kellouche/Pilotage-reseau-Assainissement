@@ -54,8 +54,8 @@ def cluster_isolation_setup():
         # Clusters et conduites isolés
         cl_a = Cluster(id=9901, nom="Bassin A", org_id="org_cl_a", longueur_totale=125.0)
         cl_b = Cluster(id=9902, nom="Bassin B", org_id="org_cl_b", longueur_totale=80.0)
-        cond_a = Canalisation(fid="COND_A_001", org_id="org_cl_a", longueur=50.0, diametre=400)
-        cond_b = Canalisation(fid="COND_B_001", org_id="org_cl_b", longueur=60.0, diametre=500)
+        cond_a = Canalisation(fid=900101, org_id="org_cl_a", longueur=50.0, diametre=400)
+        cond_b = Canalisation(fid=900102, org_id="org_cl_b", longueur=60.0, diametre=500)
         db.add_all([cl_a, cl_b, cond_a, cond_b])
         db.commit()
 
@@ -93,8 +93,8 @@ def test_clusters_corrections_anonymous_rejected():
         ("GET", "/api/v1/clusters/9901"),
         ("POST", "/api/v1/clusters/graph/rebuild"),
         ("GET", "/api/v1/corrections/hybride/suggestable_fids"),
-        ("GET", "/api/v1/corrections/profile/COND_A_001"),
-        ("POST", "/api/v1/corrections/manuel/COND_A_001"),
+        ("GET", "/api/v1/corrections/profile/900101"),
+        ("POST", "/api/v1/corrections/manuel/900101"),
         ("POST", "/api/v1/corrections/automatique"),
     ]
     for method, url in unauth_urls:

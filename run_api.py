@@ -16,6 +16,11 @@ os.environ["OPENBLAS_NUM_THREADS"] = "1"
 os.environ["MKL_NUM_THREADS"] = "1"
 os.environ["OMP_NUM_THREADS"] = "1"
 
+# Auto-sélection de l'interpréteur : `python run_api.py` fonctionne depuis
+# n'importe quel terminal (re-lance sous .venv si les deps sont absentes).
+from venv_guard import assurer_venv
+assurer_venv()
+
 import subprocess
 import time
 

@@ -6,6 +6,19 @@
 # utiliser le bloc commenté « http://IP-OU-HOTE » (HTTP simple, pas de TLS).
 # =============================================================================
 
+# Timeouts globaux : exports longs (.inp/.rpt/ZIP pochoir) et gros uploads
+# GPKG (512 Mio) — `idle` borne les transferts lents.
+{
+	servers {
+		timeouts {
+			read_header 30s
+			read_body 10m
+			write 10m
+			idle 30m
+		}
+	}
+}
+
 {$APP_DOMAIN:app.drainpilot.local} {
 
 	# Encode gzip/br pour toutes les réponses compressibles
@@ -14,14 +27,6 @@
 	# Limite d'upload alignée sur le GPKG maximal accepté (512 Mio)
 	request_body {
 		max_size 512MB
-	}
-
-	# Timeouts adaptés aux exports longs (.inp/.rpt/ZIP pochoir)
-	timeouts {
-		read_body 10m
-		read_header 30s
-		write 10m
-		idle 30m
 	}
 
 	# Reverse proxy vers le service web (uvicorn, 2 workers)
@@ -44,7 +49,6 @@
 # http://192.168.1.10 {
 # 	encode zstd gzip
 # 	request_body { max_size 512MB }
-# 	timeouts { read_body 10m write 10m idle 30m }
 # 	reverse_proxy web:5002
 # }
 # ---------------------------------------------------------------------------

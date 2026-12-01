@@ -34,6 +34,11 @@
 
 ## 🚀 À FAIRE — Chantiers Prioritaires Immédiats
 
+> **Plan de livraison industriel (P0→P5)** : la feuille de route d'industrialisation
+> (tests hermétiques, Docker, sécurité, observabilité, exploitation, phases
+> produit/métier) est suivie dans [`docs/TODO_ROADMAP_V2.md`](docs/TODO_ROADMAP_V2.md)
+> — cocher les items là-bas ; les chantiers ci-dessous relèvent du backlog produit.
+
 ### 1. Conduites de Refoulement Sous Pression & Stations de Relevage
 
 > **Objectif :** Intégrer fidèlement la modélisation hydraulique des conduites de refoulement sous pression alimentées par des postes de pompage sans instabilité numérique.

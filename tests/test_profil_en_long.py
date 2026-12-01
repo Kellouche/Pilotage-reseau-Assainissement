@@ -18,7 +18,7 @@ from types import SimpleNamespace
 import pytest
 from fastapi import HTTPException
 
-os.environ["TESTING"] = "true"
+os.environ["APP_ENV"] = "test"
 from api.database import SessionLocal
 from api.models import Organization, Project
 from api.routes.simulations_profil import get_profil_en_long
