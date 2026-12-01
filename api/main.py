@@ -339,7 +339,9 @@ _CSP = (
     "connect-src 'self' ws: wss: "
     "https://unpkg.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; "
     "worker-src 'self' blob:; "
-    "frame-ancestors 'none'; "
+    # 'self' et non 'none' : le cockpit embarque /qualite dans une iframe
+    # same-origin (#iframe-qualite) — 'none'/DENY rendaient l'onglet vide.
+    "frame-ancestors 'self'; "
     "base-uri 'self'; "
     "form-action 'self'"
 )
@@ -351,7 +353,7 @@ async def security_headers_middleware(request: Request, call_next):
     response = await call_next(request)
     response.headers["Content-Security-Policy"] = _CSP
     response.headers["X-Content-Type-Options"] = "nosniff"
-    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["X-Frame-Options"] = "SAMEORIGIN"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
     # HSTS uniquement hors développement (inutile — voire gênant — en HTTP local)
