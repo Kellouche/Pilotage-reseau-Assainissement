@@ -624,3 +624,39 @@
                 zoomerSurBassin(finalCid, clusterLayer);
             };
         }
+
+        // ============================================================
+        // BOUTON TOOLBAR — Centrer la carte :
+        //   • un bassin est sélectionné → zoom sur ce bassin ;
+        //   • sinon → tout le réseau de bassins (fitBounds).
+        // ============================================================
+        window.centrerVueCarte = function() {
+            const map = window.carte || (typeof carte !== 'undefined' ? carte : null);
+            if (!map) return;
+            const couche = window._activeClusterLayer
+                || (typeof couches !== 'undefined' ? couches.bassins : null);
+            const cid = window._selectedClusterId || null;
+
+            if (cid && typeof zoomerSurBassin === 'function') {
+                zoomerSurBassin(cid, couche);
+                return;
+            }
+            if (couche && couche.getBounds && couche.getBounds().isValid()) {
+                map.flyToBounds(couche.getBounds(), {
+                    padding: [50, 50], duration: 0.9,
+                });
+                return;
+            }
+            // Repli ultime : toutes les couches affichées
+            try {
+                const bounds = L.latLngBounds([]);
+                let n = 0;
+                map.eachLayer(l => {
+                    try {
+                        const b = l.getBounds && l.getBounds();
+                        if (b && b.isValid && b.isValid()) { bounds.extend(b); n++; }
+                    } catch (e) { /* ignorer les couches sans emprise */ }
+                });
+                if (n) map.flyToBounds(bounds, { padding: [50, 50], duration: 0.9 });
+            } catch (e) { /* noop */ }
+        };
