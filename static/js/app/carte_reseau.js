@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-04-20
- * Date de modification : 2026-11-27
+ * Date de modification : 2026-12-01
  * Objet : Initialisation des calques réseau, styles graphiques et infobulles des ouvrages
  * ================================================================================
  */
@@ -553,7 +553,43 @@ function initDraggableToolbar() {
         const icon = document.getElementById('icon-collapse-toolbar');
         if (icon) icon.className = 'fas fa-chevron-up';
     }
+
+    // Fermeture du tiroir « Plus d'outils » au clic en dehors
+    if (!window._menuPlusOutilsDocBind) {
+        window._menuPlusOutilsDocBind = true;
+        document.addEventListener('click', window._fermerMenuPlusOutilsDoc);
+    }
 }
 
 window.toggleToolbarCollapse = toggleToolbarCollapse;
 window.initDraggableToolbar = initDraggableToolbar;
+
+/**
+ * Tiroir « Plus d'outils » de la toolbar : analyses secondaires
+ * (profil long, time slider, hyéto-hydro, historique simulations).
+ * Même pattern que le menu pochoir : affichage direct + fermeture
+ * au clic en dehors du panneau et de son bouton.
+ */
+window.basculerMenuPlusOutils = function(e) {
+    if (e) e.stopPropagation();
+    const m = document.getElementById('menu-plus-outils');
+    if (!m) return;
+    const ouvrir = m.style.display === 'none';
+    m.style.display = ouvrir ? 'flex' : 'none';
+    // Refermer le tiroir dès qu'un outil interne est choisi
+    if (ouvrir && !m._closeOnSelectBind) {
+        m._closeOnSelectBind = true;
+        m.addEventListener('click', function() {
+            m.style.display = 'none';
+        });
+    }
+};
+
+window._fermerMenuPlusOutilsDoc = function(e) {
+    const menu = document.getElementById('menu-plus-outils');
+    const btn = document.getElementById('btn-plus-outils');
+    if (menu && menu.style.display !== 'none' &&
+        !menu.contains(e.target) && !(btn && btn.contains(e.target))) {
+        menu.style.display = 'none';
+    }
+};

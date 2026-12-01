@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-08
+Date de modification : 2026-12-01
 Objet : Barre d'outils flottante d'édition hydraulique et sectorisation manuelle
 ================================================================================
 -->
@@ -23,18 +23,6 @@ Objet : Barre d'outils flottante d'édition hydraulique et sectorisation manuell
             <button class="tool-btn tool-tip" id="btn-recherche-ouvrage" data-tip="Rechercher un regard ou un tronçon (n°)" onclick="basculerPaletteRecherche()">
                 <i class="fas fa-search" style="color: #34d399;"></i>
             </button>
-            <button class="tool-btn tool-tip" id="btn-profil-long" data-tip="Profil en long hydraulique (HGL)" onclick="toggleProfilLongMode()">
-                <i class="fas fa-chart-line" style="color: #38bdf8;"></i>
-            </button>
-            <button class="tool-btn tool-tip" id="btn-time-slider" data-tip="Animation onde de crue (Time Slider)" onclick="toggleTimeSlider()">
-                <i class="fas fa-play-circle" style="color: #f59e0b;"></i>
-            </button>
-            <button class="tool-btn tool-tip" id="btn-hyeto-hydro" data-tip="Analyse pluie ↔ débit (hyétogramme et hydrogramme)" onclick="toggleHyetoHydroPanel()">
-                <i class="fas fa-cloud-showers-heavy" style="color: #60a5fa;"></i>
-            </button>
-            <button class="tool-btn tool-tip" id="btn-sim-historique" data-tip="Historique des simulations du bassin (exécuter / modifier / supprimer)" onclick="ouvrirModalSimulationsBassinDepuisToolbar()">
-                <i class="fas fa-history" style="color: #a78bfa;"></i>
-            </button>
             <!-- Pochoir : extraction thématique par zone (menu 2 modes) -->
             <div style="position: relative;">
                 <button class="tool-btn tool-tip" id="btn-pochoir" data-tip="Extraction par pochoir (shp + gpkg)" onclick="basculerMenuPochoir(event)">
@@ -47,6 +35,26 @@ Objet : Barre d'outils flottante d'édition hydraulique et sectorisation manuell
                     </button>
                     <button class="tool-btn tool-tip" data-tip="Pochoir : tracer le polygone point par point" onclick="choisirModePochoir('dessin')">
                         <i class="fas fa-draw-polygon" style="color:#f59e0b;"></i>
+                    </button>
+                </div>
+            </div>
+            <!-- Tiroir « Plus d'outils » : analyses secondaires regroupées -->
+            <div style="position: relative;">
+                <button class="tool-btn tool-tip" id="btn-plus-outils" data-tip="Plus d'outils (analyses)" onclick="basculerMenuPlusOutils(event)">
+                    <i class="fas fa-ellipsis-v" style="color: #f472b6;"></i>
+                </button>
+                <div id="menu-plus-outils" style="display:none; position:absolute; right:calc(100% + 8px); top:0; background:#1e293b; border:1px solid rgba(255,255,255,0.15); border-radius:10px; box-shadow:0 12px 32px rgba(0,0,0,0.5); padding:4px; gap:4px; z-index:4000;">
+                    <button class="tool-btn tool-tip" id="btn-profil-long" data-tip="Profil en long hydraulique (HGL)" onclick="toggleProfilLongMode()">
+                        <i class="fas fa-chart-line" style="color: #38bdf8;"></i>
+                    </button>
+                    <button class="tool-btn tool-tip" id="btn-time-slider" data-tip="Animation onde de crue (Time Slider)" onclick="toggleTimeSlider()">
+                        <i class="fas fa-play-circle" style="color: #f59e0b;"></i>
+                    </button>
+                    <button class="tool-btn tool-tip" id="btn-hyeto-hydro" data-tip="Analyse pluie ↔ débit (hyétogramme et hydrogramme)" onclick="toggleHyetoHydroPanel()">
+                        <i class="fas fa-cloud-showers-heavy" style="color: #60a5fa;"></i>
+                    </button>
+                    <button class="tool-btn tool-tip" id="btn-sim-historique" data-tip="Historique des simulations du bassin (exécuter / modifier / supprimer)" onclick="ouvrirModalSimulationsBassinDepuisToolbar()">
+                        <i class="fas fa-history" style="color: #a78bfa;"></i>
                     </button>
                 </div>
             </div>
