@@ -77,6 +77,13 @@
                 permanent: true, direction: 'top', offset: [0, -20],
                 className: 'pulse-regard-label'
             });
+            // Tooltip permanent lié APRÈS addTo : Leaflet n'ouvre pas
+            // toujours un tooltip permanent sur une couche déjà ajoutée
+            // (l'événement 'add' est passé) — sans ce forçage, l'étiquette
+            // n'apparaissait qu'au 2ᵉ clic. openTooltip est idempotent.
+            setTimeout(() => {
+                try { if (_pulseLayer) _pulseLayer.openTooltip(); } catch (e) { /* noop */ }
+            }, 80);
         }
         setTimeout(() => {
             if (_pulseLayer) {
