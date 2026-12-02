@@ -353,7 +353,7 @@
                 (_simActive.meta && String(_simActive.meta.simulation_id || '') === String(s.id))
             ));
             const activeBadge = estActive
-                ? `<span style="font-size:0.68rem;background:rgba(52,211,153,0.2);color:#34d399;border:1px solid #34d399;padding:1px 8px;border-radius:9999px;font-weight:800;"><i class="fas fa-check-circle me-1"></i>Active</span>`
+                ? `<span title="C'est la simulation actuellement affichée sur la carte" style="font-size:0.74rem;background:linear-gradient(135deg,#16a34a,#15803d);color:#fff;border:1px solid #4ade80;padding:3px 12px;border-radius:9999px;font-weight:800;letter-spacing:0.02em;box-shadow:0 0 10px rgba(34,197,94,0.45);white-space:nowrap;"><i class="fas fa-bolt me-1"></i>Simulation active</span>`
                 : '';
 
             // Analyse et badge DWF de la simulation
@@ -447,7 +447,8 @@
                         </div>
                     </div>
                     <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-                        ${activeBadge}${etatBadge}${dwfBadge}${fiabBadge}${dureeBadge}${statutBadge}
+                        ${etatBadge}${dwfBadge}${fiabBadge}${dureeBadge}${statutBadge}
+                        ${activeBadge ? `<span style="width:10px;"></span>${activeBadge}` : ''}
                     </div>
                 </div>
                 ${actions ? `<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">${actions}</div>` : ''}
