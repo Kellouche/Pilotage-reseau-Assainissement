@@ -432,7 +432,7 @@
             return `
             <div style="background:rgba(15,23,42,0.6);${borderStyle}border-radius:10px;padding:12px 14px;margin-bottom:10px;">
                 <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;">
-                    <div style="min-width:0;">
+                    <div style="min-width:0;flex:1;">
                         <div style="font-weight:700;font-size:0.86rem;color:#f1f5f9;display:flex;align-items:center;gap:8px;">
                             <span style="color:#64748b;font-size:0.75rem;">#${sims.length - i}</span>
                             <span>${_esc(s.name || `Simulation ${i + 1}`)}</span>
@@ -448,8 +448,8 @@
                     </div>
                     <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
                         ${etatBadge}${dwfBadge}${fiabBadge}${dureeBadge}${statutBadge}
-                        ${activeBadge ? `<span style="width:10px;"></span>${activeBadge}` : ''}
                     </div>
+                    ${activeBadge}
                 </div>
                 ${actions ? `<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">${actions}</div>` : ''}
             </div>`;
