@@ -174,6 +174,7 @@ def _construire_resolveur(regards: Any, rejets: Any, gpkg_path: Path,
     from src.domain.moteur_swmm.constants import _clean_node_id
 
     noeuds: Dict[str, tuple] = {}
+    noeuds_multi: Dict[str, list] = {}
 
     def _ajouter_couche(gdf: Any):
         gg = _vers_metres_gdf(gdf)
@@ -188,11 +189,23 @@ def _construire_resolveur(regards: Any, rejets: Any, gpkg_path: Path,
         geoms = list(gg.geometry.values) if len(gg) else []
         for i, v in enumerate(vals):
             nid = _clean_node_id(v)
-            if not nid or nid in noeuds:
+            if not nid:
                 continue
             pt = _point_geom(geoms[i] if i < len(geoms) else None)
-            if pt is not None:
-                noeuds[nid] = pt
+            if pt is None:
+                continue
+            # ID dupliqué dans les couches sources : chaque occurrence est
+            # conservée sous une clé unique ('nid', 'nid#2'…) pour que le
+            # résolveur lève l'ambiguïté par proximité de l'extrémité.
+            if nid in noeuds:
+                seq = 2
+                while f"{nid}#{seq}" in noeuds:
+                    seq += 1
+                cle = f"{nid}#{seq}"
+            else:
+                cle = nid
+            noeuds[cle] = pt
+            noeuds_multi.setdefault(nid, []).append(cle)
 
     _ajouter_couche(regards)
     _ajouter_couche(rejets)
@@ -215,6 +228,7 @@ def _construire_resolveur(regards: Any, rejets: Any, gpkg_path: Path,
         tolerance_snap_m=float(conv.get("snap_tolerance_m") or 0.50),
         correspondance_noyau=bool(alias_noyau.get("actif")),
         alias_auto_max_dist_m=float(alias_noyau.get("max_dist_m") or 2.5),
+        noeuds_multi={k: tuple(v) for k, v in noeuds_multi.items()},
     )
 
 

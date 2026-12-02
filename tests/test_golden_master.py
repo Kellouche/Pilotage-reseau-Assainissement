@@ -116,7 +116,7 @@ def test_04_diagnostic_qualite_anomalies():
     assert len(anomalies.get("doublon_regards", [])) == 1, "Altération de la détection de doublons regards"
     assert len(anomalies.get("sauts_pente", [])) == 86, "Altération de la détection des sauts de pente"
     assert len(anomalies.get("incoherences_amont_aval", [])) == 138, "Altération de la détection d'incohérences amont/aval"
-    assert len(anomalies.get("pentes_suspectes", [])) == 285, "Altération de la détection de pentes suspectes"
+    assert len(anomalies.get("pentes_suspectes", [])) == 10, "Altération de la détection de pentes suspectes"
     assert len(anomalies.get("troncons_orphelins", [])) == 0, "Détection inattendue de tronçons orphelins"
 
 

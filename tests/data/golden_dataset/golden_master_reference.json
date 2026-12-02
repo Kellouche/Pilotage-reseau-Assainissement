@@ -1,5 +1,5 @@
 {
-  "version": "1.0",
+  "version": "1.1",
   "inventory": {
     "canalisations": 379,
     "regards": 372,
@@ -11,12 +11,13 @@
     "troncons_orphelins": 0,
     "champs_manquants": 0,
     "geometries_invalides": 376,
-    "pentes_suspectes": 285,
+    "pentes_suspectes": 10,
     "sauts_pente": 86,
     "incoherences_amont_aval": 138,
     "incoherence_profondeur_topologie": 0,
     "chevauchement_geometrique": 0,
     "doublon_regards": 1,
     "capacite_debit": 376
-  }
+  },
+  "note": "v1.1 : pentes_suspectes 285->10 — sanitisation PROF_FE_* bornée (spec CQ V2.1 §4.3, P2-05) : 359/376 paires prof_fe hors plage 0,05-10 m (valeurs 0-115 m, non des profondeurs) ; les 275 anomalies supprimées étaient des faux positifs calculés sur des profondeurs corrompues."
 }

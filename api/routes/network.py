@@ -300,6 +300,9 @@ def reset_project_network(
     ).first()
 
     if project:
+        # P2-08 — purge des statuts qualité de la version déliée
+        from api.services.gpkg_versions import _purger_statuts_qualite_version
+        _purger_statuts_qualite_version(db, project.id, project.gpkg_version_id)
         project.source_gpkg_key = None
         project.gpkg_version_id = None
         project.nodes_count = 0

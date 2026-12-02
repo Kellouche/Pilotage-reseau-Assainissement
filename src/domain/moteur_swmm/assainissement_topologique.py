@@ -20,6 +20,20 @@ from src.domain.moteur_swmm.constants import _clean_node_id
 logger = logging.getLogger("swmm_platform.moteur_swmm.assainissement_topologique")
 
 
+def _profondeur_regard_bornee(row) -> float:
+    """Profondeur radier bornée (spec CQ V2.1 §4.2) : valeur aberrante
+    (mm/cm non convertibles, hors 0,30–10 m) → repli 2,0 m par défaut."""
+    from src.domain.profondeurs import sanitiser_profondeur_m
+    brut = row.get("Profondeur") if hasattr(row, "get") else None
+    try:
+        if brut is None or pd.isna(brut) or float(brut) <= 0:
+            return 2.0
+    except (TypeError, ValueError):
+        return 2.0
+    prof, _ = sanitiser_profondeur_m(brut)
+    return prof if prof is not None else 2.0
+
+
 def _resoudre_altimetrie_noeuds(
     regards: gpd.GeoDataFrame,
     canalisations: gpd.GeoDataFrame,
@@ -155,7 +169,7 @@ def _resoudre_altimetrie_noeuds(
             nid = _clean_node_id(r.get("Code"), fallback=f"REG_{idx+1}")
             val = float(r[col_trouvee]) if pd.notna(r[col_trouvee]) else 100.0
             if col_trouvee in _COLS_COTE_TERRAIN:
-                prof = float(r["Profondeur"]) if ("Profondeur" in r and pd.notna(r["Profondeur"]) and r["Profondeur"] > 0) else 2.0
+                prof = _profondeur_regard_bornee(r)
                 elevations[nid] = round(val - prof, 3)
             else:
                 elevations[nid] = round(val, 3)
@@ -170,7 +184,7 @@ def _resoudre_altimetrie_noeuds(
                         try:
                             val = float(rj[ac])
                             if ac in _COLS_COTE_TERRAIN or ac == "COTETN":
-                                prof = float(rj.get("Profondeur", 2.0)) if ("Profondeur" in rj and pd.notna(rj["Profondeur"]) and rj["Profondeur"] > 0) else 2.0
+                                prof = _profondeur_regard_bornee(rj)
                                 val = val - prof
                             break
                         except (ValueError, TypeError):

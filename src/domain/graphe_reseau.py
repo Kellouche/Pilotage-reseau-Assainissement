@@ -148,12 +148,26 @@ class ConstructeurGrapheReseau:
             )
 
             # Extraction cote radier : directe ou par soustraction (COORDZ - PROFRADI)
+            # PROFRADI est une profondeur : sanitisation bornée (spec CQ V2.1
+            # §4.2) — une valeur hors plage est ignorée, jamais soustraite.
             z_radier = row.get('cote_radier', row.get('z_radier', None))
             profradi = row.get('PROFRADI', row.get('profradi', None))
             if z_radier is None and z_tampon is not None and profradi is not None:
                 try:
-                    z_radier = float(z_tampon) - float(profradi)
-                except ValueError:
+                    from src.domain.profondeurs import sanitiser_profondeur_m
+                    _prof_m, _ = sanitiser_profondeur_m(profradi)
+                    # PROFONDEUR nulle = radier affleurant la surface
+                    # (cas légitime) — seule une valeur strictement
+                    # positive hors plage est rejetée.
+                    if _prof_m is None:
+                        try:
+                            if float(profradi) == 0.0:
+                                _prof_m = 0.0
+                        except (TypeError, ValueError):
+                            pass
+                    if _prof_m is not None:
+                        z_radier = float(z_tampon) - _prof_m
+                except (ValueError, TypeError):
                     pass
 
             type_noeud = str(row.get(

@@ -85,7 +85,7 @@ def _charger_cache_disque(gpkg_path: Path, empreinte_aux: str = "",
                 # Invalider les rapports produits par un ancien moteur,
                 # par d'autres versions des couches auxiliaires ou avec
                 # une autre configuration qualité (seuils/poids projet).
-                if (rapport.get("moteur") == "v2.2"
+                if (rapport.get("moteur") == "v2.3"
                         and rapport.get("_empreinte_aux", "") == empreinte_aux
                         and rapport.get("_empreinte_config", "") == empreinte_config):
                     return rapport
@@ -227,6 +227,7 @@ def reinitialiser_cache_qualite(gpkg_path: Optional[Path] = None):
     _cache_qualite["rapport"] = None
     _cache_qualite["timestamp"] = None
     _cache_qualite["gpkg_path"] = None
+    _cache_qualite["gpkg_mtime"] = None
 
     global _cache_topologie
     _cache_topologie["gpkg_path"] = None

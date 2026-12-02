@@ -11,6 +11,8 @@ Objet : Algorithme d'orientation automatique du sens d'écoulement
 
 import numpy as np
 
+from src.domain.profondeurs import sanitiser_profondeur_m
+
 
 def _safe_float(valeur):
     """Convertit une valeur en float (gère les virgules)."""
@@ -45,7 +47,13 @@ def orienter_conduites(conduites_geojson, regards_gdf_wgs84):
         gdf_valid.geometry.y.values
     ])
 
-    prof_arr = gdf_valid["PROFRADI"].apply(_safe_float).values
+    # PROFRADI est une PROFONDEUR de radier, jamais une cote NGF :
+    # sanitisation bornée (0,30–10 m, conversion mm/cm) — une valeur
+    # aberrante est rejetée → le regard est traité « sans cote ».
+    prof_arr = np.array([
+        sanitiser_profondeur_m(v)[0] for v in
+        gdf_valid["PROFRADI"].apply(_safe_float).values
+    ])
     surf_arr = gdf_valid["HFERMSOL"].apply(_safe_float).values
 
     cotes_arr = np.full(len(gdf_valid), np.nan)

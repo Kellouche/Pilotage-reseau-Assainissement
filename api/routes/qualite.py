@@ -287,21 +287,30 @@ async def _assurer_rapport(db: Session, ctx: TenantContext, force_refresh: bool 
     empreinte_aux = _empreinte_couches_aux(db, ctx)
     _proj_q, cfg_qualite = config_pour_contexte(db, ctx)
     emp_config = empreinte_config(config_qualite_effective(cfg_qualite))
+    # P2-11 — le cache mémoire doit aussi réagir au mtime du GPKG : un
+    # fichier réécrit en place (source_gpkg_key legacy) garde le même
+    # chemin ; sans ce contrôle le rapport resterait périmé jusqu'au TTL.
+    try:
+        mtime_gpkg = gpkg_target.stat().st_mtime
+    except OSError:
+        mtime_gpkg = None
 
     # Déduplication des rafales force_refresh (même justification que
     # _assurer_rapport : /synthese + /anomalies.geojson appelés à la suite).
     if (_cache_qualite.get("rapport") is not None and
         _cache_qualite.get("gpkg_path") == str(gpkg_target) and
+        _cache_qualite.get("gpkg_mtime") == mtime_gpkg and
         _cache_qualite.get("empreinte_aux") == empreinte_aux and
         _cache_qualite.get("rapport", {}).get("_empreinte_config") == emp_config and
         _cache_qualite.get("timestamp") is not None and
         (maintenant - _cache_qualite["timestamp"]) < 120):
         return _appliquer_statuts_anomalies(_cache_qualite["rapport"], db, ctx)
 
-    # 1. Cache mémoire (si même GPKG, même empreinte couches aux, et non expiré)
+    # 1. Cache mémoire (si même GPKG, même mtime, même empreinte couches aux, et non expiré)
     if (not force_refresh and
         _cache_qualite.get("rapport") is not None and
         _cache_qualite.get("gpkg_path") == str(gpkg_target) and
+        _cache_qualite.get("gpkg_mtime") == mtime_gpkg and
         _cache_qualite.get("empreinte_aux") == empreinte_aux and
         _cache_qualite.get("rapport", {}).get("_empreinte_config") == emp_config and
         _cache_qualite.get("timestamp") is not None and
@@ -316,6 +325,7 @@ async def _assurer_rapport(db: Session, ctx: TenantContext, force_refresh: bool 
                 "rapport": rapport_disque,
                 "timestamp": maintenant,
                 "gpkg_path": str(gpkg_target),
+                "gpkg_mtime": mtime_gpkg,
                 "empreinte_aux": empreinte_aux,
             })
             return _appliquer_statuts_anomalies(rapport_disque, db, ctx)
@@ -332,6 +342,7 @@ async def _assurer_rapport(db: Session, ctx: TenantContext, force_refresh: bool 
         "rapport": rapport,
         "timestamp": maintenant,
         "gpkg_path": str(gpkg_target),
+        "gpkg_mtime": mtime_gpkg,
         "empreinte_aux": empreinte_aux,
     })
     return _appliquer_statuts_anomalies(rapport, db, ctx)
@@ -546,6 +557,7 @@ async def get_synthese_qualite(
         "discontinuites_pose": "Vérifier la continuité de pose (profondeurs PROF_FE)",
         "capacite_debit": "Contrôler la capacité de débit des tronçons",
         "donnees_manquantes": "Compléter l'altimétrie (campagne topo / récolement)",
+        "identifiants_dupliques": "Dédupliquer les codes d'identification des nœuds",
     }
     top_actions = [
         {
@@ -575,6 +587,16 @@ async def get_synthese_qualite(
             "hydraulique": hydraulique,
             "completude": completude,
             "geometrie": geometrie,
+        },
+        # P2-10 / spec §5.3 : dénominateur visible pour chaque dimension —
+        # « éléments pénalisés / éléments évalués ».
+        "scores_detail": {
+            dim: {
+                "elements_penalises": (scores.get(dim) or {}).get("elements_penalises"),
+                "elements_evalues": (scores.get(dim) or {}).get("elements_evalues"),
+                "total_anomalies": (scores.get(dim) or {}).get("total_anomalies"),
+            }
+            for dim in ("topologie", "hydraulique", "completude", "geometrie", "altimetrie")
         },
         "criticite_troncons": scores.get("criticite_troncons") or {},
         "altimetrie": {

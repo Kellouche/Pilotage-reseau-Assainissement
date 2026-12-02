@@ -436,7 +436,7 @@ function afficherFicheAnomalie(item, centrerCarte = false) {
 // Fonctions de Zoom et Surbrillance Cartographique
 function zoomerVueGlobale() {
     if (globalBoundsReseau && globalBoundsReseau.isValid()) {
-        map.fitBounds(globalBoundsReseau, { padding: [30, 30], maxZoom: 16 });
+        map.fitBounds(globalBoundsReseau, { padding: [30, 30], maxZoom: 16, animate: false });
     }
 }
 

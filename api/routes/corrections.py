@@ -32,7 +32,14 @@ def _observed_slope(conduite: Canalisation):
         or conduite.longueur <= 0
     ):
         return None
-    return (conduite.prof_fe_am - conduite.prof_fe_av) / conduite.longueur
+    # PROF_FE_* sont des profondeurs de fil d'eau (spec CQ V2.1 §4.3) :
+    # usage borné — hors plage plausible, pas de pente dérivée.
+    from src.domain.profondeurs import PROF_FE_MIN_M, sanitiser_profondeur_m
+    am, _ = sanitiser_profondeur_m(conduite.prof_fe_am, min_m=PROF_FE_MIN_M)
+    av, _ = sanitiser_profondeur_m(conduite.prof_fe_av, min_m=PROF_FE_MIN_M)
+    if am is None or av is None:
+        return None
+    return (am - av) / conduite.longueur
 
 
 def _median(values):

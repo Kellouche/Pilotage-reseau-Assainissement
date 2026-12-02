@@ -34,26 +34,18 @@ def _mediane(valeurs) -> Optional[float]:
 
 def _sanitiser_profondeur_m(val) -> Optional[float]:
     """
-    Sanitisation des profondeurs radier (spec CQ V2.1 §4.2) :
+    Sanitisation des profondeurs radier (spec CQ V2.1 §4.2) — déléguée au
+    module partagé `src.domain.profondeurs` :
     - 0,30–10,0 m : accepté en mètres ;
     - 10–12 000 : conversion d'unité suspecte (mm/cm) avec avertissement ;
     - hors limites ou non numérique : rejeté → None (profondeur médiane
       injectée en aval → le tronçon bascule en N3, jamais en anomalie).
     """
-    try:
-        v = float(val)
-    except (TypeError, ValueError):
-        return None
-    if not np.isfinite(v):
-        return None
-    if 0.30 <= v <= 10.0:
-        return v
-    if 10.0 < v <= 12000.0:
-        conv = v / 1000.0 if v > 300.0 else v / 100.0
-        if 0.30 <= conv <= 10.0:
-            _PROFONDEURS_CONVERTIES[0] += 1
-            return conv
-    return None
+    from src.domain.profondeurs import sanitiser_profondeur_m as _san
+    conv, convertie = _san(val)
+    if convertie:
+        _PROFONDEURS_CONVERTIES[0] += 1
+    return conv
 
 
 _PROFONDEURS_CONVERTIES = [0]  # compteur thread-safe suffisant (usage synchrone)

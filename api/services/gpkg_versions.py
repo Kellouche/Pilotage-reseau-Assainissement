@@ -285,6 +285,37 @@ def _creer_version_row(db: Session, **kwargs):
     return v
 
 
+def _purger_statuts_qualite_version(db: Session, project_id: str,
+                                    ancienne_version_id: Optional[str]) -> int:
+    """
+    P2-08 — purge des statuts d'anomalies qualité rattachés à une version
+    GPKG remplacée : leurs `cle_anomalie` (hash incluant gpkg_version_id)
+    sont obsolètes par construction, les lignes sont supprimées plutôt
+    que conservées indéfiniment. Retourne le nombre de lignes purgées.
+    """
+    if not ancienne_version_id:
+        return 0
+    from api.models_domaine import QualiteAnomalieStatut
+    n = db.query(QualiteAnomalieStatut).filter(
+        QualiteAnomalieStatut.project_id == project_id,
+        QualiteAnomalieStatut.gpkg_version_id == ancienne_version_id,
+    ).delete(synchronize_session=False)
+    if n:
+        logger.info("[gpkg_version] %d statut(s) qualité purgés "
+                    "(version %s remplacée) pour projet %s",
+                    n, ancienne_version_id, project_id)
+    return n
+
+
+def _basculer_version_projet(db: Session, project: Any, version: Any) -> None:
+    """Pointeur `gpkg_version_id` + purge des statuts de l'ancienne version."""
+    ancien = getattr(project, "gpkg_version_id", None)
+    if ancien and ancien != getattr(version, "id", None):
+        _purger_statuts_qualite_version(db, project.id, ancien)
+    project.gpkg_version_id = version.id
+    db.flush()
+
+
 def _stocker_version(db: Session, org_id: str, project_id: str, sha256: str,
                      source_path: Path, meta: Dict[str, Any],
                      filename_original: Optional[str],
@@ -334,8 +365,9 @@ def _stocker_version(db: Session, org_id: str, project_id: str, sha256: str,
     # Pointeur courant du projet — atomique, dernier commit gagne
     projet = db.get(Project, project_id)
     if projet is not None:
-        projet.gpkg_version_id = version.id
-    db.flush()
+        _basculer_version_projet(db, projet, version)
+    else:
+        db.flush()
     return version
 
 
@@ -378,8 +410,9 @@ def enregistrer_version_gpkg(
             _assurer_objet_version(_store(), existante.storage_ref, source, sha)
         projet = db.get(type(project), project.id)
         if projet is not None:
-            projet.gpkg_version_id = existante.id
-        db.flush()
+            _basculer_version_projet(db, projet, existante)
+        else:
+            db.flush()
         # Inventaire de validation exposé à l'appelant (attribut transitoire)
         existante._inventaire_meta = meta
         return existante

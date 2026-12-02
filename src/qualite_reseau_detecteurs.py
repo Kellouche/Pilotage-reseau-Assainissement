@@ -117,8 +117,17 @@ class QualiteReseauDetecteursPhysiques:
 
             result = session.execute(text(sql), params if params else {})
 
+            # PROF_FE_* sont des profondeurs : usage borné (spec CQ
+            # V2.1 §4.3) — hors plage plausible, pas de pente dérivée.
+            from src.domain.profondeurs import PROF_FE_MIN_M, sanitiser_profondeur_m
+
             for row in result.fetchall():
                 id_conduite, fid, prof_am, prof_av, longueur, nom_voie = row
+
+                prof_am, _ = sanitiser_profondeur_m(prof_am, min_m=PROF_FE_MIN_M)
+                prof_av, _ = sanitiser_profondeur_m(prof_av, min_m=PROF_FE_MIN_M)
+                if prof_am is None or prof_av is None:
+                    continue
 
                 if longueur > 0:
                     pente = ((prof_am - prof_av) / longueur) * 100

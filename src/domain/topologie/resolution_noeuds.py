@@ -74,8 +74,17 @@ class ResoluteurNoeuds:
         normalizer=None,
         correspondance_noyau: bool = False,
         alias_auto_max_dist_m: float = 2.5,
+        noeuds_multi: Optional[Mapping[str, Tuple[str, ...]]] = None,
     ):
         self.noeuds: Dict[str, Tuple[float, float]] = dict(noeuds)
+        # Identifiants dupliqués dans les couches sources : nid normalisé
+        # -> clés internes uniques ('3824', '3824#2'…). Permet de lever
+        # l'ambiguïté par proximité du point d'extrémité (spec §8 : le cas
+        # témoin 20150->3824 doit se résoudre sur le regard proche, pas sur
+        # son homonyme distant).
+        self._multi: Dict[str, Tuple[str, ...]] = {
+            k: tuple(v) for k, v in (noeuds_multi or {}).items()
+        }
         self.tolerance_snap_m = float(tolerance_snap_m)
         # Normalisation des identifiants requêtés : _clean_node_id par défaut
         # (espace -> '_'). Le graphe de bassins injecte _identifiant_reseau
@@ -167,9 +176,26 @@ class ResoluteurNoeuds:
         """
         nid = self._normalizer(identifiant_brut)
 
-        # 1. Identifiant direct
-        if nid and nid in self.noeuds:
-            return ResolutionNoeud(nid, PROV_ID, 0.0)
+        # 1. Identifiant direct — avec levée d'ambiguïté spatiale quand le
+        #    même ID apparaît plusieurs fois dans les couches sources :
+        #    le nœud retenu est le plus proche du point d'extrémité.
+        if nid:
+            cands = self._multi.get(nid)
+            if cands:
+                if point is not None and len(cands) > 1:
+                    px, py = point
+                    best_key = min(
+                        cands,
+                        key=lambda k: float(np.hypot(
+                            px - self.noeuds[k][0], py - self.noeuds[k][1])),
+                    )
+                    best_d = float(np.hypot(
+                        px - self.noeuds[best_key][0],
+                        py - self.noeuds[best_key][1]))
+                    return ResolutionNoeud(best_key, PROV_ID, best_d)
+                return ResolutionNoeud(cands[0], PROV_ID, 0.0)
+            if nid in self.noeuds:
+                return ResolutionNoeud(nid, PROV_ID, 0.0)
 
         # 2. Alias sémantique (ex. RJ12 -> 12)
         if nid:

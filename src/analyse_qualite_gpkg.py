@@ -32,6 +32,7 @@ from src.analyse_qualite_helpers import (  # noqa: F401
     _vers_metres_gdf,
 )
 from src.analyse_qualite_preparation import _preparer_troncs  # noqa: F401
+from src.domain.profondeurs import PROF_FE_MIN_M, sanitiser_profondeur_m
 from src.domain.topologie.resolution_noeuds import (
     PROV_ALIAS,
     PROV_ALIAS_AUTO,
@@ -145,7 +146,8 @@ def analyser_qualite_gpkg(gpkg_path: Path, project_name: str = "Projet Actif",
         "deconnexions_spatiales": [],
         "donnees_manquantes": [],
         "discontinuites_pose": [],
-        "capacite_debit": []
+        "capacite_debit": [],
+        "identifiants_dupliques": []
     }
 
     # Contexte altimétrique V2.1 (optionnel) : suspects d'inversion de sens
@@ -241,50 +243,63 @@ def analyser_qualite_gpkg(gpkg_path: Path, project_name: str = "Projet Actif",
                 "longitude": lon
             })
 
-        # C. Champs manquants (Diamètre, Longueur, Matériau)
-        diam = diam_l[pos]
-        mat = mat_l[pos]
-        longueur = long_attrib_l[pos]
-
-        diam_val = _safe_float(diam)
-        long_val = _safe_float(longueur)
-
-        champs_absents = []
-        if diam_val is None or diam_val <= 0:
-            champs_absents.append("Diamètre")
-        if not mat or pd.isna(mat) or str(mat).strip() == "":
-            champs_absents.append("Matériau")
-        _g_orig = geoms_orig[pos] if pos < len(geoms_orig) else None
-        if (long_val is None or long_val <= 0) and (_g_orig is None or _g_orig.length <= 0):
-            champs_absents.append("Longueur")
-
-        if champs_absents:
-            anomalies["champs_manquants"].append({
-                "id_conduite": cid,
-                "type": "champs_manquants",
-                "severite": "majeure",
-                "description": f"Attributs indispensables manquants : {', '.join(champs_absents)}",
-                "latitude": lat,
-                "longitude": lon
-            })
-
-        # D. Géométries invalides
-        if _g_orig is None or _g_orig.is_empty or _g_orig.length < SEUILS["longueur_min_m"]:
-            anomalies["geometries_invalides"].append({
-                "id_conduite": cid,
-                "type": "geometrie_invalide",
-                "severite": "majeure",
-                "description": "Longueur nulle ou géométrie géoréférencée corrompue",
-                "latitude": lat,
-                "longitude": lon
-            })
+        # C. Cohérence géométrique V2.1 (spec §4.2 — AVANT altimétrie) :
+        #    l'extrémité résolue par ID doit être proche du vertex de la
+        #    conduite (snap ≤ 0,5 m) ; sinuosité L/corde ≤ 3,0 tolère les
+        #    tronçons sinueux sans rejeter les corruptions d'ID massives
+        #    (> max(50 m, 2×longueur)). Une déconnexion spatiale extrême
+        #    interdit tout calcul de pente sur ce tronçon (« jamais une
+        #    pente » — spec §8).
+        deconnexion_spatiale_forte = False
+        if resolveur_noeuds is not None and geom_m is not None and geom_m.length > 0:
+            # Sinuosité : ratio longueur / corde
+            try:
+                coords_g = list(geom_m.coords) if geom_m.geom_type == "LineString" else None
+                if coords_g and len(coords_g) > 1:
+                    corde = ((coords_g[-1][0] - coords_g[0][0]) ** 2
+                             + (coords_g[-1][1] - coords_g[0][1]) ** 2) ** 0.5
+                    if corde > 0 and geom_m.length / corde > SEUILS["sinuosite_max"]:
+                        anomalies["deconnexions_spatiales"].append({
+                            "id_conduite": cid,
+                            "type": "sinuosite_anormale",
+                            "severite": "mineure",
+                            "description": f"Sinuosité anormale (L/corde = {geom_m.length/corde:.1f} > {SEUILS['sinuosite_max']:.1f}) — géométrie à vérifier",
+                            "latitude": lat,
+                            "longitude": lon
+                        })
+            except Exception:
+                pass
+            for res_ext, pt_ext in ((res_u, points[0] if points else None),
+                                    (res_d, points[-1] if points else None)):
+                if res_ext is not None and res_ext.resolu and res_ext.noeud in resolveur_noeuds.noeuds and pt_ext:
+                    nx, ny = resolveur_noeuds.noeuds[res_ext.noeud]
+                    dist_nd = ((nx - pt_ext[0]) ** 2 + (ny - pt_ext[1]) ** 2) ** 0.5
+                    seuil = max(SEUILS["deconnexion_seuil_m"],
+                                SEUILS["deconnexion_facteur_longueur"] * float(geom_m.length))
+                    if dist_nd > seuil:
+                        anomalies["deconnexions_spatiales"].append({
+                            "id_conduite": cid,
+                            "type": "deconnexion_spatiale_extreme",
+                            "severite": "majeure",
+                            "id_amont": u,
+                            "id_aval": d,
+                            "description": f"Extrémité résolue à {dist_nd:.0f} m du tronçon (longueur {geom_m.length:.1f} m) — identifiant suspect",
+                            "distance_m": round(dist_nd, 1),
+                            "latitude": lat,
+                            "longitude": lon
+                        })
+                        deconnexion_spatiale_forte = True
+                        break
 
         # E. Altimétrie — cascade V2.1 (docs/05_CONTROLE_QUALITE_V2.md) :
         #    N1 cotes NGF explicites | N2 sens d'écoulement / radier
         #    estimé haute confiance | N3 indéterminé → donnees_manquantes.
         #    Les colonnes PROFRADI/PROF_FE sont des PROFONDEURS : jamais
         #    comparées entre elles (cause des 1134 faux positifs).
-        if u in valid_nodes and d in valid_nodes:
+        #    Spec §4.2 : altimétrie APRÈS topologie + cohérence géométrique —
+        #    une déconnexion spatiale extrême interdit tout calcul de pente.
+        if (u in valid_nodes and d in valid_nodes
+                and not deconnexion_spatiale_forte):
             z_ngf_u = cotes_ngf.get(u)
             z_ngf_d = cotes_ngf.get(d)
             if refoulement_l[pos]:
@@ -370,55 +385,54 @@ def analyser_qualite_gpkg(gpkg_path: Path, project_name: str = "Projet Actif",
                             "longitude": lon
                         })
 
-        # E-bis. Cohérence géométrique V2.1 (spec §4.2) : l'extrémité résolue
-        # par ID doit être proche du vertex de la conduite (snap ≤ 0,5 m) ;
-        # sinuosité L/corde ≤ 3,0 tolère les tronçons sinueux sans rejeter
-        # les corruptions d'ID massives (> max(50 m, 2×longueur)).
-        if resolveur_noeuds is not None and geom_m is not None and geom_m.length > 0:
-            # Sinuosité : ratio longueur / corde
-            try:
-                coords_g = list(geom_m.coords) if geom_m.geom_type == "LineString" else None
-                if coords_g and len(coords_g) > 1:
-                    corde = ((coords_g[-1][0] - coords_g[0][0]) ** 2
-                             + (coords_g[-1][1] - coords_g[0][1]) ** 2) ** 0.5
-                    if corde > 0 and geom_m.length / corde > SEUILS["sinuosite_max"]:
-                        anomalies["deconnexions_spatiales"].append({
-                            "id_conduite": cid,
-                            "type": "sinuosite_anormale",
-                            "severite": "mineure",
-                            "description": f"Sinuosité anormale (L/corde = {geom_m.length/corde:.1f} > {SEUILS['sinuosite_max']:.1f}) — géométrie à vérifier",
-                            "latitude": lat,
-                            "longitude": lon
-                        })
-            except Exception:
-                pass
-            for res_ext, pt_ext in ((res_u, points[0] if points else None),
-                                    (res_d, points[-1] if points else None)):
-                if res_ext is not None and res_ext.resolu and res_ext.noeud in resolveur_noeuds.noeuds and pt_ext:
-                    nx, ny = resolveur_noeuds.noeuds[res_ext.noeud]
-                    dist_nd = ((nx - pt_ext[0]) ** 2 + (ny - pt_ext[1]) ** 2) ** 0.5
-                    seuil = max(SEUILS["deconnexion_seuil_m"],
-                                SEUILS["deconnexion_facteur_longueur"] * float(geom_m.length))
-                    if dist_nd > seuil:
-                        anomalies["deconnexions_spatiales"].append({
-                            "id_conduite": cid,
-                            "type": "deconnexion_spatiale_extreme",
-                            "severite": "majeure",
-                            "description": f"Extrémité résolue à {dist_nd:.0f} m du tronçon (longueur {geom_m.length:.1f} m) — identifiant suspect",
-                            "distance_m": round(dist_nd, 1),
-                            "latitude": lat,
-                            "longitude": lon
-                        })
-                        break
+        # F. Attributs (spec §4.2 étape 4 — après altimétrie) :
+        #    Diamètre, Longueur, Matériau.
+        diam = diam_l[pos]
+        mat = mat_l[pos]
+        longueur = long_attrib_l[pos]
+
+        diam_val = _safe_float(diam)
+        long_val = _safe_float(longueur)
+
+        champs_absents = []
+        if diam_val is None or diam_val <= 0:
+            champs_absents.append("Diamètre")
+        if not mat or pd.isna(mat) or str(mat).strip() == "":
+            champs_absents.append("Matériau")
+        _g_orig = geoms_orig[pos] if pos < len(geoms_orig) else None
+        if (long_val is None or long_val <= 0) and (_g_orig is None or _g_orig.length <= 0):
+            champs_absents.append("Longueur")
+
+        if champs_absents:
+            anomalies["champs_manquants"].append({
+                "id_conduite": cid,
+                "type": "champs_manquants",
+                "severite": "majeure",
+                "description": f"Attributs indispensables manquants : {', '.join(champs_absents)}",
+                "latitude": lat,
+                "longitude": lon
+            })
+
+        # Géométries invalides
+        if _g_orig is None or _g_orig.is_empty or _g_orig.length < SEUILS["longueur_min_m"]:
+            anomalies["geometries_invalides"].append({
+                "id_conduite": cid,
+                "type": "geometrie_invalide",
+                "severite": "majeure",
+                "description": "Longueur nulle ou géométrie géoréférencée corrompue",
+                "latitude": lat,
+                "longitude": lon
+            })
 
         # E-ter. Discontinuité de pose (spec §4.4) : PROF_FE_AM/AV sont des
         # PROFONDEURS de fil d'eau — jamais de pente, mais une variation
         # brutale d'enfouissement (>3 m) entre les deux bouts d'un tronçon
         # signale une rupture de continuité altimétrique du relevé.
-        prof_fe_am = _safe_float(prof_am_l[pos])
-        prof_fe_av = _safe_float(prof_av_l[pos])
-        if (prof_fe_am is not None and prof_fe_av is not None
-                and 0.05 <= prof_fe_am <= 10.0 and 0.05 <= prof_fe_av <= 10.0):
+        prof_fe_am, _ = sanitiser_profondeur_m(
+            _safe_float(prof_am_l[pos]), min_m=PROF_FE_MIN_M)
+        prof_fe_av, _ = sanitiser_profondeur_m(
+            _safe_float(prof_av_l[pos]), min_m=PROF_FE_MIN_M)
+        if prof_fe_am is not None and prof_fe_av is not None:
             ecart_pose = abs(prof_fe_av - prof_fe_am)
             if ecart_pose > SEUILS["ecart_pose_max_m"]:
                 anomalies["discontinuites_pose"].append({
@@ -431,12 +445,83 @@ def analyser_qualite_gpkg(gpkg_path: Path, project_name: str = "Projet Actif",
                     "longitude": lon
                 })
 
+    # ------------------------------------------------------------------
+    # G. Polluants (spec §4.2 étape 5) : sanitisation des identifiants —
+    #    doublons de `Code` dans une même couche et IDs partagés entre
+    #    couches (regards ∩ rejets). Le graphe renomme déjà ces collisions
+    #    (anti-collision) : on les signale au lieu de les taire.
+    # ------------------------------------------------------------------
+    def _index_codes(gdf: Any, map_: Dict[str, Any], noms_code: tuple
+                     ) -> Dict[str, List[int]]:
+        """{code_normalise: [positions]} pour une couche de nœuds."""
+        out: Dict[str, List[int]] = {}
+        if gdf is None or gdf.empty:
+            return out
+        cn = _resoudre_colonne(map_, gdf.columns, *noms_code)
+        if cn is None:
+            return out
+        for i, v in enumerate(gdf[cn].tolist()):
+            c = _clean_id(v)
+            if c:
+                out.setdefault(c, []).append(i)
+        return out
+
+    _codes_regards = _index_codes(
+        regards, map_regards,
+        ("Code", "CODE", "id", "ID", "swmm_id", "SWMM_ID", "NOM", "nom"))
+    _codes_rejets = _index_codes(
+        rejets, map_rejets,
+        ("Code", "CODE", "id", "ID", "NOM", "nom"))
+
+    def _geo_noeud(gdf: Any, pos: int) -> tuple:
+        """(lat, lon) WGS84 du centroïde du nœud `pos`, sinon (None, None)."""
+        try:
+            g = gdf.geometry.iloc[pos]
+            if g is not None and not g.is_empty:
+                p = g.representative_point()
+                if getattr(gdf, "crs", None) and gdf.crs != "EPSG:4326":
+                    p = gpd.GeoSeries([p], crs=gdf.crs).to_crs("EPSG:4326").iloc[0]
+                return float(p.y), float(p.x)
+        except Exception:
+            pass
+        return None, None
+
+    for _src_nom, _codes in (("regards", _codes_regards),
+                             ("rejets", _codes_rejets)):
+        _gdf = regards if _src_nom == "regards" else rejets
+        for _code, _poss in _codes.items():
+            if len(_poss) > 1:
+                _lat, _lon = _geo_noeud(_gdf, _poss[0])
+                anomalies["identifiants_dupliques"].append({
+                    "id_regard": _code,
+                    "type": "code_duplique",
+                    "severite": "mineure",
+                    "description": (f"Code « {_code} » présent {len(_poss)} fois "
+                                    f"dans la couche {_src_nom} — identité ambiguë"),
+                    "latitude": _lat,
+                    "longitude": _lon,
+                })
+
+    for _code in sorted(set(_codes_regards) & set(_codes_rejets)):
+        _lat, _lon = _geo_noeud(regards, _codes_regards[_code][0])
+        anomalies["identifiants_dupliques"].append({
+            "id_regard": _code,
+            "type": "id_duplique_inter_couches",
+            "severite": "majeure",
+            "description": (f"Identifiant « {_code} » présent à la fois dans "
+                            "les couches regards et rejets — collision "
+                            "d'identité entre couches"),
+            "latitude": _lat,
+            "longitude": _lon,
+        })
+
     # Calcul des scores
     total_anomalies_brutes = sum(len(v) for v in anomalies.values())
     elements_touches = set()
     for _cat, items in anomalies.items():
         for item in items:
-            elements_touches.add(item.get("id_conduite", "unknown"))
+            elements_touches.add(
+                item.get("id_conduite") or item.get("id_regard") or "unknown")
 
     nb_touches = len(elements_touches)
     if total_elements > 0:
@@ -492,7 +577,7 @@ def analyser_qualite_gpkg(gpkg_path: Path, project_name: str = "Projet Actif",
     _DIMENSIONS_SCORES = {
         "completude": ["champs_manquants"],
         "topologie": ["conduites_sans_regards", "troncons_orphelins",
-                      "deconnexions_spatiales"],
+                      "deconnexions_spatiales", "identifiants_dupliques"],
         "geometrie": ["geometries_invalides"],
         "hydraulique": ["pentes_suspectes", "inversions_sens_ecoulement",
                         "incoherences_amont_aval", "capacite_debit",
@@ -521,7 +606,9 @@ def analyser_qualite_gpkg(gpkg_path: Path, project_name: str = "Projet Actif",
         total_pen = sum(p / _POIDS_MAX for p in penalties.values())
         score = round(max(0.0, 100.0 * (1.0 - total_pen / _nb_elements_score)), 1)
         return {"score_qualite": score, "total_anomalies": nb_brutes,
-                "elements_penalises": len(penalties)}
+                "elements_penalises": len(penalties),
+                # P2-10 : dénominateur toujours visible (spec §5.3)
+                "elements_evalues": _nb_elements_score}
 
     # Criticité par tronçon : somme des poids des anomalies non
     # informatives + bonus de la pire sévérité — pilote le tri de la
@@ -554,7 +641,8 @@ def analyser_qualite_gpkg(gpkg_path: Path, project_name: str = "Projet Actif",
             "total_anomalies_hors_informatif": sum(
                 1 for items in anomalies.values() for a in items
                 if a.get("severite") != "informatif"),
-            "total_elements_uniques_affectes": nb_touches
+            "total_elements_uniques_affectes": nb_touches,
+            "elements_evalues": total_elements
         },
         **{dim: _score_dimension(cats)
            for dim, cats in _DIMENSIONS_SCORES.items()},
@@ -565,6 +653,8 @@ def analyser_qualite_gpkg(gpkg_path: Path, project_name: str = "Projet Actif",
                 1.0 - len(anomalies["donnees_manquantes"]) / max(1, nb_pipes)
             ), 1) if contexte_terrain is not None else None,
             "total_anomalies": len(anomalies["donnees_manquantes"]),
+            "elements_penalises": len(anomalies["donnees_manquantes"]),
+            "elements_evalues": max(1, nb_pipes),
             "couverture_pct": contexte_terrain.get("couverture_pct") if contexte_terrain else None,
         },
         "par_commune": par_commune,
@@ -608,7 +698,7 @@ def analyser_qualite_gpkg(gpkg_path: Path, project_name: str = "Projet Actif",
     }
 
     rapport = {
-        "moteur": "v2.2",
+        "moteur": "v2.3",
         "date_analyse": datetime.now().isoformat(),
         "project_name": project_name,
         "statistiques_globales": statistiques_globales,

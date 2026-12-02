@@ -56,6 +56,15 @@ def _construire_story_rapport(
         _MarqueurSection,
         formater_nombre_fr,
     )
+    # Valeurs Horton réellement utilisées par le moteur — défauts de
+    # GenerateurHydrologie, surchargeables via meta (traçabilité P2-14).
+    from src.domain.hydrologie import GenerateurHydrologie as _GH
+    import inspect as _inspect
+    _GH_DEFS = {
+        k: v.default for k, v in
+        _inspect.signature(_GH.__init__).parameters.items()
+        if v.default is not _inspect.Parameter.empty
+    }
     story = []
 
     # Registre des sections pour le sommaire (rempli à la 1re passe de build)
@@ -92,6 +101,11 @@ def _construire_story_rapport(
     # Extraction des données principales
     # simulation_data peut être soit kpis directement, soit une structure avec meta/kpis/agents_expertise
     meta = simulation_data.get("meta", {})
+    # Valeurs Horton réellement utilisées par le moteur — défauts de
+    # GenerateurHydrologie, surchargeables via meta (traçabilité P2-14).
+    _H_F0 = float(meta.get("horton_f0", _GH_DEFS["f0_horton"]))
+    _H_FC = float(meta.get("horton_fc", _GH_DEFS["fc_horton"]))
+    _H_K = float(meta.get("horton_k", _GH_DEFS["k_horton"]))
     # Si simulation_data a une clé "kpis", l'utiliser, sinon utiliser simulation_data directement
     kpis = simulation_data.get("kpis", simulation_data)
     # agents_expertise peut être dans kpis ou dans simulation_data
@@ -279,7 +293,7 @@ def _construire_story_rapport(
         ],
         [
             Paragraph("<b>Modèle d'infiltration</b>", style_tableau_bold),
-            Paragraph("Horton exponentiel (f0=76.2, finf=13.2, k=4.14 h-1)", style_tableau),
+            Paragraph(f"Horton exponentiel (f0={_H_F0:.1f}, finf={_H_FC:.1f}, k={_H_K:.2f} h-1)", style_tableau),
             Paragraph("<b>Temps de concentration (tc)</b>", style_tableau_bold),
             Paragraph(f"tc ~ {meta.get('temps_concentration_min', 15.0):.1f} min (Kirpich/Passini)", style_tableau),
         ]

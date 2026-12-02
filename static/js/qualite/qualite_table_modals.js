@@ -118,15 +118,22 @@ function exporterRapportQualiteCSV() {
     kv('Rejets', r.nb_rejets);
     kv('Longueur totale (m)', r.longueur_totale_m);
 
-    section('Scores par dimension (%)');
+    section('Scores par dimension (%) — penalisés / évalués');
     const s = syn.scores || {};
+    const sd = syn.scores_detail || {};
+    const _kvScore = (lib, dim, val) => {
+        const d = sd[dim] || {};
+        const denom = (d.elements_penalises != null && d.elements_evalues != null)
+            ? ` (${d.elements_penalises}/${d.elements_evalues})` : '';
+        kv(lib, val == null ? val : `${val}%${denom}`);
+    };
     kv('Score global', s.global);
-    kv('Topologie', s.topologie);
-    kv('Hydraulique', s.hydraulique);
-    kv('Completude', s.completude);
-    kv('Geometrie', s.geometrie);
+    _kvScore('Topologie', 'topologie', s.topologie);
+    _kvScore('Hydraulique', 'hydraulique', s.hydraulique);
+    _kvScore('Completude', 'completude', s.completude);
+    _kvScore('Geometrie', 'geometrie', s.geometrie);
     const alti = syn.altimetrie || {};
-    kv('Altimetrie (score qualite)', alti.score_qualite);
+    _kvScore('Altimetrie', 'altimetrie', alti.score_qualite);
     kv('Altimetrie (couverture %)', alti.couverture_pct);
     kv('Altimetrie (donnees manquantes)', alti.nb_donnees_manquantes);
 

@@ -50,16 +50,27 @@ def suggestable_fids(
         Canalisation.prof_fe_av,
     ).filter(Canalisation.org_id == ctx.org_id).all()
 
+    from src.domain.profondeurs import PROF_FE_MIN_M, sanitiser_profondeur_m
+
+    def _prof_valide(v):
+        # PROF_FE_* = profondeurs de fil d'eau : bornées (spec CQ V2.1 §4.3)
+        p, _ = sanitiser_profondeur_m(v, min_m=PROF_FE_MIN_M)
+        return p
+
     prof_fe_av_by_downstream_id = {
-        row.id_aval: row.prof_fe_av
+        row.id_aval: _prof_valide(row.prof_fe_av)
         for row in conduites
         if row.id_aval is not None and row.prof_fe_av is not None
     }
     prof_fe_am_by_upstream_id = {
-        row.id_amont: row.prof_fe_am
+        row.id_amont: _prof_valide(row.prof_fe_am)
         for row in conduites
         if row.id_amont is not None and row.prof_fe_am is not None
     }
+    prof_fe_av_by_downstream_id = {
+        k: v for k, v in prof_fe_av_by_downstream_id.items() if v is not None}
+    prof_fe_am_by_upstream_id = {
+        k: v for k, v in prof_fe_am_by_upstream_id.items() if v is not None}
 
     suggestable = []
     for conduite in conduites:
@@ -109,13 +120,20 @@ def suggestion_hybride(
         Canalisation.id_amont == conduite.id_aval,
     ).first()
 
+    from src.domain.profondeurs import PROF_FE_MIN_M, sanitiser_profondeur_m
+
+    def _b(val):
+        # PROF_FE_* = profondeurs : valeurs hors plage rejetées (spec §4.3)
+        p, _ = sanitiser_profondeur_m(val, min_m=PROF_FE_MIN_M)
+        return p
+
     boundary_am = (
-        conduite_amont.prof_fe_av
+        _b(conduite_amont.prof_fe_av)
         if conduite_amont and conduite_amont.prof_fe_av is not None
         else None
     )
     boundary_av = (
-        conduite_aval.prof_fe_am
+        _b(conduite_aval.prof_fe_am)
         if conduite_aval and conduite_aval.prof_fe_am is not None
         else None
     )

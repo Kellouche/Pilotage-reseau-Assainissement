@@ -36,9 +36,14 @@ function libelleCategorie(cat) {
         'troncons_orphelins': 'Tronçon isolé (extrémités non connectées)',
         'orphelins_regards': 'Ouvrage isolé (sans connexion)',
         'orphelins_troncons': 'Tronçon isolé (hors réseau / sans exutoire)',
-        'donnees_manquantes': 'Altimétrie incomplète (cotes/points topo)'
+        'donnees_manquantes': 'Altimétrie incomplète (cotes/points topo)',
+        'identifiants_dupliques': 'Identifiants dupliqués (pollution de données)',
+        'discontinuites_pose': 'Discontinuité de pose (PROF_FE)',
+        'incoherences_amont_aval': 'Incohérence radier NGF amont/aval',
+        'geometries_invalides': 'Géométrie invalide',
+        'capacite_debit': 'Capacité de débit insuffisante'
     };
-    return mapLib[cat] || (cat || '').replace('_', ' ');
+    return mapLib[cat] || (cat || '').replace(/_/g, ' ');
 }
 
 // Action recommandée par catégorie d'anomalie — miroir du LIBELLES
@@ -57,7 +62,8 @@ const ACTION_PAR_CATEGORIE = {
     'deconnexions_spatiales': 'Contrôler les identifiants d\'extrémités suspects',
     'discontinuites_pose': 'Vérifier la continuité de pose (profondeurs PROF_FE)',
     'capacite_debit': 'Contrôler la capacité de débit des tronçons',
-    'donnees_manquantes': 'Compléter l\'altimétrie (campagne topo / récolement)'
+    'donnees_manquantes': 'Compléter l\'altimétrie (campagne topo / récolement)',
+    'identifiants_dupliques': 'Dédupliquer les codes d\'identification des nœuds'
 };
 let _topActionGlobalHtml = null;
 
@@ -321,16 +327,27 @@ function afficherSynthese(syn) {
     else if (syn.verdict === 'a_surveiller') elVerdict.className = 'kpi-pill pill-warning';
     else elVerdict.className = 'kpi-pill pill-danger';
 
-    // Scores
+    // Scores — dénominateur visible (spec §5.3 : « X % — n pénalisés / N évalués »)
     const scores = syn.scores || {};
+    const detail = syn.scores_detail || {};
+    const _fmtDenom = (dim) => {
+        const d = detail[dim] || {};
+        if (d.elements_penalises == null || d.elements_evalues == null) return '';
+        return ` — ${_fmt(d.elements_penalises)} pénalisés / ${_fmt(d.elements_evalues)} évalués`;
+    };
     document.getElementById('kpi-score-topo').textContent = `${scores.topologie ?? '--'}%`;
+    const topoDetail = document.getElementById('kpi-topo-detail');
     if (syn.connectivite) {
-        document.getElementById('kpi-topo-detail').textContent = `Résolu: ${syn.connectivite.taux_resolution_pct ?? 0}%`;
+        topoDetail.textContent = `Résolu: ${syn.connectivite.taux_resolution_pct ?? 0}%` + _fmtDenom('topologie');
+    } else {
+        topoDetail.textContent = _fmtDenom('topologie').trim();
     }
 
     const alti = syn.altimetrie || {};
     document.getElementById('kpi-score-alti').textContent = `${alti.score_qualite ?? '--'}%`;
-    document.getElementById('kpi-alti-detail').textContent = `À compléter: ${alti.nb_donnees_manquantes ?? 0}`;
+    const altiCov = alti.couverture_pct != null ? ` · Couverture: ${alti.couverture_pct}%` : '';
+    document.getElementById('kpi-alti-detail').textContent =
+        `À compléter: ${alti.nb_donnees_manquantes ?? 0}${altiCov}` + _fmtDenom('altimetrie');
 
     // Anomalies — nb_a_traiter (statut) est le vrai compteur « actives » ;
     // la somme par sévérité incluait les anomalies revues/corrigées.
@@ -478,10 +495,12 @@ function filtrerEtMettreAJourCarte() {
         clusterGroup.addLayers(markersToAdd);
     }
 
-    // Ajuster la vue carte si des points existent
+    // Ajuster la vue carte si des points existent — sans animation :
+    // fitBounds animé déclenche moveend pendant que markercluster anime
+    // ses clusters → crash interne hasLayer(undefined).
     if (bounds.isValid() && currentQueueList.length > 0) {
         globalBoundsReseau = bounds;
-        map.fitBounds(bounds, { padding: [30, 30], maxZoom: 16 });
+        map.fitBounds(bounds, { padding: [30, 30], maxZoom: 16, animate: false });
     }
 
     // Réinitialiser la file navigable — pas de zoomToShowLayer ici : les

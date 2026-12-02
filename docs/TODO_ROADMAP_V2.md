@@ -341,16 +341,16 @@
 
 ### 4.2 Implémentation du spec 05 (V2.1)
 
-- [ ] **P2-04 · P1 · L — Pipeline d'analyse dans l'ordre imposé** : topologie → cohérence géométrique → altimétrie (N1/N2/N3) → attributs → polluants (spec 05 §4.2) ; `N3` ⇒ `donnees_manquantes`, jamais `anomalie`.
-- [ ] **P2-05 · P1 · M — Sanitisation de `PROFRADI` et usage borné de `PROF_FE_*`** (spec 05 §4.2–4.3).
-- [ ] **P2-06 · P1 · M — Détection d'inversion de sens vs gradient du terrain** (cas témoin `20150 → 3824`).
-- [ ] **P2-07 · P2 · M — Test corde/longueur ≤ 3,0 et déconnexion spatiale extrême** (52 conduites sinueuses à ne jamais rejeter).
-- [ ] **P2-08 · P1 · M — Table `qualite_anomalie_statuts`** avec clé stable `hash(type, id_objet, gpkg_version_id)`, isolation `org_id/project_id`, migration Alembic, purge à la révocation d'un snapshot.
-- [ ] **P2-09 · P1 · M — Endpoints** : `anomalies.geojson`, `anomalies/{type}` paginé par curseur, `anomalies/{id}/statut`, `synthese` (spec 05 §6).
-- [ ] **P2-10 · P2 · S — Double score disjoint** : « Qualité topologique X % » et « Complétude altimétrique Y % », dénominateur visible.
-- [ ] **P2-11 · P2 · M — Invalidation du cache** par mtime/sha GPKG **et** version des couches auxiliaires.
-- [ ] **P2-12 · P1 · L — Interface `/qualite`** (synthèse, carte clusterisée, file d'anomalies, navigation ◀ ▶, statuts, fiche anomalie) — se coordonne avec P3.
-- [ ] **P2-13 · P2 · M — Tests de non-régression chiffrés** sur le jeu « Ville » et sur un second réseau indépendant (pour éviter le sur-ajustement).
+- [x] **P2-04 · P1 · L — Pipeline d'analyse dans l'ordre imposé** : topologie → cohérence géométrique → altimétrie (N1/N2/N3) → attributs → polluants (spec 05 §4.2) ; `N3` ⇒ `donnees_manquantes`, jamais `anomalie`.
+- [x] **P2-05 · P1 · M — Sanitisation de `PROFRADI` et usage borné de `PROF_FE_*`** (spec 05 §4.2–4.3).
+- [x] **P2-06 · P1 · M — Détection d'inversion de sens vs gradient du terrain** (cas témoin `20150 → 3824`).
+- [x] **P2-07 · P2 · M — Test corde/longueur ≤ 3,0 et déconnexion spatiale extrême** (52 conduites sinueuses à ne jamais rejeter).
+- [x] **P2-08 · P1 · M — Table `qualite_anomalie_statuts`** avec clé stable `hash(type, id_objet, gpkg_version_id)`, isolation `org_id/project_id`, migration Alembic, purge à la révocation d'un snapshot.
+- [x] **P2-09 · P1 · M — Endpoints** : `anomalies.geojson`, `anomalies/{type}` paginé par curseur, `anomalies/{id}/statut`, `synthese` (spec 05 §6).
+- [x] **P2-10 · P2 · S — Double score disjoint** : « Qualité topologique X % » et « Complétude altimétrique Y % », dénominateur visible.
+- [x] **P2-11 · P2 · M — Invalidation du cache** par mtime/sha GPKG **et** version des couches auxiliaires.
+- [x] **P2-12 · P1 · L — Interface `/qualite`** (synthèse, carte clusterisée, file d'anomalies, navigation ◀ ▶, statuts, fiche anomalie) — se coordonne avec P3.
+- [x] **P2-13 · P2 · M — Tests de non-régression chiffrés** sur le jeu « Ville » et sur un second réseau indépendant (pour éviter le sur-ajustement).
 
 ### 4.3 Hydrologie : paramètres explicites
 

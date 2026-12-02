@@ -67,7 +67,7 @@ def test_v2_1_zero_faux_positif_profradi():
     rapport = analyser_qualite_gpkg(GPKG_VILLE, "Assainissement_Ville")
     anomalies = rapport["anomalies"]
 
-    assert rapport.get("moteur") == "v2.2"
+    assert rapport.get("moteur") == "v2.3"
     assert anomalies["pentes_suspectes"] == []
     # Aucune description historique « l'eau doit remonter »
     for _cat, items in anomalies.items():
@@ -77,17 +77,30 @@ def test_v2_1_zero_faux_positif_profradi():
 
 @pytestmark_db
 def test_v2_1_inversion_cas_temoin():
-    """Le signal N2 doit flagger la conduite témoin 20150 -> 3824."""
+    """Le signal N2 doit flagger les inversions — y compris le cas témoin
+    20150 -> 3824 (spec §8 : ID dupliqué, le résolveur retient le regard
+    proche ; distance inter-regards 36,1 m, PAS une déconnexion)."""
     contexte = {
-        "suspects_ecoulement": [{
-            "amont": "20150",
-            "aval": "3824",
-            "severite": "fort",
-            "motifs": ["terrain monte de 26.6 m le long du flux (76.0 % > 1.0 %)"],
-            "ecart_terrain_m": 26.6,
-            "pente_contre_pct": 76.0,
-            "confiance": "haute",
-        }],
+        "suspects_ecoulement": [
+            {
+                "amont": "31234",
+                "aval": "31235",
+                "severite": "fort",
+                "motifs": ["terrain monte de 8.0 m le long du flux (30.0 % > 1.0 %)"],
+                "ecart_terrain_m": 8.0,
+                "pente_contre_pct": 30.0,
+                "confiance": "haute",
+            },
+            {
+                "amont": "20150",
+                "aval": "3824",
+                "severite": "fort",
+                "motifs": ["terrain monte de 26.6 m le long du flux (76.0 % > 1.0 %)"],
+                "ecart_terrain_m": 26.6,
+                "pente_contre_pct": 76.0,
+                "confiance": "haute",
+            },
+        ],
         "par_regard": {},
         "couverture_pct": 0.0,
     }
@@ -100,9 +113,59 @@ def test_v2_1_inversion_cas_temoin():
         a.get("id_amont") == "20150" and a.get("id_aval") == "3824"
         for a in inversions
     ), "Le cas témoin 20150 -> 3824 doit être détecté en inversion de sens"
+    assert any(
+        a.get("id_amont") == "31234" and a.get("id_aval") == "31235"
+        for a in inversions
+    ), "Le témoin sain 31234 -> 31235 doit être détecté en inversion de sens"
+
+    # Le cas témoin n'est PAS une déconnexion spatiale (regards à ~36 m) :
+    # la levée d'ambiguïté par proximité doit l'exclure des déconnexions.
+    assert not any(
+        a.get("type") == "deconnexion_spatiale_extreme"
+        and a.get("id_amont") == "20150" and a.get("id_aval") == "3824"
+        for a in anomalies["deconnexions_spatiales"]
+    ), "20150 -> 3824 ne doit pas être classé déconnexion spatiale extrême"
 
     # Sans couverture radier : le reste du réseau bascule honnêtement en N3
     assert len(anomalies["donnees_manquantes"]) > 5000
+
+
+@pytestmark_db
+def test_v2_2_deconnexion_interdit_pente():
+    """Spec §8 : un tronçon en déconnexion spatiale extrême ne doit
+    JAMAIS produire d'anomalie altimétrique (pente ou inversion), même
+    si le service terrain le signale comme suspect."""
+    ids_deconnectes = set()
+    rapport = analyser_qualite_gpkg(GPKG_VILLE, "Assainissement_Ville")
+    for a in rapport["anomalies"]["deconnexions_spatiales"]:
+        if a.get("type") == "deconnexion_spatiale_extreme":
+            ids_deconnectes.add(a.get("id_conduite"))
+    assert ids_deconnectes, "le jeu Ville doit contenir des déconnexions extrêmes"
+
+    # Même avec un contexte terrain qui signalerait tout le réseau,
+    # aucune conduite déconnectée ne doit apparaître en altimétrie.
+    suspects = [{
+        "amont": a.get("id_amont"), "aval": a.get("id_aval"),
+        "severite": "fort", "motifs": ["test"],
+        "ecart_terrain_m": 50.0, "pente_contre_pct": 90.0,
+        "confiance": "haute",
+    } for a in rapport["anomalies"]["deconnexions_spatiales"]
+        if a.get("id_amont") and a.get("id_aval")]
+    contexte = {"suspects_ecoulement": suspects, "par_regard": {},
+                "couverture_pct": 0.0}
+    rapport2 = analyser_qualite_gpkg(
+        GPKG_VILLE, "Assainissement_Ville", contexte_terrain=contexte)
+    an2 = rapport2["anomalies"]
+    # Les déconnectées sont exclues de toute l'altimétrie (spec §8) :
+    # vérification sur les catégories dures pente/inversion.
+    durs = {
+        a.get("id_conduite")
+        for cat in ("pentes_suspectes", "inversions_sens_ecoulement")
+        for a in an2.get(cat, [])
+    }
+    assert not (ids_deconnectes & durs), (
+        f"des tronçons déconnectés ont des anomalies altimétriques : "
+        f"{sorted(ids_deconnectes & durs)[:5]}")
 
 
 @pytestmark_db
@@ -117,6 +180,64 @@ def test_v2_1_deconnexion_spatiale_categorie():
     # Cible recette : 10-25 raccordements spatiaux extrêmes (avec contexte
     # réel la borne haute peut légèrement varier)
     assert len(anomalies["deconnexions_spatiales"]) <= 100
+
+
+@pytestmark_db
+def test_v2_2_ancres_chiffrees_spec_8():
+    """P2-13 — Ancres de non-régression chiffrées sur le jeu « Ville »
+    versionné (10 295 conduites, sans contexte MNT) : toute dérive des
+    compteurs doit être revue explicitement, jamais subie."""
+    rapport = analyser_qualite_gpkg(GPKG_VILLE, "Assainissement_Ville")
+    a = rapport["anomalies"]
+
+    # Cibles spec §8 vérifiables sans terrain :
+    #   Pentes suspectes = 0 | Orphelins ≤ 15 | géométries invalides = 0
+    assert len(a["pentes_suspectes"]) == 0
+    assert len(a["incoherences_amont_aval"]) == 0
+    assert len(a["geometries_invalides"]) == 0
+    assert len(a["troncons_orphelins"]) <= 15
+
+    # Compteurs déterministes mesurés sur le GPKG versionné :
+    attendu = {
+        "conduites_sans_regards": 13,
+        "troncons_orphelins": 2,
+        "champs_manquants": 29,
+        "deconnexions_spatiales": 39,
+        "discontinuites_pose": 1,
+        "identifiants_dupliques": 52,
+    }
+    for cat, n in attendu.items():
+        assert len(a[cat]) == n, (
+            f"{cat}: attendu {n}, obtenu {len(a[cat])} — dérive à instruire")
+
+    # Scores : dénominateur visible et plausible (spec §4/P2-10)
+    sq = rapport.get("scores_qualite") or {}
+    glob = sq.get("global") or {}
+    assert glob.get("total_elements", 0) > 10000
+    assert 0 < glob.get("score_qualite", 0) <= 100
+    # Double score disjoint : altimétrie sans couverture = None honnête
+    assert "altimetrie" in sq
+    assert sq["altimetrie"].get("score_qualite") is None
+
+
+@pytestmark_db
+def test_v2_2_ancres_second_reseau_hay_gaz():
+    """P2-13 — Le moteur ne doit pas être sur-ajusté au jeu « Ville » :
+    ancres chiffrées sur le second réseau indépendant (Hay Gaz,
+    228 éléments)."""
+    gpkg_hay_gaz = Path(__file__).parent / "data" / "network_HAY_GAZ_HASSANIA.gpkg"
+    if not gpkg_hay_gaz.exists():
+        pytest.skip("GPKG Hay Gaz absent")
+    rapport = analyser_qualite_gpkg(gpkg_hay_gaz, "Hay Gaz Hassania")
+    a = rapport["anomalies"]
+
+    # Réseau propre : une seule anomalie attendue (pente certifiée NGF
+    # très faible) — toute dérive doit être instruite.
+    assert len(a["pentes_suspectes"]) == 1
+    assert a["pentes_suspectes"][0].get("type") == "pente_certifiee"
+    assert sum(len(v) for v in a.values()) == 1
+    glob = (rapport.get("scores_qualite") or {}).get("global") or {}
+    assert glob.get("total_elements") == 228
 
 
 # ---------------------------------------------------------------------------
