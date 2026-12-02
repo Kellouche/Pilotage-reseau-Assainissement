@@ -25,6 +25,25 @@
         'DEGRADE':    { icon: '🔴', label: 'Modèle dégradé', color: '#f87171', bg: 'rgba(248,113,113,0.15)', border: 'rgba(248,113,113,0.45)' },
     };
 
+    // Statuts DB (anglais) → libellé FR + couleur du badge.
+    const _STATUTS = {
+        'completed': { label: 'terminée',    color: '#34d399', bg: 'rgba(52,211,153,0.15)',  border: 'rgba(52,211,153,0.4)' },
+        'failed':    { label: 'échouée',     color: '#f87171', bg: 'rgba(248,113,113,0.15)', border: 'rgba(248,113,113,0.4)' },
+        'error':     { label: 'en erreur',   color: '#f87171', bg: 'rgba(248,113,113,0.15)', border: 'rgba(248,113,113,0.4)' },
+        'running':   { label: 'en cours',    color: '#fbbf24', bg: 'rgba(251,191,36,0.15)',  border: 'rgba(251,191,36,0.4)' },
+        'pending':   { label: 'en attente',  color: '#fbbf24', bg: 'rgba(251,191,36,0.15)',  border: 'rgba(251,191,36,0.4)' },
+        'queued':    { label: 'en file',     color: '#fbbf24', bg: 'rgba(251,191,36,0.15)',  border: 'rgba(251,191,36,0.4)' },
+        'cancelled': { label: 'annulée',     color: '#94a3b8', bg: 'rgba(148,163,184,0.15)', border: 'rgba(148,163,184,0.4)' },
+    };
+
+    function _badgeStatut(status) {
+        const st = _STATUTS[String(status || '').toLowerCase()];
+        if (!st) {
+            return `<span style="font-size:0.68rem;background:rgba(148,163,184,0.15);color:#94a3b8;border:1px solid rgba(148,163,184,0.4);padding:1px 7px;border-radius:9999px;font-weight:700;">${_esc(status)}</span>`;
+        }
+        return `<span style="font-size:0.68rem;background:${st.bg};color:${st.color};border:1px solid ${st.border};padding:1px 7px;border-radius:9999px;font-weight:700;">${st.label}</span>`;
+    }
+
     function _esc(s) {
         return String(s == null ? '' : s)
             .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -381,9 +400,7 @@
                 dwfBadge = `<span style="font-size:0.68rem;background:rgba(148,163,184,0.1);color:#94a3b8;border:1px solid rgba(148,163,184,0.25);padding:1px 7px;border-radius:9999px;">Sans DWF</span>`;
             }
 
-            const statutBadge = s.status === 'completed'
-                ? '<span style="font-size:0.68rem;background:rgba(52,211,153,0.15);color:#34d399;border:1px solid rgba(52,211,153,0.4);padding:1px 7px;border-radius:9999px;font-weight:700;">terminée</span>'
-                : `<span style="font-size:0.68rem;background:rgba(148,163,184,0.15);color:#94a3b8;border:1px solid rgba(148,163,184,0.4);padding:1px 7px;border-radius:9999px;font-weight:700;">${_esc(s.status)}</span>`;
+            const statutBadge = _badgeStatut(s.status);
 
             // Badge État du Réseau (Colmatage & Vieillissement)
             const etatMeta = (rs.metadata && rs.metadata.etat_reseau) || params.etat_reseau || null;
@@ -416,6 +433,12 @@
                     dureeBadge = `<span title="${_esc(_da.message || '')}" style="font-size:0.68rem;background:${_dc.bg};color:${_dc.col};border:1px solid ${_dc.col}66;padding:1px 7px;border-radius:9999px;font-weight:700;"><i class="fas ${_dc.icone} me-1"></i>${_dc.label}</span>`;
                 }
             }
+            // Actions : complètes sur une sim réussie ; une sim échouée n'a
+            // pas de résultats à afficher ni de paramètres fiables à
+            // modifier, mais on doit pouvoir la supprimer (nettoyage).
+            const _btnSuppr = `<button onclick="supprimerSimulationHistorique('${_esc(s.id)}')" title="Supprimer définitivement cette simulation" style="padding:5px 10px;background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.4);color:#f87171;border-radius:7px;font-size:0.76rem;font-weight:700;cursor:pointer;">
+                    <i class="fas fa-trash"></i> Supprimer
+                </button>`;
             const actions = s.status === 'completed' ? `
                 <button onclick="executerSimulationHistorique('${_esc(s.id)}')" title="Afficher les résultats sauvegardés (instantané, sans recalcul)" style="padding:5px 10px;background:linear-gradient(135deg,#0284c7,#0369a1);border:none;color:#fff;border-radius:7px;font-size:0.76rem;font-weight:700;cursor:pointer;">
                     <i class="fas fa-eye"></i> Afficher
@@ -423,9 +446,7 @@
                 <button onclick="modifierSimulationHistorique('${_esc(s.id)}')" title="Ouvrir la modale de simulation pré-remplie" style="padding:5px 10px;background:rgba(56,189,248,0.12);border:1px solid rgba(56,189,248,0.4);color:#38bdf8;border-radius:7px;font-size:0.76rem;font-weight:700;cursor:pointer;">
                     <i class="fas fa-pen"></i> Modifier
                 </button>
-                <button onclick="supprimerSimulationHistorique('${_esc(s.id)}')" title="Supprimer définitivement cette simulation" style="padding:5px 10px;background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.4);color:#f87171;border-radius:7px;font-size:0.76rem;font-weight:700;cursor:pointer;">
-                    <i class="fas fa-trash"></i> Supprimer
-                </button>` : '';
+                ${_btnSuppr}` : (s.status === 'failed' || s.status === 'error' ? _btnSuppr : '');
 
             const borderStyle = estActive ? 'border: 1px solid rgba(52,211,153,0.5); box-shadow: 0 0 10px rgba(52,211,153,0.15);' : 'border: 1px solid rgba(255,255,255,0.08);';
 
