@@ -115,20 +115,23 @@ window.filtrerTableauDetailsOuvrages = function() {
 function _resoudreNomMetierBassinResultats(meta) {
     if (!meta) return 'Réseau Complet';
     const cid = (meta.cluster_id !== undefined && meta.cluster_id !== null) ? String(meta.cluster_id).trim() : '';
+    const _net = (v) => (typeof _nettoyerNomTechniqueBassin === 'function')
+        ? _nettoyerNomTechniqueBassin(v) : String(v || '').trim();
     const _estIdBrut = (v) => {
-        const s = String(v || '').trim();
+        const s = _net(v);
         if (!s) return true;
         if (/^\d+(\.0)?$/.test(s) || /^Bassin\s+\d+$/i.test(s)) return true;
+        if (typeof _estNomTechniqueOuId === 'function' && _estNomTechniqueOuId(s)) return true;
         return !!(cid && s.toLowerCase() === cid.toLowerCase());
     };
-    const candMeta = String(meta.cluster_nom || meta.bassin_nom || '').trim();
+    const candMeta = _net(meta.cluster_nom || meta.bassin_nom);
     if (!_estIdBrut(candMeta)) return candMeta;
     if (cid && window._bassinNoms && window._bassinNoms[cid] && !_estIdBrut(window._bassinNoms[cid])) {
-        return window._bassinNoms[cid];
+        return _net(window._bassinNoms[cid]);
     }
     const bp = (cid && window._bassinProperties && window._bassinProperties[cid]) ? window._bassinProperties[cid] : null;
     if (bp) {
-        const nomGeo = String(bp.nom_affiche || bp.nom || bp.nom_exutoire || bp.bassin_nom || '').trim();
+        const nomGeo = _net(bp.nom_affiche || bp.nom || bp.nom_exutoire || bp.bassin_nom);
         if (!_estIdBrut(nomGeo)) return nomGeo;
     }
     if (window._clustersData && Array.isArray(window._clustersData.features) && cid) {
@@ -138,7 +141,7 @@ function _resoudreNomMetierBassinResultats(meta) {
             || String(f.properties.bassin_ref) === cid
         ));
         if (feat && feat.properties) {
-            const fn = String(feat.properties.nom_affiche || feat.properties.nom || feat.properties.nom_exutoire || '').trim();
+            const fn = _net(feat.properties.nom_affiche || feat.properties.nom || feat.properties.nom_exutoire);
             if (!_estIdBrut(fn)) return fn;
         }
     }

@@ -237,8 +237,20 @@
             const mid = String(meta.cluster_id !== undefined && meta.cluster_id !== null ? meta.cluster_id : '').trim().toLowerCase();
             const mEx = String(meta.exutoire_noeud || meta.exutoire_id || '').trim().toLowerCase();
             const mRef = String(meta.bassin_ref || '').trim().toLowerCase();
-            const cibles = new Set([mid, mEx, mRef].filter(Boolean));
-            if (!cibles.size) return null;
+            const mRefNu = mRef.indexOf('exutoire:') === 0 ? mRef.slice(9) : mRef;
+            // Espaces d'identité séparés : meta.cluster_id peut être
+            // positionnel (cluster_id) OU exutoire, alors que
+            // exutoire_noeud/bassin_ref sont strictement exutoire.
+            // Comparer exutoire_noeud à opt.value (cluster_id
+            // positionnel) produisait des faux positifs : ex. sim
+            // cluster_id=102 / exutoire='32' matchait l'option '32'
+            // (« RN 19 ») en plus de la bonne option '102', rendant la
+            // correspondance « ambiguë » → aucun bassin sélectionné
+            // alors que la barre du haut affichait déjà le bassin.
+            const ciblesCluster = new Set([mid].filter(Boolean));
+            const ciblesExutoire = new Set([mEx, mRefNu].filter(Boolean));
+            const ciblesRef = new Set([mRef].filter(Boolean));
+            if (!ciblesCluster.size && !ciblesExutoire.size && !ciblesRef.size) return null;
             let trouve = null;
             let ambigue = false;
             for (const opt of sel.options) {
@@ -247,8 +259,9 @@
                 const ex = String(opt.dataset.exutoireId || '').trim().toLowerCase();
                 const br = String(opt.dataset.bassinRef || '').trim().toLowerCase();
                 const brNu = br.indexOf('exutoire:') === 0 ? br.slice(9) : br;
-                const ok = cibles.has(v) || cibles.has(ex) || cibles.has(br) || cibles.has(brNu)
-                    || cibles.has('exutoire:' + v);
+                const ok = ciblesCluster.has(v) || ciblesCluster.has(ex) || ciblesCluster.has(brNu)
+                    || ciblesExutoire.has(ex) || ciblesExutoire.has(brNu)
+                    || ciblesRef.has(br);
                 if (ok) {
                     if (trouve !== null && trouve !== opt.value) { ambigue = true; break; }
                     trouve = opt.value;

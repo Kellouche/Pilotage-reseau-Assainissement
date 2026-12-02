@@ -16,19 +16,22 @@
             const k = data.kpis || {};
             const isTargeted = !!meta.cluster_id;
 
+            // Nom d'affichage métier unique : même nettoyage que la barre
+            // du haut et le panneau latéral (« 31_ouvrages_speciaux_351422 »
+            // → « Ouvrage 351422 ») — jamais l'identifiant technique brut.
+            const _cidM = String(meta.cluster_id !== undefined && meta.cluster_id !== null ? meta.cluster_id : '');
+            const _nomMeta = [meta.cluster_nom, meta.bassin_nom]
+                .map(v => (typeof _nettoyerNomTechniqueBassin === 'function') ? _nettoyerNomTechniqueBassin(v) : String(v || '').trim())
+                .find(v => v && !/^\d+$/.test(v) && !/^Bassin\s+\d+$/i.test(v) && v !== _cidM
+                    && (typeof _estNomTechniqueOuId !== 'function' || !_estNomTechniqueOuId(v)));
+            const _nomBassin = _nomMeta
+                || (window._bassinNoms && window._bassinNoms[_cidM])
+                || `Bassin ${_cidM}`;
+
             // 1. Panneau d'Ingénierie : Mini-stats de l'en-tête
             const miniStatsEl = document.getElementById('mini-stats');
             if (miniStatsEl) {
                 if (isTargeted) {
-                    // meta.bassin_nom peut contenir l'identifiant brut
-                    // (« 459 ») : on ne retient qu'un vrai nom métier.
-                    const _cidM = String(meta.cluster_id !== undefined && meta.cluster_id !== null ? meta.cluster_id : '');
-                    const _nomMeta = [meta.cluster_nom, meta.bassin_nom]
-                        .map(v => String(v || '').trim())
-                        .find(v => v && !/^\d+$/.test(v) && !/^Bassin\s+\d+$/i.test(v) && v !== _cidM);
-                    const _nomBassin = _nomMeta
-                        || (window._bassinNoms && window._bassinNoms[_cidM])
-                        || `Bassin ${_cidM}`;
                     miniStatsEl.innerHTML = `<span style="color: #38bdf8; font-weight: 700;">Bassin : ${_nomBassin}</span> | Conduites: <b>${meta.conduits_count}</b> | Regards: <b>${meta.junctions_count + 1}</b>`;
                     miniStatsEl.style.background = 'rgba(56, 189, 248, 0.15)';
                     miniStatsEl.style.border = '1px solid rgba(56, 189, 248, 0.3)';
@@ -65,7 +68,7 @@
             const subLeg = document.getElementById('subcatchments-legend');
             if (subLeg) {
                 if (isTargeted) {
-                    subLeg.innerHTML = `Périmètre simulé : <b style="color: #38bdf8;">${meta.cluster_nom || meta.bassin_nom || ('Bassin ' + meta.cluster_id)}</b> (${meta.total_area_ha} ha drainés vers l'exutoire ${meta.outfall_code || ''})${_rfTxt}.`;
+                    subLeg.innerHTML = `Périmètre simulé : <b style="color: #38bdf8;">${_nomBassin}</b> (${meta.total_area_ha} ha drainés vers l'exutoire ${meta.outfall_code || ''})${_rfTxt}.`;
                 } else {
                     subLeg.innerHTML = `Surface drainée totale : <b>${meta.total_area_ha} ha</b> sur <b>${meta.subcatchments_count} sous-bassins</b>${_rfTxt}.`;
                 }
@@ -178,16 +181,14 @@
                     ? ' <span style="color:#f59e0b; font-size:0.72rem; font-weight:700;" title="Cette simulation provient d\'une autre version du GeoPackage que le réseau actuellement affiché">⚠ autre version réseau</span>'
                     : '';
                 if (isTargeted) {
-                    const _rawLegNom = String(meta.cluster_nom || meta.bassin_nom || '').trim();
-                    const _metierNom = (typeof window._nomMetierBassin === 'function')
-                        ? String(window._nomMetierBassin(meta.cluster_id, meta) || '').trim()
-                        : '';
-                    const _selNom = String(window._selectedClusterNom || '').trim();
-                    const _legNom = (_rawLegNom && !/^\d+$/.test(_rawLegNom))
-                        ? _rawLegNom
-                        : ((_metierNom && !/^\d+$/.test(_metierNom) && !/^Bassin\s+\d+$/i.test(_metierNom))
-                            ? _metierNom
-                            : ((_selNom && !/^\d+$/.test(_selNom)) ? _selNom : (_rawLegNom || ('Bassin ' + meta.cluster_id))));
+                    // Même résolution que gererAffichageSimulationPourBassin :
+                    // nom métier du bassin (_bassinNoms) puis nom meta nettoyé —
+                    // jamais l'identifiant technique brut de l'exutoire.
+                    const _cidLeg = String(meta.cluster_id);
+                    const _nbLeg = (window._bassinNoms && window._bassinNoms[_cidLeg]) || '';
+                    const _legNom = (typeof _resoudreNomAffichageBassin === 'function')
+                        ? _resoudreNomAffichageBassin(meta, _cidLeg, _nbLeg)
+                        : _nomBassin;
                     legTitle.innerHTML = `<i class="fas fa-layer-group me-1"></i> SWMM 5.2 — ${_legNom}${_warnVersion}`;
                 } else {
                     legTitle.innerHTML = `<i class="fas fa-layer-group me-1"></i> Légende SWMM 5.2${_warnVersion}`;
