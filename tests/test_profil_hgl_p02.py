@@ -32,7 +32,7 @@ from src.domain.moteur_swmm.timeseries_extractor import (
     extraire_series_temporelles,
 )
 
-GPKG_TEST = Path("uploads/a66e32ad-f32b-4529-acc3-7a6026eb5a8a/network_Assainissement_Ville.gpkg")
+GPKG_TEST = Path(__file__).resolve().parent / "data" / "network_Assainissement_Ville.gpkg"
 
 
 # ---------------------------------------------------------------------------

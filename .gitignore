@@ -35,6 +35,7 @@ network_map.html
 !data/demo_reseau.gpkg
 !data/benchmarks/*.gpkg
 !tests/data/golden_dataset/*.gpkg
+!tests/data/*.gpkg
 *.sqlite
 *.sqlite3
 *.db
@@ -70,6 +71,8 @@ data/.shared_cache/
 data/.gpkg_cache/
 *.clusters_cache.json
 *.subcatchments_cache.json
+*.qualite_cache.json
+*.conventions.json
 elements_orphelins.geojson
 .playwright-mcp/
 

@@ -1,7 +1,13 @@
 """
 Validation d'intégration des endpoints Qualité Réseau V2.1.
 Spec : docs/05_CONTROLE_QUALITE_V2.md §6/§7/§8.
+
+P1-65 — herméticité : les tests PATCH/POST modifient le GPKG. Ils
+travaillent donc sur une COPIE du jeu de test versionné
+(tests/data/network_Assainissement_Ville.gpkg), jamais sur un fichier
+réel (uploads/ ou chemin absolu).
 """
+import shutil
 from pathlib import Path
 
 import pytest
@@ -13,17 +19,12 @@ from api.routes.qualite import reinitialiser_cache_qualite
 from fastapi.testclient import TestClient
 
 
-def _trouver_gpkg_ville() -> Path:
-    for p in Path("uploads").glob("*/network_Assainissement_Ville.gpkg"):
-        return p
-    cand = Path("D:/IA Water Data Analysis/Assainissement/Assainissement_Ville.gpkg")
-    if cand.exists():
-        return cand
-    return Path("data/demo_reseau.gpkg")
-
-
 @pytest.fixture(scope="module")
-def auth_headers():
+def auth_headers(tmp_path_factory, gpkg_ville):
+    # Copie de travail : les PATCH ci-dessous écrivent dedans, pas dans
+    # le fichier versionné ni dans un GPKG utilisateur.
+    gpkg = tmp_path_factory.mktemp("qualite_v2_gpkg") / "network_Assainissement_Ville.gpkg"
+    shutil.copy2(gpkg_ville, gpkg)
     db = SessionLocal()
     try:
         org = db.query(Organization).filter(Organization.id == "org_test_qualite_v2").first()
@@ -63,7 +64,6 @@ def auth_headers():
             db.add(membership)
             db.commit()
 
-        gpkg = _trouver_gpkg_ville()
         proj = db.query(Project).filter(
             Project.org_id == "org_test_qualite_v2",
             Project.is_archived.is_(False)

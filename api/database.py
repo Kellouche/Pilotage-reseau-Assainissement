@@ -91,6 +91,18 @@ else:
                 connect_args={"check_same_thread": False}
             )
 
+# SQLite : le listener "connect" ne couvre que les connexions physiques
+# neuves. Une connexion rendue au pool avec foreign_keys=OFF (ex. un test
+# qui bascule le pragma sans restauration sur exception) resterait
+# contaminée pour tous les emprunts suivants. On ré-affirme donc le pragma
+# à chaque checkout — c'est l'invariant voulu de toute façon.
+if engine.dialect.name == "sqlite":
+    @event.listens_for(engine.pool, "checkout")
+    def _sqlite_fk_on_checkout(dbapi_connection, connection_record, connection_proxy):
+        cursor = dbapi_connection.cursor()
+        cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.close()
+
 # Session locale
 SessionLocal = sessionmaker(
     autocommit=False,

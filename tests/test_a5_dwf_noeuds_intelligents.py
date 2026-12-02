@@ -51,8 +51,10 @@ def setup_test_dwf(db_session):
         user_id=user.id,
         role="engineer"
     )
-    # On pointe vers network_HAY_GAZ_HASSANIA s'il existe, sinon demo_reseau.gpkg
-    hay_gaz = Path("uploads/a66e32ad-f32b-4529-acc3-7a6026eb5a8a/network_HAY_GAZ_HASSANIA.gpkg")
+    # P1-65 — jeux de test versionnés sous tests/data/ (jamais uploads/).
+    hay_gaz = (
+        Path(__file__).resolve().parent / "data" / "network_HAY_GAZ_HASSANIA.gpkg"
+    )
     gpkg_key = str(hay_gaz) if hay_gaz.exists() else "data/demo_reseau.gpkg"
 
     proj = Project(

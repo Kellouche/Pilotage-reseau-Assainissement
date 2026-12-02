@@ -26,7 +26,10 @@ def _lire_modules_js(nom_base: str) -> str:
 from api.database import SessionLocal
 from api.models import Organization, Project
 
-GPKG_BASSIN = Path("uploads/a66e32ad-f32b-4529-acc3-7a6026eb5a8a/network_Assainissement_Ville.gpkg")
+# P1-65 — jeu de test versionné sous tests/data/ (jamais uploads/).
+GPKG_BASSIN = (
+    Path(__file__).resolve().parent / "data" / "network_Assainissement_Ville.gpkg"
+)
 
 
 @pytest.fixture(scope="module")

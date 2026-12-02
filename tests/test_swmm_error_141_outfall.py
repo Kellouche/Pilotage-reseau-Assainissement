@@ -76,14 +76,10 @@ C_EXTRA          CIRCULAR     0.600
     assert "C_SAFE_OUT_BASE" in cleaned_inp
 
 
-def test_simulation_cluster_with_orphans_no_error_141():
+def test_simulation_cluster_with_orphans_no_error_141(gpkg_ville):
     """Vérifie qu'une simulation complète avec ouvrages orphelins multiples s'exécute sans erreur 141."""
-    import glob
-    gpkgs = glob.glob("uploads/**/network_Assainissement_Ville.gpkg", recursive=True)
-    if not gpkgs:
-        pytest.skip("GeoPackage complet non présent dans uploads/.")
-
-    gpkg = gpkgs[0]
+    # P1-65 — jeu de test versionné sous tests/data/ (jamais uploads/).
+    gpkg = gpkg_ville
     from src.domain.ouvrages_orphelins import detecter_ouvrages_orphelins_proches
     orph_data = detecter_ouvrages_orphelins_proches(gpkg, cluster_id=18)
     ouvs = orph_data.get("ouvrages", [])

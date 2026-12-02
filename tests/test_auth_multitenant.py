@@ -8,6 +8,7 @@ Objet : Tests d'authentification, isolation multi-tenant et gestion des droits
 ================================================================================
 """
 
+import uuid
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -86,6 +87,35 @@ def db():
         yield session
     finally:
         session.close()
+
+
+@pytest.fixture
+def user_verifie(db):
+    """P1-65 — compte de référence vérifié, UNIQUE par test.
+
+    pytest-randomly rend l'ordre aléatoire : les tests ne doivent plus
+    dépendre du compte amine.hydraulique créé par
+    test_register_user_and_org_success. Chaque test recevant cette
+    fixture crée son propre locataire (email suffixé) — auto-suffisant.
+    """
+    sfx = uuid.uuid4().hex[:8]
+    email = f"ref_{sfx}@bet-conseil.dz"
+    register(
+        RegisterRequest(
+            email=email,
+            password="Password12345!",
+            full_name="Référence Tenant",
+            org_name=f"Org Référence {sfx}",
+            billing_plan="bet",
+            org_type="bet",
+        ),
+        Response(),
+        db,
+    )
+    user = db.query(User).filter_by(email=email).first()
+    user.email_verified = True
+    db.commit()
+    return user
 
 
 def make_request(headers_dict=None, cookies_dict=None, query_string=b""):
@@ -210,21 +240,21 @@ def test_register_education_requires_academic_email(db):
 # 3. CONNEXION & GESTION DE SESSION JWT
 # ============================================================
 
-def test_login_success_and_invalid_credentials(db):
+def test_login_success_and_invalid_credentials(db, user_verifie):
     """Vérifie l'authentification par identifiant/mot de passe."""
     # Connexion valide
     resp = Response()
     login_payload = LoginRequest(
-        email="amine.hydraulique@bet-conseil.dz",
+        email=user_verifie.email,
         password="Password12345!",
     )
     res = login(login_payload, resp, db)
     assert res.access_token is not None
-    assert res.user.email == "amine.hydraulique@bet-conseil.dz"
+    assert res.user.email == user_verifie.email
 
     # Mauvais mot de passe
     bad_pwd_payload = LoginRequest(
-        email="amine.hydraulique@bet-conseil.dz",
+        email=user_verifie.email,
         password="WrongPassword!",
     )
     with pytest.raises(HTTPException) as exc_info:
@@ -241,11 +271,11 @@ def test_login_success_and_invalid_credentials(db):
     assert exc_info2.value.status_code == status.HTTP_401_UNAUTHORIZED
 
 
-def test_refresh_token_rotation(db):
+def test_refresh_token_rotation(db, user_verifie):
     """Vérifie le rafraîchissement d'un jeton d'accès via son refresh_token."""
     resp = Response()
     login_res = login(
-        LoginRequest(email="amine.hydraulique@bet-conseil.dz", password="Password12345!"),
+        LoginRequest(email=user_verifie.email, password="Password12345!"),
         resp,
         db,
     )
@@ -255,16 +285,16 @@ def test_refresh_token_rotation(db):
     new_token_data = refresh_token(req, resp, RefreshTokenRequest(refresh_token=old_refresh), db)
     assert "access_token" in new_token_data
     decoded = decode_token(new_token_data["access_token"])
-    assert decoded["email"] == "amine.hydraulique@bet-conseil.dz"
+    assert decoded["email"] == user_verifie.email
 
 
 # ============================================================
 # 4. CONTEXTE TENANT & PROFIL /ME
 # ============================================================
 
-def test_tenant_context_resolution(db):
+def test_tenant_context_resolution(db, user_verifie):
     """Vérifie la résolution de l'acteur et de son organisation active."""
-    user = db.query(User).filter_by(email="amine.hydraulique@bet-conseil.dz").first()
+    user = user_verifie
     org_id = user.memberships[0].org_id
 
     token = create_access_token({"sub": user.id, "email": user.email, "org_id": org_id, "role": "owner"})
@@ -288,9 +318,9 @@ def test_tenant_context_resolution(db):
 # 5. CLÉS D'API MACHINE-TO-MACHINE (M2M)
 # ============================================================
 
-def test_api_key_lifecycle_and_m2m_auth(db):
+def test_api_key_lifecycle_and_m2m_auth(db, user_verifie):
     """Vérifie la création, l'utilisation et la révocation des clés d'API sp_live_..."""
-    user = db.query(User).filter_by(email="amine.hydraulique@bet-conseil.dz").first()
+    user = user_verifie
     org = user.memberships[0].organization
 
     ctx = TenantContext(actor=user, org=org, role="owner")
@@ -329,7 +359,7 @@ def test_api_key_lifecycle_and_m2m_auth(db):
 # 6. RÈGLE D'OR DE CLOISONNEMENT & INVISIBILITÉ STRICTE (ADR-0001, ADR-0002)
 # ============================================================
 
-def test_multitenant_isolation_and_stealth_rule(db):
+def test_multitenant_isolation_and_stealth_rule(db, user_verifie):
     """
     Règle d'or de cloisonnement (Section 3) :
     Si l'organisation A tente d'accéder à un réseau appartenant à l'organisation B,
@@ -367,7 +397,7 @@ def test_multitenant_isolation_and_stealth_rule(db):
     assert resolved_net.id == net_b.id
 
     # Locataire A (Bureau d'études) tente d'accéder au réseau du locataire B -> 404 STRICT
-    user_a = db.query(User).filter_by(email="amine.hydraulique@bet-conseil.dz").first()
+    user_a = user_verifie
     org_a = user_a.memberships[0].organization
     ctx_a = TenantContext(actor=user_a, org=org_a, role="owner")
 
@@ -379,9 +409,9 @@ def test_multitenant_isolation_and_stealth_rule(db):
     assert exc_info.value.detail == "Réseau ou projet introuvable."
 
 
-def test_superadmin_stealth_invisibility(db):
+def test_superadmin_stealth_invisibility(db, user_verifie):
     """Vérifie que toute tentative d'accès non-superadmin renvoie une 404 stricte."""
-    user = db.query(User).filter_by(email="amine.hydraulique@bet-conseil.dz").first()
+    user = user_verifie
     org = user.memberships[0].organization
     ctx = TenantContext(actor=user, org=org, role="owner")
 

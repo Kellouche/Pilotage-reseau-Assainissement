@@ -63,7 +63,7 @@ def test_mode_execution_propage(mode):
 # Test d'intégration : executer_simulation attache la provenance au résultat
 # ---------------------------------------------------------------------------
 
-GPKG_TEST = Path("uploads/a66e32ad-f32b-4529-acc3-7a6026eb5a8a/network_Assainissement_Ville.gpkg")
+GPKG_TEST = Path(__file__).resolve().parent / "data" / "network_Assainissement_Ville.gpkg"
 
 
 @pytest.mark.skipif(not GPKG_TEST.exists(), reason="GeoPackage de test non présent")

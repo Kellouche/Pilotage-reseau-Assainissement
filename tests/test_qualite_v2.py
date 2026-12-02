@@ -25,18 +25,13 @@ from api.routes.qualite import _appliquer_statuts_anomalies, _cle_anomalie
 from api.services.aux_altimetrie_service import _sanitiser_profondeur_m
 from src.analyse_qualite_gpkg import analyser_qualite_gpkg
 
-
-def _trouver_gpkg_ville() -> Path:
-    """Localise le GPKG du projet Assainissement_Ville dans uploads/."""
-    for p in Path("uploads").glob("*/network_Assainissement_Ville.gpkg"):
-        return p
-    return None
-
-
-GPKG_VILLE = _trouver_gpkg_ville()
+# P1-65 — jeu de test versionné sous tests/data/ (jamais uploads/).
+GPKG_VILLE = (
+    Path(__file__).resolve().parent / "data" / "network_Assainissement_Ville.gpkg"
+)
 
 pytestmark_db = pytest.mark.skipif(
-    GPKG_VILLE is None or not GPKG_VILLE.exists(),
+    not GPKG_VILLE.exists(),
     reason="GPKG Assainissement_Ville absent (jeu de test non disponible)",
 )
 

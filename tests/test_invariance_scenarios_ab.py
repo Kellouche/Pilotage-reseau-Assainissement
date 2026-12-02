@@ -22,7 +22,7 @@ def test_resolution_cluster_id_variants():
     refoulement sortant (SR_HC, 434) ne sont plus des exutoires terminaux :
     leurs bassins d'aspiration et leurs têtes de refoulement sont rattachés
     au bassin de l'ouvrage aval, ce qui ajoute ~2.73 ha de surface."""
-    gpkg_path = Path("uploads/a66e32ad-f32b-4529-acc3-7a6026eb5a8a/network_Assainissement_Ville.gpkg")
+    gpkg_path = Path(__file__).resolve().parent / "data" / "network_Assainissement_Ville.gpkg"
     if not gpkg_path.exists():
         pytest.skip("GeoPackage de test non présent")
 
@@ -42,7 +42,7 @@ def test_resolution_cluster_id_variants():
 
 def test_invariance_scenarios_ab_complet():
     """Vérifie que le Scénario A et le Scénario B produisent STRICTEMENT le même Débit Généré."""
-    gpkg_path = Path("uploads/a66e32ad-f32b-4529-acc3-7a6026eb5a8a/network_Assainissement_Ville.gpkg")
+    gpkg_path = Path(__file__).resolve().parent / "data" / "network_Assainissement_Ville.gpkg"
     if not gpkg_path.exists():
         pytest.skip("GeoPackage de test non présent")
 

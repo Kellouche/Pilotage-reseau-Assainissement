@@ -29,17 +29,15 @@ from api.routes.simulations import (
 
 
 @pytest.fixture(scope="module", autouse=True)
-def setup_test_db():
+def setup_test_db(gpkg_ville):
     """LOT P0.1 — org dédiée + projet unique sur le GPKG de référence :
     la résolution de contexte est strictement bornée à l'organisation
     (plus de repli sur le premier projet de la base)."""
     Base.metadata.create_all(bind=engine)
     db = SessionLocal()
     try:
-        gpkgs = glob.glob("uploads/**/network_Assainissement_Ville.gpkg", recursive=True)
-        if not gpkgs:
-            gpkgs = glob.glob("data/demo_reseau.gpkg")
-        gpkg_path = str(Path(gpkgs[0]).resolve()) if gpkgs else "data/demo_reseau.gpkg"
+        # P1-65 — jeu de test versionné sous tests/data/ (jamais uploads/).
+        gpkg_path = str(gpkg_ville.resolve())
 
         org = db.query(Organization).filter_by(id="org_cache_idem").first()
         if not org:
@@ -77,10 +75,9 @@ def _gpkg_effectif_simulation(db, proj):
     return ctx.gpkg_path
 
 
-def test_generer_cle_cache_simulation_determinisme():
+def test_generer_cle_cache_simulation_determinisme(gpkg_ville):
     """Vérifie que la clé de cache SHA-256 est strictement identique pour les mêmes paramètres."""
-    gpkgs = glob.glob("uploads/**/network_Assainissement_Ville.gpkg", recursive=True) or ["data/demo_reseau.gpkg"]
-    gpkg_p = Path(gpkgs[0])
+    gpkg_p = gpkg_ville
 
     p1 = SimulationRunRequest(
         cluster_id=15,

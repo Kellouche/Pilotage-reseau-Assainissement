@@ -23,7 +23,7 @@ from api.database import SessionLocal
 from api.models import Organization, Project
 from api.routes.simulations_profil import get_profil_en_long
 
-GPKG_PROFIL = Path("uploads/a66e32ad-f32b-4529-acc3-7a6026eb5a8a/network_Assainissement_Ville.gpkg")
+GPKG_PROFIL = Path(__file__).resolve().parent / "data" / "network_Assainissement_Ville.gpkg"
 
 
 @pytest.fixture(scope="module")

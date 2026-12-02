@@ -20,16 +20,12 @@ from src.qualite_seuils import (
     fusionner_config,
 )
 
-
-def _trouver_gpkg_ville() -> Path:
-    for p in Path("uploads").glob("*/network_Assainissement_Ville.gpkg"):
-        return p
-    return None
-
-
-GPKG_VILLE = _trouver_gpkg_ville()
+# P1-65 — jeu de test versionné sous tests/data/ (jamais uploads/).
+GPKG_VILLE = (
+    Path(__file__).resolve().parent / "data" / "network_Assainissement_Ville.gpkg"
+)
 pytestmark_db = pytest.mark.skipif(
-    GPKG_VILLE is None or not GPKG_VILLE.exists(),
+    not GPKG_VILLE.exists(),
     reason="GPKG Assainissement_Ville absent (jeu de test non disponible)",
 )
 

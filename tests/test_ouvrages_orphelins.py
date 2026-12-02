@@ -17,7 +17,8 @@ from src.domain.ouvrages_orphelins import detecter_ouvrages_orphelins_proches
 
 def test_detecter_ouvrages_orphelins_cluster_85():
     """Vérifie la détection des 3 ouvrages spéciaux proches du cluster 85."""
-    gpkg_cand = Path(r"D:\IA Water Data Analysis\Assainissement\Assainissement_Ville.gpkg")
+    # P1-65 — jeu de test versionné sous tests/data/ (jamais chemin absolu).
+    gpkg_cand = Path(__file__).resolve().parent / "data" / "network_Assainissement_Ville.gpkg"
     if not gpkg_cand.exists():
         pytest.skip("GeoPackage complet non disponible dans cet environnement.")
 

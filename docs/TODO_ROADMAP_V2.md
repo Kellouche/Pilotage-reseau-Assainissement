@@ -295,9 +295,15 @@
   - Constat : `addopts = … --basetemp=d:/temp_pytest` (chemin Windows).
   - Actions : retirer `--basetemp` du fichier ; laisser la valeur par défaut de pytest ; si nécessaire, exposer le répertoire via une variable d'environnement locale ; migrer la configuration vers `pyproject.toml` avec `P1-09`.
   - CA : `pytest -q` sans option supplémentaire s'exécute sous Linux et sous Windows.
-- [ ] **P1-65 · P1 · L — Rendre les tests hermétiques et exécutables en CI**
+- [x] **P1-65 · P1 · L — Rendre les tests hermétiques et exécutables en CI** _(fait 2026-12-02 — suite verte 854/854 en ordre aléatoire `pytest-randomly`, `git status` inchangé après la suite, 0 skip « donnée absente » ; voir détail ci-dessous)_
   - Constats : 3 échecs et 37 tests ignorés ; dépendance au dossier `uploads/`, à un chemin `D:/IA Water Data Analysis/…` et à un GPKG « Ville » absent du dépôt ; les tests modifient `data/demo_reseau.gpkg` (fichier versionné) et créent des organisations dans la base partagée.
-  - Actions :
+  - Réalisé :
+    1. **Jeu de test versionné** : `tests/data/network_Assainissement_Ville.gpkg` (8,4 Mo) et `tests/data/network_HAY_GAZ_HASSANIA.gpkg` (282 Ko) copiés depuis `uploads/` (diffusion autorisée §2.4) ; exception `.gitignore` `!tests/data/*.gpkg`. Tous les `glob("uploads/**")` et chemins `D:/…` codés en dur remplacés par la fixture `gpkg_ville` / `gpkg_hay_gaz` (`tests/conftest.py`).
+    2. **Base isolée par session** : fichier SQLite unique sous le répertoire temporaire (fini `./test_swmm_platform.db` partagé) ; `TEST_DATABASE_URL` toujours honoré pour la CI PostgreSQL.
+    3. **Tests en écriture sur copie** : `test_qualite_endpoints_v2.py` travaille sur une copie `tmp_path` du GPKG — le PATCH `/qualite/conduites/{id}` ne peut plus muter un vrai fichier (corruption réelle détectée et réparée : ligne `fid_1=9060` du GPKG `uploads/7acd01b4…`).
+    4. **Garde dépôt propre** : fixture autouse `_garde_depot_propre` — `git status --porcelain` identique avant/après + empreintes SHA-256 de `tests/data/` ; caches dérivés (`*.qualite_cache.json`, `*.conventions.json`) gitignorés et exclus de l'empreinte.
+    5. **Indépendance d'ordre** : `pytest-randomly` ajouté (`requirements/dev`) ; `test_auth_multitenant` pourvu d'une fixture `user_verifie` auto-suffisante (fin de la dépendance narrative register→login) ; `test_simulation_service` et `test_qualite_ui` auto-contenus ; `PRAGMA foreign_keys` ré-affirmé à chaque checkout du pool SQLite (`api/database.py`) — un test laissant FK=OFF ne contamine plus les connexions réutilisées.
+  - Actions initiales (référence) :
     1. Fixture `workspace` : copie de travail dans `tmp_path` ; **interdire l'écriture** sous `data/` et `tests/data/` (échec si `git status` change après la suite).
     2. Fixtures de base de données isolées (transaction annulée ou base temporaire par session de tests).
     3. Produire un **jeu de test redistribuable** : le fichier GPKG « Ville » **lui-même** — décision du 2026-11-29 : pas d'extrait anonymisé ni de réseau synthétique. Le mode de diffusion en CI reste à trancher (dépôt versionné, Git LFS ou artefact de release — dépend de `P0-17`) ; les `skip` « GPKG absent » sont remplacés par ce jeu.

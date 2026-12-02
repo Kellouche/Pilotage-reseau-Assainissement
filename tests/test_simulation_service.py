@@ -202,32 +202,39 @@ def test_reponse_cached_message():
 # resoudre_contexte_projet — cas limites
 # ---------------------------------------------------------------------------
 
-def test_resoudre_contexte_introuvable():
+def test_resoudre_contexte_introuvable(gpkg_ville):
     """LOT P0.1 — org_id=None → ContexteProjetIntrouvable ; org valide → nominal."""
     from api.database import SessionLocal
     from api.models import Organization, Project
     from api.services.simulation_service import ContexteProjetIntrouvable
     db = SessionLocal()
+    org = None
+    proj = None
     try:
         # Sans organisation : plus aucun repli sur le premier projet de la base.
         with pytest.raises(ContexteProjetIntrouvable):
             svc.resoudre_contexte_projet(db, None)
 
-        # Comportement nominal : la première org ayant EXACTEMENT un projet
-        # actif résout un contexte (ou 409 si ambigu — jamais de .first()).
-        orgs = db.query(Organization).all()
-        resolu = False
-        for org in orgs:
-            n = db.query(Project).filter(
-                Project.org_id == org.id, Project.is_archived.is_(False)).count()
-            if n == 1:
-                ctx = svc.resoudre_contexte_projet(db, org.id)
-                assert ctx.gpkg_path is None or Path(ctx.gpkg_path).exists()
-                resolu = True
-                break
-        if not resolu:
-            pytest.skip("Aucune organisation à projet unique dans cette base")
+        # P1-65 — org dédiée + projet unique sur le GPKG de test versionné :
+        # ne dépend plus des organisations laissées par d'autres tests
+        # (ordre aléatoire pytest-randomly).
+        org = Organization(id="org_ctx_introuvable", name="Org Contexte",
+                           slug="org-contexte-introuvable")
+        proj = Project(id="proj_ctx_introuvable", org_id=org.id,
+                       name="Projet Contexte", source_gpkg_key=str(gpkg_ville),
+                       is_archived=False)
+        db.add_all([org, proj])
+        db.commit()
+
+        ctx = svc.resoudre_contexte_projet(db, org.id)
+        assert ctx.gpkg_path is not None
+        assert Path(ctx.gpkg_path).exists()
     finally:
+        if proj is not None:
+            db.delete(proj)
+        if org is not None:
+            db.delete(org)
+        db.commit()
         db.close()
 
 
@@ -235,7 +242,7 @@ def test_resoudre_contexte_introuvable():
 # Intégration : equivalence service vs appel moteur direct
 # ---------------------------------------------------------------------------
 
-GPKG_TEST = Path("uploads/a66e32ad-f32b-4529-acc3-7a6026eb5a8a/network_Assainissement_Ville.gpkg")
+GPKG_TEST = Path(__file__).resolve().parent / "data" / "network_Assainissement_Ville.gpkg"
 
 
 @pytest.mark.skipif(not GPKG_TEST.exists(), reason="GeoPackage de test non présent")

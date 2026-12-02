@@ -9,15 +9,20 @@ Objet : Fixtures Pytest globales, base de données de test et client HTTP
 """
 
 import os
+import tempfile
+from pathlib import Path
 
 import pytest
 
 os.environ["APP_ENV"] = "test"  # P1-67 — seul canal de détection (Settings.app_env)
-# P1-18 : TEST_DATABASE_URL permet de jouer la suite sur PostgreSQL (CI) ;
-# par défaut, base SQLite de test dédiée.
-os.environ["DATABASE_URL"] = os.environ.get(
-    "TEST_DATABASE_URL", "sqlite:///./test_swmm_platform.db"
-)
+# P1-18 : TEST_DATABASE_URL permet de jouer la suite sur PostgreSQL (CI).
+# P1-65 : sans elle, base SQLite de test FRAÎCHE à chaque session
+# (fichier temporaire dédié — plus d'état résiduel entre exécutions).
+if "TEST_DATABASE_URL" in os.environ:
+    os.environ["DATABASE_URL"] = os.environ["TEST_DATABASE_URL"]
+else:
+    _db_tmp = Path(tempfile.mkdtemp(prefix="swmm_testdb_")) / "test.db"
+    os.environ["DATABASE_URL"] = f"sqlite:///{_db_tmp.as_posix()}"
 # P1-38 : POST /simulations/run est asynchrone par défaut ; la suite
 # conserve le chemin synchrone historique (les tests async dédiés
 # désactivent ce drapeau via monkeypatch).
@@ -29,6 +34,78 @@ os.environ["REDIS_URL"] = "redis://127.0.0.1:6390/15"
 
 from api.database import Base, engine
 from api.models import *  # noqa: F401, F403
+
+# P1-65 — jeu de test redistribuable : le GPKG « Ville » est versionné
+# sous tests/data/ (diffusion autorisée, décision §2.4 de la roadmap).
+# Les tests ne doivent PLUS jamais chercher dans uploads/ ni sur un
+# chemin absolu local.
+GPKG_VILLE = (
+    Path(__file__).resolve().parent / "data" / "network_Assainissement_Ville.gpkg"
+)
+
+
+@pytest.fixture(scope="session")
+def gpkg_ville() -> Path:
+    """Chemin du GPKG « Ville » de test — toujours présent, jamais modifié
+    en place : les tests qui écrivent doivent d'abord le copier dans
+    tmp_path."""
+    assert GPKG_VILLE.exists(), f"Jeu de test absent : {GPKG_VILLE}"
+    return GPKG_VILLE
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _garde_depot_propre():
+    """P1-65 — la suite ne doit modifier AUCUN fichier versionné.
+
+    Compare `git status --porcelain` avant/après : tout changement
+    (nouveau ou aggravé) fait échouer la session. Les fichiers ignorés
+    (.gitignore : uploads/, caches, logs, *.db) n'apparaissent pas.
+    """
+    import hashlib
+    import subprocess
+
+    racine = Path(__file__).resolve().parents[1]
+
+    def _statut() -> set:
+        try:
+            res = subprocess.run(
+                ["git", "-C", str(racine), "status", "--porcelain"],
+                capture_output=True, text=True, timeout=60,
+            )
+        except Exception:
+            return set()
+        return set(res.stdout.splitlines()) if res.returncode == 0 else set()
+
+    # Empreintes du jeu de test versionné : `git status` ne détecte pas
+    # la mutation d'un fichier non encore commité (??) — le sha256 si.
+    # Les caches dérivés écrits à côté des GPKG (*.conventions.json,
+    # *.qualite_cache.json…) sont ignorés : contenu déterministe recalculé
+    # depuis le GPKG, jamais une mutation de la fixture.
+    dossier_data = Path(__file__).resolve().parent / "data"
+    suffixes_cache = (".conventions.json", ".qualite_cache.json",
+                      ".clusters_cache.json", ".subcatchments_cache.json")
+
+    def _empreintes() -> dict:
+        return {
+            str(p.relative_to(dossier_data)): hashlib.sha256(p.read_bytes()).hexdigest()
+            for p in sorted(dossier_data.rglob("*"))
+            if p.is_file() and not p.name.endswith(suffixes_cache)
+        }
+
+    avant = _statut()
+    empreintes_avant = _empreintes()
+    yield
+    apres = _statut()
+    nouveaux = sorted(apres - avant)
+    empreintes_apres = _empreintes()
+    modifies = sorted(
+        k for k in set(empreintes_avant) | set(empreintes_apres)
+        if empreintes_avant.get(k) != empreintes_apres.get(k)
+    )
+    assert not nouveaux and not modifies, (
+        "La suite de tests a modifié des fichiers du dépôt :\n  "
+        + "\n  ".join(nouveaux + [f"tests/data/{m}" for m in modifies])
+    )
 
 
 @pytest.fixture(scope="session", autouse=True)

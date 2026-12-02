@@ -236,20 +236,15 @@ def test_invariance_hydrologique_q_genere_rationnel():
     assert kpis_b["soulagement_reseau_pct"] == round((1.200 / q_rat_theorique) * 100.0, 1)
 
 
-def test_assembler_inp_filtrage_spatial_ouvrages_distants(tmp_path):
+def test_assembler_inp_filtrage_spatial_ouvrages_distants(tmp_path, gpkg_ville):
     """
     RÈGLE DE LÉGITIMITÉ SPATIALE & TOPOLOGIQUE :
     Vérifie qu'un ouvrage orphelin éloigné (> 45 m) ou dont le regard n'appartient pas
     au sous-réseau simulé est STRICTEMENT IGNORÉ et NON RACCORDÉ dans le modèle .INP.
     """
     moteur = MoteurSWMM()
-    from pathlib import Path
-    gpkg_cands = [p for p in Path("uploads").glob("**/*.gpkg") if "network_Assainissement_Ville" in p.name]
-    if not gpkg_cands:
-        gpkg_cands = list(Path("uploads").glob("**/*.gpkg"))
-    if not gpkg_cands:
-        pytest.skip("Aucun GPKG disponible dans uploads/ pour ce test.")
-    gpkg = gpkg_cands[0]
+    # P1-65 — jeu de test versionné sous tests/data/ (jamais uploads/).
+    gpkg = gpkg_ville
 
     # Test avec un ouvrage valide au regard 711 (adjacent au cluster 92)
     # et un ouvrage distant factice au regard 999999
