@@ -50,6 +50,15 @@ Objet : Overlay plein écran de verrouillage et chronomètre pendant le calcul S
                 <span>Génération du modèle .INP &amp; hydrologie Voronoï...</span>
             </div>
 
+            <!-- LOT P1-41 — annulation cooperative : le solveur vérifie le
+                 statut du job en base et s'interrompt au prochain pas de
+                 temps routé. En mode async le job_id est connu ; en mode
+                 eager (dev) il est découvert via GET /jobs?status=running. -->
+            <button type="button" id="sim-blocking-annuler" onclick="window.demanderAnnulationJobSimulation && window.demanderAnnulationJobSimulation()"
+                    style="margin-top: 16px; padding: 7px 18px; background: rgba(239,68,68,0.12); border: 1px solid rgba(239,68,68,0.45); color: #fca5a5; border-radius: 8px; font-size: 0.78rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 7px;">
+                <i class="fas fa-stop"></i> Annuler le calcul
+            </button>
+
             <!-- Message d'avertissement de verrouillage -->
             <div style="margin-top: 20px; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, 0.08); font-size: 0.72rem; color: #64748b; display: flex; align-items: center; justify-content: center; gap: 6px;">
                 <i class="fas fa-lock" style="color: #f59e0b;"></i>

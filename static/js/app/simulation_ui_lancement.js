@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-11-27
- * Date de modification : 2026-11-27
+ * Date de modification : 2026-12-02
  * Objet : Declenchement de la simulation SWMM et gestion DWF dans le lancement (extrait de static/js/app/simulation_ui.js)
  * ================================================================================
  */
@@ -67,7 +67,11 @@
             const overlay = document.getElementById('sim-blocking-overlay');
             const chronoEl = document.getElementById('sim-chrono-display');
             const phaseEl = document.getElementById('sim-blocking-phase');
+            const btnAnnulerEl = document.getElementById('sim-blocking-annuler');
             if (overlay) overlay.style.display = 'flex';
+            // L'overlay est réutilisé entre calculs : ré-armer le bouton
+            // d'annulation (désactivé après un premier usage).
+            if (btnAnnulerEl) { btnAnnulerEl.disabled = false; btnAnnulerEl.style.opacity = '1'; }
             if (chronoEl) chronoEl.textContent = '00:00.0';
             const simStartTime = Date.now();
             const simChronoInterval = setInterval(() => {
@@ -78,7 +82,10 @@
                 const tenths = Math.floor((elapsedMs % 1000) / 100);
                 if (chronoEl) chronoEl.textContent = `${mins}:${secs}.${tenths}`;
 
-                if (phaseEl) {
+                // LOT P1-39 — une fois le suivi async du job actif, la
+                // phase affichée vient du vrai job.message (polling) :
+                // ne plus écraser avec les phases fictives du chronomètre.
+                if (phaseEl && !window._asyncJobEnCours) {
                     if (totalSec < 2) {
                         phaseEl.innerHTML = `<i class="fas fa-circle-notch fa-spin" style="color: #38bdf8;"></i><span>Génération du modèle .INP &amp; hydrologie Voronoï...</span>`;
                     } else if (totalSec < 5) {
@@ -91,6 +98,7 @@
 
             function arreterOverlaySimulation() {
                 clearInterval(simChronoInterval);
+                window._asyncJobEnCours = false;
                 if (overlay) overlay.style.display = 'none';
             }
 
@@ -214,6 +222,7 @@
                 if (r.status === 202) {
                     const accepted = await r.json();
                     statusDiv.innerHTML = '⏳ <b>Simulation acceptée — en file d\'attente de calcul...</b>';
+                    window._asyncJobEnCours = true;
                     if (typeof window.suivreJobSimulationAsync === 'function') {
                         return window.suivreJobSimulationAsync(accepted, {
                             statusDiv: statusDiv,
@@ -410,6 +419,10 @@
                         `<button type="button" onclick="ouvrirModalApportsDwf()" style="background: rgba(245,158,11,0.2); border: 1px solid rgba(245,158,11,0.6); color: #fbbf24; border-radius: 6px; padding: 5px 12px; font-size: 0.76rem; font-weight: 700; cursor: pointer;">
                             <i class="fas fa-tools me-1"></i> Ouvrir le panneau de réconciliation DWF
                         </button>`;
+                } else if (err && err.cancelled) {
+                    // LOT P1-41 — annulation utilisateur : information
+                    // neutre, pas une erreur technique.
+                    statusDiv.innerHTML = `<span style="color: #fbbf24;"><i class="fas fa-stop-circle me-1"></i> ${err.message || 'Simulation annulée par l\'utilisateur.'}</span>`;
                 } else {
                     statusDiv.innerHTML = `<span style="color: #ef4444;"><i class="fas fa-exclamation-triangle me-1"></i> Erreur : ${err.message}</span>`;
                 }

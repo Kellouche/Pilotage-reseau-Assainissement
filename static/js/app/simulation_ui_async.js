@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-12-01
- * Date de modification : 2026-12-01
+ * Date de modification : 2026-12-02
  * Objet : Suivi asynchrone des simulations SWMM (LOT P1-39).
  *
  * POST /simulations/run renvoie 202 + job_id : ce module interroge
@@ -68,6 +68,58 @@
         var overlay = document.getElementById('sim-blocking-overlay');
         if (overlay) overlay.style.display = 'none';
     }
+
+    /**
+     * LOT P1-41 — bouton « Annuler le calcul » de l'overlay.
+     * Le job_id est connu en mode async (202 déjà reçu) ; en mode eager
+     * (dev, CELERY_TASK_ALWAYS_EAGER) le POST /run est encore en vol et
+     * le job n'est pas encore persisté côté client — on le découvre via
+     * GET /jobs?status=running (job_type=simulation_swmm, plus récent).
+     * L'annulation est cooperative : le solveur vérifie le statut en base
+     * et s'interrompt au prochain pas de temps routé.
+     */
+    window.demanderAnnulationJobSimulation = async function () {
+        var btn = document.getElementById('sim-blocking-annuler');
+        var phaseEl = document.getElementById('sim-blocking-phase');
+        // Empêche le chronomètre fictif de simulation_ui_lancement
+        // d'écraser le message « Annulation demandée » (mode eager où
+        // le polling n'a pas encore démarré).
+        window._asyncJobEnCours = true;
+        if (btn) { btn.disabled = true; btn.style.opacity = '0.6'; }
+        if (phaseEl) {
+            phaseEl.innerHTML =
+                '<i class="fas fa-stop-circle" style="color:#f87171;"></i>' +
+                '<span>Annulation demandée — interruption au prochain pas de calcul...</span>';
+        }
+        try {
+            var jobId = (_lireJob() || {}).job_id || null;
+            if (!jobId) {
+                var jr = await fetch('/api/v1/jobs?status=running&limit=20',
+                    { headers: _headersAuth(), credentials: 'include' });
+                if (jr.ok) {
+                    var jobs = await jr.json();
+                    var cands = (Array.isArray(jobs) ? jobs : [])
+                        .filter(function (j) {
+                            return j && j.job_type === 'simulation_swmm' &&
+                                   (j.status === 'running' || j.status === 'pending');
+                        })
+                        .sort(function (a, b) {
+                            return String(b.created_at || '').localeCompare(String(a.created_at || ''));
+                        });
+                    jobId = cands.length ? cands[0].id : null;
+                }
+            }
+            if (!jobId) {
+                window._asyncJobEnCours = false;
+                if (phaseEl) phaseEl.innerHTML =
+                    '<i class="fas fa-exclamation-circle" style="color:#f59e0b;"></i>' +
+                    '<span>Aucun calcul annulable détecté.</span>';
+                return;
+            }
+            await fetch('/api/v1/jobs/' + encodeURIComponent(jobId) + '/cancel',
+                { method: 'POST', headers: _headersAuth(), credentials: 'include' });
+        } catch (e) { /* silencieux : le polling remontera l'état réel */ }
+    };
 
     /**
      * Interroge GET /jobs/{id} jusqu'à completed/failed.
@@ -135,6 +187,7 @@
                     (j.error_message || j.message ||
                      'La simulation asynchrone a échoué.'));
                 err.jobId = jobId;
+                err.cancelled = (j.status === 'cancelled');
                 throw err;
             }
         }
@@ -174,6 +227,8 @@
                                 j.status === 'failed' || j.status === 'cancelled');
         if (!dejaTermine) {
             if (overlay) overlay.style.display = 'flex';
+            var btnAnnulerReprise = document.getElementById('sim-blocking-annuler');
+            if (btnAnnulerReprise) { btnAnnulerReprise.disabled = false; btnAnnulerReprise.style.opacity = '1'; }
             if (statusDiv) {
                 statusDiv.style.display = 'block';
                 statusDiv.innerHTML =
@@ -206,9 +261,15 @@
             _masquerOverlay();
             if (statusDiv) {
                 statusDiv.style.display = 'block';
-                statusDiv.innerHTML =
-                    '<span style="color:#ef4444;"><i class="fas fa-exclamation-triangle me-1"></i> ' +
-                    'Erreur : ' + _esc(err && err.message ? err.message : err) + '</span>';
+                if (err && err.cancelled) {
+                    statusDiv.innerHTML =
+                        '<span style="color:#fbbf24;"><i class="fas fa-stop-circle me-1"></i> ' +
+                        _esc(err.message || 'Simulation annulée par l\'utilisateur.') + '</span>';
+                } else {
+                    statusDiv.innerHTML =
+                        '<span style="color:#ef4444;"><i class="fas fa-exclamation-triangle me-1"></i> ' +
+                        'Erreur : ' + _esc(err && err.message ? err.message : err) + '</span>';
+                }
             }
         }
     };
