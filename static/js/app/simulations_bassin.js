@@ -467,7 +467,7 @@
                     <span><i class="fas fa-exclamation-triangle me-1" style="color:#f59e0b;"></i>${inondes}</span>
                     ${identiteBassin ? `<span title="Identité stable du bassin (exutoire)" style="color:#64748b;"><i class="fas fa-map-marker-alt me-1"></i>${_esc(identiteBassin)}</span>` : ''}
                 </div>
-                <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:4px;justify-content:flex-end;">
+                <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:4px;justify-content:flex-start;">
                     ${etatBadge}${dwfBadge}${fiabBadge}${dureeBadge}${statutBadge}
                 </div>
                 ${actions ? `<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">${actions}</div>` : ''}
