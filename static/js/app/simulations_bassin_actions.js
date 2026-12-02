@@ -289,10 +289,12 @@
             const nInj = (provDwf && Array.isArray(provDwf.injectes)) ? provDwf.injectes.length : 0;
             const sig = `${p.scenario_key || s.scenario_pluie}_${s.duree_heures}_${nInj}`;
 
-            const estActive = window._dernierResultatSimulation && (
-                String(window._dernierResultatSimulation.id) === String(s.id) ||
-                (window._dernierResultatSimulation.meta && String(window._dernierResultatSimulation.meta.simulation_id) === String(s.id))
-            );
+            const _simActif = window._dernierResultatSimulation;
+            const estActive = !!(_simActif && _simActif.status === 'success' && (
+                String(_simActif.simulation_id || '') === String(s.id) ||
+                String(_simActif.id || '') === String(s.id) ||
+                (_simActif.meta && String(_simActif.meta.simulation_id || '') === String(s.id))
+            ));
 
             if (vus.has(sig)) {
                 if (!estActive) {

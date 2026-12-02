@@ -342,11 +342,16 @@
             // affiché (ex. exutoire:8_rejets_346731 = « Rempois chorfa »).
             const identiteBassin = s.exutoire_noeud || s.bassin_ref || '';
 
-            // Détection si c'est la simulation active actuellement visualisée
-            const estActive = window._dernierResultatSimulation && (
-                String(window._dernierResultatSimulation.id) === String(s.id) ||
-                (window._dernierResultatSimulation.meta && String(window._dernierResultatSimulation.meta.simulation_id) === String(s.id))
-            );
+            // Détection si c'est la simulation active actuellement visualisée.
+            // L'API expose l'identifiant à la racine du payload
+            // (construire_reponse_simulation → "simulation_id") ; .id et
+            // meta.simulation_id sont conservés pour les payloads legacy.
+            const _simActive = window._dernierResultatSimulation;
+            const estActive = !!(_simActive && _simActive.status === 'success' && (
+                String(_simActive.simulation_id || '') === String(s.id) ||
+                String(_simActive.id || '') === String(s.id) ||
+                (_simActive.meta && String(_simActive.meta.simulation_id || '') === String(s.id))
+            ));
             const activeBadge = estActive
                 ? `<span style="font-size:0.68rem;background:rgba(52,211,153,0.2);color:#34d399;border:1px solid #34d399;padding:1px 8px;border-radius:9999px;font-weight:800;"><i class="fas fa-check-circle me-1"></i>Active</span>`
                 : '';
