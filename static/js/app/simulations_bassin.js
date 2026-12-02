@@ -431,25 +431,25 @@
 
             return `
             <div style="background:rgba(15,23,42,0.6);${borderStyle}border-radius:10px;padding:12px 14px;margin-bottom:10px;">
-                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;">
-                    <div style="min-width:0;flex:1;">
-                        <div style="font-weight:700;font-size:0.86rem;color:#f1f5f9;display:flex;align-items:center;gap:8px;">
-                            <span style="color:#64748b;font-size:0.75rem;">#${sims.length - i}</span>
-                            <span>${_esc(s.name || `Simulation ${i + 1}`)}</span>
-                        </div>
-                        <div style="font-size:0.74rem;color:#94a3b8;margin-top:4px;display:flex;gap:12px;flex-wrap:wrap;">
-                            <span><i class="fas fa-cloud-rain me-1" style="color:#38bdf8;"></i>${_esc(_scenarioLabel(s))}</span>
-                            <span><i class="fas fa-clock me-1" style="color:#38bdf8;"></i>${s.duree_heures != null ? `${s.duree_heures} h` : '—'}</span>
-                            <span><i class="fas fa-calendar me-1" style="color:#38bdf8;"></i>${dateStr}</span>
-                            <span><i class="fas fa-water me-1" style="color:#38bdf8;"></i>Pic : ${pic}</span>
-                            <span><i class="fas fa-exclamation-triangle me-1" style="color:#f59e0b;"></i>${inondes}</span>
-                            ${identiteBassin ? `<span title="Identité stable du bassin (exutoire)" style="color:#64748b;"><i class="fas fa-map-marker-alt me-1"></i>${_esc(identiteBassin)}</span>` : ''}
-                        </div>
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
+                    <div style="font-weight:700;font-size:0.86rem;color:#f1f5f9;display:flex;align-items:center;gap:8px;min-width:0;">
+                        <span style="color:#64748b;font-size:0.75rem;">#${sims.length - i}</span>
+                        <span>${_esc(s.name || `Simulation ${i + 1}`)}</span>
+                    </div>
+                    ${activeBadge}
+                </div>
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-top:4px;">
+                    <div style="font-size:0.74rem;color:#94a3b8;display:flex;gap:12px;flex-wrap:wrap;">
+                        <span><i class="fas fa-cloud-rain me-1" style="color:#38bdf8;"></i>${_esc(_scenarioLabel(s))}</span>
+                        <span><i class="fas fa-clock me-1" style="color:#38bdf8;"></i>${s.duree_heures != null ? `${s.duree_heures} h` : '—'}</span>
+                        <span><i class="fas fa-calendar me-1" style="color:#38bdf8;"></i>${dateStr}</span>
+                        <span><i class="fas fa-water me-1" style="color:#38bdf8;"></i>Pic : ${pic}</span>
+                        <span><i class="fas fa-exclamation-triangle me-1" style="color:#f59e0b;"></i>${inondes}</span>
+                        ${identiteBassin ? `<span title="Identité stable du bassin (exutoire)" style="color:#64748b;"><i class="fas fa-map-marker-alt me-1"></i>${_esc(identiteBassin)}</span>` : ''}
                     </div>
                     <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
                         ${etatBadge}${dwfBadge}${fiabBadge}${dureeBadge}${statutBadge}
                     </div>
-                    ${activeBadge}
                 </div>
                 ${actions ? `<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">${actions}</div>` : ''}
             </div>`;
