@@ -201,6 +201,7 @@ class MoteurSWMM:
         occupation_sol: Optional[Dict[str, Any]] = None,
         pente_mnt: Optional[Dict[str, Any]] = None,
         seuils_continuite: Optional[Dict[str, Any]] = None,
+        sensibilite_oat: Optional[bool] = None,
         controle_interruption=None,
     ) -> Dict[str, Any]:
         """
@@ -250,6 +251,8 @@ class MoteurSWMM:
         # P2-17 : seuils de continuité configurables (avertissement/bloquant)
         if isinstance(seuils_continuite, dict) and seuils_continuite:
             meta["seuils_continuite"] = seuils_continuite
+        if sensibilite_oat is not None:
+            meta["sensibilite_oat"] = bool(sensibilite_oat)
 
         rpt_text, _, timeseries = executer_solver_swmm(
             inp_content, return_timeseries=True,
@@ -282,6 +285,39 @@ class MoteurSWMM:
         except Exception as e_sens:
             logger.warning(f"Erreur analyse sensibilité buffer: {e_sens}")
             kpis["buffer_sensitivity"] = {}
+
+        # P2-18 — sensibilité OAT (vrais runs SWMM ±20 %) sur imperv + Horton.
+        # Opt-out possible via meta["sensibilite_oat"] == False (coût ~8 solves).
+        try:
+            if meta.get("sensibilite_oat", True):
+                from src.domain.moteur_swmm.sensibilite_oat import analyser_sensibilite_oat
+                # Garde-fou coût : au-delà de ~120 sous-bassins, 8 solves
+                # supplémentaires deviennent prohibitif → OAT ignoré (tracé).
+                _lignes = inp_content.splitlines()
+                _dans_sub = False
+                _nb_sub = 0
+                for _l in _lignes:
+                    _s = _l.strip()
+                    if _s.startswith("["):
+                        _dans_sub = _s.upper() == "[SUBCATCHMENTS]"
+                        continue
+                    if _dans_sub and _s and not _s.startswith(";"):
+                        _nb_sub += 1
+                if _nb_sub > 120:
+                    kpis["sensibilite_oat"] = {
+                        "statut": "ignore_taille",
+                        "parametres": [],
+                        "detail": f"{_nb_sub} sous-bassins > 120 : OAT désactivé (coût 8 solves)",
+                    }
+                else:
+                    kpis["sensibilite_oat"] = analyser_sensibilite_oat(
+                        inp_content,
+                        q_base=kpis.get("peak_outflow_m3s"),
+                        v_base=kpis.get("total_outflow_m3"),
+                    )
+        except Exception as e_oat:
+            logger.warning("Erreur analyse sensibilité OAT: %s", e_oat)
+            kpis["sensibilite_oat"] = {"statut": "non_verifiable", "parametres": []}
 
         # Contenus bruts disponibles pour les agents (garde-fou lit le .inp)
         kpis["inp_content"] = inp_content

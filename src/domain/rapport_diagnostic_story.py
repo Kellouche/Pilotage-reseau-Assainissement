@@ -409,6 +409,46 @@ def _construire_story_rapport(
         story.append(cont_table)
         story.append(Spacer(1, 0.4 * cm))
 
+    # 5ter. Sensibilité OAT (P2-18) — variation du pic par paramètre
+    _oat = kpis.get("sensibilite_oat") or {}
+    _oat_params = [p for p in (_oat.get("parametres") or []) if p.get("statut") == "ok"]
+    if _oat_params:
+        story.extend(_section("ANALYSE DE SENSIBILITÉ OAT — PARAMÈTRES HYDROLOGIQUES"))
+        oat_data = [[
+            Paragraph("<b>Paramètre</b>", style_tableau_bold),
+            Paragraph("<b>Variation pic (±20 %)</b>", style_tableau_bold),
+            Paragraph("<b>Élasticité</b>", style_tableau_bold),
+            Paragraph("<b>Pic réf. (m³/s)</b>", style_tableau_bold),
+        ]]
+        for p in _oat_params:
+            _var = p.get("variation_pct")
+            _elas = p.get("elasticite")
+            _couleur = "#dc2626" if abs(_var or 0) >= 10 else ("#d97706" if abs(_var or 0) >= 5 else "#16a34a")
+            oat_data.append([
+                Paragraph(p.get("label", p.get("parametre", "")), style_tableau),
+                Paragraph(f"<font color='{_couleur}'><b>{_var:+.2f} %</b></font>", style_tableau),
+                Paragraph(f"{_elas:+.2f}" if _elas is not None else "—", style_tableau),
+                Paragraph(formater_nombre_fr(_oat.get("q_reference_m3s") or 0.0, 3), style_tableau),
+            ])
+        oat_table = Table(oat_data, colWidths=[6 * cm, 4.5 * cm, 3.5 * cm, 4 * cm])
+        oat_table.setStyle(TableStyle([
+            ('BACKGROUND', (0, 0), (-1, -1), colors.HexColor(_COULEUR_BLEU_CLAIR)),
+            ('BOX', (0, 0), (-1, -1), 1, colors.HexColor('#2d7ab3')),
+            ('GRID', (0, 0), (-1, -1), 0.5, colors.HexColor('#cbd5e1')),
+            ('TOPPADDING', (0, 0), (-1, -1), 4),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
+            ('LEFTPADDING', (0, 0), (-1, -1), 6),
+            ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+        ]))
+        story.append(oat_table)
+        _classement = _oat.get("classement") or []
+        if _classement:
+            story.append(Paragraph(
+                f"<b>Lecture :</b> paramètres classés par impact sur le pic — "
+                f"{', '.join(_classement)}. Méthode : {_oat.get('methode', 'OAT ±20 %')}.",
+                style_corps))
+        story.append(Spacer(1, 0.4 * cm))
+
     # 6.B Regards en débordement et durées de submersion
     story.extend(_section("REGARDS EN DÉBORDEMENT ET DURÉES DE SUBMERSION"))
 

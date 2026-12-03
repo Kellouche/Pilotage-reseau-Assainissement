@@ -602,4 +602,10 @@ window.remplirModalResultatsSimulation = function(data) {
             mGrid.innerHTML = htmlGrid;
         }
     }
+
+    // P2-18 — Sensibilité OAT des paramètres hydrologiques
+    const _oat = (k && k.sensibilite_oat) || (data.kpis && data.kpis.sensibilite_oat) || data.sensibilite_oat;
+    if (_oat && typeof afficherSensibiliteOat === 'function') {
+        afficherSensibiliteOat(_oat);
+    }
 };

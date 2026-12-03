@@ -106,6 +106,38 @@
             }
         };
 
+        // P2-18 — Sensibilité OAT (±20 % par paramètre, vrais runs SWMM)
+        window.afficherSensibiliteOat = function(oat) {
+            const grid = document.getElementById('modal-sim-oat-grid');
+            if (!grid) return;
+            const params = ((oat && oat.parametres) ? oat.parametres.filter(p => p.statut === 'ok') : [])
+                .sort((a, b) => Math.abs(b.variation_pct || 0) - Math.abs(a.variation_pct || 0));
+            if (!params.length) {
+                grid.innerHTML = '<div style="grid-column: 1/-1; color: #94a3b8; font-size: 0.78rem; text-align: center; padding: 8px;">Analyse OAT non disponible pour cette simulation.</div>';
+                return;
+            }
+            const qRef = oat.q_reference_m3s;
+            let html = '';
+            params.forEach((p, i) => {
+                const v = p.variation_pct || 0;
+                const couleur = Math.abs(v) >= 10 ? '#f87171' : (Math.abs(v) >= 5 ? '#fbbf24' : '#34d399');
+                html += `
+                    <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; padding: 10px 12px;">
+                        <div style="font-size: 0.72rem; font-weight: 800; color: #fda4af; margin-bottom: 4px;">
+                            ${i === 0 ? '🥇 ' : (i === 1 ? '🥈 ' : (i === 2 ? '🥉 ' : ''))}${p.label || p.parametre}
+                        </div>
+                        <div style="font-size: 1.05rem; font-weight: 800; color: ${couleur};">
+                            ${v > 0 ? '+' : ''}${window.formaterNombre ? window.formaterNombre(v, 2) : v.toFixed(2)} %
+                        </div>
+                        <div style="font-size: 0.7rem; color: #94a3b8; margin-top: 3px;">
+                            Pic ${window.formaterNombre ? window.formaterNombre(p.q_baisse_m3s, 2) : p.q_baisse_m3s} → ${window.formaterNombre ? window.formaterNombre(p.q_hausse_m3s, 2) : p.q_hausse_m3s} m³/s
+                            <br/>Élasticité : <b>${p.elasticite !== null && p.elasticite !== undefined ? (p.elasticite > 0 ? '+' : '') + p.elasticite.toFixed(2) : '—'}</b>
+                        </div>
+                    </div>`;
+            });
+            grid.innerHTML = html;
+        };
+
         // ==========================================
         // GESTION DES ONGLETS DU COCKPIT MULTI-AGENTS
         // ==========================================

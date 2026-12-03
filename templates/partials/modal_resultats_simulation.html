@@ -400,6 +400,20 @@ Objet : Fenêtre dédiée Haute Définition de restitution des résultats de sim
                     </div>
                 </div>
 
+                <!-- P2-18 — Sensibilité OAT des paramètres hydrologiques -->
+                <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(244, 63, 94, 0.25); border-radius: 12px; padding: 14px 18px; margin-bottom: 16px;">
+                    <div style="font-size: 0.86rem; font-weight: 700; color: #fda4af; margin-bottom: 8px; display: flex; align-items: center; gap: 8px;">
+                        <i class="fas fa-wave-square"></i> Sensibilité OAT des paramètres hydrologiques
+                    </div>
+                    <p style="font-size: 0.76rem; color: #94a3b8; margin-bottom: 12px;">
+                        Chaque paramètre est varié de <b>±20 %</b> dans le modèle SWMM (vrais runs) :
+                        imperméabilisation et lois d'Horton f0/fc/k. Impact mesuré sur le pic à l'exutoire.
+                    </p>
+                    <div id="modal-sim-oat-grid" style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px;">
+                        <!-- Rempli dynamiquement -->
+                    </div>
+                </div>
+
                 <!-- Boutons d'export et d'impression certifiés -->
                 <div style="background: rgba(30, 41, 59, 0.4); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 16px 20px; display: flex; align-items: center; justify-content: space-between;">
                     <div>

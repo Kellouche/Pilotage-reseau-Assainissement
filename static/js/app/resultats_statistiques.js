@@ -219,6 +219,12 @@ window.mettreAJourIndicateursEtKpisSimulation = function(data) {
                 afficherAnalyseSensibiliteBuffer(data.buffer_sensitivity, window._activeBufferM);
             }
 
+            // P2-18 — Sensibilité OAT des paramètres hydrologiques
+            const _oat = (data.kpis && data.kpis.sensibilite_oat) || data.sensibilite_oat;
+            if (_oat && typeof afficherSensibiliteOat === 'function') {
+                afficherSensibiliteOat(_oat);
+            }
+
             // Mettre à jour l'ensemble de l'IHM latérale pour refléter la zone simulée
             mettreAJourIHMZoneSimulee(data);
 

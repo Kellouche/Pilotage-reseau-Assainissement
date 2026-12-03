@@ -73,6 +73,9 @@ class SimulationRunRequest(BaseModel):
     # "bloquant_pct": 5.0} par défaut ; ≥ seuil bloquant → rapport non
     # certifiable (compliance_continuity = False).
     seuils_continuite: Optional[Dict[str, Any]] = None
+    # P2-18 — analyse de sensibilité OAT (±20 %, 8 solves SWMM
+    # supplémentaires) : active par défaut, False pour la désactiver.
+    sensibilite_oat: Optional[bool] = None
 
 
 SimulationRunRequest.model_rebuild()
