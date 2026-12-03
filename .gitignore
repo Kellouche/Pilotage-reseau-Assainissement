@@ -39,6 +39,8 @@ network_map.html
 *.sqlite
 *.sqlite3
 *.db
+*.db-wal
+*.db-shm
 !tests/data/golden_dataset/*.db
 *.tif
 *.tiff

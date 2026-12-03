@@ -58,6 +58,10 @@ class Project(Base):
     # Paramétrage de l'audit qualité (seuils détecteurs, grille de poids
     # sévérité, seuils du verdict) — nullable = défauts src/qualite_seuils.py.
     qualite_config: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)
+    # Paramétrage hydrologique du projet (P2-14) : Horton f0/fc/k,
+    # imperméabilisation, pente et largeur des sous-bassins, buffer —
+    # nullable = défauts de src/domain/hydrologie.py (« à valider »).
+    hydro_config: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)
     created_by_id: Mapped[Optional[str]] = mapped_column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utc_now, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utc_now, onupdate=_utc_now, nullable=False)

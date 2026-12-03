@@ -108,6 +108,10 @@ class SimulationRunRequest(BaseModel):
     altimetrie_layer_id: Optional[str] = None
     # État physique du réseau (Colmatage & Vieillissement)
     etat_reseau: Optional[Dict[str, Any]] = None
+    # P2-14 — surcharge hydrologique par requête (Horton, imperv, pente,
+    # largeur, buffer) ; prioritaire sur projects.hydro_config, lui-même
+    # prioritaire sur les défauts moteur (« par défaut — à valider »).
+    hydro_params: Optional[Dict[str, Any]] = None
 
 SimulationRunRequest.model_rebuild()
 
@@ -248,13 +252,26 @@ def run_native_swmm_simulation(
             altimetrie_meta.get("layer_nom"), altimetrie_meta.get("nb_cotes"),
             altimetrie_meta.get("nb_profondeurs_estimees"))
 
+    # 1quinquies. P2-14 — paramètres hydrologiques effectifs : surcharge
+    #    requête > projects.hydro_config > défauts moteur. Résolus AVANT
+    #    l'empreinte de cache : un changement de config invalide le cache.
+    hydro_params_eff = None
+    hydro_provenance = None
+    if proj is not None:
+        from api.services.hydro_config_service import resoudre_hydro_params
+        hydro_params_eff, hydro_provenance = resoudre_hydro_params(
+            proj, getattr(payload, "hydro_params", None))
+
     # 2. Empreinte canonique (hash) des paramètres de simulation.
     #    LOT P1.4.1 — le sha256 de la version résolue (déjà calculé à
     #    l'étape 1, frais et vérifié) sert d'identité de contenu pour le
     #    cache : un seul hash par requête, valeur strictement identique.
     _sha_gpkg_connu = (contexte.version_meta or {}).get("sha256")
+    _extra_cache = dict(info_cache_dwf or {})
+    if hydro_params_eff is not None:
+        _extra_cache["hydro_params"] = hydro_params_eff
     param_hash, params_dict = _generer_cle_cache_simulation(
-        gpkg_path, payload, extra_params=info_cache_dwf,
+        gpkg_path, payload, extra_params=_extra_cache,
         gpkg_sha256=_sha_gpkg_connu)
 
     # 3. Vérification du cache intelligent (Idempotence & Restauration)
@@ -333,6 +350,9 @@ def run_native_swmm_simulation(
         params_exec = payload.model_dump()
         params_exec["cluster_id"] = cluster_id_effectif
         params_exec["apports_dwf"] = apports_dwf
+        if hydro_params_eff is not None:
+            params_exec["hydro_params"] = hydro_params_eff
+            params_exec["hydro_provenance"] = hydro_provenance
         if altimetrie_elevations is not None:
             params_exec["altimetrie_elevations"] = altimetrie_elevations
             params_exec["altimetrie_meta"] = altimetrie_meta

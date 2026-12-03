@@ -44,7 +44,11 @@ if _is_test:
         _test_url,
         echo=False,
         future=True,
-        connect_args={"check_same_thread": False} if _is_sqlite_test else {"connect_timeout": 2},
+        # timeout = busy_timeout SQLite : une connexion concurrente
+        # (thread worker, session non refermée) ne fait plus échouer
+        # les écritures immédiates par « database is locked ».
+        connect_args={"check_same_thread": False, "timeout": 30}
+        if _is_sqlite_test else {"connect_timeout": 2},
     )
 else:
     # P1-34 : en production, PostgreSQL est OBLIGATOIRE — aucun repli
@@ -88,7 +92,7 @@ else:
                 SQLITE_URL,
                 echo=False,
                 future=True,
-                connect_args={"check_same_thread": False}
+                connect_args={"check_same_thread": False, "timeout": 30}
             )
 
 # SQLite : le listener "connect" ne couvre que les connexions physiques
@@ -102,6 +106,13 @@ if engine.dialect.name == "sqlite":
         cursor = dbapi_connection.cursor()
         cursor.execute("PRAGMA foreign_keys=ON")
         cursor.close()
+
+    # WAL : les lecteurs ne bloquent plus l'unique écrivain et réciproquement —
+    # élimine la majorité des « database is locked » sous threads concurrents
+    # (workers Celery eager, sessions de test non refermées).
+    with engine.connect() as _conn:
+        _conn.execute(text("PRAGMA journal_mode=WAL"))
+        _conn.commit()
 
 # Session locale
 SessionLocal = sessionmaker(
@@ -191,6 +202,8 @@ def init_db():
             "ALTER TABLE projects ADD COLUMN garde_fou_config JSON",
             # Paramétrage audit qualité par projet (JSON nullable)
             "ALTER TABLE projects ADD COLUMN qualite_config JSON",
+            # Paramétrage hydrologique par projet (P2-14, JSON nullable)
+            "ALTER TABLE projects ADD COLUMN hydro_config JSON",
             # Cloisonnement couches SIG satellites par version GPKG
             "ALTER TABLE project_aux_layers ADD COLUMN gpkg_version_id VARCHAR(36)",
             "CREATE INDEX IF NOT EXISTS ix_aux_layers_gpkg_version ON project_aux_layers (gpkg_version_id)",

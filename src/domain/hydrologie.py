@@ -52,7 +52,13 @@ class GenerateurHydrologie:
         n_perv: float = 0.25,
         d_store_imperv: float = 1.5,
         d_store_perv: float = 5.0,
-        pct_zero_imperv: float = 25.0
+        pct_zero_imperv: float = 25.0,
+        # P2-14 — paramètres projet : pente et largeur des sous-bassins.
+        # `pente_sous_bassin_pct` : valeur fixe en repli tant que le MNT
+        # ne fournit pas la pente réelle (P2-16). `largeur_m` : None =
+        # heuristique sqrt(surface) ; une valeur force la largeur SWMM.
+        pente_sous_bassin_pct: float = 0.5,
+        largeur_m: Optional[float] = None
     ):
         self.tampon_buffer_m = tampon_buffer_m
         self.imperv_defaut = imperv_defaut
@@ -64,6 +70,8 @@ class GenerateurHydrologie:
         self.d_store_imperv = d_store_imperv
         self.d_store_perv = d_store_perv
         self.pct_zero_imperv = pct_zero_imperv
+        self.pente_sous_bassin_pct = pente_sous_bassin_pct
+        self.largeur_m = largeur_m
 
     def generer_sous_bassins(
         self,
@@ -170,8 +178,9 @@ class GenerateurHydrologie:
 
             aire_m2 = round(float(clipped_cell.area), 2)
             aire_ha = max(round(aire_m2 / 10000.0, 4), 0.0001)
-            largeur_m = max(round(math.sqrt(aire_m2), 2), 5.0)
-            pente_pct = 0.5  # Pente minimale conventionnelle d'assainissement
+            largeur_m = (float(self.largeur_m) if self.largeur_m else
+                         max(round(math.sqrt(aire_m2), 2), 5.0))
+            pente_pct = float(self.pente_sous_bassin_pct)  # repli MNT (P2-16)
 
             base_sb_id = f"SB_{noeud_id}"
             subcatchment_id = base_sb_id

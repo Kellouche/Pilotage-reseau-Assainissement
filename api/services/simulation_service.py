@@ -334,6 +334,16 @@ def executer_en_async(
         params_exec["altimetrie_elevations"] = _alt_res["elevations"]
         params_exec["altimetrie_meta"] = _alt_res["meta"]
 
+    # 6quater. P2-14 — paramètres hydrologiques effectifs (même priorité que
+    #    le synchrone : hydro_params de la requête > projects.hydro_config >
+    #    défauts moteur). Résolus AVANT l'empreinte : ils entrent dans le
+    #    hash de cache et dans la provenance du rapport.
+    from api.services.hydro_config_service import resoudre_hydro_params
+    hydro_params_eff, hydro_provenance = resoudre_hydro_params(
+        proj, params_exec.get("hydro_params"))
+    params_exec["hydro_params"] = hydro_params_eff
+    params_exec["hydro_provenance"] = hydro_provenance
+
     # 7. Empreinte canonique + exécution via le MOTEUR UNIQUE (PySWMM)
     from types import SimpleNamespace
     _ns = SimpleNamespace(**{
@@ -349,8 +359,10 @@ def executer_en_async(
     # LOT P1.4.1 — empreinte fraîche de la version résolue réutilisée
     # comme identité de contenu (un seul hash, valeur identique partout).
     _sha_gpkg_connu = (version_meta or {}).get("sha256")
+    _extra_cache_hydro = dict(info_cache_dwf or {})
+    _extra_cache_hydro["hydro_params"] = hydro_params_eff
     param_hash, params_dict = generer_cle_cache_simulation(
-        gpkg_path, _ns, extra_params=info_cache_dwf,
+        gpkg_path, _ns, extra_params=_extra_cache_hydro,
         gpkg_sha256=_sha_gpkg_connu)
 
     # LOT P1-38 — idempotence async : même contrat que le synchrone,

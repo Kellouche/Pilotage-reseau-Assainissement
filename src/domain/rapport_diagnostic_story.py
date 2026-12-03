@@ -284,16 +284,29 @@ def _construire_story_rapport(
     # 5. Cadre de Validation Hydrologique
     story.extend(_section("CADRE DE VALIDATION HYDROLOGIQUE ET MODÈLE D'INFILTRATION (SWMM / HORTON / VORONOÏ)"))
 
+    # P2-14 — provenance par paramètre (« requete » | « projet » | « defaut ») :
+    # les valeurs issues des défauts moteur sont taguées « par défaut — à
+    # valider » pour rendre explicite l'hypothèse non vérifiée.
+    _prov = meta.get("hydro_provenance") or {}
+
+    def _tag(param: str) -> str:
+        return "" if _prov.get(param) in ("requete", "projet") else "<br/><i>par défaut — à valider</i>"
+
+    _tag_horton = "" if all(
+        _prov.get(p) in ("requete", "projet")
+        for p in ("horton_f0", "horton_fc", "horton_k")
+    ) else "<br/><i>par défaut — à valider</i>"
+
     hydro2_data = [
         [
             Paragraph("<b>Discrétisation spatiale</b>", style_tableau_bold),
-            Paragraph(f"{meta.get('subcatchments_count', meta.get('junctions_count', 'N/A'))} sous-bassins (Voronoï {meta.get('buffer_m', 35)} m)", style_tableau),
+            Paragraph(f"{meta.get('subcatchments_count', meta.get('junctions_count', 'N/A'))} sous-bassins (Voronoï {meta.get('buffer_m', 35)} m){_tag('buffer_m')}", style_tableau),
             Paragraph("<b>Imperméabilisation</b>", style_tableau_bold),
-            Paragraph(f"C_imp = {meta.get('imperv_pct', 65)}% ({meta.get('typologie_nom', 'Habitat mixte urbain')})", style_tableau),
+            Paragraph(f"C_imp = {meta.get('imperv_pct', 65)}% ({meta.get('typologie_nom', 'Habitat mixte urbain')}){_tag('imperv_pct')}", style_tableau),
         ],
         [
             Paragraph("<b>Modèle d'infiltration</b>", style_tableau_bold),
-            Paragraph(f"Horton exponentiel (f0={_H_F0:.1f}, finf={_H_FC:.1f}, k={_H_K:.2f} h-1)", style_tableau),
+            Paragraph(f"Horton exponentiel (f0={_H_F0:.1f}, finf={_H_FC:.1f}, k={_H_K:.2f} h-1){_tag_horton}", style_tableau),
             Paragraph("<b>Temps de concentration (tc)</b>", style_tableau_bold),
             Paragraph(f"tc ~ {meta.get('temps_concentration_min', 15.0):.1f} min (Kirpich/Passini)", style_tableau),
         ]

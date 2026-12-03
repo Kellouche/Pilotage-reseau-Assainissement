@@ -72,6 +72,7 @@ from api.routes import (
     simulations_bassin,
     simulations_consultation,
     simulations_exports,
+    simulations_hydro,
     simulations_profil,
     simulations_run,
     simulations_scenarios,
@@ -711,6 +712,7 @@ app.include_router(network_raccordement.router, prefix="/api/v1", tags=["Réseau
 app.include_router(network.router, prefix="/api/v1", tags=["Réseau"])
 app.include_router(simulations.router, prefix="/api/v1", tags=["Simulations"])
 app.include_router(simulations_run.router, prefix="/api/v1", tags=["Simulations"])
+app.include_router(simulations_hydro.router, prefix="/api/v1", tags=["Simulations — Paramètres hydrologiques"])
 app.include_router(simulations_bassin.router, prefix="/api/v1", tags=["Simulations"])
 app.include_router(simulations_profil.router, prefix="/api/v1", tags=["Simulations"])
 app.include_router(simulations_scenarios.router, prefix="/api/v1", tags=["Simulations"])

@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-29
+Date de modification : 2026-12-03
 Objet : Audit de qualité topologique, détection d'inversions de pente et anomalies
 ================================================================================
 """
@@ -32,6 +32,7 @@ from src.qualite_reseau_detecteurs import QualiteReseauDetecteursPhysiques
 
 _cache_report: dict | None = None
 _cache_timestamp: float = 0.0
+_cache_key: str | None = None
 _cache_ttl = 300  # seconds
 
 
@@ -57,9 +58,12 @@ class QualiteReseau(QualiteReseauConnectivite, QualiteReseauDetecteursPhysiques)
         Le résultat est mis en cache pendant 5 minutes afin d'éviter de
         recalculer à chaque appel HTTP (opération lourde)."""
         import time
-        global _cache_report, _cache_timestamp, _cache_ttl
-        # Si le cache est encore valable, on le renvoie immédiatement
-        if _cache_report is not None and (time.time() - _cache_timestamp) < _cache_ttl:
+        global _cache_report, _cache_timestamp, _cache_ttl, _cache_key
+        # Le cache est indexé par base : deux QualiteReseau sur des db_url
+        # différentes (tests, multi-tenant) ne doivent jamais se partager
+        # un rapport — sinon le résultat de A est servi pour B.
+        if (_cache_report is not None and _cache_key == self.db_url
+                and (time.time() - _cache_timestamp) < _cache_ttl):
             print("Retour du rapport qualite depuis le cache (%.1f s)" % (time.time() - _cache_timestamp))
             return _cache_report
 
@@ -96,9 +100,10 @@ class QualiteReseau(QualiteReseauConnectivite, QualiteReseauDetecteursPhysiques)
 
         session.close()
         print(f"Analyse terminee - {len(rapport['anomalies'])} categories d'anomalies detectees")
-        # Mémoriser le résultat dans le cache
+        # Mémoriser le résultat dans le cache (indexé par db_url)
         _cache_report = rapport
         _cache_timestamp = time.time()
+        _cache_key = self.db_url
         return rapport
 
     def valider_incremental(self, ids_conduites: List[int]) -> Dict[str, Any]:

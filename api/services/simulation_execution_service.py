@@ -472,6 +472,8 @@ def executer_moteur_swmm(
         altimetrie_meta=params.get("altimetrie_meta"),
         cotes_validations=params.get("cotes_validations"),
         etat_reseau=params.get("etat_reseau"),
+        hydro_params=params.get("hydro_params"),
+        hydro_provenance=params.get("hydro_provenance"),
         controle_interruption=controle_interruption,
     )
 

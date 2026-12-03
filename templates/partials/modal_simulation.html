@@ -352,6 +352,29 @@ Objet : Modale de paramétrage de pluie, stations ANRH et déclenchement SWMM 5.
                     </small>
                 </div>
 
+                <!-- P2-14 — Paramètres hydrologiques du projet (Horton, pente, largeur, buffer) -->
+                <div style="background: rgba(139,92,246,0.07); border: 1px solid rgba(139,92,246,0.3); border-radius: 10px; padding: 12px 16px; margin-bottom: 16px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; cursor: pointer;" onclick="window.hydroConfig && window.hydroConfig.toggle()">
+                        <label style="font-size: 0.82rem; font-weight: 700; color: #a78bfa; margin: 0;">
+                            <i class="fas fa-water me-1"></i> Paramètres hydrologiques du projet
+                        </label>
+                        <span id="hydro-config-badge" style="font-size: 0.7rem; color: #c4b5fd; background: rgba(139,92,246,0.12); padding: 2px 8px; border-radius: 4px; border: 1px solid rgba(139,92,246,0.3); font-weight: 600;">…</span>
+                    </div>
+                    <div id="hydro-config-corps" style="display:none; margin-top: 10px;">
+                        <div id="hydro-config-champs"><em style="color:#94a3b8;font-size:0.75rem;">Chargement…</em></div>
+                        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:8px;">
+                            <button type="button" id="hydro-config-btn" onclick="window.hydroConfig && window.hydroConfig.enregistrer()"
+                                style="padding:6px 14px;background:rgba(139,92,246,0.25);border:1px solid rgba(139,92,246,0.5);border-radius:6px;color:#e9d5ff;font-size:0.78rem;font-weight:600;cursor:pointer;">
+                                Enregistrer
+                            </button>
+                        </div>
+                        <small style="color:#94a3b8;font-size:0.7rem;display:block;margin-top:6px;line-height:1.4;">
+                            <i class="fas fa-info-circle me-1" style="color:#a78bfa;"></i>
+                            Valeurs <b>par défaut — à valider</b> : paramètres génériques du moteur, à confirmer par un hydraulicien pour le projet. Priorité : réglage de cette requête &gt; config projet &gt; défauts moteur.
+                        </small>
+                    </div>
+                </div>
+
                 <!-- Option C — Altimétrie terrain (SHP.md §7bis) -->
                 <div style="background: rgba(16,185,129,0.07); border: 1px solid rgba(16,185,129,0.3); border-radius: 10px; padding: 10px 14px; margin-bottom: 16px;">
                     <label style="display: flex; align-items: center; gap: 10px; cursor: pointer; font-size: 0.82rem; color: #e2e8f0;">

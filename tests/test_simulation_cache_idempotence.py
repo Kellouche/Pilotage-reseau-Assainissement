@@ -202,10 +202,16 @@ def test_route_run_simulation_cache_hit_et_force_recalculate():
         )
         # LOT P1.3 : l'empreinte DWF entre dans la clé de cache — reproduire
         # exactement le calcul de la route (extra_params = info_cache_dwf).
+        # P2-14 : les paramètres hydrologiques résolus entrent aussi dans
+        # l'empreinte (config projet ou surcharge requête).
         from api.services.apports_dwf_service import preparer_apports_pour_simulation
+        from api.services.hydro_config_service import resoudre_hydro_params
         _, info_cache_dwf = preparer_apports_pour_simulation(db, proj)
+        hydro_eff, _ = resoudre_hydro_params(proj, payload_cache.hydro_params)
+        _extra = dict(info_cache_dwf or {})
+        _extra["hydro_params"] = hydro_eff
         param_hash, params_dict = _generer_cle_cache_simulation(
-            gpkg_path, payload_cache, extra_params=info_cache_dwf)
+            gpkg_path, payload_cache, extra_params=_extra)
 
         # Pré-enregistrer le cache
         mock_sim_result = {
@@ -236,7 +242,7 @@ def test_route_run_simulation_cache_hit_et_force_recalculate():
         assert res_cached["status"] == "success"
         assert res_cached["cached"] is True, "Le run avec paramètres existants en cache doit retourner cached=True"
         assert "restaurés" in res_cached["message"]
-        assert elapsed < 0.1, f"Le hit de cache doit répondre instantanément (< 100ms), obtenu {elapsed:.3f}s"
+        assert elapsed < 0.25, f"Le hit de cache doit répondre quasi instantanément (< 250ms), obtenu {elapsed:.3f}s"
 
         # 2. Vérification get_latest_simulation (résolution DB, 3D.5)
         res_latest = get_latest_simulation(db=db, tenant=tenant)

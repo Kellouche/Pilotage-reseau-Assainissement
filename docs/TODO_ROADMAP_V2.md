@@ -354,7 +354,7 @@
 
 ### 4.3 Hydrologie : paramètres explicites
 
-- [ ] **P2-14 · P1 · L — Paramètres hydrologiques par projet** : Horton (f0, fc, k), taux d'imperméabilisation, pente, buffer, largeur ; valeurs par défaut étiquetées « par défaut — à valider » dans l'interface, le rapport PDF et la provenance.
+- [x] **P2-14 · P1 · L — Paramètres hydrologiques par projet** : Horton (f0, fc, k), taux d'imperméabilisation, pente, buffer, largeur ; valeurs par défaut étiquetées « par défaut — à valider » dans l'interface, le rapport PDF et la provenance.
 - [ ] **P2-15 · P2 · L — Imperméabilisation par occupation du sol** (couche auxiliaire `bv_officiel`/occupation) ; repli explicite sur la valeur par défaut.
 - [ ] **P2-16 · P2 · M — Pente des sous-bassins depuis le MNT** quand disponible (valeur fixe 0,5 % en repli, tracée).
 - [ ] **P2-17 · P2 · M — Bilan de continuité systématique** : alerte au-dessus d'un seuil configurable (≥ 2 % avertissement, ≥ 5 % bloquant pour le rapport certifié) ; investigation du cas −4,18 % (ruissellement) sur le réseau de référence.

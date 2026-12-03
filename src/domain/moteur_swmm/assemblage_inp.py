@@ -51,12 +51,18 @@ def assembler_modele_inp_impl(
     altimetrie_meta: Optional[Dict[str, Any]] = None,
     cotes_validations: Optional[Dict[str, float]] = None,
     etat_reseau: Optional[Dict[str, Any]] = None,
+    hydro_params: Optional[Dict[str, Any]] = None,
+    hydro_provenance: Optional[Dict[str, Any]] = None,
 ) -> Tuple[str, Dict[str, Any], gpd.GeoDataFrame, gpd.GeoDataFrame]:
     """
     Génère l'intégralité du contenu textuel conforme au standard EPA SWMM 5.2 .inp.
     Retourne (contenu_inp, meta, regards_filtrés, canalisations_filtrées).
     """
     buf_actuel = tampon_buffer_m if (tampon_buffer_m and tampon_buffer_m > 0) else tampon_buffer_m_defaut
+
+    # P2-14 — paramètres hydrologiques résolus (requête > projet > défauts).
+    # hydro_params utilise les clés API du service hydro_config_service.
+    hp = hydro_params or {}
 
     # Résolution typologie de sol & imperméabilisation
     active_imperv = imperv_pct
@@ -75,8 +81,38 @@ def assembler_modele_inp_impl(
         d_store_perv = typ_cfg.get("d_store_perv", 5.0)
     elif active_imperv is not None and active_imperv > 0:
         typ_nom = f"Personnalisé ({active_imperv:.1f}%)"
+    elif (hp.get("imperv_pct") is not None
+          and (hydro_provenance or {}).get("imperv_pct") in ("projet", "requete")):
+        # P2-14 — imperméabilisation issue de la config projet / surcharge
+        # requête ; typologie_sol et imperv_pct explicites restent
+        # prioritaires, le défaut moteur (65 %) garde son libellé historique.
+        active_imperv = float(hp["imperv_pct"])
+        typ_nom = f"Config projet ({active_imperv:.1f}%)"
     else:
         active_imperv = 65.0
+
+    # Buffer hydro : la config projet/surcharge requête ne remplace le
+    # buffer que si la provenance est réelle et qu'aucun buffer explicite
+    # de requête n'est fourni.
+    _buf_hp = hp.get("buffer_m")
+    if (_buf_hp is not None and float(_buf_hp) > 0
+            and (hydro_provenance or {}).get("buffer_m") in ("projet", "requete")
+            and not (tampon_buffer_m and tampon_buffer_m > 0)):
+        buf_actuel = float(_buf_hp)
+
+    # P2-14 — surcharges hydrologiques : seules les clés présentes dans
+    # hydro_params (résolues en amont : requête > projet > défauts) sont
+    # transmises ; les absentes gardent les défauts du générateur.
+    gh_kwargs: Dict[str, Any] = {}
+    for _cle_hp, _kw in (
+        ("horton_f0", "f0_horton"), ("horton_fc", "fc_horton"),
+        ("horton_k", "k_horton"),
+        ("pente_sous_bassin_pct", "pente_sous_bassin_pct"),
+    ):
+        if hp.get(_cle_hp) is not None:
+            gh_kwargs[_kw] = float(hp[_cle_hp])
+    if hp.get("largeur_m"):
+        gh_kwargs["largeur_m"] = float(hp["largeur_m"])
 
     gh_local = GenerateurHydrologie(
         tampon_buffer_m=buf_actuel,
@@ -85,6 +121,7 @@ def assembler_modele_inp_impl(
         n_perv=n_perv,
         d_store_imperv=d_store_imp,
         d_store_perv=d_store_perv,
+        **gh_kwargs,
     )
     st_id = station_id or "chlef_anrh_siege"
     try:
@@ -250,6 +287,14 @@ def assembler_modele_inp_impl(
         conventions=conventions_inp,
         etat_reseau=etat_reseau,
     )
+
+    # P2-14 — traçabilité hydrologique : paramètres effectifs + provenance
+    # (« requete » | « projet » | « defaut ») pour le rapport et l'UI.
+    if hp or hydro_provenance:
+        meta = dict(meta or {})
+        meta["hydro_params"] = dict(hp)
+        if hydro_provenance:
+            meta["hydro_provenance"] = dict(hydro_provenance)
 
     contenu_inp = "\n".join(lines)
     contenu_inp = _assainir_topologie_swmm(contenu_inp)
