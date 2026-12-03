@@ -169,6 +169,10 @@
                     bloquant_pct: isNaN(_bloq) ? undefined : _bloq }
                 : null;
 
+            // P2-20 — comparaison Avant/Après curage : opt-in.
+            const chkCompEtat = document.getElementById('sim-chk-comparaison-etat');
+            const comparaisonEtat = chkCompEtat ? chkCompEtat.checked : false;
+
             const payloadBody = {
                 scenario_key: isBms ? 'bms_alerte' : scen,
                 dwf_actif: dwfActif,
@@ -176,6 +180,7 @@
                 occupation_sol: occupationSol,
                 pente_mnt: penteMnt,
                 seuils_continuite: seuilsContinuite,
+                comparaison_etat: comparaisonEtat,
                 duree_heures: duree,
                 pas_routage_sec: pasRoutage,
                 pente_moyenne_pct: penteVal,

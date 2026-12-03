@@ -1,7 +1,7 @@
 /**
  * Projet : DrainPilot 5.2 — Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
- * Date de création : 2026-11-27 | Date de modification : 2026-11-27
+ * Date de création : 2026-11-27 | Date de modification : 2026-12-03
  * Objet : Remplissage modale résultats simulation (extrait resultats_statistiques.js)
  */
 
@@ -607,5 +607,11 @@ window.remplirModalResultatsSimulation = function(data) {
     const _oat = (k && k.sensibilite_oat) || (data.kpis && data.kpis.sensibilite_oat) || data.sensibilite_oat;
     if (_oat && typeof afficherSensibiliteOat === 'function') {
         afficherSensibiliteOat(_oat);
+    }
+
+    // P2-20 — Comparaison Avant/Après curage
+    const _compEtat = (k && k.comparaison_etat) || (data.kpis && data.kpis.comparaison_etat) || data.comparaison_etat;
+    if (typeof afficherComparaisonEtat === 'function') {
+        afficherComparaisonEtat(_compEtat);
     }
 };

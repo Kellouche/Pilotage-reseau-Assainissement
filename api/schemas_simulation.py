@@ -76,6 +76,10 @@ class SimulationRunRequest(BaseModel):
     # P2-18 — analyse de sensibilité OAT (±20 %, 8 solves SWMM
     # supplémentaires) : active par défaut, False pour la désactiver.
     sensibilite_oat: Optional[bool] = None
+    # P2-20 — scénario Avant/Après curage : relance le même jeu de
+    # paramètres à l'état nominal et renvoie un comparatif de KPIs.
+    # Opt-in (double le coût solve), sans effet si l'état est nominal.
+    comparaison_etat: Optional[bool] = None
 
 
 SimulationRunRequest.model_rebuild()

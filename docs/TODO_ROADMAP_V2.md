@@ -362,8 +362,8 @@
 
 ### 4.4 Chantiers hydrauliques repris de `TODO.md`
 
-- [ ] **P2-19 · P2 · L — Refoulement & stations** : ~~tranche documentaire~~ **faite 29/11 (P0-13)** — `TODO.md` aligné sur `docs/03` §6 (PUMP + conduit sous pression Manning ; `FORCE_MAIN` inexistant dans SWMM 5.2). Reste : tests de masse (< 0,5 %) sur cas canonique.
-- [ ] **P2-20 · P2 · L — État du réseau / sédimentation (`Geom3`)** et scénarios Avant/Après curage.
+- [x] **P2-19 · P2 · L — Refoulement & stations** : ~~tranche documentaire~~ **faite 29/11 (P0-13)** — `TODO.md` aligné sur `docs/03` §6 (PUMP + conduit sous pression Manning ; `FORCE_MAIN` inexistant dans SWMM 5.2). Tests de masse livrés (`tests/test_bilan_masse_canonique.py`) : cas canoniques gravitaire + refoulement ([PUMPS]/PUMP3/conduite forcée), routage < 0,5 % (mesuré < 0,2 %), ruissellement < 2 % (bande SWMM — abstraction initiale/dépression, mesuré −1,817 %), verdict « conforme » P2-17 + pompe active vérifiée.
+- [x] **P2-20 · P2 · L — État du réseau / sédimentation** et scénarios Avant/Après curage : `FILLED_CIRCULAR` + Geom2 = hauteur de dépôt (conforme spec SWMM 5.2, Geom3 non concerné — vérifié). Scénario Avant/Après livré : opt-in `comparaison_etat` → 2ᵉ solve nominal (curé) + comparatif 6 KPIs (pic, volumes, regards inondés/en charge, linéaire) avec Δ % et sens d'amélioration (`api/services/comparaison_etat_service.py`), bloc UI « Avant / Après curage » + statut non_verifiable tracé. Validé E2E : preset critique (25 % colmatage, ×1,45) → nominal, pic +20,5 %.
 - [ ] **P2-21 · P3 · L — Déconnexion manuelle d'exutoires** (outil ciseau, recalcul instantané, exutoires secondaires).
 
 ### 4.5 Synchronisation et intégrité

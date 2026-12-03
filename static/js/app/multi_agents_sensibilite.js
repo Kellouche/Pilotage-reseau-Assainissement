@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-04-20
- * Date de modification : 2026-11-08
+ * Date de modification : 2026-12-03
  * Objet : Analyse de sensibilité du buffer, modale multi-agents et restitution décisionnelle
  * ================================================================================
  */
@@ -136,6 +136,36 @@
                     </div>`;
             });
             grid.innerHTML = html;
+        };
+
+        // P2-20 — Comparaison Avant/Après curage
+        window.afficherComparaisonEtat = function(comp) {
+            const bloc = document.getElementById('modal-comparaison-etat');
+            const body = document.getElementById('modal-comparaison-etat-body');
+            if (!bloc || !body) return;
+            if (!comp || comp.statut !== 'ok' || !comp.kpis || !comp.kpis.length) {
+                bloc.style.display = 'none';
+                return;
+            }
+            const libelles = {
+                peak_outflow_m3s: 'Pic à l\'exutoire',
+                total_outflow_m3: 'Volume exutoire',
+                total_runoff_volume_m3: 'Volume ruisselé',
+                flooded_nodes_count: 'Regards inondés',
+                surcharged_nodes_count: 'Regards en charge',
+                surcharged_length_pct: 'Linéaire en charge (%)',
+            };
+            let html = `<div style="margin-bottom:8px;color:#94a3b8;">Scénario <b style="color:#fda4af;">avant curage</b> : ${comp.scenario_avant} (${comp.colmatage_pct ?? 0} % colmatage, vieillissement ×${comp.facteur_vieillissement ?? 1}) → <b style="color:#34d399;">après curage</b> : ${comp.scenario_apres}</div>`;
+            html += '<table style="width:100%;border-collapse:collapse;font-size:0.76rem;"><thead><tr style="color:#64748b;text-align:left;"><th style="padding:4px 6px;">KPI</th><th style="padding:4px 6px;text-align:right;">Avant</th><th style="padding:4px 6px;text-align:right;">Après</th><th style="padding:4px 6px;text-align:right;">Δ %</th></tr></thead><tbody>';
+            comp.kpis.forEach(l => {
+                const amel = l.amelioration;
+                const couleur = amel ? '#34d399' : '#f87171';
+                const fmt = (v) => (typeof v === 'number' ? window.formaterNombre(v, 2) : '—');
+                html += `<tr style="border-top:1px solid rgba(255,255,255,0.06);"><td style="padding:4px 6px;">${libelles[l.kpi] || l.kpi}</td><td style="padding:4px 6px;text-align:right;">${fmt(l.avant)}</td><td style="padding:4px 6px;text-align:right;">${fmt(l.apres)}</td><td style="padding:4px 6px;text-align:right;color:${couleur};font-weight:700;">${l.delta_pct !== null && l.delta_pct !== undefined ? (l.delta_pct > 0 ? '+' : '') + window.formaterNombre(l.delta_pct, 1) + ' %' : '—'}</td></tr>`;
+            });
+            html += '</tbody></table>';
+            body.innerHTML = html;
+            bloc.style.display = 'block';
         };
 
         // ==========================================

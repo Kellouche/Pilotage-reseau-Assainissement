@@ -481,7 +481,34 @@ def executer_moteur_swmm(
         controle_interruption=controle_interruption,
     )
 
-    return corriger_pic_depuis_timeseries(resultat)
+    resultat = corriger_pic_depuis_timeseries(resultat)
+
+    # P2-20 — scénario Avant/Après curage : si demandé et si l'état réseau
+    # n'est pas nominal, relance le même jeu de paramètres à l'état nominal
+    # (curé) et produit un comparatif de KPIs. Opt-in : double le coût solve.
+    if params.get("comparaison_etat"):
+        try:
+            from src.domain.moteur_swmm.etat_reseau import (
+                est_etat_nominal, normaliser_etat_reseau,
+            )
+            etat_demande = normaliser_etat_reseau(params.get("etat_reseau"))
+            if not est_etat_nominal(etat_demande):
+                params_apres = dict(params)
+                params_apres["etat_reseau"] = None
+                params_apres["comparaison_etat"] = False
+                res_apres = executer_moteur_swmm(
+                    gpkg_path, params_apres, execution_mode=execution_mode,
+                    garde_fou_config=garde_fou_config,
+                    controle_interruption=controle_interruption,
+                )
+                from api.services.comparaison_etat_service import construire_comparaison_etat
+                resultat["comparaison_etat"] = construire_comparaison_etat(
+                    resultat, res_apres, etat_demande)
+        except Exception as e_comp:
+            logger.warning("Comparaison état réseau impossible: %s", e_comp)
+            resultat["comparaison_etat"] = {"statut": "non_verifiable", "detail": str(e_comp)}
+
+    return resultat
 
 
 def construire_reponse_simulation(resultat: Dict[str, Any], cached: bool = False,
@@ -560,6 +587,7 @@ def construire_reponse_simulation(resultat: Dict[str, Any], cached: bool = False
             "compliance_continuity": resultat.get("compliance_continuity", True),
             "bilan_continuite": resultat.get("bilan_continuite"),
             "sensibilite_oat": resultat.get("sensibilite_oat"),
+            "comparaison_etat": resultat.get("comparaison_etat"),
         },
         "buffer_sensitivity": resultat.get("buffer_sensitivity", {}),
         "agents_expertise": resultat.get("agents_expertise", {}),
