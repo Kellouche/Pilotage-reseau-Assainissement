@@ -368,7 +368,7 @@
 
 ### 4.5 Synchronisation et intégrité
 
-- [ ] **P2-22 · P2 · M — Politique de conflits des cotes** : remplacer le Last-Write-Wins aveugle par une règle explicite (rejet si écart > seuil et statut `A_VALIDER_BUREAU`) ; tests de scénarios concurrents.
+- [x] **P2-22 · P2 · M — Politique de conflits des cotes** _(fait 2026-12-03 — `api/services/sync_conflits_service.py` : `evaluer_conflits_cotes` filtre les champs altimétriques (`profondeur`/`profrad`/`hfermsol` regards, `prof_fe_am`/`prof_fe_av` conduites) — écart > `SEUIL_CONFLIT_COTE_M` = 2 m (réf. ADR 0007) → rejet du champ + `conflit_cote` dans `SyncAck.conflicts` ; `consigner_conflits_cotes` upsert `NodeCoteValidation` statut `a_valider_bureau` (visible dans le registre cotes suspectes, `valeur_validee` préservée) + `AuditLog` immuable `terrain.sync.cote_conflit` ; câblé dans `POST /sync/push` regards+conduites (mise à jour seulement — la création n'a pas de base de comparaison) ; champs non-cote de la même poussée toujours appliqués ; UI : badge « Conflit sync » + comptage/filtre « à certifier » étendu ; 7 tests `test_sync_conflits_cotes.py` (dans/hors seuil, mixte, conduites, création, seuil exact) ; 938/938 verts)_
 - [ ] **P2-23 · P2 · M — Journal d'audit infalsifiable** : chaînage de hash des entrées d'audit, vérification périodique, export.
 
 ### 4.6 Qualité du code
