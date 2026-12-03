@@ -58,6 +58,27 @@
                     </small>
                 </div>
 
+                <!-- P2-17 — Seuils du bilan de continuité -->
+                <div style="background: rgba(244,63,94,0.06); border: 1px solid rgba(244,63,94,0.25); border-radius: 10px; padding: 10px 14px; margin-bottom: 16px;">
+                    <label style="font-size: 0.8rem; font-weight: 700; color: #fda4af; display: block; margin-bottom: 6px;">
+                        <i class="fas fa-scale-balanced me-1"></i> Seuils du bilan de continuité (optionnel)
+                    </label>
+                    <div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
+                        <label style="font-size: 0.75rem; color: #cbd5e1;">Avertissement ≥
+                            <input type="number" id="sim-seuil-cont-avert" step="0.5" min="0" placeholder="2.0" style="width: 64px; padding: 4px 6px; background: rgba(15,23,42,0.7); border: 1px solid rgba(148,163,184,0.3); border-radius: 6px; color: #e2e8f0; font-size: 0.78rem;"> %
+                        </label>
+                        <label style="font-size: 0.75rem; color: #cbd5e1;">Bloquant ≥
+                            <input type="number" id="sim-seuil-cont-bloq" step="0.5" min="0" placeholder="5.0" style="width: 64px; padding: 4px 6px; background: rgba(15,23,42,0.7); border: 1px solid rgba(148,163,184,0.3); border-radius: 6px; color: #e2e8f0; font-size: 0.78rem;"> %
+                        </label>
+                    </div>
+                    <small style="color: #94a3b8; font-size: 0.7rem; display: block; margin-top: 6px; line-height: 1.45;">
+                        <i class="fas fa-info-circle me-1" style="color: #fda4af;"></i>
+                        Erreur de continuité max (routage + ruissellement) au-delà du seuil
+                        <b>avertissement</b> → badge orange ; au-delà du seuil
+                        <b>bloquant</b> → rapport <b>non certifiable</b>. Vide = défauts 2 % / 5 %.
+                    </small>
+                </div>
+
                 <!-- Option C — Altimétrie terrain (SHP.md §7bis) -->
                 <div style="background: rgba(16,185,129,0.07); border: 1px solid rgba(16,185,129,0.3); border-radius: 10px; padding: 10px 14px; margin-bottom: 16px;">
                     <label style="display: flex; align-items: center; gap: 10px; cursor: pointer; font-size: 0.82rem; color: #e2e8f0;">

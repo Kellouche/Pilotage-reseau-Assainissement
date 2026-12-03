@@ -200,6 +200,7 @@ class MoteurSWMM:
         hydro_provenance: Optional[Dict[str, Any]] = None,
         occupation_sol: Optional[Dict[str, Any]] = None,
         pente_mnt: Optional[Dict[str, Any]] = None,
+        seuils_continuite: Optional[Dict[str, Any]] = None,
         controle_interruption=None,
     ) -> Dict[str, Any]:
         """
@@ -246,6 +247,9 @@ class MoteurSWMM:
         # l'agent 0 l'applique (et le trace dans son verdict).
         if isinstance(garde_fou_config, dict) and garde_fou_config:
             meta["garde_fou_config"] = garde_fou_config
+        # P2-17 : seuils de continuité configurables (avertissement/bloquant)
+        if isinstance(seuils_continuite, dict) and seuils_continuite:
+            meta["seuils_continuite"] = seuils_continuite
 
         rpt_text, _, timeseries = executer_solver_swmm(
             inp_content, return_timeseries=True,

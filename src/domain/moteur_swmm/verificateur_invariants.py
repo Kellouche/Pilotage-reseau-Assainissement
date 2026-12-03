@@ -148,20 +148,32 @@ def verifier_invariants_simulation(
                  {"prescrite_mm": pluie_prescrite, "appliquee_mm": pluie_appliquee})
 
     # ── 2. Continuité massique ───────────────────────────────────────────
-    for cle, _seuil_alerte in (("runoff_continuity_error_pct", True),
-                              ("routing_continuity_error_pct", True)):
+    # P2-17 : seuils configurables via meta["seuils_continuite"]
+    # (défauts roadmap : avertissement 2 %, bloquant 5 %).
+    _seuils_cont = ((kpis.get("meta") or {}).get("seuils_continuite") or {})
+    try:
+        _seuil_bloq = float(_seuils_cont.get("bloquant_pct", SEUIL_CONTINUITE_MAX))
+    except Exception:
+        _seuil_bloq = SEUIL_CONTINUITE_MAX
+    try:
+        _seuil_alerte_cont = float(_seuils_cont.get("avertissement_pct", 2.0))
+    except Exception:
+        _seuil_alerte_cont = 2.0
+    _seuil_alerte_cont = min(_seuil_alerte_cont, _seuil_bloq)
+    for cle, _seuil_alerte in (("runoff_continuity_error_pct", _seuil_alerte_cont),
+                              ("routing_continuity_error_pct", _seuil_alerte_cont)):
         val = kpis.get(cle)
         if val is None:
             _ajouter(cle, "non_verifiable", "Indicateur absent du rapport .rpt")
             continue
         av = abs(float(val))
-        if av > SEUIL_CONTINUITE_MAX:
+        if av > _seuil_bloq:
             _ajouter(cle, "incoherent",
-                     f"Erreur de continuité {val} % > {SEUIL_CONTINUITE_MAX} %",
+                     f"Erreur de continuité {val} % > {_seuil_bloq:g} % (seuil bloquant)",
                      val)
-        elif av > SEUIL_CONTINUITE_ALERTE:
+        elif av > _seuil_alerte:
             _ajouter(cle, "a_surveiller",
-                     f"Erreur de continuité {val} % (> {SEUIL_CONTINUITE_ALERTE} %)", val)
+                     f"Erreur de continuité {val} % (> {_seuil_alerte:g} %)", val)
         else:
             _ajouter(cle, "conforme", f"Erreur de continuité {val} %", val)
 

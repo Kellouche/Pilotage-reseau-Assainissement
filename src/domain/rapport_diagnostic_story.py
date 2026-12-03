@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-11-27
+Date de modification : 2026-12-03
 Objet : Construction du story ReportLab du rapport d'expertise hydraulique
          (extrait de src/domain/rapport_diagnostic.py)
 ================================================================================
@@ -377,6 +377,37 @@ def _construire_story_rapport(
     ]))
     story.append(bilan_table)
     story.append(Spacer(1, 0.4 * cm))
+
+    # 5bis. Bilan de continuité massique (P2-17)
+    _bilan_cont = kpis.get("bilan_continuite") or {}
+    if _bilan_cont.get("statut"):
+        _st = _bilan_cont["statut"]
+        _couleur = {"conforme": "#16a34a", "avertissement": "#d97706",
+                    "bloquant": "#dc2626"}.get(_st, "#64748b")
+        _libelle = {"conforme": "CONFORME", "avertissement": "AVERTISSEMENT",
+                    "bloquant": "BLOQUANT — RAPPORT NON CERTIFIABLE",
+                    "non_verifiable": "NON VÉRIFIABLE"}.get(_st, _st.upper())
+        _erreurs = _bilan_cont.get("erreurs") or {}
+        _seuils = _bilan_cont.get("seuils") or {}
+        cont_text = (
+            f"<b>Statut :</b> <font color='{_couleur}'><b>{_libelle}</b></font><br/>"
+            f"- <b>Erreur routage :</b> {formater_nombre_fr(abs(float(_erreurs.get('routage_pct') or 0.0)), 2)} %<br/>"
+            f"- <b>Erreur ruissellement :</b> {formater_nombre_fr(abs(float(_erreurs.get('ruissellement_pct') or 0.0)), 2)} %<br/>"
+            f"- <b>Erreur max :</b> {formater_nombre_fr(float(_bilan_cont.get('erreur_max_pct') or 0.0), 2)} % "
+            f"(avertissement &gt; {_seuils.get('avertissement_pct', 2.0):g} %, "
+            f"bloquant &gt; {_seuils.get('bloquant_pct', 5.0):g} %)<br/>"
+            f"{_bilan_cont.get('detail', '')}"
+        )
+        cont_table = Table([[Paragraph(cont_text, style_corps)]], colWidths=[18 * cm])
+        cont_table.setStyle(TableStyle([
+            ('BACKGROUND', (0, 0), (-1, -1), colors.HexColor(_COULEUR_BLEU_CLAIR)),
+            ('BOX', (0, 0), (-1, -1), 1, colors.HexColor('#2d7ab3')),
+            ('TOPPADDING', (0, 0), (-1, -1), 8),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 8),
+            ('LEFTPADDING', (0, 0), (-1, -1), 10),
+        ]))
+        story.append(cont_table)
+        story.append(Spacer(1, 0.4 * cm))
 
     # 6.B Regards en débordement et durées de submersion
     story.extend(_section("REGARDS EN DÉBORDEMENT ET DURÉES DE SUBMERSION"))

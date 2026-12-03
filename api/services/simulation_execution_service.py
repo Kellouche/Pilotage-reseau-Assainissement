@@ -476,6 +476,7 @@ def executer_moteur_swmm(
         hydro_provenance=params.get("hydro_provenance"),
         occupation_sol=params.get("occupation_sol"),
         pente_mnt=params.get("pente_mnt"),
+        seuils_continuite=params.get("seuils_continuite"),
         controle_interruption=controle_interruption,
     )
 
@@ -556,6 +557,7 @@ def construire_reponse_simulation(resultat: Dict[str, Any], cached: bool = False
             "bilan_hydraulique": resultat.get("bilan_hydraulique", {}),
             "bilan_hydraulique_decisionnel": resultat.get("bilan_hydraulique_decisionnel", ""),
             "compliance_continuity": resultat.get("compliance_continuity", True),
+            "bilan_continuite": resultat.get("bilan_continuite"),
         },
         "buffer_sensitivity": resultat.get("buffer_sensitivity", {}),
         "agents_expertise": resultat.get("agents_expertise", {}),

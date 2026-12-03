@@ -69,6 +69,10 @@ class SimulationRunRequest(BaseModel):
     # altimetrie_points précise. Repli sur pente_sous_bassin_pct tracé.
     pente_mnt: bool = False
     pente_mnt_layer_id: Optional[str] = None
+    # P2-17 — seuils du bilan de continuité : {"avertissement_pct": 2.0,
+    # "bloquant_pct": 5.0} par défaut ; ≥ seuil bloquant → rapport non
+    # certifiable (compliance_continuity = False).
+    seuils_continuite: Optional[Dict[str, Any]] = None
 
 
 SimulationRunRequest.model_rebuild()

@@ -161,12 +161,21 @@
             const chkPente = document.getElementById('sim-chk-pente-mnt');
             const penteMnt = chkPente ? chkPente.checked : false;
 
+            // P2-17 — seuils du bilan de continuité (optionnel).
+            const _avert = parseFloat((document.getElementById('sim-seuil-cont-avert') || {}).value);
+            const _bloq = parseFloat((document.getElementById('sim-seuil-cont-bloq') || {}).value);
+            const seuilsContinuite = (!isNaN(_avert) || !isNaN(_bloq))
+                ? { avertissement_pct: isNaN(_avert) ? undefined : _avert,
+                    bloquant_pct: isNaN(_bloq) ? undefined : _bloq }
+                : null;
+
             const payloadBody = {
                 scenario_key: isBms ? 'bms_alerte' : scen,
                 dwf_actif: dwfActif,
                 altimetrie_terrain: altimetrieTerrain,
                 occupation_sol: occupationSol,
                 pente_mnt: penteMnt,
+                seuils_continuite: seuilsContinuite,
                 duree_heures: duree,
                 pas_routage_sec: pasRoutage,
                 pente_moyenne_pct: penteVal,

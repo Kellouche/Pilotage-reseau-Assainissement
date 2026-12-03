@@ -18,7 +18,13 @@ window.mettreAJourIndicateursEtKpisSimulation = function(data) {
                 const k = data.kpis;
                 const errVal = k.routing_continuity_error_pct || 0;
                 const contEl = document.getElementById('kpi-continuity');
-                if (contEl) contEl.innerText = (errVal > 0 ? '+' : '') + window.formaterNombre(errVal, 2) + ' %';
+                if (contEl) {
+                    contEl.innerText = (errVal > 0 ? '+' : '') + window.formaterNombre(errVal, 2) + ' %';
+                    // P2-17 : code couleur selon le bilan de continuité (routage+ruissellement)
+                    const _bc = k.bilan_continuite;
+                    contEl.style.color = !_bc ? '' : (_bc.statut === 'bloquant' ? '#f87171' : (_bc.statut === 'avertissement' ? '#fbbf24' : (_bc.statut === 'conforme' ? '#34d399' : '')));
+                    contEl.title = _bc ? _bc.detail + (_bc.certifiable === false ? ' — rapport NON certifiable' : '') : '';
+                }
                 const peakEl = document.getElementById('kpi-peak-outflow');
                 if (peakEl) peakEl.innerText = window.formaterNombre(k.peak_outflow_m3s || 0, 3) + ' m³/s';
                 

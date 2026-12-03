@@ -138,7 +138,12 @@ window.remplirModalResultatsSimulation = function(data) {
 
     // 3. Tab 1 : KPIs dans la modale dédiée
     const mCont = document.getElementById('modal-kpi-continuity');
-    if (mCont) mCont.textContent = (contErr > 0 ? '+' : '') + window.formaterNombre(contErr, 2) + ' %';
+    if (mCont) {
+        mCont.textContent = (contErr > 0 ? '+' : '') + window.formaterNombre(contErr, 2) + ' %';
+        const _bc = k.bilan_continuite;
+        mCont.style.color = !_bc ? '' : (_bc.statut === 'bloquant' ? '#f87171' : (_bc.statut === 'avertissement' ? '#fbbf24' : (_bc.statut === 'conforme' ? '#34d399' : '')));
+        mCont.title = _bc ? _bc.detail + (_bc.certifiable === false ? ' — rapport NON certifiable' : '') : '';
+    }
     const mPeak = document.getElementById('modal-kpi-peak-outflow');
     if (mPeak) mPeak.textContent = window.formaterNombre(qPeakVal, 3) + ' m³/s';
     const mTime = document.getElementById('modal-kpi-peak-time');

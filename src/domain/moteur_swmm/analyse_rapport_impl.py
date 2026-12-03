@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-11-27
+Date de modification : 2026-12-03
 Objet : Implementation principale de analyse_rapport_swmm_impl (.rpt SWMM 5.2) (extrait de moteur_swmm/analyse_rapport.py)
 ================================================================================
 """
@@ -446,7 +446,21 @@ def analyser_rapport_swmm_impl(rpt_text: str, meta: Dict[str, Any]) -> Dict[str,
         "texte_decisionnel": texte_decisionnel
     }
     kpis["bilan_hydraulique_decisionnel"] = texte_decisionnel
-    kpis["compliance_continuity"] = abs(kpis["routing_continuity_error_pct"]) <= 5.0
+    # P2-17 : bilan de continuité systématique (routage + ruissellement),
+    # seuils configurables via meta["seuils_continuite"] (défauts 2 %/5 %).
+    from src.domain.bilan_continuite import evaluer_bilan_continuite
+    kpis["bilan_continuite"] = evaluer_bilan_continuite(
+        kpis.get("routing_continuity_error_pct"),
+        kpis.get("runoff_continuity_error_pct"),
+        seuils=meta.get("seuils_continuite"),
+    )
+    # Conforme tant qu'aucune erreur ne dépasse le seuil bloquant
+    # (routage ET ruissellement) — aligné sur le bilan certifiable.
+    _bilan = kpis["bilan_continuite"]
+    if _bilan["statut"] == "non_verifiable":
+        kpis["compliance_continuity"] = abs(kpis["routing_continuity_error_pct"] or 0.0) <= 5.0
+    else:
+        kpis["compliance_continuity"] = bool(_bilan["certifiable"])
     if meta.get("inp_content"):
         try:
             enrichir_node_results_cotes_inp(kpis["node_results"], meta["inp_content"])
