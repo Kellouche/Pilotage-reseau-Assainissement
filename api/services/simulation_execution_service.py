@@ -386,6 +386,7 @@ def preparer_scenario_bms(params: Dict[str, Any]) -> Tuple[Optional[Dict[str, An
             niveau_vigilance=params.get("bms_vigilance") or "orange",
             type_profil=params.get("bms_profil") or "cloche",
             station_id=params.get("station_id") or "chlef_anrh_siege",
+            date_bulletin=params.get("bms_date"),
         )
         scenario_key = "bms_alerte"
         # Durée de simulation = durée BMS + marge de 3h pour propagation onde de crue jusqu'à l'exutoire

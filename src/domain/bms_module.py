@@ -3,6 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-09
+Date de modification : 2026-12-03
 Objet : Module de modélisation et simulation des Bulletins Météorologiques Spéciaux (BMS)
          de l'Office National de la Météorologie (ONM Algérie) pour la gestion de proximité
 ================================================================================
@@ -125,6 +126,17 @@ def generer_hyetogramme_bms(
     return timeseries, round(i_max, 2)
 
 
+def _formater_date_bulletin(date_iso: Optional[str]) -> Optional[str]:
+    """Convertit 'YYYY-MM-DD' (input date) en 'JJ/MM/AAAA' pour affichage."""
+    if not date_iso:
+        return None
+    try:
+        y, m, d = str(date_iso).strip().split("-")[:3]
+        return f"{int(d):02d}/{int(m):02d}/{int(y)}"
+    except Exception:
+        return str(date_iso)
+
+
 def creer_scenario_bms(
     cumul_pluie_mm: float = 30.0,
     duree_heures: Optional[float] = None,
@@ -134,7 +146,8 @@ def creer_scenario_bms(
     type_profil: str = "cloche",
     wilaya: str = "Chlef",
     station_id: str = "chlef_anrh_siege",
-    code_bms: str = "BMS-ONM-2026"
+    code_bms: str = "BMS-ONM-2026",
+    date_bulletin: Optional[str] = None
 ) -> Dict[str, Any]:
     """
     Construit un objet scénario complet conforme au standard SWMM 5.2 de DrainPilot.
@@ -166,8 +179,10 @@ def creer_scenario_bms(
         f"{cumul_pluie_mm:.0f} mm sur {duree_heures:.0f} h ({heure_debut} → {heure_fin})"
     )
 
+    date_texte = _formater_date_bulletin(date_bulletin)
     desc = (
-        f"Bulletin Météorologique Spécial (BMS ONM) émis pour la wilaya de {wilaya}. "
+        f"Bulletin Météorologique Spécial (BMS ONM){' du ' + date_texte if date_texte else ''} "
+        f"émis pour la wilaya de {wilaya}. "
         f"Vigilance {vigilance_clean.upper()} : précipitations estimées à {cumul_pluie_mm:.1f} mm "
         f"du {heure_debut} au {heure_fin} (durée d'alerte : {duree_heures:.1f} h). "
         f"Profil d'épisode : {type_profil} (intensité de crête Imax = {i_max:.1f} mm/h)."
@@ -202,7 +217,9 @@ def creer_scenario_bms(
             "type_profil": type_profil,
             "wilaya": wilaya,
             "code_bms": code_bms,
-            "intensite_pic_mmh": i_max
+            "intensite_pic_mmh": i_max,
+            "date_bulletin": date_bulletin,
+            "date_texte": date_texte
         }
     }
 

@@ -41,6 +41,9 @@ class SimulationRunRequest(BaseModel):
     bms_heure_fin: Optional[str] = "21:00"
     bms_duree_heures: Optional[float] = None
     bms_profil: Optional[str] = "cloche"
+    # Date du bulletin BMS (YYYY-MM-DD) — métadonnée de traçabilité,
+    # propagée dans meta.bms_info et l'ordre de mission PDF.
+    bms_date: Optional[str] = None
     # LOT P1.3 — apports de temps sec (DWF) : injectés par défaut quand le
     # projet en possède d'actifs ; False = désactivation explicite.
     dwf_actif: Optional[bool] = None

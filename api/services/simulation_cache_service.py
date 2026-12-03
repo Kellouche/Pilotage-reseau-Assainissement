@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-11-27
+Date de modification : 2026-12-03
 Objet : Cache disque et résolution GPKG versionné des simulations (empreintes, chemins, lecture/écriture).
 ================================================================================
 """
@@ -182,6 +182,8 @@ def generer_cle_cache_simulation(gpkg_path: Path, payload: Any,
         "bms_heure_debut": str(getattr(payload, "bms_heure_debut", None) or "07:00"),
         "bms_heure_fin": str(getattr(payload, "bms_heure_fin", None) or "21:00"),
         "bms_profil": str(getattr(payload, "bms_profil", None) or "cloche"),
+        "bms_date": (str(getattr(payload, "bms_date", None))
+                     if getattr(payload, "bms_date", None) else None),
         "altimetrie_terrain": bool(getattr(payload, "altimetrie_terrain", False)),
         "altimetrie_layer_id": (str(getattr(payload, "altimetrie_layer_id", None))
                                 if getattr(payload, "altimetrie_layer_id", None) else None),

@@ -173,6 +173,11 @@
             _set('sim-bms-heure-debut', p.bms_heure_debut);
             _set('sim-bms-heure-fin', p.bms_heure_fin);
             _set('sim-bms-profil', p.bms_profil);
+            // Date bulletin : _set ignore les valeurs vides — vidage
+            // explicite pour ne pas conserver la date d'une sim précédente
+            // (date absente = « non précisée » → bms_date null, honnête).
+            const _bmsDateEl = document.getElementById('sim-bms-date');
+            if (_bmsDateEl) _bmsDateEl.value = p.bms_date || '';
             const _vig = document.querySelector(`input[name="bms-vigilance"][value="${p.bms_vigilance || 'orange'}"]`);
             if (_vig) _vig.checked = true;
         }

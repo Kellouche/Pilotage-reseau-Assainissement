@@ -133,6 +133,7 @@
             let bmsHDeb = '07:00';
             let bmsHFin = '21:00';
             let bmsProfil = 'cloche';
+            let bmsDate = null;
 
             if (isBms) {
                 const inputVig = document.querySelector('input[name="bms-vigilance"]:checked');
@@ -141,6 +142,8 @@
                 bmsHDeb = document.getElementById('sim-bms-heure-debut') ? document.getElementById('sim-bms-heure-debut').value : '07:00';
                 bmsHFin = document.getElementById('sim-bms-heure-fin') ? document.getElementById('sim-bms-heure-fin').value : '21:00';
                 bmsProfil = document.getElementById('sim-bms-profil') ? document.getElementById('sim-bms-profil').value : 'cloche';
+                const bmsDateEl = document.getElementById('sim-bms-date');
+                bmsDate = (bmsDateEl && bmsDateEl.value) ? bmsDateEl.value : null;
             }
 
             // LOT P1.5.3 — DWF : la valeur de l'interrupteur est transmise
@@ -203,6 +206,7 @@
                 bms_heure_debut: bmsHDeb,
                 bms_heure_fin: bmsHFin,
                 bms_profil: bmsProfil,
+                bms_date: bmsDate,
                 etat_reseau: (typeof window.lireConfigurationEtatReseau === 'function') ? window.lireConfigurationEtatReseau() : null
             };
 
@@ -321,7 +325,8 @@
                             bBadge.textContent = `Alerte de crise (${vig.toUpperCase()})`;
                         }
                         if (bDesc) {
-                            bDesc.innerHTML = `Précipitations de <b>${bmsInfo.cumul_mm || 30} mm</b> modélisées sur <b>${bmsInfo.duree_heures || 14} h</b> (${bmsInfo.heure_debut || '07:00'} → ${bmsInfo.heure_fin || '21:00'}). Pic estimé : <b>${(bmsInfo.intensite_pic_mmh || 0).toFixed(1)} mm/h</b>.`;
+                            const _bmsDateTxt = bmsInfo.date_texte || bmsInfo.date_bulletin || '';
+                            bDesc.innerHTML = `${_bmsDateTxt ? `Bulletin du <b>${_bmsDateTxt}</b> — ` : ''}Précipitations de <b>${bmsInfo.cumul_mm || 30} mm</b> modélisées sur <b>${bmsInfo.duree_heures || 14} h</b> (${bmsInfo.heure_debut || '07:00'} → ${bmsInfo.heure_fin || '21:00'}). Pic estimé : <b>${(bmsInfo.intensite_pic_mmh || 0).toFixed(1)} mm/h</b>.`;
                         }
                     } else {
                         bmsBanner.style.display = 'none';
@@ -338,7 +343,9 @@
                     const vig = (bmsInfo.vigilance || 'orange').toLowerCase();
                     const sym = bmsInfo.symbole || (vig === 'rouge' ? '🔴' : (vig === 'jaune' ? '🟡' : '🟠'));
                     const col = vig === 'rouge' ? '#ef4444' : (vig === 'jaune' ? '#eab308' : '#f97316');
-                    const dText = bmsInfo.date_texte || '12 nov.';
+                    // Pas de date de repli codée en dur : absente = non affichée
+                    // (les anciennes sims BMS sans date_bulletin restent honnêtes).
+                    const dText = bmsInfo.date_texte || bmsInfo.date_bulletin || '';
 
                     if (topbarBmsPill) {
                         topbarBmsPill.style.display = 'inline-flex';
@@ -346,7 +353,7 @@
                         topbarBmsPill.style.color = col;
                     }
                     if (topbarBmsLabel) {
-                        topbarBmsLabel.textContent = `BMS actif : ${dText} (${bmsInfo.heure_debut}-${bmsInfo.heure_fin}) • ${bmsInfo.cumul_mm} mm`;
+                        topbarBmsLabel.textContent = `BMS actif : ${dText ? `${dText} — ` : ''}${bmsInfo.heure_debut}-${bmsInfo.heure_fin} • ${bmsInfo.cumul_mm} mm`;
                     }
                     if (topbarBmsPopover) {
                         const qPeak = ((data.kpis && data.kpis.peak_outflow_m3s) || (data && data.peak_outflow_m3s) || 0).toFixed(3);

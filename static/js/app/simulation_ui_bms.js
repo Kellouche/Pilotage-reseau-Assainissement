@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-11-27
- * Date de modification : 2026-11-27
+ * Date de modification : 2026-12-03
  * Objet : Module BMS (Bulletin Meteorologique Special ONM) : bascule mode pluie, telegramme, ordre de mission (extrait de static/js/app/simulation_ui.js)
  * ================================================================================
  */
@@ -114,9 +114,11 @@
             const borderCol = (vigilance === 'rouge') ? '#ef4444' : ((vigilance === 'jaune') ? '#eab308' : '#f97316');
             if (previewBox) previewBox.style.borderLeftColor = borderCol;
 
+            const dateEl = document.getElementById('sim-bms-date');
+            const dateTxt = (dateEl && dateEl.value) ? dateEl.value : '';
             const symbole = (vigilance === 'rouge') ? '🔴' : ((vigilance === 'jaune') ? '🟡' : '🟠');
             if (previewText) {
-                previewText.innerHTML = `${symbole} <b>Alerte BMS Vigilance ${vigilance.charAt(0).toUpperCase() + vigilance.slice(1)} :</b> ` +
+                previewText.innerHTML = `${symbole} <b>Alerte BMS Vigilance ${vigilance.charAt(0).toUpperCase() + vigilance.slice(1)}${dateTxt ? ` — bulletin du ${dateTxt}` : ''} :</b> ` +
                     `cumul de <b>${cumul.toFixed(1)} mm</b> prévu entre <b>${hDeb}</b> et <b>${hFin}</b> (${duree} h). ` +
                     `Intensité de crête estimée : <b>${iMaxEstime.toFixed(1)} mm/h</b>.`;
             }
