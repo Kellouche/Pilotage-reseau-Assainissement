@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-04-20
- * Date de modification : 2026-11-27
+ * Date de modification : 2026-12-03
  * Objet : Modale de simulation SWMM, sélection pluviométrique et raccordements orphelins
  * ================================================================================
  */
@@ -235,36 +235,43 @@ window.dessinerRaccordementsOrphelinsSurCarte = function() {
         // ==========================================
         // GESTION DYNAMIQUE DE LA PLUVIOMÉTRIE (Référentiel ANRH / UHBC Chlef)
         // ==========================================
+        // ATTENTION : `imax` = pic de l'HYÉTogramME (intensite_max_defaut du
+        // scénario, valeur transmise comme intensite_max_mmh au moteur qui
+        // recale la série dessus) — PAS l'i_max_15min IDF. Les anciennes
+        // valeurs (74.9, 45.0…) étaient les ordinates IDF 15 min et
+        // multipliaient la hauteur de pluie totale (ex. biennale ×2,7).
+        // Ce dictionnaire n'est qu'un placeholder : onChangementStationPluie
+        // le remplace par les valeurs de l'API à chaque ouverture de modale.
         window._scenariosPluieInfo = {
             'pluie_decennale': {
-                imax: 74.9,
+                imax: 60.23,
                 station: 'Station ANRH Chlef Siège (010501)',
                 duree: 4.0,
                 note: 'Paramétrage ANRH Chlef Siège (UHBC) : Formule Montana I(t) = 9.334 · t⁻⁰·⁷⁴⁵ &bull; Hyétogramme Chicago centré (tc = 15 min) &bull; P₂₄ = 56.0 mm &bull; Hauteur cumulée P = 42.8 mm [Standard Réglementaire ONA].'
             },
             'pluie_cinquantennale': {
-                imax: 120.0,
+                imax: 45.62,
                 station: 'Station ANRH Chlef Siège (010501)',
                 duree: 4.0,
                 note: 'Crise Majeure Cinquantennale ANRH Chlef : Formule Montana I(t) = 15.795 · t⁻⁰·⁷⁶⁰ &bull; P₂₄ = 81.0 mm &bull; Hauteur cumulée P = 67.5 mm.'
             },
             'pluie_centennale': {
-                imax: 144.5,
+                imax: 55.0,
                 station: 'Station ANRH Chlef Siège (010501)',
                 duree: 4.0,
                 note: 'Crue Historique Centennale ANRH Chlef : Formule Montana I(t) = 19.338 · t⁻⁰·⁷⁶⁴ &bull; P₂₄ = 94.0 mm &bull; Hauteur cumulée P = 81.0 mm.'
             },
             'pluie_biennale': {
-                imax: 45.0,
+                imax: 16.79,
                 station: 'Station ANRH Chlef Siège (010501)',
                 duree: 4.0,
                 note: 'Pluie Courante Biennale ANRH Chlef : Formule Montana I(t) = 5.250 · t⁻⁰·⁷²⁰ &bull; P₂₄ = 34.0 mm &bull; Hauteur cumulée P = 26.0 mm.'
             },
             'pluie_orage_2h': {
-                imax: 92.5,
+                imax: 108.82,
                 station: 'Station ANRH Chlef Siège (010501)',
                 duree: 2.0,
-                note: 'Orage d\'été brutal méditerranéen convectif concentré sur 60 min avec pic à 92.5 mm/h (T ≈ 20 ans) &bull; P₂₄ = 66.5 mm.'
+                note: 'Orage d\'été brutal méditerranéen convectif concentré sur 60 min &bull; pic hyétogramme ≈ 108.8 mm/h (T ≈ 20 ans) &bull; cumul = 45 mm.'
             },
             'temps_sec_pur': {
                 imax: 0.0,
@@ -273,7 +280,7 @@ window.dessinerRaccordementsOrphelinsSurCarte = function() {
                 note: 'Temps Sec Pur : Transit exclusif du débit d\'étiage des eaux usées (DWF) sans apport pluvial &bull; I = 0 mm/h.'
             },
             'personnalise': {
-                imax: 74.9,
+                imax: 60.23,
                 station: 'Profil Saisi par l\'Utilisateur',
                 duree: 4.0,
                 note: 'Pluie personnalisée proportionnelle : l\'hyétogramme est généré d\'après l\'intensité de pointe spécifiée par l\'ingénieur.'
@@ -293,18 +300,30 @@ window.dessinerRaccordementsOrphelinsSurCarte = function() {
                         const stCode = (data.station && data.station.code_anrh) ? `(${data.station.code_anrh})` : '';
                         
                         data.scenarios.forEach(sc => {
+                            // Ne pas utiliser `||` : intensite_max_defaut = 0
+                            // (temps_sec_pur) est falsy et retomberait sur un
+                            // défaut pluvieux — exactement le type de valeur
+                            // fantôme que ce chantier élimine.
+                            const _imaxApi = sc.intensite_max_defaut;
                             newScenInfo[sc.key] = {
-                                imax: sc.intensite_max_defaut || 74.9,
+                                imax: (_imaxApi === undefined || _imaxApi === null)
+                                    ? ((((window._scenariosPluieInfo || {})[sc.key]) || {}).imax || 0)
+                                    : _imaxApi,
                                 station: `${stName} ${stCode}`,
                                 duree: sc.duree_heures || 4.0,
                                 note: sc.description || (sc.formule_montana ? `Formule Montana : ${sc.formule_montana}` : '')
                             };
                         });
                         window._scenariosPluieInfo = newScenInfo;
-                        
+
                         const scenSel = document.getElementById('sim-select-scenario');
                         const curVal = scenSel ? scenSel.value : 'pluie_decennale';
-                        window.onChangementScenarioPluie(curVal);
+                        // Une intensité explicitement restaurée (Modifier sur
+                        // une sim historique) ne doit pas être écrasée par le
+                        // défaut du scénario — le flag est consommé une fois.
+                        const _preserveImax = !!window._imaxPersonnaliseActif;
+                        window._imaxPersonnaliseActif = false;
+                        window.onChangementScenarioPluie(curVal, _preserveImax);
                     }
                 })
                 .catch(err => {
@@ -312,7 +331,7 @@ window.dessinerRaccordementsOrphelinsSurCarte = function() {
                 });
         };
 
-        window.onChangementScenarioPluie = function(scenKey) {
+        window.onChangementScenarioPluie = function(scenKey, preserveImax) {
             if (scenKey === 'bms_onm') {
                 window.basculerModePluie('bms');
                 return;
@@ -322,7 +341,10 @@ window.dessinerRaccordementsOrphelinsSurCarte = function() {
             }
             const info = window._scenariosPluieInfo[scenKey] || window._scenariosPluieInfo['pluie_decennale'];
             const inp = document.getElementById('sim-input-intensite-max');
-            if (inp) inp.value = info.imax;
+            // preserveImax : ne pas écraser une intensité explicitement
+            // restaurée (ex. « Modifier » d'une sim historique) lors du
+            // rechargement async des scénues depuis l'API.
+            if (inp && !preserveImax) inp.value = info.imax;
             const badge = document.getElementById('sim-pluvio-station-badge');
             if (badge) badge.innerText = info.station;
             const noteText = document.getElementById('sim-pluvio-note-text');
@@ -362,6 +384,105 @@ window.dessinerRaccordementsOrphelinsSurCarte = function() {
                 if (badge) badge.innerText = 'Saisie Manuelle Utilisateur';
                 if (noteText) noteText.innerHTML = `✏️ <b>Intensité personnalisée :</b> $I_{max} = ${val.toFixed(1)}\\text{ mm/h}$ &bull; Hyétogramme SWMM proportionnel &bull; Débit rationnel attendu $Q_{rat} = \\frac{C \\cdot I \\cdot A}{360}$.`;
             }
+        };
+
+        // ==========================================
+        // RÉFÉRENTIELS DYNAMIQUES (stations pluvio & typologies de sol)
+        // ==========================================
+        // Les sélecteurs sont peuplés depuis l'API : une option codée en
+        // dur peut diverger du référentiel moteur — ex. un id de station
+        // inconnu fait retomber silencieusement le calcul sur Chlef Siège
+        // tout en affichant le nom choisi (valeur fantôme).
+        window._typoMapImperv = {
+            'centre_urbain_dense': 85, 'habitat_collectif': 75,
+            'habitat_mixte': 65, 'habitat_individuel': 50,
+            'zone_activites_indus': 80, 'periurbain_semi_rural': 35,
+            'espaces_verts_friches': 15
+        };
+        // Alias des anciens ids de stations (interface < référentiel) →
+        // ids canoniques. Permet aussi de « Modifier » une simulation
+        // historique lancée avec un id obsolète.
+        const _STATION_ID_ALIASES = {
+            'ain_defla_khemis': 'khemis_miliana_anrh',
+            'mascara_ghriss': 'mascara_ghriss_anrh',
+            'alger_port': 'alger_dar_el_beida',
+            'oran_senia': 'oran_es_senia',
+            'constantine_aeroport': 'constantine_ain_el_bey'
+        };
+
+        window.chargerStationsPluie = function() {
+            const sel = document.getElementById('sim-select-station');
+            if (!sel) return Promise.resolve();
+            const token = localStorage.getItem('swmm_access_token');
+            const headers = {};
+            if (token) headers['Authorization'] = `Bearer ${token}`;
+            return fetch('/api/v1/simulations/pluviometrie/stations', { headers: headers, credentials: 'include' })
+                .then(r => r.ok ? r.json() : null)
+                .then(data => {
+                    const stations = (data && Array.isArray(data.stations)) ? data.stations : [];
+                    if (!stations.length) return;
+                    const canon = _STATION_ID_ALIASES[sel.value] || sel.value || 'chlef_anrh_siege';
+                    // Regrouper par wilaya : Chlef en premier, puis ordre alpha.
+                    const parWilaya = {};
+                    stations.forEach(st => {
+                        const wk = st.wilaya_key || st.wilaya_nom || 'autres';
+                        const wn = st.wilaya_nom || wk;
+                        if (!parWilaya[wk]) parWilaya[wk] = { nom: wn, liste: [] };
+                        parWilaya[wk].liste.push(st);
+                    });
+                    const cles = Object.keys(parWilaya).sort((a, b) => {
+                        const aCh = /chlef/i.test(parWilaya[a].nom) ? 0 : 1;
+                        const bCh = /chlef/i.test(parWilaya[b].nom) ? 0 : 1;
+                        return aCh - bCh || parWilaya[a].nom.localeCompare(parWilaya[b].nom, 'fr');
+                    });
+                    let html = '<option value="" disabled>-- Sélectionnez une station hydro-météo --</option>';
+                    cles.forEach(wk => {
+                        const g = parWilaya[wk];
+                        const estChlef = /chlef/i.test(g.nom);
+                        const lbl = estChlef
+                            ? `${g.nom} (Bassin Versant 01 - Chélif) [ANRH / UHBC]`
+                            : g.nom;
+                        html += `<optgroup label="${estChlef ? '📍 ' : '🌍 '}${lbl}">`;
+                        g.liste.forEach(st => {
+                            const label = `Station ${st.nom}` +
+                                (st.code_anrh ? ` [Code ${st.code_anrh}]` : '') +
+                                (st.commune ? ` - ${st.commune}` : '');
+                            html += `<option value="${st.id}">${label}</option>`;
+                        });
+                        html += '</optgroup>';
+                    });
+                    sel.innerHTML = html;
+                    const opt = Array.from(sel.options).find(o => o.value === canon);
+                    sel.value = opt ? canon : stations[0].id;
+                })
+                .catch(err => console.warn('[Stations pluie] référentiel indisponible :', err));
+        };
+
+        window.chargerTypologiesSol = function() {
+            const sel = document.getElementById('sim-select-typologie-sol');
+            if (!sel) return Promise.resolve();
+            const token = localStorage.getItem('swmm_access_token');
+            const headers = {};
+            if (token) headers['Authorization'] = `Bearer ${token}`;
+            return fetch('/api/v1/simulations/typologies-sol', { headers: headers, credentials: 'include' })
+                .then(r => r.ok ? r.json() : null)
+                .then(data => {
+                    const typos = (data && Array.isArray(data.typologies)) ? data.typologies : [];
+                    if (!typos.length) return;
+                    const actuelle = sel.value || data.default || 'habitat_mixte';
+                    const map = {};
+                    let html = '';
+                    typos.forEach(t => {
+                        map[t.key] = t.imperv_pct;
+                        const suffix = (t.nom && /\(\d+%\)/.test(t.nom)) ? '' : (t.imperv_pct !== undefined ? ` (${t.imperv_pct}%)` : '');
+                        html += `<option value="${t.key}">${t.nom || t.key}${suffix}</option>`;
+                    });
+                    window._typoMapImperv = map;
+                    sel.innerHTML = html;
+                    sel.value = Array.from(sel.options).some(o => o.value === actuelle)
+                        ? actuelle : (data.default || typos[0].key);
+                })
+                .catch(err => console.warn('[Typologies sol] référentiel indisponible :', err));
         };
 
         // ==========================================

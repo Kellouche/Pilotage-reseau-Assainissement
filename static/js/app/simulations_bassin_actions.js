@@ -157,6 +157,12 @@
         _set('sim-select-typologie-sol', p.typologie_sol);
         _set('sim-imperv-pct', p.imperv_pct);
         _set('sim-input-intensite-max', p.intensite_max_mmh);
+        // L'intensité restaurée est une valeur explicite : le rechargement
+        // async des scénarios (ouvrirModalSimulation) ne doit pas
+        // l'écraser avec le défaut du scénario.
+        if (p.intensite_max_mmh !== undefined && p.intensite_max_mmh !== null) {
+            window._imaxPersonnaliseActif = true;
+        }
         _set('sim-select-station', p.station_id);
         _set('sim-select-bassin', cidStr);
 
@@ -183,6 +189,23 @@
             const chkAlt = document.getElementById('sim-chk-altimetrie-terrain');
             if (chkAlt) chkAlt.checked = !!p.altimetrie_terrain;
         }
+
+        // Options avancées P2-15/16/17/20 : la modale n'est pas réinitialisée
+        // entre ouvertures — sans restauration explicite, une case laissée
+        // cochée précédemment modifierait silencieusement la nouvelle sim.
+        const chkOcc = document.getElementById('sim-chk-occupation-sol');
+        if (chkOcc) chkOcc.checked = !!p.occupation_sol;
+        const chkPenteMnt = document.getElementById('sim-chk-pente-mnt');
+        if (chkPenteMnt) chkPenteMnt.checked = !!p.pente_mnt;
+        const chkCompEtat = document.getElementById('sim-chk-comparaison-etat');
+        if (chkCompEtat) chkCompEtat.checked = !!p.comparaison_etat;
+        const seuilsSim = (p.seuils_continuite && typeof p.seuils_continuite === 'object') ? p.seuils_continuite : null;
+        ['sim-seuil-cont-avert', 'sim-seuil-cont-bloq'].forEach(id => {
+            const el = document.getElementById(id);
+            if (!el) return;
+            const v = id.endsWith('avert') ? (seuilsSim && seuilsSim.avertissement_pct) : (seuilsSim && seuilsSim.bloquant_pct);
+            el.value = (v === undefined || v === null) ? '' : String(v);
+        });
 
         // État physique du réseau (Colmatage & Vieillissement)
         const etatSim = p.etat_reseau || (sim.result_summary && sim.result_summary.metadata && sim.result_summary.metadata.etat_reseau) || null;

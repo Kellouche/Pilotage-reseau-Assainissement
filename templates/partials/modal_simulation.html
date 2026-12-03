@@ -168,11 +168,11 @@ Objet : Modale de paramétrage de pluie, stations ANRH et déclenchement SWMM 5.
                                     <option value="chlef_boukadir">🏜️ Station Boukadir (Bas Chélif Ouest) [Code 010525 - Alt. 110m]</option>
                                 </optgroup>
                                 <optgroup label="🌍 Autres Bassins Régionaux">
-                                    <option value="ain_defla_khemis">Station Khemis Miliana (Haut Chélif - 010403)</option>
-                                    <option value="mascara_ghriss">Station ANRH Mascara-Ghriss (Bassin Macta - 040702)</option>
-                                    <option value="alger_port">Station Alger Port / Cap Caxine (Côtiers Algérois - 020301)</option>
-                                    <option value="oran_senia">Station Oran Es-Sénia (Oranie - 050201)</option>
-                                    <option value="constantine_aeroport">Station Constantine Aïn El Bey (Bassin 03 - 030401)</option>
+                                    <option value="khemis_miliana_anrh">Station Khemis Miliana (Haut Chélif - 010401)</option>
+                                    <option value="mascara_ghriss_anrh">Station ANRH Mascara-Ghriss (Bassin Macta - 040702)</option>
+                                    <option value="alger_dar_el_beida">Station Alger Dar El Beïda / Aéroport (Côtiers Algérois - 020101)</option>
+                                    <option value="oran_es_senia">Station Oran Es-Sénia (Oranie - 050101)</option>
+                                    <option value="constantine_ain_el_bey">Station Constantine Aïn El Bey (Bassin 03 - 030201)</option>
                                 </optgroup>
                             </select>
                         </div>
@@ -186,7 +186,7 @@ Objet : Modale de paramétrage de pluie, stations ANRH et déclenchement SWMM 5.
                                     <option value="pluie_cinquantennale">⛈️ Pluie cinquantennale (T = 50 ans) [crise majeure / inondations]</option>
                                     <option value="pluie_centennale">🌊 Pluie centennale (T = 100 ans) [crue historique exceptionnelle]</option>
                                     <option value="pluie_biennale">🌦️ Pluie biennale (T = 2 ans) [pluie courante / confort urbain]</option>
-                                    <option value="pluie_orage_2h">⚡ Orage d'été brutal méditerranéen [averse convective 2 h — 92,5 mm/h]</option>
+                                    <option value="pluie_orage_2h">⚡ Orage d'été brutal méditerranéen [averse convective 2 h — pic ≈ 108,8 mm/h]</option>
                                     <option value="bms_onm">🚨 Scénario réel : Alerte météo spéciale (BMS ONM)</option>
                                     <option value="temps_sec_pur">☀️ Temps sec pur (étiage / eaux usées sans pluie — 0 mm/h)</option>
                                     <option value="personnalise">✏️ Saisie manuelle ingénieur (intensité personnalisée)</option>
@@ -195,7 +195,7 @@ Objet : Modale de paramétrage de pluie, stations ANRH et déclenchement SWMM 5.
                             <div>
                                 <label style="font-size: 0.75rem; color: #cbd5e1; display: block; margin-bottom: 4px;">Intensité de pointe Imax (mm/h) :</label>
                                 <div style="display: flex; align-items: center; gap: 4px;">
-                                    <input type="number" id="sim-input-intensite-max" min="0" max="300" step="0.5" value="74.9" oninput="onChangementIntensitePluie(this.value)" style="width: 100%; padding: 8px 10px; background: #0f172a; border: 1px solid rgba(56, 189, 248, 0.5); border-radius: 6px; color: #38bdf8; font-size: 0.88rem; font-weight: 700; text-align: center;">
+                                    <input type="number" id="sim-input-intensite-max" min="0" max="300" step="0.5" value="" placeholder="auto" oninput="onChangementIntensitePluie(this.value)" style="width: 100%; padding: 8px 10px; background: #0f172a; border: 1px solid rgba(56, 189, 248, 0.5); border-radius: 6px; color: #38bdf8; font-size: 0.88rem; font-weight: 700; text-align: center;">
                                     <span style="font-size: 0.82rem; color: #94a3b8; font-weight: bold;">mm/h</span>
                                 </div>
                             </div>

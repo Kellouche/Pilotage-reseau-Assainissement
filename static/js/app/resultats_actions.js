@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-04-20
- * Date de modification : 2026-11-08
+ * Date de modification : 2026-12-03
  * Objet : Réinitialisation de la simulation, masquage des couches et restitution au chargement
  * ================================================================================
  */
@@ -406,18 +406,23 @@ window.reinitialiserAffichageSimulation = function() {
                     const typoSolSel = document.getElementById('sim-select-typologie-sol');
                     const impervInp = document.getElementById('sim-imperv-pct');
                     if (typoSolSel && impervInp) {
-                        const typoMap = {
-                            'centre_urbain_dense': 85,
-                            'habitat_collectif': 75,
-                            'habitat_mixte': 65,
-                            'habitat_individuel': 50,
-                            'zone_activites_indus': 80,
-                            'periurbain_semi_rural': 35,
-                            'espaces_verts_friches': 15
-                        };
+                        // Source de vérité : window._typoMapImperv rempli par
+                        // chargerTypologiesSol() depuis /typologies-sol ; la
+                        // table ci-dessous n'est qu'un repli si l'API échoue.
                         typoSolSel.onchange = function() {
-                            if (typoMap[this.value] !== undefined) {
-                                impervInp.value = typoMap[this.value];
+                            const map = (window._typoMapImperv && Object.keys(window._typoMapImperv).length)
+                                ? window._typoMapImperv
+                                : {
+                                    'centre_urbain_dense': 85,
+                                    'habitat_collectif': 75,
+                                    'habitat_mixte': 65,
+                                    'habitat_individuel': 50,
+                                    'zone_activites_indus': 80,
+                                    'periurbain_semi_rural': 35,
+                                    'espaces_verts_friches': 15
+                                };
+                            if (map[this.value] !== undefined) {
+                                impervInp.value = map[this.value];
                             }
                         };
                     }
@@ -429,6 +434,29 @@ window.reinitialiserAffichageSimulation = function() {
                         if (typeof window.onChangementScenarioPluie === 'function') {
                             window.onChangementScenarioPluie(scenSel.value || 'pluie_decennale');
                         }
+                    }
+                    // Recharge systématique des scénarios depuis l'API : le
+                    // dictionnaire codé en dur de simulation_ui.js ne doit
+                    // être qu'un placeholder — ses anciens imax (= i_max_15min
+                    // IDF) rescaleaient les hyétogrammes et faussaient les
+                    // hauteurs de pluie simulées.
+                    // La liste des stations et des typologies est d'abord
+                    // reconstruite depuis les référentiels API : une option
+                    // codée en dur peut pointer vers un id inconnu qui
+                    // retombe silencieusement sur Chlef Siège côté serveur.
+                    const _stationSel = document.getElementById('sim-select-station');
+                    const _apresReferentiels = () => {
+                        if (_stationSel && typeof window.onChangementStationPluie === 'function') {
+                            window.onChangementStationPluie(_stationSel.value || 'chlef_anrh_siege');
+                        }
+                    };
+                    if (typeof window.chargerTypologiesSol === 'function') {
+                        window.chargerTypologiesSol();
+                    }
+                    if (typeof window.chargerStationsPluie === 'function') {
+                        window.chargerStationsPluie().then(_apresReferentiels, _apresReferentiels);
+                    } else {
+                        _apresReferentiels();
                     }
                 }
                 m.style.display = 'flex';

@@ -186,7 +186,11 @@
                 pente_moyenne_pct: penteVal,
                 cluster_id: clusterId,
                 bassin_ref: bassinRef,
-                buffer_m: window._activeBufferM || 35.0,
+                // null quand aucun buffer n'a été choisi explicitement
+                // (analyse de sensibilité) : le serveur applique alors la
+                // config projet / les défauts moteur — envoyer 35.0 en dur
+                // rendait le champ « buffer_m » du panneau hydro P2-14 mort.
+                buffer_m: (window._activeBufferM && window._activeBufferM > 0) ? window._activeBufferM : null,
                 valider_raccordement: validerRaccord,
                 typologie_sol: typoSolVal,
                 imperv_pct: impervVal,
