@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-04-20
- * Date de modification : 2026-12-01
+ * Date de modification : 2026-12-03
  * Objet : Affichage des résultats hydrauliques SWMM, coloration des conduites et surcharges
  * ================================================================================
  */
@@ -515,6 +515,27 @@ window._afficherResultatsSimulationNu = function(data, force = false) {
             } catch (_) {}
 
             window._dernierResultatSimulation = data;
+
+            // Alerte BMS : bandeau de la modale résultats + badge topbar.
+            // Centralisé ici pour couvrir TOUS les chemins d'affichage —
+            // run frais, « Afficher » historique et cache par bassin —
+            // et pour masquer le badge quand la sim affichée n'est pas BMS.
+            try {
+                const _bmsInfo = (typeof window._bmsInfoDeResultat === 'function')
+                    ? window._bmsInfoDeResultat(data) : null;
+                if (typeof window.remplirBandeauBmsONM === 'function') {
+                    window.remplirBandeauBmsONM(
+                        document.getElementById('res-bms-alert-banner'),
+                        document.getElementById('res-bms-banner-title'),
+                        document.getElementById('res-bms-banner-badge'),
+                        document.getElementById('res-bms-banner-desc'),
+                        _bmsInfo);
+                }
+                if (typeof window.majBadgeTopbarBms === 'function') {
+                    window.majBadgeTopbarBms(data, _bmsInfo);
+                }
+            } catch (_) {}
+
             if (typeof window.mettreAJourIndicateurBassin === 'function' && window._selectedClusterId) {
                 window.mettreAJourIndicateurBassin(window._selectedClusterId, data);
             }

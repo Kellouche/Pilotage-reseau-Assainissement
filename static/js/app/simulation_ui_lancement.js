@@ -301,89 +301,22 @@
                     window._decorerOptionsFiabilite();
                 }
 
-                // Actualiser le bandeau d'alerte BMS dans la modale
-                const bmsBanner = document.getElementById('sim-bms-alert-banner');
-                const bmsInfo = (data && data.meta && data.meta.bms_info) || (data && data.kpis && data.kpis.bms_info);
-                if (bmsBanner) {
-                    if (bmsInfo) {
-                        bmsBanner.style.display = 'block';
-                        const bTitle = document.getElementById('bms-banner-title');
-                        const bBadge = document.getElementById('bms-banner-badge');
-                        const bDesc = document.getElementById('bms-banner-desc');
-                        const vig = (bmsInfo.vigilance || 'orange').toLowerCase();
-                        const sym = bmsInfo.symbole || (vig === 'rouge' ? '🔴' : (vig === 'jaune' ? '🟡' : '🟠'));
-                        const col = vig === 'rouge' ? '#ef4444' : (vig === 'jaune' ? '#eab308' : '#f97316');
-
-                        bmsBanner.style.borderColor = col;
-                        bmsBanner.style.background = vig === 'rouge' ? 'rgba(239, 68, 68, 0.2)' : (vig === 'jaune' ? 'rgba(234, 179, 8, 0.2)' : 'rgba(249, 115, 22, 0.2)');
-                        if (bTitle) {
-                            bTitle.style.color = col;
-                            bTitle.innerHTML = `${sym} Bulletin météorologique spécial (BMS ONM) — Vigilance ${vig.charAt(0).toUpperCase() + vig.slice(1)}`;
-                        }
-                        if (bBadge) {
-                            bBadge.style.background = col;
-                            bBadge.textContent = `Alerte de crise (${vig.toUpperCase()})`;
-                        }
-                        if (bDesc) {
-                            const _bmsDateTxt = bmsInfo.date_texte || bmsInfo.date_bulletin || '';
-                            bDesc.innerHTML = `${_bmsDateTxt ? `Bulletin du <b>${_bmsDateTxt}</b> — ` : ''}Précipitations de <b>${bmsInfo.cumul_mm || 30} mm</b> modélisées sur <b>${bmsInfo.duree_heures || 14} h</b> (${bmsInfo.heure_debut || '07:00'} → ${bmsInfo.heure_fin || '21:00'}). Pic estimé : <b>${(bmsInfo.intensite_pic_mmh || 0).toFixed(1)} mm/h</b>.`;
-                        }
-                    } else {
-                        bmsBanner.style.display = 'none';
-                    }
+                // Bandeaux d'alerte BMS (modale simulation + topbar) —
+                // fonctions partagées de simulation_ui_bms.js, également
+                // appelées par le chemin d'affichage des résultats pour
+                // couvrir l'historique et le cache.
+                const bmsInfo = (typeof window._bmsInfoDeResultat === 'function')
+                    ? window._bmsInfoDeResultat(data) : null;
+                if (typeof window.remplirBandeauBmsONM === 'function') {
+                    window.remplirBandeauBmsONM(
+                        document.getElementById('sim-bms-alert-banner'),
+                        document.getElementById('bms-banner-title'),
+                        document.getElementById('bms-banner-badge'),
+                        document.getElementById('bms-banner-desc'),
+                        bmsInfo);
                 }
-
-                // Actualiser le badge discret BMS dans la barre supérieure (Header)
-                const topbarBmsPill = document.getElementById('topbar-bms-pill');
-                const topbarBmsLabel = document.getElementById('topbar-bms-label');
-                const topbarBmsPopover = document.getElementById('topbar-bms-popover-content');
-                const actionBmsMission = document.getElementById('action-item-bms-mission');
-
-                if (bmsInfo) {
-                    const vig = (bmsInfo.vigilance || 'orange').toLowerCase();
-                    const sym = bmsInfo.symbole || (vig === 'rouge' ? '🔴' : (vig === 'jaune' ? '🟡' : '🟠'));
-                    const col = vig === 'rouge' ? '#ef4444' : (vig === 'jaune' ? '#eab308' : '#f97316');
-                    // Pas de date de repli codée en dur : absente = non affichée
-                    // (les anciennes sims BMS sans date_bulletin restent honnêtes).
-                    const dText = bmsInfo.date_texte || bmsInfo.date_bulletin || '';
-
-                    if (topbarBmsPill) {
-                        topbarBmsPill.style.display = 'inline-flex';
-                        topbarBmsPill.style.borderColor = col;
-                        topbarBmsPill.style.color = col;
-                    }
-                    if (topbarBmsLabel) {
-                        topbarBmsLabel.textContent = `BMS actif : ${dText ? `${dText} — ` : ''}${bmsInfo.heure_debut}-${bmsInfo.heure_fin} • ${bmsInfo.cumul_mm} mm`;
-                    }
-                    if (topbarBmsPopover) {
-                        const qPeak = ((data.kpis && data.kpis.peak_outflow_m3s) || (data && data.peak_outflow_m3s) || 0).toFixed(3);
-                        const flCount = (data.kpis && data.kpis.flooded_nodes_count) || (data && data.flooded_nodes_count) || 0;
-                        const surCount = (data.kpis && data.kpis.surcharged_nodes_count) || (data && data.surcharged_nodes_count) || 0;
-
-                        topbarBmsPopover.innerHTML = `
-                            <div style="margin-bottom: 6px;"><b>Vigilance :</b> <span style="color: ${col}; font-weight: 800;">${sym} ${vig.toUpperCase()}</span></div>
-                            <div style="margin-bottom: 6px;"><b>Épisode :</b> ${dText} de ${bmsInfo.heure_debut} à ${bmsInfo.heure_fin} (${bmsInfo.duree_heures} h)</div>
-                            <div style="margin-bottom: 6px;"><b>Précipitations :</b> ${bmsInfo.cumul_mm} mm cumulés (crête ${(bmsInfo.intensite_pic_mmh || 0).toFixed(1)} mm/h)</div>
-                            <div style="margin-bottom: 6px;"><b>Débit à l'exutoire :</b> <span style="color: #38bdf8; font-weight: 700;">${qPeak} m³/s</span></div>
-                            <div style="color: #fca5a5;"><b>Diagnostic critique :</b> ${flCount} regard(s) débordant(s), ${surCount} en charge</div>
-                        `;
-                    }
-                    if (actionBmsMission) {
-                        actionBmsMission.classList.remove('disabled');
-                        actionBmsMission.style.opacity = '1';
-                        actionBmsMission.style.pointerEvents = 'auto';
-                        actionBmsMission.style.cursor = 'pointer';
-                    }
-                } else {
-                    if (topbarBmsPill) topbarBmsPill.style.display = 'none';
-                    const pop = document.getElementById('topbar-bms-popover');
-                    if (pop) pop.style.display = 'none';
-                    if (actionBmsMission) {
-                        actionBmsMission.classList.add('disabled');
-                        actionBmsMission.style.opacity = '0.45';
-                        actionBmsMission.style.pointerEvents = 'none';
-                        actionBmsMission.style.cursor = 'not-allowed';
-                    }
+                if (typeof window.majBadgeTopbarBms === 'function') {
+                    window.majBadgeTopbarBms(data, bmsInfo);
                 }
                 
                 if (typeof window.mettreAJourIndicateurBassin === 'function') {

@@ -419,6 +419,23 @@
                 ? `<span title="Fiabilité du modèle : ${_esc(verdict)}" style="font-size:0.68rem;background:${fiab.bg};color:${fiab.color};border:1px solid ${fiab.border};padding:1px 7px;border-radius:9999px;font-weight:700;">${fiab.icon} ${fiab.label}</span>`
                 : '';
 
+            // Badge BMS : la simulation provient d'un bulletin météo spécial
+            // ONM (params.bms_mode persisté ; repli sur scenario_key pour
+            // les sims antérieures au paramétrage explicite).
+            const _estBms = !!(params.bms_mode || s.scenario_pluie === 'bms_alerte' || rs.scenario_key === 'bms_alerte');
+            let bmsBadge = '';
+            if (_estBms) {
+                const _vigB = (params.bms_vigilance || 'orange').toLowerCase();
+                const _symB = _vigB === 'rouge' ? '🔴' : (_vigB === 'jaune' ? '🟡' : '🟠');
+                const _colB = _vigB === 'rouge' ? '#ef4444' : (_vigB === 'jaune' ? '#eab308' : '#f97316');
+                const _infoBms = [
+                    params.bms_cumul_mm != null ? `${params.bms_cumul_mm} mm` : null,
+                    params.bms_heure_debut && params.bms_heure_fin ? `${params.bms_heure_debut}→${params.bms_heure_fin}` : null,
+                    params.bms_date || null
+                ].filter(Boolean).join(' • ');
+                bmsBadge = `<span title="Simulation issue d'un Bulletin Météorologique Spécial ONM — vigilance ${_esc(_vigB)}${_infoBms ? ' — ' + _esc(_infoBms) : ''}" style="font-size:0.68rem;background:rgba(249,115,22,0.16);color:${_colB};border:1px solid ${_colB}77;padding:1px 7px;border-radius:9999px;font-weight:800;"><i class="fas fa-broadcast-tower me-1"></i>${_symB} BMS ${_esc(_vigB.toUpperCase())}</span>`;
+            }
+
             // Badge adéquation de la durée de calcul (pluie + décrue terminées ?) —
             // summary_kpis.duree_adequation, calculé post-simulation.
             const _da = rs.duree_adequation || null;
@@ -468,7 +485,7 @@
                     ${identiteBassin ? `<span title="Identité stable du bassin (exutoire)" style="color:#64748b;"><i class="fas fa-map-marker-alt me-1"></i>${_esc(identiteBassin)}</span>` : ''}
                 </div>
                 <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:4px;justify-content:flex-start;">
-                    ${etatBadge}${dwfBadge}${fiabBadge}${dureeBadge}${statutBadge}
+                    ${bmsBadge}${etatBadge}${dwfBadge}${fiabBadge}${dureeBadge}${statutBadge}
                 </div>
                 ${actions ? `<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">${actions}</div>` : ''}
             </div>`;
