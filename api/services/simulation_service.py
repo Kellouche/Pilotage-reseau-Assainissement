@@ -334,38 +334,31 @@ def executer_en_async(
         params_exec["altimetrie_elevations"] = _alt_res["elevations"]
         params_exec["altimetrie_meta"] = _alt_res["meta"]
 
-    # 6quater. P2-14 — paramètres hydrologiques effectifs (même priorité que
-    #    le synchrone : hydro_params de la requête > projects.hydro_config >
-    #    défauts moteur). Résolus AVANT l'empreinte : ils entrent dans le
-    #    hash de cache et dans la provenance du rapport.
-    from api.services.hydro_config_service import resoudre_hydro_params
-    hydro_params_eff, hydro_provenance = resoudre_hydro_params(
-        proj, params_exec.get("hydro_params"))
+    # 6quater→6sexies. P2-14/15/16 — options avancées unifiées (même
+    #    contrat que le synchrone : hydro requête > projet > défauts,
+    #    occupation du sol et pente MNT opt-in). Résolution AVANT
+    #    l'empreinte : elles entrent dans le hash de cache et dans la
+    #    provenance du rapport. Option demandée sans source → échec.
+    from api.services.simulation_options_service import (
+        OptionsSimulationRefusees,
+        resoudre_options_avancees,
+    )
+    try:
+        _options = resoudre_options_avancees(db, org_id, proj, params_exec)
+    except OptionsSimulationRefusees as _e:
+        sim.status = "failed"
+        db.commit()
+        raise ValueError(str(_e.detail))
+    hydro_params_eff = _options["hydro_params"]
+    hydro_provenance = _options["hydro_provenance"]
+    occupation_sol_params = _options["occupation_sol"]
+    pente_mnt_params = _options["pente_mnt"]
     params_exec["hydro_params"] = hydro_params_eff
     params_exec["hydro_provenance"] = hydro_provenance
-
-    # 6quinquies. P2-15 — imperméabilisation par occupation du sol : opt-in
-    #    explicite, même contrat que le synchrone (422 si demandé mais
-    #    aucune couche exploitable). Entre dans l'empreinte de cache.
-    occupation_sol_params = None
-    if params_exec.get("occupation_sol"):
-        from api.services.aux_impermeabilisation_service import (
-            preparer_occupation_sol,
-        )
-        _defaut_occ = float(
-            (hydro_params_eff or {}).get("imperv_pct") or 65.0)
-        _occ = preparer_occupation_sol(
-            db, org_id, proj.id,
-            layer_id=params_exec.get("occupation_layer_id"),
-            colonne=params_exec.get("occupation_colonne"),
-            defaut_pct=_defaut_occ)
-        if _occ.get("statut") != "ok":
-            sim.status = "failed"
-            db.commit()
-            raise ValueError(
-                f"Couche d'occupation du sol refusée : {_occ.get('raison')}")
-        occupation_sol_params = _occ
+    if occupation_sol_params is not None:
         params_exec["occupation_sol"] = occupation_sol_params
+    if pente_mnt_params is not None:
+        params_exec["pente_mnt"] = pente_mnt_params
 
     # 7. Empreinte canonique + exécution via le MOTEUR UNIQUE (PySWMM)
     from types import SimpleNamespace
@@ -388,6 +381,11 @@ def executer_en_async(
         _extra_cache_hydro["occupation_sol"] = {
             "layer_id": occupation_sol_params.get("layer_id"),
             "colonne": occupation_sol_params.get("colonne_occupation"),
+        }
+    if pente_mnt_params is not None:
+        _extra_cache_hydro["pente_mnt"] = {
+            "layer_id": pente_mnt_params.get("layer_id"),
+            "grid": pente_mnt_params.get("grid_path"),
         }
     param_hash, params_dict = generer_cle_cache_simulation(
         gpkg_path, _ns, extra_params=_extra_cache_hydro,

@@ -110,6 +110,7 @@ class MoteurSWMM:
         hydro_params: Optional[Dict[str, Any]] = None,
         hydro_provenance: Optional[Dict[str, Any]] = None,
         occupation_sol: Optional[Dict[str, Any]] = None,
+        pente_mnt: Optional[Dict[str, Any]] = None,
     ) -> Tuple[str, Dict[str, Any]]:
         """
         Génère l'intégralité du contenu textuel conforme au standard EPA SWMM 5.2 .inp.
@@ -142,6 +143,7 @@ class MoteurSWMM:
             hydro_params=hydro_params,
             hydro_provenance=hydro_provenance,
             occupation_sol=occupation_sol,
+            pente_mnt=pente_mnt,
         )
         self._last_regards = regards_used.copy()
         self._last_canalisations = canalisations_used.copy()
@@ -197,6 +199,7 @@ class MoteurSWMM:
         hydro_params: Optional[Dict[str, Any]] = None,
         hydro_provenance: Optional[Dict[str, Any]] = None,
         occupation_sol: Optional[Dict[str, Any]] = None,
+        pente_mnt: Optional[Dict[str, Any]] = None,
         controle_interruption=None,
     ) -> Dict[str, Any]:
         """
@@ -236,6 +239,7 @@ class MoteurSWMM:
             hydro_params=hydro_params,
             hydro_provenance=hydro_provenance,
             occupation_sol=occupation_sol,
+            pente_mnt=pente_mnt,
         )
 
         # Paramétrage garde-fou du projet : propagé dans meta pour que

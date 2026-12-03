@@ -157,11 +157,16 @@
             const chkOcc = document.getElementById('sim-chk-occupation-sol');
             const occupationSol = chkOcc ? chkOcc.checked : false;
 
+            // P2-16 — pente des sous-bassins depuis le MNT : opt-in.
+            const chkPente = document.getElementById('sim-chk-pente-mnt');
+            const penteMnt = chkPente ? chkPente.checked : false;
+
             const payloadBody = {
                 scenario_key: isBms ? 'bms_alerte' : scen,
                 dwf_actif: dwfActif,
                 altimetrie_terrain: altimetrieTerrain,
                 occupation_sol: occupationSol,
+                pente_mnt: penteMnt,
                 duree_heures: duree,
                 pas_routage_sec: pasRoutage,
                 pente_moyenne_pct: penteVal,

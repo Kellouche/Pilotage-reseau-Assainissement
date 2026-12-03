@@ -475,6 +475,7 @@ def executer_moteur_swmm(
         hydro_params=params.get("hydro_params"),
         hydro_provenance=params.get("hydro_provenance"),
         occupation_sol=params.get("occupation_sol"),
+        pente_mnt=params.get("pente_mnt"),
         controle_interruption=controle_interruption,
     )
 

@@ -54,6 +54,7 @@ def assembler_modele_inp_impl(
     hydro_params: Optional[Dict[str, Any]] = None,
     hydro_provenance: Optional[Dict[str, Any]] = None,
     occupation_sol: Optional[Dict[str, Any]] = None,
+    pente_mnt: Optional[Dict[str, Any]] = None,
 ) -> Tuple[str, Dict[str, Any], gpd.GeoDataFrame, gpd.GeoDataFrame]:
     """
     Génère l'intégralité du contenu textuel conforme au standard EPA SWMM 5.2 .inp.
@@ -272,6 +273,34 @@ def assembler_modele_inp_impl(
             logger.warning("[assemblage_inp] occupation_sol impossible : %s", e_occ)
             occupation_meta = {"statut": "erreur", "raison": str(e_occ)}
 
+    # P2-16 — pente des sous-bassins depuis le MNT : ajustement de plan
+    # par polygone sur la grille IDW des points cotés. Repli sur
+    # `pente_sous_bassin_pct` (déjà injectée par sous-bassin à la
+    # génération) tracé dans meta["pente_mnt"].
+    pente_mnt_meta = None
+    if pente_mnt and not sb_gdf.empty:
+        try:
+            from src.domain.pente_mnt import calculer_pentes_sous_bassins
+            _grille = pente_mnt.get("grid_path")
+            if _grille:
+                _defaut_pente = float(
+                    pente_mnt.get("defaut_pct")
+                    or hp.get("pente_sous_bassin_pct") or 0.5)
+                _pentes, pente_mnt_meta = calculer_pentes_sous_bassins(
+                    sb_gdf, _grille, _defaut_pente)
+                if _pentes:
+                    sb_gdf = sb_gdf.copy()
+                    sb_gdf["slope_pct"] = sb_gdf["subcatchment_id"].map(
+                        _pentes).fillna(_defaut_pente)
+                    pente_mnt_meta.update({
+                        "layer_id": pente_mnt.get("layer_id"),
+                        "layer_nom": pente_mnt.get("nom"),
+                        "defaut_pct": _defaut_pente,
+                    })
+        except Exception as e_pente:
+            logger.warning("[assemblage_inp] pente_mnt impossible : %s", e_pente)
+            pente_mnt_meta = {"statut": "erreur", "raison": str(e_pente)}
+
     swmm_sec = gh_local.formater_sections_swmm(sb_gdf, rain_gage_name="RG1")
 
     # Conventions auto-découvertes du GPKG (alias par noyau + snap ajusté),
@@ -321,13 +350,15 @@ def assembler_modele_inp_impl(
 
     # P2-14 — traçabilité hydrologique : paramètres effectifs + provenance
     # (« requete » | « projet » | « defaut ») pour le rapport et l'UI.
-    if hp or hydro_provenance or occupation_meta:
+    if hp or hydro_provenance or occupation_meta or pente_mnt_meta:
         meta = dict(meta or {})
         meta["hydro_params"] = dict(hp)
         if hydro_provenance:
             meta["hydro_provenance"] = dict(hydro_provenance)
         if occupation_meta:
             meta["occupation_sol"] = occupation_meta
+        if pente_mnt_meta:
+            meta["pente_mnt"] = pente_mnt_meta
 
     contenu_inp = "\n".join(lines)
     contenu_inp = _assainir_topologie_swmm(contenu_inp)

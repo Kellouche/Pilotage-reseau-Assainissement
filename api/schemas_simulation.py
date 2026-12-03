@@ -64,6 +64,11 @@ class SimulationRunRequest(BaseModel):
     occupation_sol: bool = False
     occupation_layer_id: Optional[str] = None
     occupation_colonne: Optional[str] = None
+    # P2-16 — pente des sous-bassins depuis le MNT (grille IDW des points
+    # cotés) : opt-in explicite ; `pente_mnt_layer_id` cible une couche
+    # altimetrie_points précise. Repli sur pente_sous_bassin_pct tracé.
+    pente_mnt: bool = False
+    pente_mnt_layer_id: Optional[str] = None
 
 
 SimulationRunRequest.model_rebuild()

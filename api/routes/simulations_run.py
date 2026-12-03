@@ -212,43 +212,23 @@ def run_native_swmm_simulation(
             altimetrie_meta.get("layer_nom"), altimetrie_meta.get("nb_cotes"),
             altimetrie_meta.get("nb_profondeurs_estimees"))
 
-    # 1quinquies. P2-14 — paramètres hydrologiques effectifs : surcharge
-    #    requête > projects.hydro_config > défauts moteur. Résolus AVANT
-    #    l'empreinte de cache : un changement de config invalide le cache.
-    hydro_params_eff = None
-    hydro_provenance = None
-    if proj is not None:
-        from api.services.hydro_config_service import resoudre_hydro_params
-        hydro_params_eff, hydro_provenance = resoudre_hydro_params(
-            proj, getattr(payload, "hydro_params", None))
-
-    # 1sexies. P2-15 — imperméabilisation par occupation du sol : opt-in
-    #    explicite. Résolution AVANT l'empreinte de cache (la couche entre
-    #    dans le hash) ; absence de couche exploitable → 422, jamais de
-    #    repli silencieux quand l'utilisateur l'a demandée.
-    occupation_sol_params = None
-    if payload.occupation_sol:
-        if proj is None:
-            raise HTTPException(
-                status_code=422,
-                detail="Imperméabilisation par occupation du sol indisponible : aucun projet résolu.")
-        from api.services.aux_impermeabilisation_service import (
-            preparer_occupation_sol,
-        )
-        # Valeur de repli = imperméabilisation effective résolue (P2-14).
-        _defaut_occ = float(
-            (hydro_params_eff or {}).get("imperv_pct") or 65.0)
-        _occ = preparer_occupation_sol(
-            db, org_id, proj.id,
-            layer_id=payload.occupation_layer_id,
-            colonne=payload.occupation_colonne,
-            defaut_pct=_defaut_occ)
-        if _occ.get("statut") != "ok":
-            raise HTTPException(status_code=422, detail={
-                "message": f"Couche d'occupation du sol refusée : {_occ.get('raison')}",
-                "statut_occupation": _occ.get("statut"),
-            })
-        occupation_sol_params = _occ
+    # 1quinquies→1septies. P2-14/15/16 — options avancées : paramètres
+    #    hydrologiques (requête > projet > défauts), imperméabilisation
+    #    par occupation du sol, pente des sous-bassins depuis le MNT.
+    #    Résolution AVANT l'empreinte de cache : chaque option entre
+    #    dans le hash ; une option demandée sans source → 422.
+    from api.services.simulation_options_service import (
+        OptionsSimulationRefusees,
+        resoudre_options_avancees,
+    )
+    try:
+        _options = resoudre_options_avancees(db, org_id, proj, payload)
+    except OptionsSimulationRefusees as _e:
+        raise HTTPException(status_code=_e.status_code, detail=_e.detail)
+    hydro_params_eff = _options["hydro_params"]
+    hydro_provenance = _options["hydro_provenance"]
+    occupation_sol_params = _options["occupation_sol"]
+    pente_mnt_params = _options["pente_mnt"]
 
     # 2. Empreinte canonique (hash) des paramètres de simulation.
     #    LOT P1.4.1 — le sha256 de la version résolue (déjà calculé à
@@ -262,6 +242,11 @@ def run_native_swmm_simulation(
         _extra_cache["occupation_sol"] = {
             "layer_id": occupation_sol_params.get("layer_id"),
             "colonne": occupation_sol_params.get("colonne_occupation"),
+        }
+    if pente_mnt_params is not None:
+        _extra_cache["pente_mnt"] = {
+            "layer_id": pente_mnt_params.get("layer_id"),
+            "grid": pente_mnt_params.get("grid_path"),
         }
     param_hash, params_dict = _generer_cle_cache_simulation(
         gpkg_path, payload, extra_params=_extra_cache,
@@ -348,6 +333,8 @@ def run_native_swmm_simulation(
             params_exec["hydro_provenance"] = hydro_provenance
         if occupation_sol_params is not None:
             params_exec["occupation_sol"] = occupation_sol_params
+        if pente_mnt_params is not None:
+            params_exec["pente_mnt"] = pente_mnt_params
         if altimetrie_elevations is not None:
             params_exec["altimetrie_elevations"] = altimetrie_elevations
             params_exec["altimetrie_meta"] = altimetrie_meta
