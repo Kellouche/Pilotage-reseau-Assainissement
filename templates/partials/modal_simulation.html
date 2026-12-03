@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-08
+Date de modification : 2026-12-03
 Objet : Modale de paramétrage de pluie, stations ANRH et déclenchement SWMM 5.2
 ================================================================================
 -->
@@ -373,6 +373,22 @@ Objet : Modale de paramétrage de pluie, stations ANRH et déclenchement SWMM 5.
                             Valeurs <b>par défaut — à valider</b> : paramètres génériques du moteur, à confirmer par un hydraulicien pour le projet. Priorité : réglage de cette requête &gt; config projet &gt; défauts moteur.
                         </small>
                     </div>
+                </div>
+
+                <!-- P2-15 — Imperméabilisation par occupation du sol -->
+                <div style="background: rgba(251,191,36,0.07); border: 1px solid rgba(251,191,36,0.3); border-radius: 10px; padding: 10px 14px; margin-bottom: 16px;">
+                    <label style="display: flex; align-items: center; gap: 10px; cursor: pointer; font-size: 0.82rem; color: #e2e8f0;">
+                        <input type="checkbox" id="sim-chk-occupation-sol" style="width: 16px; height: 16px; accent-color: #fbbf24;">
+                        <span><b>Imperméabilisation par occupation du sol</b> — % imperv par sous-bassin depuis la couche SIG</span>
+                    </label>
+                    <small style="color: #94a3b8; font-size: 0.7rem; display: block; margin-top: 6px; margin-left: 26px; line-height: 1.45;">
+                        <i class="fas fa-map me-1" style="color: #fbbf24;"></i>
+                        Recouvre chaque sous-bassin Voronoï avec la couche auxiliaire
+                        <b>occupation du sol</b> (polygones classés) : le % imperméabilisation
+                        devient spatialement variable au lieu du % global. Classes non
+                        répertoriées et zones non couvertes → valeur par défaut (tracée).
+                        Laisse décoché pour le % global ci-dessus.
+                    </small>
                 </div>
 
                 <!-- Option C — Altimétrie terrain (SHP.md §7bis) -->

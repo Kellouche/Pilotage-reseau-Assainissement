@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-11-29
+Date de modification : 2026-12-03
 Objet : Execution native SWMM (/simulations/run) et dernier resultat (/latest) (extrait de api/routes/simulations.py)
 ================================================================================
 """
@@ -71,49 +71,9 @@ from api.services.simulation_service import (
 )
 
 
-class SimulationRunRequest(BaseModel):
-    scenario_key: str = "pluie_decennale"
-    duree_heures: Optional[float] = None
-    pas_routage_sec: int = 5
-    cluster_id: Optional[Union[int, str]] = None
-    bassin_ref: Optional[str] = None
-    pente_moyenne_pct: Optional[float] = 1.0
-    buffer_m: Optional[float] = 35.0
-    valider_raccordement: Optional[bool] = True
-    typologie_sol: Optional[str] = "habitat_mixte"
-    imperv_pct: Optional[float] = None
-    intensite_max_mmh: Optional[float] = None
-    station_id: Optional[str] = "chlef_anrh_siege"
-    raccordements_orphelins: Optional[List[Dict[str, Any]]] = None
-    force_recalculate: Optional[bool] = False
-    # LOT P0.1 — projet explicite (requis si plusieurs projets actifs)
-    project_id: Optional[str] = None
-    # Paramètres de simulation d'un Bulletin Météorologique Spécial (BMS ONM)
-    bms_mode: Optional[bool] = False
-    bms_vigilance: Optional[str] = "orange"
-    bms_cumul_mm: Optional[float] = 30.0
-    bms_heure_debut: Optional[str] = "07:00"
-    bms_heure_fin: Optional[str] = "21:00"
-    bms_duree_heures: Optional[float] = None
-    bms_profil: Optional[str] = "cloche"
-    # LOT P1.3 — apports de temps sec (DWF) : injectés par défaut quand le
-    # projet en possède d'actifs ; False = désactivation explicite.
-    dwf_actif: Optional[bool] = None
-    # LOT A3-DWF — simulation flexible : si True, exclut les apports DWF incompatibles
-    # au lieu d'interrompre en HTTP 422.
-    dwf_compatibles_seulement: Optional[bool] = False
-    # Option C (docs/SHP.md §7bis) — altimétrie terrain IDW dans le .inp :
-    # opt-in explicite, jamais automatique ; couche optionnelle.
-    altimetrie_terrain: Optional[bool] = False
-    altimetrie_layer_id: Optional[str] = None
-    # État physique du réseau (Colmatage & Vieillissement)
-    etat_reseau: Optional[Dict[str, Any]] = None
-    # P2-14 — surcharge hydrologique par requête (Horton, imperv, pente,
-    # largeur, buffer) ; prioritaire sur projects.hydro_config, lui-même
-    # prioritaire sur les défauts moteur (« par défaut — à valider »).
-    hydro_params: Optional[Dict[str, Any]] = None
-
-SimulationRunRequest.model_rebuild()
+# P2-24 — le schéma de requête vit dans api/schemas_simulation.py
+# (limite 600 lignes) ; ré-exporté ici pour compatibilité des imports.
+from api.schemas_simulation import SimulationRunRequest  # noqa: F401
 
 @router.post("/run")
 def run_native_swmm_simulation(
@@ -262,6 +222,34 @@ def run_native_swmm_simulation(
         hydro_params_eff, hydro_provenance = resoudre_hydro_params(
             proj, getattr(payload, "hydro_params", None))
 
+    # 1sexies. P2-15 — imperméabilisation par occupation du sol : opt-in
+    #    explicite. Résolution AVANT l'empreinte de cache (la couche entre
+    #    dans le hash) ; absence de couche exploitable → 422, jamais de
+    #    repli silencieux quand l'utilisateur l'a demandée.
+    occupation_sol_params = None
+    if payload.occupation_sol:
+        if proj is None:
+            raise HTTPException(
+                status_code=422,
+                detail="Imperméabilisation par occupation du sol indisponible : aucun projet résolu.")
+        from api.services.aux_impermeabilisation_service import (
+            preparer_occupation_sol,
+        )
+        # Valeur de repli = imperméabilisation effective résolue (P2-14).
+        _defaut_occ = float(
+            (hydro_params_eff or {}).get("imperv_pct") or 65.0)
+        _occ = preparer_occupation_sol(
+            db, org_id, proj.id,
+            layer_id=payload.occupation_layer_id,
+            colonne=payload.occupation_colonne,
+            defaut_pct=_defaut_occ)
+        if _occ.get("statut") != "ok":
+            raise HTTPException(status_code=422, detail={
+                "message": f"Couche d'occupation du sol refusée : {_occ.get('raison')}",
+                "statut_occupation": _occ.get("statut"),
+            })
+        occupation_sol_params = _occ
+
     # 2. Empreinte canonique (hash) des paramètres de simulation.
     #    LOT P1.4.1 — le sha256 de la version résolue (déjà calculé à
     #    l'étape 1, frais et vérifié) sert d'identité de contenu pour le
@@ -270,6 +258,11 @@ def run_native_swmm_simulation(
     _extra_cache = dict(info_cache_dwf or {})
     if hydro_params_eff is not None:
         _extra_cache["hydro_params"] = hydro_params_eff
+    if occupation_sol_params is not None:
+        _extra_cache["occupation_sol"] = {
+            "layer_id": occupation_sol_params.get("layer_id"),
+            "colonne": occupation_sol_params.get("colonne_occupation"),
+        }
     param_hash, params_dict = _generer_cle_cache_simulation(
         gpkg_path, payload, extra_params=_extra_cache,
         gpkg_sha256=_sha_gpkg_connu)
@@ -353,6 +346,8 @@ def run_native_swmm_simulation(
         if hydro_params_eff is not None:
             params_exec["hydro_params"] = hydro_params_eff
             params_exec["hydro_provenance"] = hydro_provenance
+        if occupation_sol_params is not None:
+            params_exec["occupation_sol"] = occupation_sol_params
         if altimetrie_elevations is not None:
             params_exec["altimetrie_elevations"] = altimetrie_elevations
             params_exec["altimetrie_meta"] = altimetrie_meta

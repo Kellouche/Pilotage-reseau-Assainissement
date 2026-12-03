@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-11
-Date de modification : 2026-11-30
+Date de modification : 2026-12-03
 Objet : Service métier unique de simulation hydraulique SWMM.
 
 Orchestre la résolution du projet/GPKG, la préparation du scénario (BMS inclus),
@@ -344,6 +344,29 @@ def executer_en_async(
     params_exec["hydro_params"] = hydro_params_eff
     params_exec["hydro_provenance"] = hydro_provenance
 
+    # 6quinquies. P2-15 — imperméabilisation par occupation du sol : opt-in
+    #    explicite, même contrat que le synchrone (422 si demandé mais
+    #    aucune couche exploitable). Entre dans l'empreinte de cache.
+    occupation_sol_params = None
+    if params_exec.get("occupation_sol"):
+        from api.services.aux_impermeabilisation_service import (
+            preparer_occupation_sol,
+        )
+        _defaut_occ = float(
+            (hydro_params_eff or {}).get("imperv_pct") or 65.0)
+        _occ = preparer_occupation_sol(
+            db, org_id, proj.id,
+            layer_id=params_exec.get("occupation_layer_id"),
+            colonne=params_exec.get("occupation_colonne"),
+            defaut_pct=_defaut_occ)
+        if _occ.get("statut") != "ok":
+            sim.status = "failed"
+            db.commit()
+            raise ValueError(
+                f"Couche d'occupation du sol refusée : {_occ.get('raison')}")
+        occupation_sol_params = _occ
+        params_exec["occupation_sol"] = occupation_sol_params
+
     # 7. Empreinte canonique + exécution via le MOTEUR UNIQUE (PySWMM)
     from types import SimpleNamespace
     _ns = SimpleNamespace(**{
@@ -361,6 +384,11 @@ def executer_en_async(
     _sha_gpkg_connu = (version_meta or {}).get("sha256")
     _extra_cache_hydro = dict(info_cache_dwf or {})
     _extra_cache_hydro["hydro_params"] = hydro_params_eff
+    if occupation_sol_params is not None:
+        _extra_cache_hydro["occupation_sol"] = {
+            "layer_id": occupation_sol_params.get("layer_id"),
+            "colonne": occupation_sol_params.get("colonne_occupation"),
+        }
     param_hash, params_dict = generer_cle_cache_simulation(
         gpkg_path, _ns, extra_params=_extra_cache_hydro,
         gpkg_sha256=_sha_gpkg_connu)

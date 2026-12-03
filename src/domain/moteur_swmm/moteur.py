@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-30
+Date de modification : 2026-12-03
 Objet : Classe orchestratrice principale MoteurSWMM pour la modélisation hydrodynamique
 ================================================================================
 """
@@ -109,6 +109,7 @@ class MoteurSWMM:
         etat_reseau: Optional[Dict[str, Any]] = None,
         hydro_params: Optional[Dict[str, Any]] = None,
         hydro_provenance: Optional[Dict[str, Any]] = None,
+        occupation_sol: Optional[Dict[str, Any]] = None,
     ) -> Tuple[str, Dict[str, Any]]:
         """
         Génère l'intégralité du contenu textuel conforme au standard EPA SWMM 5.2 .inp.
@@ -140,6 +141,7 @@ class MoteurSWMM:
             etat_reseau=etat_reseau,
             hydro_params=hydro_params,
             hydro_provenance=hydro_provenance,
+            occupation_sol=occupation_sol,
         )
         self._last_regards = regards_used.copy()
         self._last_canalisations = canalisations_used.copy()
@@ -194,6 +196,7 @@ class MoteurSWMM:
         etat_reseau: Optional[Dict[str, Any]] = None,
         hydro_params: Optional[Dict[str, Any]] = None,
         hydro_provenance: Optional[Dict[str, Any]] = None,
+        occupation_sol: Optional[Dict[str, Any]] = None,
         controle_interruption=None,
     ) -> Dict[str, Any]:
         """
@@ -232,6 +235,7 @@ class MoteurSWMM:
             etat_reseau=etat_reseau,
             hydro_params=hydro_params,
             hydro_provenance=hydro_provenance,
+            occupation_sol=occupation_sol,
         )
 
         # Paramétrage garde-fou du projet : propagé dans meta pour que

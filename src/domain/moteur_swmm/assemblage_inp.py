@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-08
+Date de modification : 2026-12-03
 Objet : Compilation et assemblage du modèle hydrodynamique au format standard EPA SWMM 5.2 (.INP)
 ================================================================================
 """
@@ -53,6 +53,7 @@ def assembler_modele_inp_impl(
     etat_reseau: Optional[Dict[str, Any]] = None,
     hydro_params: Optional[Dict[str, Any]] = None,
     hydro_provenance: Optional[Dict[str, Any]] = None,
+    occupation_sol: Optional[Dict[str, Any]] = None,
 ) -> Tuple[str, Dict[str, Any], gpd.GeoDataFrame, gpd.GeoDataFrame]:
     """
     Génère l'intégralité du contenu textuel conforme au standard EPA SWMM 5.2 .inp.
@@ -241,6 +242,36 @@ def assembler_modele_inp_impl(
             emprise_bassin = None
         sb_gdf = gh_local.generer_sous_bassins(
             regards, canalisations, emprise_bassin=emprise_bassin)
+
+    # P2-15 — imperméabilisation par occupation du sol : recouvrement
+    # surfacique des sous-bassins avec la couche auxiliaire. Le % imperv
+    # est réécrit par sous-bassin ; les replis sur la valeur par défaut
+    # sont tracés dans meta["occupation_sol"].
+    occupation_meta = None
+    if occupation_sol and not sb_gdf.empty:
+        try:
+            from src.domain.occupation_sol import calculer_imperv_sous_bassins
+            _chemin = occupation_sol.get("chemin")
+            if _chemin:
+                _occ_gdf = gpd.read_file(_chemin, layer="data")
+                _col = occupation_sol.get("colonne_occupation")
+                _defaut = float(occupation_sol.get("defaut_pct") or active_imperv)
+                _imperv_map, occupation_meta = calculer_imperv_sous_bassins(
+                    sb_gdf, _occ_gdf, _col or "", _defaut)
+                if _imperv_map:
+                    sb_gdf = sb_gdf.copy()
+                    sb_gdf["imperv_pct"] = sb_gdf["subcatchment_id"].map(
+                        _imperv_map).fillna(_defaut)
+                    occupation_meta.update({
+                        "layer_id": occupation_sol.get("layer_id"),
+                        "layer_nom": occupation_sol.get("nom"),
+                        "colonne": _col,
+                        "defaut_pct": _defaut,
+                    })
+        except Exception as e_occ:
+            logger.warning("[assemblage_inp] occupation_sol impossible : %s", e_occ)
+            occupation_meta = {"statut": "erreur", "raison": str(e_occ)}
+
     swmm_sec = gh_local.formater_sections_swmm(sb_gdf, rain_gage_name="RG1")
 
     # Conventions auto-découvertes du GPKG (alias par noyau + snap ajusté),
@@ -290,11 +321,13 @@ def assembler_modele_inp_impl(
 
     # P2-14 — traçabilité hydrologique : paramètres effectifs + provenance
     # (« requete » | « projet » | « defaut ») pour le rapport et l'UI.
-    if hp or hydro_provenance:
+    if hp or hydro_provenance or occupation_meta:
         meta = dict(meta or {})
         meta["hydro_params"] = dict(hp)
         if hydro_provenance:
             meta["hydro_provenance"] = dict(hydro_provenance)
+        if occupation_meta:
+            meta["occupation_sol"] = occupation_meta
 
     contenu_inp = "\n".join(lines)
     contenu_inp = _assainir_topologie_swmm(contenu_inp)

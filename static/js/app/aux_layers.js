@@ -57,12 +57,14 @@
         altimetrie_points: 'Altimétrie',
         bv_officiel: 'BV officiels',
         metrologie: 'Métrologie',
+        occupation_sol: 'Occupation du sol',
         autre: 'SIG'
     };
     const TYPE_COULEURS = {
         altimetrie_points: '#94a3b8',
         bv_officiel: '#34d399',
         metrologie: '#f472b6',
+        occupation_sol: '#fbbf24',
         autre: '#a78bfa'
     };
 

@@ -33,6 +33,7 @@ TYPES_VALIDES = {
     "altimetrie_points",
     "bv_officiel",
     "metrologie",
+    "occupation_sol",
     "autre",
 }
 

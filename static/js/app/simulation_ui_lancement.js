@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-11-27
- * Date de modification : 2026-12-02
+ * Date de modification : 2026-12-03
  * Objet : Declenchement de la simulation SWMM et gestion DWF dans le lancement (extrait de static/js/app/simulation_ui.js)
  * ================================================================================
  */
@@ -153,10 +153,15 @@
             const chkAlt = document.getElementById('sim-chk-altimetrie-terrain');
             const altimetrieTerrain = chkAlt ? chkAlt.checked : false;
 
+            // P2-15 — imperméabilisation par occupation du sol : opt-in.
+            const chkOcc = document.getElementById('sim-chk-occupation-sol');
+            const occupationSol = chkOcc ? chkOcc.checked : false;
+
             const payloadBody = {
                 scenario_key: isBms ? 'bms_alerte' : scen,
                 dwf_actif: dwfActif,
                 altimetrie_terrain: altimetrieTerrain,
+                occupation_sol: occupationSol,
                 duree_heures: duree,
                 pas_routage_sec: pasRoutage,
                 pente_moyenne_pct: penteVal,
