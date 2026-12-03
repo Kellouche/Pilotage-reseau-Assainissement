@@ -81,6 +81,66 @@ SYNC_COOLDOWN_SECONDS = 5
 # est identique pour tous les workers uvicorn, plus de dict par process.
 _SYNC_LIMITER = get_limiter("sync_push", max_hits=1, window_s=SYNC_COOLDOWN_SECONDS)
 
+
+def _resoudre_regard_push(db: Session, feature_id, changes: dict, org_id):
+    """
+    Résout le regard cible d'un push /sync.
+
+    `feature_id` est ambigu : /delta émet la PK (`str(id)`) tandis que le
+    terrain pousse le code métier — et les codes sont numériques
+    ("1045"), donc `int(feature_id)` entrait en collision avec `regard.id`.
+
+    Ordre de résolution :
+    1. `changes["id"]` si présent — l'écho /delta inclut l'enregistrement
+       complet (to_dict) qui auto-décrit sa PK ;
+    2. code métier (contrat terrain/GPKG) ;
+    3. PK numérique en repli.
+    """
+    pid = (changes or {}).get("id")
+    if pid is not None:
+        try:
+            r = crud.get_regard(db, int(pid), org_id=org_id)
+            if r is not None:
+                return r
+        except (TypeError, ValueError):
+            pass
+    code = str(feature_id)
+    r = crud.get_regard_by_code(db, code, org_id=org_id)
+    if r is not None:
+        return r
+    try:
+        return crud.get_regard(db, int(code), org_id=org_id)
+    except (TypeError, ValueError):
+        return None
+
+
+def _resoudre_conduite_push(db: Session, feature_id, changes: dict, org_id):
+    """
+    Même contrat que _resoudre_regard_push pour les conduites :
+    `changes["id"]` (écho delta) > fid métier > PK numérique.
+    `fid` étant une colonne Integer, les identifiants non numériques
+    ne peuvent pas matcher — on évite aussi l'erreur de typage SQL.
+    """
+    pid = (changes or {}).get("id")
+    if pid is not None:
+        try:
+            c = crud.get_canalisation(db, int(pid), org_id=org_id)
+            if c is not None:
+                return c
+        except (TypeError, ValueError):
+            pass
+    fid_str = str(feature_id)
+    if fid_str.isdigit():
+        c = crud.get_canalisation_by_fid(db, fid_str, org_id=org_id)
+        if c is not None:
+            return c
+        try:
+            return crud.get_canalisation(db, int(fid_str), org_id=org_id)
+        except (TypeError, ValueError):
+            return None
+    return None
+
+
 @router.post("/push", response_model=schemas.SyncAck)
 def push_changes(
     push: schemas.SyncPush,
@@ -121,11 +181,8 @@ def push_changes(
                 continue
 
             if layer == "regards":
-                regard = None
-                try:
-                    regard = crud.get_regard(db, int(change.feature_id), org_id=ctx.org_id)
-                except (ValueError, TypeError):
-                    regard = crud.get_regard_by_code(db, str(change.feature_id), org_id=ctx.org_id)
+                # Résolution code métier prioritaire (voir _resoudre_regard_push)
+                regard = _resoudre_regard_push(db, change.feature_id, changes, ctx.org_id)
 
                 if regard:
                     # P2-22 — politique de conflits des cotes : un écart
@@ -169,11 +226,8 @@ def push_changes(
                     accepted += 1
 
             elif layer == "conduites":
-                canalisation = None
-                if isinstance(change.feature_id, int) or (isinstance(change.feature_id, str) and str(change.feature_id).isdigit()):
-                    canalisation = crud.get_canalisation(db, int(change.feature_id), org_id=ctx.org_id)
-                if not canalisation:
-                    canalisation = crud.get_canalisation_by_fid(db, str(change.feature_id), org_id=ctx.org_id)
+                # Résolution fid métier prioritaire (voir _resoudre_conduite_push)
+                canalisation = _resoudre_conduite_push(db, change.feature_id, changes, ctx.org_id)
 
                 if canalisation:
                     # P2-22 — mêmes règles de conflit de cotes que regards

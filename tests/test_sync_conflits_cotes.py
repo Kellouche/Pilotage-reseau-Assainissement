@@ -303,3 +303,127 @@ def test_seuil_exact_accepté(ctx_sync_conflits):
     assert data["accepted"] == 1
     assert not data.get("conflicts")
     assert _get_regard(ctx_sync_conflits["db"], ctx_sync_conflits["regard_id"]).profondeur == 4.0
+
+
+# ============================================================
+# Résolution feature_id ambiguë (code métier vs PK numérique)
+# ============================================================
+
+
+def _creer_ambiguite_regard(db, org_id, network_id):
+    """Crée deux regards rendant str(id_A) à la fois code de B et PK de A."""
+    a = Regard(code="REG_AMB_A", org_id=org_id, network_id=network_id,
+               nom_voie="A-PK", profondeur=1.0)
+    db.add(a)
+    db.flush()
+    b = Regard(code=str(a.id), org_id=org_id, network_id=network_id,
+               nom_voie="B-CODE", profondeur=1.0)
+    db.add(b)
+    db.commit()
+    return a.id, b.id
+
+
+def test_resolution_regard_code_metier_prioritaire(ctx_sync_conflits):
+    """feature_id numérique ambigu sans 'id' dans le payload → le code gagne."""
+    db = ctx_sync_conflits["db"]
+    id_a, id_b = _creer_ambiguite_regard(db, ORG_ID, PROJ_ID)
+    feature_id = str(id_a)  # = code de B ET PK de A
+
+    client = TestClient(app)
+    resp = _push(client, ctx_sync_conflits["headers"], [
+        {
+            "type": "update",
+            "layer": "regards",
+            "feature_id": feature_id,
+            "changes": {"nom_voie": "WIN-CODE"},  # pas de 'id' → terrain
+        }
+    ])
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["accepted"] == 1
+
+    db.expire_all()
+    assert db.query(Regard).filter(Regard.id == id_b).first().nom_voie == "WIN-CODE"
+    assert db.query(Regard).filter(Regard.id == id_a).first().nom_voie == "A-PK"
+
+
+def test_resolution_regard_echo_delta_par_id_payload(ctx_sync_conflits):
+    """Écho /delta : changes['id'] auto-décrit la PK → elle prime sur le code."""
+    db = ctx_sync_conflits["db"]
+    id_a, id_b = _creer_ambiguite_regard(db, ORG_ID, PROJ_ID)
+    feature_id = str(id_a)
+
+    client = TestClient(app)
+    resp = _push(client, ctx_sync_conflits["headers"], [
+        {
+            "type": "update",
+            "layer": "regards",
+            "feature_id": feature_id,
+            # to_dict complet comme émis par /delta : id + code métier
+            "changes": {"id": id_a, "code": "REG_AMB_A", "nom_voie": "WIN-PK"},
+        }
+    ])
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["accepted"] == 1
+
+    db.expire_all()
+    assert db.query(Regard).filter(Regard.id == id_a).first().nom_voie == "WIN-PK"
+    assert db.query(Regard).filter(Regard.id == id_b).first().nom_voie == "B-CODE"
+
+
+def _creer_ambiguite_conduite(db, org_id, network_id):
+    """Crée deux conduites rendant str(id_A) à la fois fid de B et PK de A."""
+    a = Canalisation(fid=91001, org_id=org_id, network_id=network_id,
+                     longueur=10.0, id_amont="N1", id_aval="N2")
+    db.add(a)
+    db.flush()
+    b = Canalisation(fid=a.id, org_id=org_id, network_id=network_id,
+                     longueur=20.0, id_amont="N3", id_aval="N4")
+    db.add(b)
+    db.commit()
+    return a.id, b.id
+
+
+def test_resolution_conduite_fid_prioritaire(ctx_sync_conflits):
+    """feature_id ambigu sans 'id' → le fid métier gagne sur la PK."""
+    db = ctx_sync_conflits["db"]
+    id_a, id_b = _creer_ambiguite_conduite(db, ORG_ID, PROJ_ID)
+    feature_id = str(id_a)  # = fid de B ET PK de A
+
+    client = TestClient(app)
+    resp = _push(client, ctx_sync_conflits["headers"], [
+        {
+            "type": "update",
+            "layer": "conduites",
+            "feature_id": feature_id,
+            "changes": {"longueur": 99.0},
+        }
+    ])
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["accepted"] == 1
+
+    db.expire_all()
+    assert db.query(Canalisation).filter(Canalisation.id == id_b).first().longueur == 99.0
+    assert db.query(Canalisation).filter(Canalisation.id == id_a).first().longueur == 10.0
+
+
+def test_resolution_conduite_echo_delta_par_id_payload(ctx_sync_conflits):
+    """Écho /delta conduite : changes['id'] prime → PK résolue."""
+    db = ctx_sync_conflits["db"]
+    id_a, id_b = _creer_ambiguite_conduite(db, ORG_ID, PROJ_ID)
+    feature_id = str(id_a)
+
+    client = TestClient(app)
+    resp = _push(client, ctx_sync_conflits["headers"], [
+        {
+            "type": "update",
+            "layer": "conduites",
+            "feature_id": feature_id,
+            "changes": {"id": id_a, "fid": 91001, "longueur": 88.0},
+        }
+    ])
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["accepted"] == 1
+
+    db.expire_all()
+    assert db.query(Canalisation).filter(Canalisation.id == id_a).first().longueur == 88.0
+    assert db.query(Canalisation).filter(Canalisation.id == id_b).first().longueur == 20.0
