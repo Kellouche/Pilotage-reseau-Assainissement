@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-12-02
-Date de modification : 2026-12-02
+Date de modification : 2026-12-03
 Objet : Paramétrage hydrologique par projet (P2-14) — Horton (f0, fc, k),
         taux d'imperméabilisation, pente et largeur des sous-bassins,
         buffer. Persisté sur projects.hydro_config ; les défauts du moteur
@@ -121,6 +121,10 @@ def resoudre_hydro_params(
     """
     brut = getattr(projet, "hydro_config", None) or {}
     surcharge = config_bare({"hydro_config": surcharge_requete or {}})
+    # Clés issues d'un import .inp dont la valeur est restée identique —
+    # provenance dédiée « inp_import » (tag « importé — à valider »).
+    source_inp = brut.get("source_inp") or {}
+    hydro_importes = source_inp.get("hydro") or {}
     params: Dict[str, float] = {}
     provenance: Dict[str, str] = {}
     for cle in PARAMETRES_HYDRO:
@@ -134,7 +138,12 @@ def resoudre_hydro_params(
                 params[cle] = DEFAUTS_HYDRO.get(cle, 0.0)
                 provenance[cle] = "defaut"
             else:
-                provenance[cle] = "projet"
+                try:
+                    valeur_importee = float(hydro_importes.get(cle))
+                    identique_import = abs(params[cle] - valeur_importee) < 1e-9
+                except (TypeError, ValueError):
+                    identique_import = False
+                provenance[cle] = "inp_import" if identique_import else "projet"
         else:
             params[cle] = DEFAUTS_HYDRO.get(cle, 0.0)
             provenance[cle] = "defaut"
@@ -150,3 +159,60 @@ def vers_parametres_moteur(
         for cle in PARAMETRES_HYDRO
         if cle in params and params[cle] is not None
     }
+
+
+def fusionner_params_inp(
+    projet: Any,
+    parametres_inp: Optional[Dict[str, Any]],
+) -> bool:
+    """
+    Injecte les paramètres hydro issus d'un fichier .inp dans
+    projects.hydro_config, avec traçabilité « importé — à valider ».
+
+    Règles :
+    - Les clés hydro (horton_*) importées ne remplacent PAS une surcharge
+      saisie par l'utilisateur : une clé est considérée « utilisateur »
+      si elle est présente dans hydro_config sans figurer dans le
+      source_inp.hydro précédent (ré-import .inp) ;
+    - `source_inp` conserve les métadonnées complètes (unités, méthode,
+      valeurs par sous-bassin) pour la provenance et la phase 2 ;
+    - Les clés inconnues de hydro_config (source_inp inclus) sont
+      ignorées par config_bare/config_effective — aucun impact calcul.
+
+    Retourne True si hydro_config a été modifié.
+    """
+    if not parametres_inp:
+        return False
+
+    hc = dict(getattr(projet, "hydro_config", None) or {})
+    source_prec = hc.get("source_inp") or {}
+    hydro_importes_prec = source_prec.get("hydro") or {}
+    hydro_nouveaux = parametres_inp.get("hydro") or {}
+
+    for cle, val in hydro_nouveaux.items():
+        if cle in hc:
+            # La clé n'est ré-importable que si sa valeur est restée
+            # identique à l'import précédent — sinon c'est une surcharge
+            # utilisateur qu'on ne doit pas écraser.
+            prec = hydro_importes_prec.get(cle)
+            try:
+                encore_import = (
+                    prec is not None
+                    and abs(float(hc[cle]) - float(prec)) < 1e-9
+                )
+            except (TypeError, ValueError):
+                encore_import = False
+            if not encore_import:
+                continue
+        hc[cle] = val
+
+    # Métadonnées complètes pour la provenance (hors clés hydro fusionnées)
+    hc["source_inp"] = {
+        k: v for k, v in parametres_inp.items() if k != "hydro"
+    }
+    # Valeurs importées par clé — permet à l'UI de distinguer
+    # « importé inchangé » de « modifié depuis l'import ».
+    hc["source_inp"]["hydro"] = hydro_nouveaux
+
+    projet.hydro_config = hc
+    return True

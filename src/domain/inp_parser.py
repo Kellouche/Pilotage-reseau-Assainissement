@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-08
+Date de modification : 2026-12-03
 Objet : Parseur et lecteur de fichiers de modélisation SWMM au format .INP
 ================================================================================
 """
@@ -95,6 +95,124 @@ def parser_fichier_inp(inp_path: Union[str, Path]) -> Dict[str, Any]:
     return sections
 
 
+def _parser_options(lignes: Optional[List[str]]) -> Dict[str, str]:
+    """
+    Parse la section [OPTIONS] d'un .inp SWMM : `KEYWORD value...`.
+    Retourne {KEYWORD: valeur brute} — ex. {"UNIT_SYSTEM": "US",
+    "INFILTRATION": "HORTON", "FLOW_UNITS": "CFS"}.
+    """
+    opts: Dict[str, str] = {}
+    for line in lignes or []:
+        parts = line.split(None, 1)
+        if len(parts) >= 2:
+            opts[parts[0].strip().upper()] = parts[1].strip()
+    return opts
+
+
+def _systeme_unites(opts: Dict[str, str]) -> str:
+    """
+    Détecte le système d'unités SWMM : « US » ou « SI ».
+    Priorité à UNIT_SYSTEM ; repli sur FLOW_UNITS (CFS→US, CMS→SI).
+    Défaut SI (convention SWMM 5).
+    """
+    unite = (opts.get("UNIT_SYSTEM") or "").upper()
+    if unite in ("US", "U.S.", "ENGLISH", "UNIT"):
+        return "US"
+    if unite in ("SI", "METRIC"):
+        return "SI"
+    flow = (opts.get("FLOW_UNITS") or "").upper()
+    if flow.startswith("CFS"):
+        return "US"
+    if flow.startswith("CMS"):
+        return "SI"
+    return "SI"
+
+
+def _facteurs_unites(systeme: str) -> Dict[str, float]:
+    """
+    Facteurs de conversion vers les unités internes DrainPilot
+    (mètres, hectares, mm/h, mm) pour un système SWMM donné.
+    US : pieds, acres, in/h, pieds.  SI : m, ha, mm/h, m.
+    """
+    if systeme == "US":
+        return {
+            "longueur": 0.3048,        # ft → m
+            "surface": 0.4046856,      # acre → ha
+            "debit_pluie": 25.4,       # in/h → mm/h
+            "diametre": 304.8,         # ft → mm
+        }
+    return {
+        "longueur": 1.0,
+        "surface": 1.0,
+        "debit_pluie": 1.0,
+        "diametre": 1000.0,            # m → mm
+    }
+
+
+def _parser_infiltration_horton(
+    lignes: Optional[List[str]],
+    facteur_debit: float,
+) -> Dict[str, Dict[str, float]]:
+    """
+    Parse la section [INFILTRATION] (modèle Horton par sous-bassin).
+    Format SWMM : `Subcatchment, MaxRate, MinRate, Decay, DryTime, MaxVol`.
+    Les débits sont convertis en mm/h ; k reste en 1/h (identique SI/US).
+    Retourne {subcatchment_id: {f0, fc, k, dry_time_h, max_vol_mm}}.
+    """
+    result: Dict[str, Dict[str, float]] = {}
+    for line in lignes or []:
+        # [INFILTRATION] est normalement en CSV ; repli whitespace tolérant
+        parts = [p.strip() for p in line.split(",")]
+        if len(parts) < 4 or parts[0].startswith(";"):
+            parts = line.split()
+        if len(parts) < 4:
+            continue
+        sb_id = parts[0]
+        try:
+            f0 = float(parts[1]) * facteur_debit
+            fc = float(parts[2]) * facteur_debit
+            k = float(parts[3])
+        except ValueError:
+            continue
+        entry = {"f0": round(f0, 3), "fc": round(fc, 3), "k": round(k, 4)}
+        if len(parts) > 4:
+            try:
+                entry["dry_time_h"] = round(float(parts[4]), 3)
+            except ValueError:
+                pass
+        if len(parts) > 5:
+            try:
+                # MaxVolume : mm (SI) ou in (US) → mm
+                entry["max_vol_mm"] = round(float(parts[5]) * facteur_debit, 3)
+            except ValueError:
+                pass
+        result[sb_id] = entry
+    return result
+
+
+def _aggregat_horton(
+    infiltration: Dict[str, Dict[str, float]],
+) -> Tuple[Optional[Dict[str, float]], bool]:
+    """
+    Agrège les paramètres Horton par sous-bassin en valeurs globales
+    projet (hydro_config) — uniquement si TOUS les sous-bassins
+    partagent les mêmes valeurs (sinon hétérogène → pas d'agrégat,
+    les valeurs brutes restent dans source_inp pour la phase 2).
+    Retourne (hydro_ou_None, heterogene).
+    """
+    if not infiltration:
+        return None, False
+    valeurs = {(v["f0"], v["fc"], v["k"]) for v in infiltration.values()}
+    if len(valeurs) > 1:
+        return None, True
+    v = next(iter(infiltration.values()))
+    return {
+        "horton_f0": v["f0"],
+        "horton_fc": v["fc"],
+        "horton_k": v["k"],
+    }, False
+
+
 def convertir_inp_vers_gpkg(
     inp_path: Union[str, Path],
     gpkg_output_path: Union[str, Path],
@@ -113,6 +231,13 @@ def convertir_inp_vers_gpkg(
     gpkg_output_path.parent.mkdir(parents=True, exist_ok=True)
 
     sec = parser_fichier_inp(inp_path)
+
+    # [OPTIONS] : système d'unités SWMM (SI/US) — les fichiers US
+    # (pieds, acres, in/h) étaient auparavant lus comme du SI, ce qui
+    # produisait des cotes/longueurs silencieusement fausses.
+    opts_inp = _parser_options(sec.get("OPTIONS"))
+    systeme_unites = _systeme_unites(opts_inp)
+    fac = _facteurs_unites(systeme_unites)
 
     # 1. Extraction des coordonnées géographiques des nœuds [COORDINATES]
     coords: Dict[str, Tuple[float, float]] = {}
@@ -167,8 +292,12 @@ def convertir_inp_vers_gpkg(
             shape_str = parts[1].strip().upper()
             try:
                 geom1 = float(parts[2])
-                # En standard SWMM, pour CIRCULAR, geom1 est le diamètre en mètres (ou pieds si US)
-                diametres_mm[cid] = round(geom1 * 1000.0, 1) if geom1 < 50.0 else round(geom1, 1)
+                # SI : geom1 en mètres → mm (heuristique <50 = pas déjà en mm).
+                # US : geom1 en pieds → mm (×304,8).
+                if systeme_unites == "US":
+                    diametres_mm[cid] = round(geom1 * fac["diametre"], 1)
+                else:
+                    diametres_mm[cid] = round(geom1 * 1000.0, 1) if geom1 < 50.0 else round(geom1, 1)
                 formes[cid] = shape_str
             except ValueError:
                 formes[cid] = shape_str
@@ -180,8 +309,8 @@ def convertir_inp_vers_gpkg(
         parts = line.split()
         if len(parts) >= 2:
             nid = parts[0].strip()
-            z_radier = float(parts[1]) if len(parts) > 1 else 100.0
-            max_depth = float(parts[2]) if len(parts) > 2 else 2.0
+            z_radier = float(parts[1]) * fac["longueur"] if len(parts) > 1 else 100.0
+            max_depth = float(parts[2]) * fac["longueur"] if len(parts) > 2 else 2.0
             z_tn = z_radier + max_depth
 
             pt = None
@@ -206,8 +335,8 @@ def convertir_inp_vers_gpkg(
         parts = line.split()
         if len(parts) >= 2:
             nid = parts[0].strip()
-            z_radier = float(parts[1]) if len(parts) > 1 else 100.0
-            max_depth = float(parts[2]) if len(parts) > 2 else 3.0
+            z_radier = float(parts[1]) * fac["longueur"] if len(parts) > 1 else 100.0
+            max_depth = float(parts[2]) * fac["longueur"] if len(parts) > 2 else 3.0
             z_tn = z_radier + max_depth
 
             pt = Point(coords[nid][0], coords[nid][1]) if nid in coords else Point(0.0, 0.0)
@@ -229,7 +358,7 @@ def convertir_inp_vers_gpkg(
         parts = line.split()
         if len(parts) >= 2:
             nid = parts[0].strip()
-            z_out = float(parts[1]) if len(parts) > 1 else 100.0
+            z_out = float(parts[1]) * fac["longueur"] if len(parts) > 1 else 100.0
             type_out = parts[2].strip() if len(parts) > 2 else "FREE"
 
             pt = Point(coords[nid][0], coords[nid][1]) if nid in coords else Point(0.0, 0.0)
@@ -252,7 +381,7 @@ def convertir_inp_vers_gpkg(
             u_node = parts[1].strip()
             d_node = parts[2].strip()
             try:
-                length_m = float(parts[3])
+                length_m = float(parts[3]) * fac["longueur"]
             except ValueError:
                 length_m = 50.0
             roughness = float(parts[4]) if len(parts) > 4 else 0.013
@@ -311,7 +440,7 @@ def convertir_inp_vers_gpkg(
             parts[1].strip()
             out_node = parts[2].strip()
             try:
-                area_ha = float(parts[3])
+                area_ha = float(parts[3]) * fac["surface"]
             except ValueError:
                 area_ha = 0.5
             imperv = float(parts[4]) if len(parts) > 4 else 50.0
@@ -353,6 +482,19 @@ def convertir_inp_vers_gpkg(
         gdf_sb = gpd.GeoDataFrame(sb_data, geometry=sb_geoms, crs=crs_code)
         gdf_sb.to_file(str(gpkg_output_path), layer="sous_bassins", driver="GPKG")
 
+    # 8. Paramètres d'infiltration [INFILTRATION] (Horton par sous-bassin)
+    #    — conservés pour alimenter hydro_config du projet (phase 1).
+    infiltration = _parser_infiltration_horton(
+        sec.get("INFILTRATION"), fac["debit_pluie"])
+    hydro_agg, hetero = _aggregat_horton(infiltration)
+    parametres_inp = {
+        "unite_systeme": systeme_unites,
+        "methode_infiltration": (opts_inp.get("INFILTRATION") or "").upper() or None,
+        "infiltration": infiltration,
+        "hydro": hydro_agg,
+        "heterogene": hetero,
+    }
+
     summary = {
         "status": "success",
         "inp_path": str(inp_path.resolve()),
@@ -364,6 +506,7 @@ def convertir_inp_vers_gpkg(
         "outfalls_count": len(gdf_rejets),
         "subcatchments_count": len(sb_data),
         "has_subcatchments": len(sb_data) > 0,
+        "parametres_inp": parametres_inp,
         "message": f"Conversion réussie : {len(gdf_conduites)} conduites, {len(gdf_regards)} regards, {len(gdf_rejets)} exutoires importés."
     }
     logger.info(f"[INP Converter] {summary['message']}")

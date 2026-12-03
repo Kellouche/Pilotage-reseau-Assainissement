@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-29
+Date de modification : 2026-12-03
 Objet : Endpoints de gestion du réseau physique (nœuds, conduites, regards, exutoires)
 ================================================================================
 """
@@ -462,6 +462,19 @@ async def upload_network_gpkg(
 
     project.name = file.filename.rsplit(".", 1)[0]
     project.source_gpkg_key = str(target_path)
+
+    # Paramètres hydro issus du .inp (Horton etc.) → hydro_config projet,
+    # taggés « importés — à valider ». Un upload .gpkg ultérieur retire le
+    # marqueur source_inp (les valeurs déjà fusionnées restent comme
+    # paramètres projet ordinaires).
+    from api.services.hydro_config_service import fusionner_params_inp
+    if fname_lower.endswith(".inp") and conv_summary:
+        fusionner_params_inp(project, conv_summary.get("parametres_inp"))
+    elif project.hydro_config and isinstance(project.hydro_config, dict):
+        if "source_inp" in project.hydro_config:
+            hc = {k: v for k, v in project.hydro_config.items() if k != "source_inp"}
+            project.hydro_config = hc or None
+
     # Étape 3B : versionnement immuable — un GPKG invalide est rejeté (400)
     version = _enregistrer_version_gpkg(
         db, project, target_path,

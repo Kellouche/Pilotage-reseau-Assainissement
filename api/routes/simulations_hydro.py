@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-12-02
-Date de modification : 2026-12-02
+Date de modification : 2026-12-03
 Objet : Paramétrage hydrologique par projet (P2-14) — Horton, imperméabili-
         sation, pente/largeur sous-bassins, buffer. Persisté sur
         projects.hydro_config ; défauts « par défaut — à valider ».
@@ -80,7 +80,13 @@ def ecrire_config_hydro(
     if proj is None:
         raise HTTPException(status_code=404, detail="Projet introuvable.")
     brut = config_hydro_bare(request)
-    proj.hydro_config = brut or None
+    # Préserve la provenance d'import .inp : l'UI n'envoie que les clés
+    # hydro connues, source_inp serait sinon effacé à chaque PUT.
+    precedent = getattr(proj, "hydro_config", None) or {}
+    meta_inp = precedent.get("source_inp") if isinstance(precedent, dict) else None
+    if meta_inp:
+        brut["source_inp"] = meta_inp
+    proj.hydro_config = brut or ({"source_inp": meta_inp} if meta_inp else None)
     db.commit()
     db.refresh(proj)
     return {

@@ -290,12 +290,18 @@ def _construire_story_rapport(
     _prov = meta.get("hydro_provenance") or {}
 
     def _tag(param: str) -> str:
-        return "" if _prov.get(param) in ("requete", "projet") else "<br/><i>par défaut — à valider</i>"
+        prov = _prov.get(param)
+        if prov == "inp_import":
+            return "<br/><i>importé du .inp — à valider</i>"
+        return "" if prov in ("requete", "projet") else "<br/><i>par défaut — à valider</i>"
 
-    _tag_horton = "" if all(
-        _prov.get(p) in ("requete", "projet")
-        for p in ("horton_f0", "horton_fc", "horton_k")
-    ) else "<br/><i>par défaut — à valider</i>"
+    _prov_h = [_prov.get(p) for p in ("horton_f0", "horton_fc", "horton_k")]
+    if all(p == "inp_import" for p in _prov_h):
+        _tag_horton = "<br/><i>importé du .inp — à valider</i>"
+    elif all(p in ("requete", "projet") for p in _prov_h):
+        _tag_horton = ""
+    else:
+        _tag_horton = "<br/><i>par défaut — à valider</i>"
 
     hydro2_data = [
         [

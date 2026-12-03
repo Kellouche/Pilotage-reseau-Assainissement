@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-08
+Date de modification : 2026-12-03
 Objet : Tests unitaires du parseur de fichiers SWMM .INP
 ================================================================================
 """
@@ -127,4 +127,200 @@ def test_convertir_inp_vers_gpkg(tmp_path):
     assert "ID_AMONT" in info_c["fields"]
     assert "ID_AVAL" in info_c["fields"]
     assert "DIAMETRE" in info_c["fields"]
+
+
+# ============================================================
+# Phase 1 — paramètres hydro importés ([OPTIONS] unités + [INFILTRATION])
+# ============================================================
+
+SAMPLE_INP_US = """[TITLE]
+US Units Model
+
+[OPTIONS]
+UNIT SYSTEM        US
+FLOW_UNITS         CFS
+INFILTRATION       HORTON
+
+[JUNCTIONS]
+J1               328.084    8.202      0.000
+J2               341.640    8.202      0.000
+
+[OUTFALLS]
+OUT1             328.084    FREE
+
+[CONDUITS]
+C1               J1               J2               393.701    0.0130
+
+[XSECTIONS]
+C1               CIRCULAR     1.969            0.000
+
+[COORDINATES]
+J1               554000.000         4006000.000
+J2               554100.000         4006050.000
+OUT1             554220.000         4006120.000
+
+[SUBCATCHMENTS]
+SB1              RG1              J1               6.178     60.0     492.126   3.281
+
+[POLYGONS]
+SB1              553950.000         4005950.000
+SB1              554050.000         4005950.000
+SB1              554050.000         4006050.000
+SB1              553950.000         4006050.000
+
+[INFILTRATION]
+;;Subcatchment  MaxRate  MinRate  Decay  DryTime  MaxVol
+SB1            1.969     0.197     2.0     168.0    0.787
+"""
+
+
+def test_inp_unites_us_conversions(tmp_path):
+    """Un .inp en UNIT SYSTEM US doit être converti en unités internes."""
+    inp_file = tmp_path / "us.inp"
+    inp_file.write_text(SAMPLE_INP_US, encoding="utf-8")
+    gpkg_out = tmp_path / "us.gpkg"
+
+    res = convertir_inp_vers_gpkg(inp_file, gpkg_out)
+    assert res["status"] == "success"
+    assert res["parametres_inp"]["unite_systeme"] == "US"
+
+    # Cotes : 328,084 ft → 100,0 m ; profondeur 8,202 ft → 2,5 m
+    import pyogrio as _pio
+    regards = _pio.read_dataframe(str(gpkg_out), layer="regards")
+    r1 = regards[regards["Code"] == "J1"].iloc[0]
+    assert abs(r1["COTRAD"] - 100.0) < 0.01
+    assert abs(r1["Profondeur"] - 2.5) < 0.01
+
+    # Diamètre : 1,969 ft → ~600 mm ; longueur : 393,7 ft → 120 m
+    cond = _pio.read_dataframe(str(gpkg_out), layer="canalisations")
+    c1 = cond[cond["ID"] == "C1"].iloc[0]
+    assert abs(c1["DIAMETRE"] - 600.0) < 1.0
+    assert abs(c1["LONGUEUR"] - 120.0) < 0.5
+
+    # Surface : 6,178 acres → ~2,5 ha
+    sb = _pio.read_dataframe(str(gpkg_out), layer="sous_bassins")
+    assert abs(sb.iloc[0]["area_ha"] - 2.5) < 0.01
+
+    # Horton : 1,969 in/h → 50 mm/h ; 0,197 in/h → 5 mm/h
+    pi = res["parametres_inp"]
+    assert pi["hydro"] is not None
+    assert abs(pi["hydro"]["horton_f0"] - 50.0) < 0.1
+    assert abs(pi["hydro"]["horton_fc"] - 5.0) < 0.1
+    assert abs(pi["hydro"]["horton_k"] - 2.0) < 0.01
+
+
+SAMPLE_INP_SI_HORTON = """[TITLE]
+SI Horton Model
+
+[OPTIONS]
+UNIT SYSTEM        SI
+FLOW_UNITS         CMS
+INFILTRATION       HORTON
+
+[JUNCTIONS]
+J1               105.500    2.500
+
+[CONDUITS]
+C1               J1               OUT1             120.00     0.0130
+
+[XSECTIONS]
+C1               CIRCULAR     0.600
+
+[COORDINATES]
+J1               554000.000         4006000.000
+OUT1             554220.000         4006120.000
+
+[OUTFALLS]
+OUT1             100.000    FREE
+
+[SUBCATCHMENTS]
+SB1              RG1              J1               2.500    60.0
+
+[INFILTRATION]
+SB1            50.0      5.0      2.0     168.0    200.0
+SB2            50.0      5.0      2.0     168.0    200.0
+"""
+
+
+def test_inp_infiltration_horton_homogene(tmp_path):
+    """[INFILTRATION] homogène → agrégat hydro_config (mm/h, 1/h)."""
+    inp_file = tmp_path / "si.inp"
+    inp_file.write_text(SAMPLE_INP_SI_HORTON, encoding="utf-8")
+    res = convertir_inp_vers_gpkg(inp_file, tmp_path / "si.gpkg")
+
+    pi = res["parametres_inp"]
+    assert pi["unite_systeme"] == "SI"
+    assert pi["methode_infiltration"] == "HORTON"
+    assert pi["heterogene"] is False
+    assert pi["hydro"] == {"horton_f0": 50.0, "horton_fc": 5.0, "horton_k": 2.0}
+    assert "SB1" in pi["infiltration"]
+    assert pi["infiltration"]["SB1"]["max_vol_mm"] == 200.0
+
+
+def test_inp_infiltration_heterogene(tmp_path):
+    """Horton hétérogène entre sous-bassins → pas d'agrégat global."""
+    content = SAMPLE_INP_SI_HORTON.replace(
+        "SB2            50.0      5.0      2.0",
+        "SB2            80.0      8.0      3.5")
+    inp_file = tmp_path / "het.inp"
+    inp_file.write_text(content, encoding="utf-8")
+    res = convertir_inp_vers_gpkg(inp_file, tmp_path / "het.gpkg")
+
+    pi = res["parametres_inp"]
+    assert pi["heterogene"] is True
+    assert pi["hydro"] is None
+    # Les valeurs brutes restent tracées par sous-bassin
+    assert pi["infiltration"]["SB2"]["f0"] == 80.0
+
+
+def test_inp_sans_infiltration(tmp_path):
+    """Un .inp sans [INFILTRATION] → parametres_inp présent mais hydro=None."""
+    inp_file = tmp_path / "plain.inp"
+    inp_file.write_text(SAMPLE_INP_CONTENT, encoding="utf-8")
+    res = convertir_inp_vers_gpkg(inp_file, tmp_path / "plain.gpkg")
+
+    pi = res["parametres_inp"]
+    assert pi["unite_systeme"] == "SI"
+    assert pi["hydro"] is None
+    assert pi["infiltration"] == {}
+
+
+def test_fusionner_params_inp(tmp_path):
+    """fusionner_params_inp : import → hydro_config + source_inp, sans
+    écraser une surcharge utilisateur."""
+    from types import SimpleNamespace
+    from api.services.hydro_config_service import (
+        fusionner_params_inp, resoudre_hydro_params)
+
+    projet = SimpleNamespace(hydro_config=None)
+    params = {
+        "unite_systeme": "SI", "methode_infiltration": "HORTON",
+        "infiltration": {"SB1": {"f0": 50.0, "fc": 5.0, "k": 2.0}},
+        "hydro": {"horton_f0": 50.0, "horton_fc": 5.0, "horton_k": 2.0},
+        "heterogene": False,
+    }
+    assert fusionner_params_inp(projet, params) is True
+    hc = projet.hydro_config
+    assert hc["horton_f0"] == 50.0
+    assert hc["source_inp"]["unite_systeme"] == "SI"
+    assert hc["source_inp"]["hydro"]["horton_f0"] == 50.0
+
+    # Provenance : valeur importée inchangée → inp_import
+    _p, prov = resoudre_hydro_params(projet)
+    assert prov["horton_f0"] == "inp_import"
+    assert prov["horton_fc"] == "inp_import"
+    assert prov["imperv_pct"] == "defaut"  # non importé → défaut
+
+    # Surcharge utilisateur sur horton_k → préservée au ré-import
+    projet.hydro_config["horton_k"] = 9.9
+    params2 = dict(params)
+    params2["hydro"] = {"horton_f0": 60.0, "horton_fc": 6.0, "horton_k": 3.0}
+    fusionner_params_inp(projet, params2)
+    assert projet.hydro_config["horton_k"] == 9.9      # utilisateur préservé
+    assert projet.hydro_config["horton_f0"] == 60.0    # importé mis à jour
+
+    # Valeur modifiée depuis l'import → provenance « projet »
+    _p, prov = resoudre_hydro_params(projet)
+    assert prov["horton_k"] == "projet"
+    assert prov["horton_f0"] == "inp_import"
 

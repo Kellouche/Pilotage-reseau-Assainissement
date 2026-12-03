@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-12-02
-Date de modification : 2026-12-02
+Date de modification : 2026-12-03
 Objet : Panneau « Paramètres hydrologiques » (P2-14) dans la modale de
         simulation — GET/PUT /api/v1/simulations/hydro-config. Affiche les
         défauts moteur tagués « par défaut — à valider » et permet de
@@ -54,7 +54,16 @@ function rendreChampsHydro(data) {
     zone.innerHTML = HYDRO_CHAMPS.map(([cle, lib, unite, pas]) => {
         const val = cfg[cle];
         const estDefaut = !Object.prototype.hasOwnProperty.call(brut, cle);
-        const tag = estDefaut
+        // Provenance « importé du .inp » : la clé figure dans source_inp.hydro
+        // et la valeur projet est restée identique à l'importée.
+        const srcInp = (brut.source_inp && brut.source_inp.hydro) || {};
+        const importeInchange = !estDefaut
+            && Object.prototype.hasOwnProperty.call(srcInp, cle)
+            && srcInp[cle] !== null && srcInp[cle] !== undefined
+            && Math.abs(parseFloat(brut[cle]) - parseFloat(srcInp[cle])) < 1e-9;
+        const tag = importeInchange
+            ? '<span style="font-size:0.62rem;color:#fb923c;background:rgba(251,146,60,0.12);border:1px solid rgba(251,146,60,0.4);border-radius:4px;padding:1px 6px;margin-left:6px;" title="Paramètre issu du fichier .inp importé — à valider">importé du .inp — à valider</span>'
+            : estDefaut
             ? '<span style="font-size:0.62rem;color:#fbbf24;background:rgba(251,191,36,0.12);border:1px solid rgba(251,191,36,0.35);border-radius:4px;padding:1px 6px;margin-left:6px;">par défaut — à valider</span>'
             : '<span style="font-size:0.62rem;color:#34d399;background:rgba(52,211,153,0.12);border:1px solid rgba(52,211,153,0.35);border-radius:4px;padding:1px 6px;margin-left:6px;">projet</span>';
         const v = (val === null || val === undefined || val === '') ? '' : val;
