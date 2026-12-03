@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-11-27
+Date de modification : 2026-12-03
 Objet : Detection des exutoires et composantes orphelines du graphe reseau (extrait de domain/detecteur_clusters.py)
 ================================================================================
 """
@@ -87,9 +87,13 @@ def trouver_exutoires_physiques(
     priorite_map: Optional[Dict[str, int]] = None,
     inclure_exutoires_implicites: bool = False,
     tolerance_snap_m: float = 1.0,
+    exclus: Optional[Any] = None,
+    secondaires: Optional[Any] = None,
 ) -> Dict[str, Dict[str, Any]]:
     if priorite_map is None:
         priorite_map = PRIORITE_EXUTOIRES_DEFAUT
+    exclus = list(exclus) if exclus else None
+    secondaires = list(secondaires) if secondaires else None
 
     exutoires = {}
     exutoires_bruts = []
@@ -225,12 +229,50 @@ def trouver_exutoires_physiques(
                     "nom": str(noeud)
                 }
 
+    # P2-21 — Overrides manuels de déconnexion d'exutoires :
+    # - exclus : identifiants de nœuds à retirer des exutoires détectés
+    #   (physiques, déportés et implicites) — le fragment redevient orphelin
+    #   ou est pris en charge par un autre exutoire ;
+    # - secondaires : nœuds désignés manuellement comme exutoires
+    #   additionnels (priorité 2 : au-dessus des rejets, sous les ouvrages).
+    if exclus:
+        exclus_str = {str(e) for e in exclus}
+        for cle in [k for k in exutoires if str(k) in exclus_str]:
+            del exutoires[cle]
+    if secondaires:
+        index_noeuds = {str(k): k for k in G.nodes()}
+        cles_existantes = {str(k) for k in exutoires}
+        exclus_sec = {str(e) for e in (exclus or [])}
+        for noeud_sec in secondaires:
+            cle_sec = str(noeud_sec)
+            if cle_sec in cles_existantes or cle_sec in exclus_sec or cle_sec not in index_noeuds:
+                continue
+            vrai_noeud = index_noeuds[cle_sec]
+            data_sec = dict(G.nodes[vrai_noeud])
+            nom_sec = (_texte_valide(data_sec.get('nom'))
+                       or _texte_valide(data_sec.get('nom_voie')) or cle_sec)
+            exutoires[vrai_noeud] = {
+                **data_sec,
+                "type": "exutoire_secondaire",
+                "type_detaille": "exutoire_secondaire",
+                "libelle_type": "Exutoire secondaire (déclaré manuellement)",
+                "couleur_type": "#38bdf8",
+                "priorite": 2,
+                "nom": nom_sec,
+                "est_deporte": False,
+                "exutoire_secondaire": True,
+            }
+            cles_existantes.add(cle_sec)
+
     return exutoires
 
-def detecter_composantes_orphelines(G: nx.DiGraph) -> List[Tuple[Set[str], Set[Tuple], str]]:
+def detecter_composantes_orphelines(G: nx.DiGraph,
+                                    exutoires: Optional[Dict[str, Dict[str, Any]]] = None
+                                    ) -> List[Tuple[Set[str], Set[Tuple], str]]:
     orphelines = []
     composantes = list(nx.weakly_connected_components(G))
-    exutoires = trouver_exutoires_physiques(G)
+    if exutoires is None:
+        exutoires = trouver_exutoires_physiques(G)
 
     for comp_noeuds in composantes:
         if not any(n in exutoires for n in comp_noeuds):

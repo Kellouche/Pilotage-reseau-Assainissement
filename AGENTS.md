@@ -25,7 +25,8 @@
 
 ### 2.1 Validation navigateur MCP — Règle impérative à chaque modification
 
-- **Toute modification touchant l'interface, la carte, les couches, les formulaires, les workflows utilisateur ou tout comportement visible DOIT être testée dans le navigateur via MCP (Playwright) avant livraison.**
+- **Toute modification touchant l'interface, la carte, les couches, les formulaires, les workflows utilisateur ou tout comportement visible DOIT être testée dans le navigateur avant livraison.**
+- **Navigateur de validation — ordre de préférence** : utiliser en priorité l'onglet navigateur de l'IDE (outil `browser_tab`, un onglet ouvert à chaque validation) ; ne lancer un navigateur externe (Playwright MCP / Chrome) que si l'onglet IDE n'est pas utilisable pour le scénario.
 - Protocole obligatoire :
   1. Vérifier que le serveur API tourne et répond (`http://127.0.0.1:<API_PORT>/health` → HTTP 200). S'il ne tourne pas, **le démarrer en mode silencieux** (voir §2.2) avant tout test.
   2. Exécuter le scénario de validation correspondant à la modification (chargement cockpit, interaction concernée, absence d'erreurs console).

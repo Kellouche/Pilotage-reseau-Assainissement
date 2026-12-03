@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-08
+Date de modification : 2026-12-03
 Objet : Extraction et filtrage topologique du sous-réseau amont d'un bassin versant
 ================================================================================
 """
@@ -55,7 +55,24 @@ def extraire_sous_reseau_bassin(
             G_topo = construire_graphe(str(gpkg_path))
 
     if not exutoires_map:
-        cache_key = str(gpkg_path)
+        # P2-21 — overrides d'exutoires du projet (exclus / secondaires) :
+        # résolus depuis la base via le GPKG, comme pour la sectorisation.
+        _exclus_ovr, _secondaires_ovr, _emp_ovr = None, None, ""
+        try:
+            from api.database import SessionLocal
+            from api.services.exutoire_overrides_service import (
+                resoudre_contexte_exutoires,
+            )
+            _db = SessionLocal()
+            try:
+                _proj, _exclus_ovr, _secondaires_ovr, _emp_ovr = \
+                    resoudre_contexte_exutoires(_db, str(gpkg_path))
+            finally:
+                _db.close()
+        except Exception:
+            _exclus_ovr, _secondaires_ovr, _emp_ovr = None, None, ""
+
+        cache_key = str(gpkg_path) + ("|ovr=" + _emp_ovr if _emp_ovr else "")
         if cache_key in _EXUTOIRES_MAP_CACHE:
             exutoires_map = _EXUTOIRES_MAP_CACHE[cache_key]
         else:
@@ -63,7 +80,9 @@ def extraire_sous_reseau_bassin(
             # Inclure les exutoires implicites pour rester cohérent avec la
             # partition des clusters (les bassins 'exutoire_implicite' doivent
             # être résolubles lors du filtrage vers la simulation).
-            exutoires_map = trouver_exutoires_physiques(G_topo, inclure_exutoires_implicites=True)
+            exutoires_map = trouver_exutoires_physiques(
+                G_topo, inclure_exutoires_implicites=True,
+                exclus=_exclus_ovr, secondaires=_secondaires_ovr)
             _EXUTOIRES_MAP_CACHE[cache_key] = exutoires_map
 
     cid_str = str(cluster_id).strip()

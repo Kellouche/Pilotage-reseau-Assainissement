@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-11-29 (contexte orphelin : id_conduite canonique C_NN pour raccordement)
+Date de modification : 2026-12-03
 Objet : Sous-bassins, detection des orphelins et export INP du reseau (extrait de routes/network.py)
 ================================================================================
 """
@@ -328,7 +328,14 @@ def get_network_orphelins(
     #     inclus : un fragment qui se termine sur un nœud mort est un bassin
     #     valide à vérifier, pas un orphelin).
     try:
-        exutoires_map = trouver_exutoires_physiques(G, inclure_exutoires_implicites=True)
+        # P2-21 — les overrides d'exutoires du projet s'appliquent aussi à
+        # la détection des composantes orphelines (cohérence avec la
+        # partition et la simulation).
+        _ovr = getattr(project, "exutoire_overrides", None) or {}
+        exutoires_map = trouver_exutoires_physiques(
+            G, inclure_exutoires_implicites=True,
+            exclus=[str(e) for e in (_ovr.get("exclus") or [])],
+            secondaires=[str(s) for s in (_ovr.get("secondaires") or [])])
         ids_exutoire = set(exutoires_map.keys())
         composantes_orphelines = set()
         for comp in nx.weakly_connected_components(G):

@@ -1,6 +1,9 @@
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
+Auteur : Dr Abdelhakim KELLOUCHE
+Date de création : 2026-11-27
+Date de modification : 2026-12-03
 Objet : LOT P1.2 — API CRUD des apports de temps sec (DWF)
 
 Isolation stricte org/projet (stealth 404), validation des nœuds contre le
@@ -145,10 +148,29 @@ def _noeuds_cluster_gpkg(gpkg_path: Path, cluster_id: str) -> Set[str]:
         from api.routes.clusters import _get_graph
 
         G = _get_graph(str(gpkg_path))
-        cache_key = str(gpkg_path)
+        # P2-21 — même empreinte d'overrides que filtrage_bassin : la
+        # résolution des nœuds du cluster doit refléter les exutoires
+        # exclus / secondaires déclarés sur le projet.
+        _exclus_ovr, _secondaires_ovr, _emp_ovr = None, None, ""
+        try:
+            from api.database import SessionLocal
+            from api.services.exutoire_overrides_service import (
+                resoudre_contexte_exutoires,
+            )
+            _db = SessionLocal()
+            try:
+                _proj, _exclus_ovr, _secondaires_ovr, _emp_ovr = \
+                    resoudre_contexte_exutoires(_db, str(gpkg_path))
+            finally:
+                _db.close()
+        except Exception:
+            _exclus_ovr, _secondaires_ovr, _emp_ovr = None, None, ""
+        cache_key = str(gpkg_path) + ("|ovr=" + _emp_ovr if _emp_ovr else "")
         exutoires_map = _EXUTOIRES_MAP_CACHE.get(cache_key)
         if not exutoires_map:
-            exutoires_map = trouver_exutoires_physiques(G, inclure_exutoires_implicites=True)
+            exutoires_map = trouver_exutoires_physiques(
+                G, inclure_exutoires_implicites=True,
+                exclus=_exclus_ovr, secondaires=_secondaires_ovr)
             _EXUTOIRES_MAP_CACHE[cache_key] = exutoires_map
 
         target = None

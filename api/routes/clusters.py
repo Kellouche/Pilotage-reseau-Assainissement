@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-27
+Date de modification : 2026-12-03
 Objet : Endpoints de sectorisation, détection de bassins et sous-bassins
 ================================================================================
 """
@@ -227,6 +227,90 @@ def get_cluster_manual_basins(ctx: TenantContext = Depends(require_role("admin")
     """Liste tous les bassins versants manuels enregistrés pour l'organisation courante."""
     from src.infrastructure.persistance_manuelle import charger_bassins_manuels
     return charger_bassins_manuels(org_id=ctx.org_id)
+
+
+# ============================================================
+# EXUTOIRES — OVERRIDES MANUELS (P2-21 : ciseau, exclusions,
+# exutoires secondaires). Déclaré avant /{cluster_id}.
+# ============================================================
+
+def _resoudre_projet_et_gpkg(db: Session, org_id: str):
+    """Projet courant + GeoPackage effectif pour les overrides d'exutoires."""
+    project = db.query(Project).filter(
+        Project.org_id == org_id,
+        Project.is_archived.is_(False),
+    ).first()
+    if not project:
+        raise HTTPException(status_code=404, detail="Ressource introuvable")
+    from api.services.simulation_service import resoudre_gpkg_effectif_pour_projet
+    chemin = resoudre_gpkg_effectif_pour_projet(db, project)
+    if not chemin:
+        raise HTTPException(status_code=404, detail="Ressource introuvable")
+    return project, str(chemin)
+
+
+def _graphe_du_projet(chemin_gpkg: str):
+    G = _get_graph(chemin_gpkg)
+    if G is None:
+        raise HTTPException(status_code=404, detail="Ressource introuvable")
+    return G
+
+
+@router.get("/exutoires")
+def lister_exutoires_reseau(
+    ctx: TenantContext = Depends(require_role("viewer")),
+    db: Session = Depends(get_db),
+):
+    """Inventaire des exutoires détectés annoté des overrides courants (P2-21)."""
+    from api.services.exutoire_overrides_service import lister_exutoires
+    project, chemin = _resoudre_projet_et_gpkg(db, ctx.org_id)
+    return lister_exutoires(_graphe_du_projet(chemin),
+                            getattr(project, "exutoire_overrides", None))
+
+
+@router.put("/exutoires/overrides")
+def enregistrer_overrides_exutoires(
+    data: Dict[str, Any],
+    ctx: TenantContext = Depends(require_role("engineer")),
+    db: Session = Depends(get_db),
+):
+    """Persiste les exclusions / exutoires secondaires du projet (P2-21).
+
+    Le frontend doit ensuite appeler POST /clusters/recalculate-all pour
+    le « recalcul instantané » des bassins.
+    """
+    from api.services.exutoire_overrides_service import normaliser_overrides
+    project, _chemin = _resoudre_projet_et_gpkg(db, ctx.org_id)
+    try:
+        overrides = normaliser_overrides(data)
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+    # Une exclusion prime toujours sur une déclaration secondaire.
+    exclus_set = set(overrides["exclus"])
+    overrides["secondaires"] = [s for s in overrides["secondaires"] if s not in exclus_set]
+    project.exutoire_overrides = overrides
+    db.commit()
+    return {"status": "ok", "overrides": overrides}
+
+
+@router.post("/exutoires/snap")
+def snap_noeud_exutoire(
+    data: Dict[str, Any],
+    ctx: TenantContext = Depends(require_role("engineer")),
+    db: Session = Depends(get_db),
+):
+    """Nœud du graphe le plus proche d'un point WGS84 (outil ciseau P2-21)."""
+    from api.services.exutoire_overrides_service import snap_noeud_proche
+    project, chemin = _resoudre_projet_et_gpkg(db, ctx.org_id)
+    try:
+        lng = float(data.get("lng"))
+        lat = float(data.get("lat"))
+    except Exception:
+        raise HTTPException(status_code=422, detail="lng/lat requis")
+    noeud = snap_noeud_proche(_graphe_du_projet(chemin), lng, lat)
+    if noeud is None:
+        raise HTTPException(status_code=404, detail="Aucun nœud à proximité du point cliqué")
+    return noeud
 
 
 @router.get("/{cluster_id}", response_model=schemas.ClusterResponse)

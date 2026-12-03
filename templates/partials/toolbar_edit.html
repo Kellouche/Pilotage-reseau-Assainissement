@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-12-01
+Date de modification : 2026-12-03
 Objet : Barre d'outils flottante d'édition hydraulique et sectorisation manuelle
 ================================================================================
 -->
@@ -55,6 +55,9 @@ Objet : Barre d'outils flottante d'édition hydraulique et sectorisation manuell
                     </button>
                     <button class="tool-btn tool-tip" id="btn-sim-historique" data-tip="Historique des simulations du bassin (exécuter / modifier / supprimer)" onclick="ouvrirModalSimulationsBassinDepuisToolbar()">
                         <i class="fas fa-history" style="color: #a78bfa;"></i>
+                    </button>
+                    <button class="tool-btn tool-tip" id="btn-ciseau-exutoires" data-tip="Ciseaux exutoires : déconnecter / déclarer exutoire secondaire (P2-21)" onclick="basculerCiseauExutoires()">
+                        <i class="fas fa-cut" style="color: #f472b6;"></i>
                     </button>
                 </div>
             </div>

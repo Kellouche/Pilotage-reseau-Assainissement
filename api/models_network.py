@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-11-29
+Date de modification : 2026-12-03
 Objet : Modele ORM — projet et reseau physique (regards, conduites, rejets, clusters) (extrait de api/models.py)
 ================================================================================
 """
@@ -62,6 +62,9 @@ class Project(Base):
     # imperméabilisation, pente et largeur des sous-bassins, buffer —
     # nullable = défauts de src/domain/hydrologie.py (« à valider »).
     hydro_config: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)
+    # Overrides manuels d'exutoires (P2-21) : {"exclus": [ids], "secondaires": [ids]}
+    # appliqués à la détection des exutoires lors de la sectorisation.
+    exutoire_overrides: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)
     created_by_id: Mapped[Optional[str]] = mapped_column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utc_now, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utc_now, onupdate=_utc_now, nullable=False)

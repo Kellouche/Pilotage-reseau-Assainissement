@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-08
+Date de modification : 2026-12-03
 Objet : Fixtures Pytest globales, base de données de test et client HTTP
 ================================================================================
 """
@@ -138,6 +138,8 @@ def setup_test_database():
             "ALTER TABLE projects ADD COLUMN qualite_config JSON",
             # Paramétrage hydrologique par projet (P2-14, JSON nullable)
             "ALTER TABLE projects ADD COLUMN hydro_config JSON",
+            # Overrides manuels d'exutoires par projet (P2-21, JSON nullable)
+            "ALTER TABLE projects ADD COLUMN exutoire_overrides JSON",
             # LOT P6.1 — historique métier des apports DWF
             "CREATE TABLE IF NOT EXISTS apports_dwf_history (id VARCHAR(36) PRIMARY KEY, org_id VARCHAR(36) NOT NULL, project_id VARCHAR(36) NOT NULL, apport_id VARCHAR(36) NOT NULL, action VARCHAR(30) NOT NULL, changed_fields JSON, previous_state JSON, new_state JSON, changed_by_id VARCHAR(36), created_at DATETIME NOT NULL)",
             "CREATE INDEX IF NOT EXISTS ix_apports_dwf_hist_org_proj ON apports_dwf_history (org_id, project_id)",

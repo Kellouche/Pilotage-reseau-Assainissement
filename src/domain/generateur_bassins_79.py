@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-27
+Date de modification : 2026-12-03
 Objet : Génération et calibration des bassins versants pour le scénario 79
 ================================================================================
 """
@@ -19,7 +19,7 @@ import json
 import time
 from collections import Counter
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 import geopandas as gpd
 import networkx as nx
@@ -72,7 +72,10 @@ def generer_palette_couleurs(nb_couleurs: int) -> List[str]:
 def partitionner_79_bassins_versants(
     gpkg_path: str,
     buffer_voronoi_m: float = 35.0,
-    sauvegarder_gpkg: bool = True
+    sauvegarder_gpkg: bool = True,
+    exclus_exutoires: Optional[Any] = None,
+    exutoires_secondaires: Optional[Any] = None,
+    exutoire_overrides_hash: str = "",
 ) -> Dict[str, Any]:
     """
     Construit les 79 macro-bassins versants urbains et intègre pour chacun
@@ -95,7 +98,9 @@ def partitionner_79_bassins_versants(
     # Attribution : exutoires physiques + nœuds morts (exutoires implicites).
     # Un fragment connecté aboutissant à un nœud sans sortie n'est PAS orphelin :
     # il est rattaché à son exutoire implicite et soumis à revue.
-    exutoires_attribution = trouver_exutoires_physiques(G, inclure_exutoires_implicites=True)
+    exutoires_attribution = trouver_exutoires_physiques(
+        G, inclure_exutoires_implicites=True,
+        exclus=exclus_exutoires, secondaires=exutoires_secondaires)
     nb_exutoires = len(exutoires_attribution)
     nb_exutoires_physiques = sum(
         1 for i in exutoires_attribution.values() if i.get('type') != 'exutoire_implicite'
@@ -346,6 +351,7 @@ def partitionner_79_bassins_versants(
             "nb_troncons_orphelins": len(orphelins_pipes_features),
             "nb_conduites_fragments": len(fragments_pipes_features),
             "troncons_connectes": total_troncons_assignes,
+            "exutoire_overrides_hash": exutoire_overrides_hash,
             "bassins_geojson": bassins_geojson,
             "orphelins_conduites": {
                 "type": "FeatureCollection",

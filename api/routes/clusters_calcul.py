@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-11-27
+Date de modification : 2026-12-03
 Objet : Moteur de calcul des clusters/bassins : detection, persistance, taches de fond (extrait de routes/clusters.py)
 ================================================================================
 """
@@ -134,9 +134,19 @@ def _calculate_clusters(db: Session, persist: bool = True, chemin_gpkg: Optional
     )
     from src.domain.graphe_reseau import calculer_ordre_topologique
 
+    # Résolution du projet porteur du GeoPackage (portée d'unicité des clusters)
+    # 3C.0 : le chemin peut être un snapshot matérialisé — on compare le chemin
+    # EFFECTIF résolu de chaque projet (version courante), pas source_gpkg_key.
+    # P2-21 : résolue AVANT le cache — les overrides d'exutoires du projet
+    # (exclus / secondaires) font partie de l'empreinte de cache.
+    from api.services.exutoire_overrides_service import resoudre_contexte_exutoires
+    projet_cible, exclus_exutoires, exutoires_secondaires, emp_overrides = \
+        resoudre_contexte_exutoires(db, chemin_gpkg, logger_fn=_log_cluster)
+
     global _CLUSTERS_CACHE, _CLUSTERS_LOCK
-    norm_key = str(Path(chemin_gpkg).resolve()).replace("\\", "/") if chemin_gpkg else "default"
-    cache_key = str(chemin_gpkg) if chemin_gpkg else "default"
+    suffixe_cache = f"|ovr={emp_overrides}" if emp_overrides else ""
+    norm_key = (str(Path(chemin_gpkg).resolve()).replace("\\", "/") if chemin_gpkg else "default") + suffixe_cache
+    cache_key = (str(chemin_gpkg) if chemin_gpkg else "default") + suffixe_cache
 
     if not persist:
         if cache_key in _CLUSTERS_CACHE:
@@ -152,7 +162,8 @@ def _calculate_clusters(db: Session, persist: bool = True, chemin_gpkg: Optional
                 _log_cluster(f"[clusters] Cache disque hit pour {cache_key}", flush=True)
                 with open(disk_path, encoding="utf-8") as f:
                     cached_res = json.load(f)
-                if cached_res.get("clusters_crees") and cached_res.get("resultats"):
+                if (cached_res.get("clusters_crees") and cached_res.get("resultats")
+                        and (cached_res.get("exutoire_overrides_hash") or "") == emp_overrides):
                     _CLUSTERS_CACHE[cache_key] = cached_res
                     _CLUSTERS_CACHE[norm_key] = cached_res
                     return cached_res
@@ -170,7 +181,8 @@ def _calculate_clusters(db: Session, persist: bool = True, chemin_gpkg: Optional
                 try:
                     with open(disk_path, encoding="utf-8") as f:
                         cached_res = json.load(f)
-                    if cached_res.get("clusters_crees") and cached_res.get("resultats"):
+                    if (cached_res.get("clusters_crees") and cached_res.get("resultats")
+                            and (cached_res.get("exutoire_overrides_hash") or "") == emp_overrides):
                         _CLUSTERS_CACHE[cache_key] = cached_res
                         _CLUSTERS_CACHE[norm_key] = cached_res
                         return cached_res
@@ -181,7 +193,11 @@ def _calculate_clusters(db: Session, persist: bool = True, chemin_gpkg: Optional
             if chemin_gpkg and Path(chemin_gpkg).exists():
                 try:
                     from src.domain.generateur_bassins_79 import partitionner_79_bassins_versants
-                    partitionner_79_bassins_versants(chemin_gpkg, sauvegarder_gpkg=False)
+                    partitionner_79_bassins_versants(
+                        chemin_gpkg, sauvegarder_gpkg=False,
+                        exclus_exutoires=exclus_exutoires,
+                        exutoires_secondaires=exutoires_secondaires,
+                        exutoire_overrides_hash=emp_overrides)
                     if disk_path and disk_path.exists():
                         with open(disk_path, encoding="utf-8") as f:
                             cached_res = json.load(f)
@@ -227,25 +243,6 @@ def _calculate_clusters(db: Session, persist: bool = True, chemin_gpkg: Optional
     if cycles_casses:
         _log_cluster(f"[cluster] {len(cycles_casses)} cycle(s) neutralise(s) avant tracage", flush=True)
 
-    # Résolution du projet porteur du GeoPackage (portée d'unicité des clusters)
-    # 3C.0 : le chemin peut être un snapshot matérialisé — on compare le chemin
-    # EFFECTIF résolu de chaque projet (version courante), pas source_gpkg_key.
-    projet_cible = None
-    if chemin_gpkg:
-        try:
-            from api.services.simulation_service import resoudre_gpkg_effectif_pour_projet
-            gpkg_resolu = str(Path(chemin_gpkg).resolve())
-            for cand in db.query(Project).filter(Project.is_archived.is_(False)).all():
-                eff = resoudre_gpkg_effectif_pour_projet(db, cand)
-                if eff is not None and str(Path(eff).resolve()) == gpkg_resolu:
-                    projet_cible = cand
-                    break
-                if cand.source_gpkg_key and Path(cand.source_gpkg_key).exists() \
-                        and str(Path(cand.source_gpkg_key).resolve()) == gpkg_resolu:
-                    projet_cible = cand
-                    break
-        except Exception as e_proj:
-            _log_cluster(f"[cluster] Résolution projet impossible: {e_proj}", flush=True)
     network_id_cible = projet_cible.id if projet_cible else None
     org_id_cible = projet_cible.org_id if projet_cible else None
 
@@ -265,7 +262,9 @@ def _calculate_clusters(db: Session, persist: bool = True, chemin_gpkg: Optional
     #    (filtrés par min_edges, tracés et soumis à revue) au lieu d'être
     #    exclus comme orphelins alors qu'ils sont connectés.
     _log_cluster("[cluster] Identification des exutoires physiques et implicites…", flush=True)
-    exutoires_physiques = trouver_exutoires_physiques(G, inclure_exutoires_implicites=True)
+    exutoires_physiques = trouver_exutoires_physiques(
+        G, inclure_exutoires_implicites=True,
+        exclus=exclus_exutoires, secondaires=exutoires_secondaires)
 
     if not exutoires_physiques:
         return {
@@ -279,7 +278,7 @@ def _calculate_clusters(db: Session, persist: bool = True, chemin_gpkg: Optional
 
     # 2. Composantes orphelines (pour information)
     _log_cluster("[cluster] Détection des tronçons orphelins…", flush=True)
-    composantes_orphelines = detecter_composantes_orphelines(G)
+    composantes_orphelines = detecter_composantes_orphelines(G, exutoires=exutoires_physiques)
 
     _log_cluster(f"[cluster] {len(exutoires_physiques)} exutoires, {len(composantes_orphelines)} composantes", flush=True)
     _log_cluster(
@@ -562,6 +561,7 @@ def _calculate_clusters(db: Session, persist: bool = True, chemin_gpkg: Optional
         "troncons_orphelins": nb_orphelins,
         "troncons_connectes": nb_connectes,
         "clusters_crees": len(results),
+        "exutoire_overrides_hash": emp_overrides,
         "stations_diagnostics": stations_diagnostics,
         "resultats": results
     }
