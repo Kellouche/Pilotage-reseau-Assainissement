@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-08
+Date de modification : 2026-12-03
 Objet : Endpoints de synchronisation bidirectionnelle mobile/terrain et bureau
 ================================================================================
 """
@@ -128,15 +128,41 @@ def push_changes(
                     regard = crud.get_regard_by_code(db, str(change.feature_id), org_id=ctx.org_id)
 
                 if regard:
-                    # Update
-                    crud.update_regard(
-                        db=db,
-                        regard_id=regard.id,
-                        update_data=changes,
-                        user_id=user_id,
-                        org_id=ctx.org_id
+                    # P2-22 — politique de conflits des cotes : un écart
+                    # > seuil est rejeté et consigné `a_valider_bureau`
+                    # au lieu d'écraser la valeur en base (LWW aveugle).
+                    from api.services.sync_conflits_service import (
+                        consigner_conflits_cotes, evaluer_conflits_cotes,
                     )
-                    accepted += 1
+                    changes_acceptees, confs = evaluer_conflits_cotes(regard, changes, "regards")
+                    for c in confs:
+                        consigner_conflits_cotes(
+                            db, org_id=ctx.org_id,
+                            project_id=regard.network_id,
+                            node_id=regard.code,
+                            conflits=[c], user_id=user_id,
+                            layer="regards", feature_id=change.feature_id)
+                        conflicts.append({
+                            "layer": layer, "feature_id": change.feature_id,
+                            "type": "conflit_cote", "champ": c["champ"],
+                            "ancienne_valeur": c["ancienne_valeur"],
+                            "nouvelle_valeur": c["nouvelle_valeur"],
+                            "ecart_m": c["ecart_m"],
+                            "statut": "a_valider_bureau",
+                        })
+                    if changes_acceptees:
+                        # Update
+                        crud.update_regard(
+                            db=db,
+                            regard_id=regard.id,
+                            update_data=changes_acceptees,
+                            user_id=user_id,
+                            org_id=ctx.org_id
+                        )
+                        accepted += 1
+                    else:
+                        # Tous les champs poussés étaient des cotes en conflit
+                        rejected += 1
                 else:
                     # Create
                     crud.create_regard(db, changes, user_id=user_id, org_id=ctx.org_id)
@@ -150,14 +176,41 @@ def push_changes(
                     canalisation = crud.get_canalisation_by_fid(db, str(change.feature_id), org_id=ctx.org_id)
 
                 if canalisation:
-                    crud.update_canalisation(
-                        db=db,
-                        canalisation_id=canalisation.id,
-                        update_data=changes,
-                        user_id=user_id,
-                        org_id=ctx.org_id
+                    # P2-22 — mêmes règles de conflit de cotes que regards
+                    # (prof_fe_am/av) ; le nœud consigné est celui de la
+                    # cote de fil d'eau concernée.
+                    from api.services.sync_conflits_service import (
+                        consigner_conflits_cotes, evaluer_conflits_cotes,
                     )
-                    accepted += 1
+                    changes_acceptees, confs = evaluer_conflits_cotes(canalisation, changes, "conduites")
+                    for c in confs:
+                        node_id = (canalisation.id_amont if c["champ"] == "prof_fe_am"
+                                   else canalisation.id_aval)
+                        consigner_conflits_cotes(
+                            db, org_id=ctx.org_id,
+                            project_id=canalisation.network_id,
+                            node_id=node_id,
+                            conflits=[c], user_id=user_id,
+                            layer="conduites", feature_id=change.feature_id)
+                        conflicts.append({
+                            "layer": layer, "feature_id": change.feature_id,
+                            "type": "conflit_cote", "champ": c["champ"],
+                            "ancienne_valeur": c["ancienne_valeur"],
+                            "nouvelle_valeur": c["nouvelle_valeur"],
+                            "ecart_m": c["ecart_m"],
+                            "statut": "a_valider_bureau",
+                        })
+                    if changes_acceptees:
+                        crud.update_canalisation(
+                            db=db,
+                            canalisation_id=canalisation.id,
+                            update_data=changes_acceptees,
+                            user_id=user_id,
+                            org_id=ctx.org_id
+                        )
+                        accepted += 1
+                    else:
+                        rejected += 1
                 else:
                     crud.create_canalisation(db, changes, user_id=user_id, org_id=ctx.org_id)
                     accepted += 1

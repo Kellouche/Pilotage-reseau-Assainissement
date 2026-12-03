@@ -2,7 +2,7 @@
  * ================================================================================
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
- * Date : 2026-11-22
+ * Date : 2026-12-03
  * Objet : Interface utilisateur du Registre des Cotes & Profondeurs Suspectes
  *         (Human-in-the-Loop Altimétrie & Certification des Silos Verticaux)
  * ================================================================================
@@ -92,7 +92,8 @@
 
             // Mise à jour des compteurs statistiques
             const total = _cotesSuspectesData.length;
-            const aValider = _cotesSuspectesData.filter(item => item.statut === 'a_valider').length;
+            // a_valider_bureau (conflit de sync P2-22) compte comme en attente de certification
+            const aValider = _cotesSuspectesData.filter(item => item.statut === 'a_valider' || item.statut === 'a_valider_bureau').length;
             const valides = _cotesSuspectesData.filter(item => item.statut === 'valide').length;
             const brutes = _cotesSuspectesData.filter(item => item.statut === 'conserve_brut').length;
 
@@ -178,9 +179,13 @@
 
         let items = _cotesSuspectesData;
 
-        // Filtre de statut
+        // Filtre de statut (a_valider_bureau = conflit sync, rattaché au filtre « à certifier »)
         if (_filtreStatutActif !== 'tous') {
-            items = items.filter(it => it.statut === _filtreStatutActif);
+            items = items.filter(it =>
+                _filtreStatutActif === 'a_valider'
+                    ? (it.statut === 'a_valider' || it.statut === 'a_valider_bureau')
+                    : it.statut === _filtreStatutActif
+            );
         }
 
         // Filtre de recherche texte
@@ -214,6 +219,8 @@
                 badgeStatut = `<span style="font-size: 10px; background: rgba(16, 185, 129, 0.2); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.4); padding: 2px 8px; border-radius: 9999px; font-weight: 700;"><i class="fas fa-check me-1"></i> Certifiée</span>`;
             } else if (item.statut === 'conserve_brut') {
                 badgeStatut = `<span style="font-size: 10px; background: rgba(56, 189, 248, 0.2); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.4); padding: 2px 8px; border-radius: 9999px; font-weight: 700;"><i class="fas fa-shield me-1"></i> Conservée brute</span>`;
+            } else if (item.statut === 'a_valider_bureau') {
+                badgeStatut = `<span style="font-size: 10px; background: rgba(239, 68, 68, 0.18); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.45); padding: 2px 8px; border-radius: 9999px; font-weight: 700;" title="Conflit de synchronisation terrain : valeur rejetée, en attente d'arbitrage bureau"><i class="fas fa-code-branch me-1"></i> Conflit sync</span>`;
             } else {
                 badgeStatut = `<span style="font-size: 10px; background: rgba(245, 158, 11, 0.2); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.4); padding: 2px 8px; border-radius: 9999px; font-weight: 700;"><i class="fas fa-clock me-1"></i> À certifier</span>`;
             }
@@ -290,7 +297,7 @@
 
     function _actualiserCompteursLocaux() {
         const total = _cotesSuspectesData.length;
-        const aValider = _cotesSuspectesData.filter(item => item.statut === 'a_valider').length;
+        const aValider = _cotesSuspectesData.filter(item => item.statut === 'a_valider' || item.statut === 'a_valider_bureau').length;
         const valides = _cotesSuspectesData.filter(item => item.statut === 'valide').length;
         const brutes = _cotesSuspectesData.filter(item => item.statut === 'conserve_brut').length;
 

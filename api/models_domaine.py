@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-11-27
+Date de modification : 2026-12-03
 Objet : Modele ORM — apports DWF, couches auxiliaires, validations cotes, statuts qualite (extrait de api/models.py)
 ================================================================================
 """
@@ -241,7 +241,7 @@ class NodeCoteValidation(Base):
     valeur_brute: Mapped[float] = mapped_column(Float, nullable=False)
     valeur_suggeree: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     valeur_validee: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
-    statut: Mapped[str] = mapped_column(String(30), default="a_valider", nullable=False)  # a_valider, valide, conserve_brut
+    statut: Mapped[str] = mapped_column(String(30), default="a_valider", nullable=False)  # a_valider, a_valider_bureau (conflit sync P2-22), valide, conserve_brut
     motif_suspicion: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     commentaire: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     validated_by_id: Mapped[Optional[str]] = mapped_column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
