@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-11-27
+Date de modification : 2026-12-03
 Objet : Resultats par bassin : simulation, historique, validation buffer, agents, cotes suspectes (extrait de api/routes/simulations.py)
 ================================================================================
 """
@@ -31,6 +31,9 @@ from api.routes.simulations_contexte import (
     _identite_bassin_du_cache,
     _org_id_requete,
     _signaler_mismatch_version_gpkg,
+)
+from api.services.simulation_contexte_service import (
+    simulation_compatible_version_projet,
 )
 from api.services.simulation_service import (
     ContexteSimulationIntrouvable,
@@ -237,6 +240,11 @@ def get_bassin_simulation(
                     or (_meta_nom in _cibles_noms)
                 if not (_ok_id and _ok_nom):
                     continue
+                # Garde-fou version GPKG : le fichier de cache peut porter
+                # une provenance d'une autre version du réseau — les ids
+                # d'exutoires ne sont pas stables entre versions.
+                if not simulation_compatible_version_projet(db, data, proj):
+                    continue
                 # 3D.6 — propriété déclarée vérifiée avant tout service
                 from api.services.simulation_service import _resultatdeclare_projet
                 if data and _est_simulation_valide(data) \
@@ -371,6 +379,11 @@ def list_bassin_simulations_historique(
                 ok = True
 
         if ok:
+            # Garde-fou version GPKG : une sim calculée sur une autre
+            # version du réseau ne peut pas être attribuée à ce bassin
+            # (identifiants d'exutoires non stables entre versions).
+            if not simulation_compatible_version_projet(db, s, proj):
+                continue
             resultats.append(s.to_dict())
             if len(resultats) >= limit:
                 break

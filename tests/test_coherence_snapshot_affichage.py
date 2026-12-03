@@ -517,3 +517,63 @@ def test_e2e_http_latest_snapshot_v1_puis_reseau_v2(env_versions):
         s.query(Organization).filter(Organization.id == org_id).delete(synchronize_session=False)
         s.commit()
         s.close()
+
+
+def test_bassin_exutoire_collision_inter_versions(db, endpoint_ctx, env_versions):
+    """Régression : une sim d'une AUTRE version GPKG ne doit pas être
+    attribuée au bassin par simple collision d'exutoire_noeud — les IDs
+    de nœuds ne sont stables qu'au sein d'une même version de réseau.
+
+    Cas réel : sim calculée sur demo_reseau.gpkg avec exutoire_noeud=171
+    servie pour le bassin « exutoire 171 » du réseau Ville (AADL 1500
+    Hassania) — géométrie affichée ~2,5 km à côté.
+    """
+    from api.services.simulation_execution_service import (
+        ContexteSimulationIntrouvable,
+    )
+    from api.services.simulation_service import resoudre_simulation_courante
+
+    ctx = endpoint_ctx
+    v1 = gv.enregistrer_version_gpkg(db, ctx["proj"], ctx["gpkg"], valider=False)
+    db.commit()
+    data = _data_sim(version_id=v1.id, sha=v1.sha256, cluster_id=171,
+                     bass_nom="BASSIN_AUTRE_RESEAU")
+    _sim_row(db, ctx, data, bassin_ref="exutoire:171", exutoire="171",
+             cluster_id=171)
+
+    # Le projet passe à une autre version réseau (V2)
+    gpkg2 = _creer_gpkg(env_versions / f"v2e_{ctx['sfx']}.gpkg", marqueur="B")
+    gv.enregistrer_version_gpkg(db, ctx["proj"], gpkg2, valider=False)
+    db.commit()
+
+    # Même exutoire_noeud « 171 » mais bassin différent : la sim V1 ne
+    # doit PAS être servie comme identité stable — les garde-fous meta
+    # (nom de bassin attendu) rejettent la collision.
+    with pytest.raises(ContexteSimulationIntrouvable):
+        resoudre_simulation_courante(
+            db, org_id=ctx["org"].id, resoudre_gpkg=False,
+            cluster_id="96", exutoire_noeud="171",
+            bassin_ref="exutoire:171",
+            bassin_nom_attendu="AADL 1500 Hassania")
+
+
+def test_bassin_exutoire_meme_version_match_stable(db, endpoint_ctx):
+    """Même version GPKG : l'exutoire_noeud exact reste une identité
+    stable — un renommage de bassin entre sectorisations ne doit pas
+    faire perdre la simulation (comportement 3D.3 préservé)."""
+    from api.services.simulation_service import resoudre_simulation_courante
+
+    ctx = endpoint_ctx
+    v = gv.enregistrer_version_gpkg(db, ctx["proj"], ctx["gpkg"], valider=False)
+    db.commit()
+    data = _data_sim(version_id=v.id, sha=v.sha256, cluster_id=9,
+                     bass_nom="ANCIEN_NOM_BASSIN")
+    sim = _sim_row(db, ctx, data, bassin_ref="exutoire:171", exutoire="171",
+                   cluster_id=9)
+
+    ctx2 = resoudre_simulation_courante(
+        db, org_id=ctx["org"].id, resoudre_gpkg=False,
+        cluster_id="96", exutoire_noeud="171",
+        bassin_ref="exutoire:171",
+        bassin_nom_attendu="NOUVEAU_NOM_BASSIN")
+    assert ctx2.simulation.id == sim.id

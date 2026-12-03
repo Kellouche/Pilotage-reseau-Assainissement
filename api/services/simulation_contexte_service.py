@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-11-27
+Date de modification : 2026-12-03
 Objet : Résolution du contexte de simulation : projet explicite, dernier résultat, sélection par bassin, reprise.
 ================================================================================
 """
@@ -58,6 +58,75 @@ def _resoudre_projet_pour_simulation(db: Session, org_id: Optional[str],
         raise ProjetAmbigu(
             "Plusieurs projets actifs : un project_id explicite est requis.")
     return projets[0]
+
+
+def _ids_version_gpkg(source: Any):
+    """
+    (gpkg_version_id, gpkg_sha256) d'une simulation — ligne ORM (colonnes
+    puis repli summary_kpis.provenance) ou dict résultat (provenance).
+    """
+    if isinstance(source, dict):
+        prov = source.get("provenance") or {}
+        return prov.get("gpkg_version_id"), prov.get("gpkg_sha256")
+    vid = getattr(source, "gpkg_version_id", None)
+    sha = getattr(source, "gpkg_sha256", None)
+    if vid is None and sha is None:
+        prov = ((getattr(source, "summary_kpis", None) or {})
+                .get("provenance") or {})
+        vid = prov.get("gpkg_version_id")
+        sha = prov.get("gpkg_sha256")
+    return vid, sha
+
+
+def simulation_compatible_version_projet(db: Session, source: Any,
+                                         proj: Any) -> bool:
+    """
+    La simulation/source a-t-elle été produite sur la version GPKG
+    COURANTE du projet ?
+
+    Indispensable pour l'attribution par bassin : les identifiants
+    d'exutoires (exutoire_noeud, bassin_ref, cluster_id) ne sont stables
+    qu'à l'intérieur d'une même version du réseau — un « exutoire 171 »
+    calculé sur demo_reseau.gpkg ne désigne PAS le nœud 171 du réseau
+    Ville. Sans ce garde-fou, une simulation d'un autre jeu de données
+    est servie sous le nom du bassin homonyme (géométrie décalée).
+
+    Règles :
+      - version_id connu → égalité stricte avec proj.gpkg_version_id ;
+      - sha256 seul → résolu en version du projet par empreinte ;
+      - aucun identifiant → une simulation ANTERIEURE à l'import de la
+        version courante ne peut pas être attribuée (repli True si la
+        date est inconnue — tolérance legacy documentée).
+    """
+    vid_c = getattr(proj, "gpkg_version_id", None) if proj is not None else None
+    if not vid_c:
+        return True  # projet non versionné : pas de référence de comparaison
+    vid_s, sha_s = _ids_version_gpkg(source)
+    if vid_s:
+        return str(vid_s) == str(vid_c)
+    if sha_s:
+        try:
+            from api.models import GpkgVersion
+            v = db.query(GpkgVersion).filter(
+                GpkgVersion.project_id == proj.id,
+                GpkgVersion.sha256 == sha_s).first()
+            return v is not None and str(v.id) == str(vid_c)
+        except Exception:
+            return False
+    # Version inconnue : comparaison temporelle — une sim plus ancienne
+    # que la version courante a forcément tourné sur un autre état réseau.
+    created = None if isinstance(source, dict) else getattr(
+        source, "created_at", None)
+    if created is not None:
+        try:
+            from api.models import GpkgVersion
+            v_c = db.get(GpkgVersion, vid_c)
+            if (v_c is not None and v_c.created_at is not None
+                    and created < v_c.created_at):
+                return False
+        except Exception:
+            pass
+    return True
 
 
 def _simulation_correspond_a_bassin(sim: Any, cluster_id: Any = None,
@@ -183,9 +252,13 @@ def resoudre_simulation_courante(
             key=lambda s: str(getattr(s, "gpkg_version_id", "") or "") == _vid_txt,
             reverse=True)
 
+    _filtres_bassin = (cluster_id is not None or bassin_ref is not None
+                       or exutoire_noeud is not None)
     for sim in candidats:
-        if (cluster_id is not None or bassin_ref is not None
-                or exutoire_noeud is not None):
+        _compat_version = True
+        if _filtres_bassin:
+            _compat_version = simulation_compatible_version_projet(
+                db, sim, proj)
             if not _simulation_correspond_a_bassin(
                     sim, cluster_id=cluster_id, bassin_ref=bassin_ref,
                     exutoire_noeud=exutoire_noeud):
@@ -215,17 +288,25 @@ def resoudre_simulation_courante(
         # nom de bassin) ne s'appliquent qu'aux correspondances faibles.
         # Le même exutoire peut être renommé entre versions du réseau
         # (« Chorfa » vs « Chorfa zone 2 (STEP) ») sans changer d'identité.
+        #
+        # LIMITÉ à la même version GPKG : exutoire_noeud/bassin_ref
+        # sont des IDs de nœuds propres à un contenu réseau — une sim
+        # d'une autre version (ex. demo_reseau.gpkg) peut porter le même
+        # « 171 » pour désigner un nœud différent. Hors version courante,
+        # la correspondance retombe sur les garde-fous meta (cluster_id
+        # + nom de bassin) qui détectent la collision.
         if (cluster_id is not None or exutoire_noeud is not None
                 or bassin_ref is not None):
             _match_stable = False
-            if (bassin_ref is not None and sim.bassin_ref
-                    and str(sim.bassin_ref).strip().lower()
-                    == str(bassin_ref).strip().lower()):
-                _match_stable = True
-            if (exutoire_noeud is not None and sim.exutoire_noeud
-                    and str(sim.exutoire_noeud).strip().lower()
-                    == str(exutoire_noeud).strip().lower()):
-                _match_stable = True
+            if _compat_version:
+                if (bassin_ref is not None and sim.bassin_ref
+                        and str(sim.bassin_ref).strip().lower()
+                        == str(bassin_ref).strip().lower()):
+                    _match_stable = True
+                if (exutoire_noeud is not None and sim.exutoire_noeud
+                        and str(sim.exutoire_noeud).strip().lower()
+                        == str(exutoire_noeud).strip().lower()):
+                    _match_stable = True
         else:
             _match_stable = False
         if (cluster_id is not None or exutoire_noeud is not None
