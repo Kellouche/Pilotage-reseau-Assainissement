@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-11-27
- * Date de modification : 2026-12-03
+ * Date de modification : 2026-12-04
  * Objet : Declenchement de la simulation SWMM et gestion DWF dans le lancement (extrait de static/js/app/simulation_ui.js)
  * ================================================================================
  */
@@ -398,4 +398,135 @@
                     window.mettreAJourIndicateurBassin(clusterId, { status: 'selected' });
                 }
             });
+        };
+
+        // ==========================================
+        // SIMULATION EXPRESS — 100 % paramètres par défaut
+        // ==========================================
+        // Lance une simulation SWMM sans ouvrir la modale de réglage :
+        // bassin = plus grande surface déclarée, scénario = pluie
+        // décennale, durée 4 h, pas 5 s, état réseau nominal, toutes les
+        // options avancées (DWF/altimétrie/occupation/pente MNT/comparaison)
+        // aux défauts moteur. dwf_actif=null → le serveur injecte les
+        // apports DWF actifs du projet (règle par défaut).
+
+        function _bassinExpressPlusGrand() {
+            const sel = document.getElementById('bassin-select');
+            if (!sel) return null;
+            let meilleur = null;
+            let meilleureSurface = -1;
+            for (const opt of sel.options) {
+                const cid = String(opt.value || '').trim();
+                if (!cid) continue;
+                let surf = NaN;
+                const props = window._bassinProperties && (window._bassinProperties[cid] || window._bassinProperties[opt.textContent]);
+                if (props && props.surface_ha !== undefined && props.surface_ha !== null) {
+                    surf = parseFloat(props.surface_ha);
+                }
+                if (isNaN(surf)) {
+                    const m = /([\d]+(?:[.,]\d+)?)\s*ha/i.exec(opt.textContent || '');
+                    if (m) surf = parseFloat(m[1].replace(',', '.'));
+                }
+                if (isNaN(surf)) surf = 0;
+                if (surf > meilleureSurface) {
+                    meilleureSurface = surf;
+                    meilleur = cid;
+                }
+            }
+            return meilleur || (sel.options.length > 1 ? String(sel.options[1].value) : null);
+        }
+
+        window.lancerSimulationExpress = function() {
+            const mainSel = document.getElementById('bassin-select');
+            const hasOptions = mainSel && mainSel.options.length > 1;
+            const hasLayers = (typeof couches !== 'undefined' && couches.bassins && couches.bassins.getLayers().length > 0)
+                || (window._activeClusterLayer && window._activeClusterLayer.getLayers && window._activeClusterLayer.getLayers().length > 0);
+
+            if (!hasOptions || !hasLayers) {
+                if (window._isPartitioningInProgress) {
+                    if (typeof window.showToast === 'function') {
+                        window.showToast('Partitionnement des bassins en cours — réessayez dans un instant.', 'warning');
+                    }
+                    return;
+                }
+                if (typeof window.lancerPartitionnementBassins === 'function') {
+                    if (typeof window.showToast === 'function') {
+                        window.showToast('Partitionnement des bassins versants avant simulation express…', 'info');
+                    }
+                    window.lancerPartitionnementBassins(function() {
+                        window.lancerSimulationExpress();
+                    }, 'Règle hydraulique : Partitionnement automatique des bassins versants...', true, false);
+                }
+                return;
+            }
+
+            // 1. Resynchroniser les options du select de simulation depuis
+            //    la source de vérité #bassin-select (même mécanisme que
+            //    ouvrirModalSimulation).
+            const simSel = document.getElementById('sim-select-bassin');
+            if (simSel && mainSel) {
+                simSel.innerHTML = mainSel.innerHTML;
+                if (simSel.options.length > 0) {
+                    simSel.options[0].textContent = '-- Sélectionnez un bassin versant sectorisé --';
+                    simSel.options[0].disabled = true;
+                }
+            }
+
+            // 2. Choisir le bassin à plus grande surface.
+            const cid = _bassinExpressPlusGrand();
+            if (!cid || (simSel && !Array.from(simSel.options).some(o => String(o.value) === String(cid)))) {
+                if (typeof window.showToast === 'function') {
+                    window.showToast('Aucun bassin versant sectorisé disponible pour la simulation express.', 'warning');
+                }
+                return;
+            }
+            if (simSel) {
+                simSel.value = cid;
+                try { simSel.dispatchEvent(new Event('change')); } catch (_) {}
+            }
+            try { window._selectedClusterId = cid; } catch (_) {}
+            if (mainSel) mainSel.value = cid;
+
+            // 3. Remettre TOUS les champs de la modale à leurs défauts
+            //    (la modale peut contenir des réglages d'une session
+            //    antérieure — la promesse « sans régler » doit être vraie).
+            window._modePluieActif = 'projet';
+            const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+            setVal('sim-select-scenario', 'pluie_decennale');
+            try { onChangementScenarioPluie('pluie_decennale'); } catch (_) {}
+            setVal('sim-select-duree', '4.0');
+            setVal('sim-select-step', '5');
+            setVal('sim-select-station', 'chlef_anrh_siege');
+            setVal('sim-select-typologie-sol', 'habitat_mixte');
+            setVal('sim-input-intensite-max', '');
+            setVal('sim-pente-moyenne', '1.0');
+            setVal('sim-imperv-pct', '');
+            setVal('sim-seuil-cont-avert', '');
+            setVal('sim-seuil-cont-bloq', '');
+            ['sim-chk-occupation-sol', 'sim-chk-pente-mnt',
+             'sim-chk-altimetrie-terrain', 'sim-chk-comparaison-etat'
+            ].forEach(id => { const el = document.getElementById(id); if (el) el.checked = false; });
+            const chkRac = document.getElementById('sim-chk-valider-raccordement');
+            if (chkRac) chkRac.checked = true;
+            // État réseau : preset nominal (défaut) même si l'utilisateur
+            // avait réglé un autre scénario d'état.
+            try { if (typeof window.selectionnerPresetEtatReseau === 'function') window.selectionnerPresetEtatReseau('nominal'); } catch (_) {}
+            try { window._activeBufferM = null; } catch (_) {}
+
+            // 4. dwf_actif : forcer null (règle serveur = injecter les
+            //    apports actifs) en désactivant temporairement la case —
+            //    relue de façon synchrone par declencherSimulationSWMM.
+            const chkDwf = document.getElementById('sim-chk-dwf-actif');
+            const etaitDesactive = chkDwf ? chkDwf.disabled : false;
+            if (chkDwf) chkDwf.disabled = true;
+            try {
+                declencherSimulationSWMM();
+            } finally {
+                if (chkDwf) chkDwf.disabled = etaitDesactive;
+            }
+
+            const nomBassin = (window._bassinNoms && window._bassinNoms[cid]) || cid;
+            if (typeof window.showToast === 'function') {
+                window.showToast(`Simulation express lancée sur « ${nomBassin} » — paramètres par défaut du moteur.`, 'success');
+            }
         };

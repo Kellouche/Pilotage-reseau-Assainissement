@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-08
+Date de modification : 2026-12-04
 Objet : Barre supérieure de navigation SaaS, sélecteur de projet et indicateur central de bassin
 ================================================================================
 -->
@@ -105,6 +105,14 @@ Objet : Barre supérieure de navigation SaaS, sélecteur de projet et indicateur
                             <span>Lancer une simulation</span>
                         </div>
                         <span style="font-size: 9px; padding: 1px 5px; background: rgba(56, 189, 248, 0.2); color: #38bdf8; border-radius: 4px; font-weight: 700;">SWMM</span>
+                    </button>
+
+                    <button onclick="fermerMenuActions(); if (typeof lancerSimulationExpress === 'function') lancerSimulationExpress();" title="Lance immédiatement une simulation sur le plus grand bassin avec tous les paramètres par défaut du moteur (pluie décennale, 4 h, état nominal) — sans ouvrir le panneau de réglage" style="width: 100%; text-align: left; padding: 7px 14px; font-size: 12px; font-weight: 600; color: #f8fafc; background: transparent; border: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; transition: background 0.15s;" onmouseover="this.style.background='rgba(52, 211, 153, 0.15)'" onmouseout="this.style.background='transparent'">
+                        <div style="display: flex; align-items: center; gap: 9px;">
+                            <i class="fas fa-forward" style="color: #34d399; width: 14px; font-size: 11px;"></i>
+                            <span>Simulation express</span>
+                        </div>
+                        <span style="font-size: 9px; padding: 1px 5px; background: rgba(52, 211, 153, 0.2); color: #34d399; border-radius: 4px; font-weight: 700;">DÉFAUTS</span>
                     </button>
 
                     <button id="action-item-results" onclick="fermerMenuActions(); ouvrirModalResultatsSimulation();" class="action-dropdown-item disabled" style="width: 100%; text-align: left; padding: 7px 14px; font-size: 12px; font-weight: 600; color: #cbd5e1; background: transparent; border: none; cursor: not-allowed; display: flex; align-items: center; justify-content: space-between; opacity: 0.45; pointer-events: none; transition: all 0.2s;" onmouseover="if(!this.classList.contains('disabled')) this.style.background='rgba(16, 185, 129, 0.15)'" onmouseout="this.style.background='transparent'">
