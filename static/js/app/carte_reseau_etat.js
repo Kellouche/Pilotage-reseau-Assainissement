@@ -218,7 +218,9 @@ window.nettoyerEtatReseau = function(reseauId) {
     window._bassinsIsoleIds = new Set();
     window._bassinModalPour = null;
     window._historiqueBassin = { clusterId: null, sims: [] };
-    window._dwfSimulationInfo = null;
+    // Forme initiale (simulation_ui.js) — null casserait
+    // chargerInfosDwfSimulation qui écrit info.charge sans garde.
+    window._dwfSimulationInfo = { charge: false, actifs: 0, compatibles: 0, incompatibles: 0, projetId: null };
     window._selectedClusterId = null;
     window._simulationsCache = {};
 

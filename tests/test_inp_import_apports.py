@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-12-03
-Date de modification : 2026-12-03
+Date de modification : 2026-12-04
 Objet : Tests d'intégration — import .inp : [INFLOWS] → ApportDwf (phase 2)
 ================================================================================
 """
@@ -173,3 +173,14 @@ def test_upload_inp_apport_doublon_non_recree(db, ctx_inp):
     apports = db.query(ApportDwf).filter(
         ApportDwf.project_id == ctx_inp["proj"].id).all()
     assert len(apports) == 2
+
+    # Ré-estampillage P1.4 : les apports CRÉÉS par l'import suivent la
+    # version GPKG fraîche — sinon ils seraient rejetés « version
+    # différente » à la simulation après chaque ré-import .inp.
+    derniere_version = db.query(GpkgVersion).filter(
+        GpkgVersion.project_id == ctx_inp["proj"].id
+    ).order_by(GpkgVersion.created_at.desc()).first()
+    assert derniere_version is not None
+    for a in apports:
+        assert a.gpkg_version_id == derniere_version.id
+        assert a.gpkg_sha256 == derniere_version.sha256

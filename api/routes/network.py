@@ -504,6 +504,17 @@ async def upload_network_gpkg(
                     ApportDwf.node_id == node_id,
                 ).first()
                 if existe:
+                    # Ré-import .inp : un apport CRÉÉ par l'import suit la
+                    # nouvelle version (sinon il serait rejeté P1.4 à la
+                    # simulation). On ré-estampille et on met à jour le
+                    # débit ; `actif` est préservé (une désactivation
+                    # utilisateur n'est jamais annulée silencieusement).
+                    # Les apports saisis manuellement ne sont pas touchés.
+                    if (existe.source or "").startswith("importé .inp"):
+                        existe.gpkg_version_id = version.id
+                        existe.gpkg_sha256 = version.sha256
+                        existe.debit_moyen_m3s = info["debit_m3s"]
+                        db.flush()
                     continue
                 db.add(ApportDwf(
                     org_id=tenant_ctx.org_id,

@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-04-20
- * Date de modification : 2026-12-03
+ * Date de modification : 2026-12-04
  * Objet : Modale de simulation SWMM, sélection pluviométrique et raccordements orphelins
  * ================================================================================
  */
@@ -504,7 +504,10 @@ window.dessinerRaccordementsOrphelinsSurCarte = function() {
             const chk = document.getElementById('sim-chk-dwf-actif');
             const alerte = document.getElementById('sim-dwf-alerte-incompat');
             const alerteTxt = document.getElementById('sim-dwf-alerte-texte');
-            const info = window._dwfSimulationInfo;
+            // Garde : _dwfSimulationInfo peut être null si un reset
+            // d'état réseau est passé par là — on réinitialise la forme.
+            const info = window._dwfSimulationInfo
+                || (window._dwfSimulationInfo = { charge: false, actifs: 0, compatibles: 0, incompatibles: 0, projetId: null });
             info.charge = false;
             if (!section || !stats) return;
 
