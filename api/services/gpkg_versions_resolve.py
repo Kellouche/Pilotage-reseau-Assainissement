@@ -232,6 +232,8 @@ def resoudre_version_pour_simulation(
             "sha256": version.sha256,
             "storage_kind": version.storage_kind,
             "materialized_path": str(chemin),
+            "crs_source": getattr(version, "crs_source", None),
+            "unite_longueur": getattr(version, "unite_longueur", None),
         }
 
     # Chemin legacy : source_gpkg_key (compatibilité transition)
@@ -340,6 +342,8 @@ def resoudre_snapshot_pour_lecture(
             "nb_regards": version.nb_regards,
             "nb_conduites": version.nb_conduites,
             "storage_kind": version.storage_kind,
+            "crs_source": getattr(version, "crs_source", None),
+            "unite_longueur": getattr(version, "unite_longueur", None),
         }
 
     # --- Version courante (défaut = comportement existant) -------------------
@@ -352,11 +356,15 @@ def resoudre_snapshot_pour_lecture(
     version_id = meta.get("version_id")
     nb_regards = nb_conduites = None
     libelle = "réseau actuel"
+    crs_source = meta.get("crs_source")
+    unite_longueur = meta.get("unite_longueur")
     if version_id:
         version = db.get(GpkgVersion, version_id)
         if version is not None:
             nb_regards, nb_conduites = version.nb_regards, version.nb_conduites
             libelle = _libelle_version(version)
+            crs_source = getattr(version, "crs_source", None)
+            unite_longueur = getattr(version, "unite_longueur", None)
     elif sha:
         libelle = f"réseau ({sha[:12]}…)"
     return {
@@ -368,6 +376,8 @@ def resoudre_snapshot_pour_lecture(
         "nb_regards": nb_regards,
         "nb_conduites": nb_conduites,
         "storage_kind": meta.get("storage_kind"),
+        "crs_source": crs_source,
+        "unite_longueur": unite_longueur,
     }
 
 

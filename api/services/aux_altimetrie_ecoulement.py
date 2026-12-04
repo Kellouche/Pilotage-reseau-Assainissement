@@ -26,7 +26,7 @@ ECART_AZIMUT_OPPOSE_DEG = 120.0
 SEUIL_CONFIANCE_AZIMUT = {"haute", "moyenne"}
 
 
-def _longueur_conduite_m(c) -> float:
+def _longueur_conduite_m(c, en_metres: bool = False) -> float:
     """Longueur de la conduite en mètres (attribut SIG prioritaire)."""
     import pandas as pd
     for col in ("Longeur", "LONGUEUR", "Longueur", "LINEAIRE", "length", "Length"):
@@ -37,11 +37,15 @@ def _longueur_conduite_m(c) -> float:
                     return v
             except (TypeError, ValueError):
                 continue
-    # Repli : distance à vol d'oiseau entre extrémités (approx. locale)
+    # Repli : distance à vol d'oiseau entre extrémités.
+    # en_metres=True (réseau local sans CRS) : coordonnées déjà en mètres.
+    # Sinon : approximation degrés → mètres (110-111 km/°).
     try:
         geom = c.geometry
         if geom is not None and not geom.is_empty and len(geom.coords) >= 2:
             (x1, y1), (x2, y2) = geom.coords[0], geom.coords[-1]
+            if en_metres:
+                return float(np.hypot(x2 - x1, y2 - y1))
             lat_m = np.radians((y1 + y2) / 2.0)
             dx = (x2 - x1) * 111320.0 * np.cos(lat_m)
             dy = (y2 - y1) * 110540.0
@@ -51,15 +55,18 @@ def _longueur_conduite_m(c) -> float:
     return 0.0
 
 
-def _cap_conduite_deg(c) -> Optional[float]:
+def _cap_conduite_deg(c, en_metres: bool = False) -> Optional[float]:
     """Cap (azimut horaire depuis le Nord) de la conduite, ou None."""
     try:
         geom = c.geometry
         if geom is None or geom.is_empty or len(geom.coords) < 2:
             return None
         (x1, y1), (x2, y2) = geom.coords[0], geom.coords[-1]
-        dx = (x2 - x1) * np.cos(np.radians((y1 + y2) / 2.0))
-        dy = y2 - y1
+        if en_metres:
+            dx, dy = x2 - x1, y2 - y1
+        else:
+            dx = (x2 - x1) * np.cos(np.radians((y1 + y2) / 2.0))
+            dy = y2 - y1
         if dx == 0 and dy == 0:
             return None
         return float((np.degrees(np.arctan2(dx, dy)) + 360.0) % 360.0)
@@ -87,6 +94,8 @@ def analyser_ecoulement_terrain(regards_gdf, canalisations_gdf, artefact) -> Dic
     apercu = calculer_apercu_terrain(regards_gdf, canalisations_gdf, artefact)
     par_regard = apercu.get("par_regard") or {}
     par_code_art = (artefact or {}).get("regards") or {}
+    # Réseau local sans CRS : coordonnées déjà en mètres (pas de degrés).
+    _en_metres = getattr(canalisations_gdf, "crs", None) is None
 
     suspects = []
     nb_analysées = 0
@@ -104,7 +113,7 @@ def analyser_ecoulement_terrain(regards_gdf, canalisations_gdf, artefact) -> Dic
         zt_a, zt_v = ru.get("z_terrain_m"), rv.get("z_terrain_m")
         if zt_a is None or zt_v is None:
             continue
-        longueur = _longueur_conduite_m(c)
+        longueur = _longueur_conduite_m(c, en_metres=_en_metres)
         if longueur <= 0:
             continue
         nb_analysées += 1
@@ -118,7 +127,7 @@ def analyser_ecoulement_terrain(regards_gdf, canalisations_gdf, artefact) -> Dic
         dz_rad = round(float(zr_v) - float(zr_a), 3) if (zr_a is not None and zr_v is not None) else None
 
         # Signal 3 — azimut de plus forte descente vs cap de la conduite
-        cap = _cap_conduite_deg(c)
+        cap = _cap_conduite_deg(c, en_metres=_en_metres)
         art_u = par_code_art.get(u) or {}
         art_v = par_code_art.get(v) or {}
         azimut = art_u.get("azimut_pente_deg")

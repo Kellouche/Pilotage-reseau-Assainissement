@@ -121,6 +121,13 @@ class GpkgVersion(Base):
     filename_original: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     nb_regards: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     nb_conduites: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    # Provenance CRS : 'local' (sans projection — coordonnées d'ingénierie,
+    # affichage grille X/Y sans fond de carte), 'utilisateur', 'fichier',
+    # 'utm', 'lambert', 'wgs84', 'defaut'. NULL = inconnu/legacy.
+    crs_source: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
+    # Unité de longueur canonique des coordonnées ('m' ou 'ft') — pertinent
+    # surtout en mode local où aucune projection ne la déclare.
+    unite_longueur: Mapped[Optional[str]] = mapped_column(String(8), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utc_now, nullable=False)
     created_by_id: Mapped[Optional[str]] = mapped_column(String(36), nullable=True)
 

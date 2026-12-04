@@ -514,7 +514,9 @@ def contexte_reseau_local_conduite(
     # Conduites voisines dans le rayon (transformées en WGS84 par lots)
     labels_voisines = list(masque_voisines[masque_voisines].index)
     if labels_voisines:
-        voisines_wgs = pipes_m.loc[labels_voisines].to_crs("EPSG:4326")
+        # crs_src None (réseau local) : coordonnées déjà brutes, pas de reprojection
+        _vers_wgs = crs_src is not None and str(crs_src) != "EPSG:4326"
+        voisines_wgs = pipes_m.loc[labels_voisines].to_crs("EPSG:4326") if _vers_wgs else pipes_m.loc[labels_voisines]
         for _, row_wgs in voisines_wgs.iterrows():
             geom_w = getattr(row_wgs, "geometry", None)
             if geom_w is None or geom_w.is_empty:
@@ -536,7 +538,7 @@ def contexte_reseau_local_conduite(
             labels_hit = dists_noeuds[dists_noeuds <= rayon_m].index
             if len(labels_hit) == 0:
                 continue
-            hits_wgs = gdf_m.loc[labels_hit].to_crs("EPSG:4326")
+            hits_wgs = gdf_m.loc[labels_hit].to_crs("EPSG:4326") if _vers_wgs else gdf_m.loc[labels_hit]
             for _, row_wgs in hits_wgs.iterrows():
                 nid = _col_val(row_wgs, "Code", "CODE", "id", "ID", "swmm_id", "SWMM_ID", "NOM", "nom", "INTITULE", "intitule")
                 geom = getattr(row_wgs, "geometry", None)
@@ -559,7 +561,7 @@ def contexte_reseau_local_conduite(
     try:
         zone = suspect_geom.buffer(rayon_m)
         import geopandas as gpd
-        zone_wgs = gpd.GeoSeries([zone], crs=crs_src).to_crs("EPSG:4326").iloc[0]
+        zone_wgs = gpd.GeoSeries([zone], crs=crs_src).to_crs("EPSG:4326").iloc[0] if _vers_wgs else zone
         features.append({
             "type": "Feature",
             "geometry": mapping(zone_wgs),

@@ -178,6 +178,8 @@ def init_db():
                 filename_original VARCHAR(255),
                 nb_regards INTEGER,
                 nb_conduites INTEGER,
+                crs_source VARCHAR(32),
+                unite_longueur VARCHAR(8),
                 created_at DATETIME NOT NULL,
                 created_by_id VARCHAR(36),
                 CONSTRAINT uq_gpkgver_project_sha UNIQUE (project_id, sha256),
@@ -208,6 +210,10 @@ def init_db():
             "ALTER TABLE projects ADD COLUMN exutoire_overrides JSON",
             # Cloisonnement couches SIG satellites par version GPKG
             "ALTER TABLE project_aux_layers ADD COLUMN gpkg_version_id VARCHAR(36)",
+            # Mode local : provenance CRS de la version GPKG ('local' = sans
+            # projection, affichage grille X/Y sans fond de carte)
+            "ALTER TABLE gpkg_versions ADD COLUMN crs_source VARCHAR(32)",
+            "ALTER TABLE gpkg_versions ADD COLUMN unite_longueur VARCHAR(8)",
             "CREATE INDEX IF NOT EXISTS ix_aux_layers_gpkg_version ON project_aux_layers (gpkg_version_id)",
             # P0-05 — code de vérification email : empreinte HMAC (64 car.)
             # + compteur de tentatives. SQLite ignore la précision VARCHAR.

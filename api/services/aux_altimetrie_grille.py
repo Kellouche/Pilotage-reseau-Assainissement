@@ -109,7 +109,9 @@ def _extraire_xyz(gdf: gpd.GeoDataFrame, colonne_z: Optional[str]) -> Tuple[np.n
     Source z : colonne_z explicite > geometry.z > colonne auto-détectée.
     Retourne (array N×3, nom_colonne_z_utilisée).
     """
-    gmetric = gdf.to_crs(_crs_metric(gdf)[0])
+    # crs=None (réseau local sans projection) : coordonnées déjà en mètres,
+    # pas de reprojection UTM possible ni nécessaire.
+    gmetric = gdf if gdf.crs is None else gdf.to_crs(_crs_metric(gdf)[0])
 
     # Coordonnées métriques des entités (représentatives pour polygones/MultiPoint)
     pts = gmetric.geometry.representative_point()

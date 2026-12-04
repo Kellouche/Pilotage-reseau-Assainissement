@@ -87,7 +87,7 @@ def get_network_subcatchments(
     if "sous_bassins_voronoi" in layers:
         try:
             subcatchments = gpd.read_file(str(gpkg_path), layer="sous_bassins_voronoi")
-            sub_wgs84 = subcatchments.to_crs("EPSG:4326") if subcatchments.crs != "EPSG:4326" else subcatchments
+            sub_wgs84 = subcatchments.to_crs("EPSG:4326") if subcatchments.crs is not None and str(subcatchments.crs) != "EPSG:4326" else subcatchments
             geojson = json.loads(sub_wgs84.to_json(na="drop"))
             total_area_ha = round(float(subcatchments['area_ha'].sum()), 4) if 'area_ha' in subcatchments else 0.0
             res = {
@@ -148,7 +148,7 @@ def get_network_subcatchments(
             "subcatchments_count": 0
         }
 
-    sub_wgs84 = subcatchments.to_crs("EPSG:4326") if subcatchments.crs != "EPSG:4326" else subcatchments
+    sub_wgs84 = subcatchments.to_crs("EPSG:4326") if subcatchments.crs is not None and str(subcatchments.crs) != "EPSG:4326" else subcatchments
     geojson = json.loads(sub_wgs84.to_json(na="drop"))
     total_area_ha = round(float(subcatchments['area_ha'].sum()), 4)
 
@@ -190,7 +190,7 @@ def get_network_orphelins_geojson(
         layers = gpd.list_layers(str(gpkg_path))['name'].tolist()
         if "elements_orphelins_regards" in layers:
             gdf = gpd.read_file(str(gpkg_path), layer="elements_orphelins_regards")
-            gdf_wgs84 = gdf.to_crs("EPSG:4326") if gdf.crs != "EPSG:4326" else gdf
+            gdf_wgs84 = gdf.to_crs("EPSG:4326") if gdf.crs is not None and str(gdf.crs) != "EPSG:4326" else gdf
             return json.loads(gdf_wgs84.to_json(na="drop"))
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Erreur lecture orphelins: {e}")

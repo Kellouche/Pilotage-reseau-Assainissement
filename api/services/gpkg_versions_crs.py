@@ -11,7 +11,7 @@ Objet : Detection et application du CRS des GeoPackage (pyproj, SRS declares) (e
 import logging
 import sqlite3
 from pathlib import Path
-from typing import Optional, Union
+from typing import Any, Dict, Optional, Union
 
 logger = logging.getLogger(__name__)
 
@@ -60,6 +60,74 @@ def detecter_crs_gpkg(path: Union[str, Path]) -> Optional[str]:
     finally:
         if conn is not None:
             conn.close()
+
+
+def evaluer_gpkg_sans_crs(path: Union[str, Path]) -> Dict[str, Any]:
+    """
+    Analyse les coordonnées d'un GeoPackage SANS CRS déclaré (mode local).
+
+    Retourne :
+      - coords_degres : True si toutes les coordonnées tiennent dans la
+        plage lat/lon ([-180,180] x [-90,90]) — probablement des degrés
+        non déclarés, à NE PAS accepter silencieusement en mode local ;
+      - local_safe : True si les coordonnées sont manifestement un repère
+        d'ingénierie local (hors plage lat/lon ET < 200 km en magnitude) —
+        le mode local peut être appliqué sans risque ;
+      - bounds : emprise brute (minx, miny, maxx, maxy) ou None.
+    """
+    import geopandas as gpd
+
+    path = Path(path)
+    minx = miny = maxx = maxy = None
+    try:
+        for layer in gpd.list_layers(path)["name"]:
+            gdf = gpd.read_file(path, layer=layer)
+            if gdf.empty:
+                continue
+            b = gdf.total_bounds
+            if minx is None:
+                minx, miny, maxx, maxy = (float(v) for v in b)
+            else:
+                minx, miny = min(minx, float(b[0])), min(miny, float(b[1]))
+                maxx, maxy = max(maxx, float(b[2])), max(maxy, float(b[3]))
+    except Exception as e:
+        logger.warning("[crs_local] Évaluation des coordonnées impossible pour %s : %s", path, e)
+        return {"coords_degres": False, "local_safe": False, "bounds": None}
+
+    if minx is None:
+        return {"coords_degres": False, "local_safe": False, "bounds": None}
+
+    coords_degres = (-180.0 <= minx and maxx <= 180.0
+                     and -90.0 <= miny and maxy <= 90.0)
+    local_safe = (not coords_degres) and max(
+        abs(minx), abs(maxx), abs(miny), abs(maxy)) < 200_000.0
+    return {
+        "coords_degres": coords_degres,
+        "local_safe": local_safe,
+        "bounds": (minx, miny, maxx, maxy),
+    }
+
+
+def convertir_unites_gpkg(path: Union[str, Path], facteur: float) -> None:
+    """
+    Multiplie toutes les coordonnées des couches géométriques du GPKG par
+    `facteur` (ex. 0.3048 pour pieds → mètres). Utilisé quand un fichier
+    sans CRS est importé avec `unite=ft` : tout est ensuite stocké en
+    mètres, unité canonique de la plateforme.
+    """
+    import geopandas as gpd
+    from shapely.affinity import scale as _scale
+
+    path = Path(path)
+    if facteur == 1.0:
+        return
+    for layer in gpd.list_layers(path)["name"]:
+        gdf = gpd.read_file(path, layer=layer)
+        if gdf.empty:
+            continue
+        gdf.geometry = gdf.geometry.apply(
+            lambda g: _scale(g, xfact=facteur, yfact=facteur, origin=(0.0, 0.0)))
+        gdf.to_file(str(path), layer=layer, driver="GPKG")
 
 
 def appliquer_crs_gpkg(path: Union[str, Path], crs_input: str) -> str:

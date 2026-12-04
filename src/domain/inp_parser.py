@@ -254,7 +254,8 @@ def _aggregat_horton(
 def convertir_inp_vers_gpkg(
     inp_path: Union[str, Path],
     gpkg_output_path: Union[str, Path],
-    force_crs: Optional[str] = None
+    force_crs: Optional[str] = None,
+    sans_crs: bool = False,
 ) -> Dict[str, Any]:
     """
     Convertit un fichier SWMM .inp en GeoPackage standardisé (.gpkg) pour DrainPilot.
@@ -293,9 +294,14 @@ def convertir_inp_vers_gpkg(
             except ValueError:
                 continue
 
-    # Détection automatique du CRS
+    # Détection automatique du CRS — `sans_crs` impose le mode local :
+    # le GPKG est écrit SANS srs déclaré (coordonnées d'ingénierie
+    # brutes, affichage grille X/Y sans fond de carte).
     crs_source = "absent"
-    if force_crs:
+    if sans_crs:
+        crs_code = None
+        crs_source = "local"
+    elif force_crs:
         crs_code = force_crs
         crs_source = "utilisateur"
     elif all_x and all_y:
@@ -305,6 +311,14 @@ def convertir_inp_vers_gpkg(
         crs_code = "EPSG:32631"
         crs_source = "defaut"
 
+    # Unités US : [COORDINATES]/[VERTICES]/[POLYGONS] sont en pieds comme
+    # les cotes — conversion en mètres pour la cohérence des mesures
+    # spatiales (la détection CRS ci-dessus a utilisé les valeurs brutes).
+    # Facteur 1.0 en SI → no-op.
+    _fu = fac["longueur"]
+    if _fu != 1.0:
+        coords = {k: (x * _fu, y * _fu) for k, (x, y) in coords.items()}
+
     # 2. Sommets intermédiaires des conduites [VERTICES]
     vertices: Dict[str, List[Tuple[float, float]]] = {}
     for line in sec.get("VERTICES", []):
@@ -312,8 +326,8 @@ def convertir_inp_vers_gpkg(
         if len(parts) >= 3:
             cid = parts[0].strip()
             try:
-                x = float(parts[1])
-                y = float(parts[2])
+                x = float(parts[1]) * _fu
+                y = float(parts[2]) * _fu
                 if cid not in vertices:
                     vertices[cid] = []
                 vertices[cid].append((x, y))
@@ -461,8 +475,8 @@ def convertir_inp_vers_gpkg(
         if len(parts) >= 3:
             s_id = parts[0].strip()
             try:
-                px = float(parts[1])
-                py = float(parts[2])
+                px = float(parts[1]) * _fu
+                py = float(parts[2]) * _fu
                 if s_id not in polygons_coords:
                     polygons_coords[s_id] = []
                 polygons_coords[s_id].append((px, py))

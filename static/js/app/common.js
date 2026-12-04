@@ -185,7 +185,7 @@
             carte.setView([36.15, 1.33], 15);
         }
         window.carte = carte;
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        window._fondOSM = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
             attribution: '© OpenStreetMap',
             maxZoom: 22,
             maxNativeZoom: 19
@@ -256,6 +256,191 @@
             sens_ecoulement: L.layerGroup()
         };
         window.couches = couches;
+
+        // ============================================================
+        // MODE LOCAL — réseau sans projection (coords X/Y brutes)
+        // ============================================================
+        // Leaflet fige le CRS à l'instanciation, mais map.options.crs est
+        // relu à chaque projection : on permute EPSG:3857 ↔ CRS.Simple à
+        // chaud — tuiles OSM ↔ grille X/Y + échelle custom, badge dédié.
+        window._carteModeLocal = false;
+        window._uniteReseau = 'm';
+
+        function _lireBboxMode(local) {
+            try {
+                const raw = localStorage.getItem(local ? 'swmm_last_bbox_local' : 'swmm_last_bbox');
+                const p = raw ? JSON.parse(raw) : null;
+                return (Array.isArray(p) && p.length === 2) ? p : null;
+            } catch (_) { return null; }
+        }
+
+        function _pasGrilleNice(brut) {
+            if (!(brut > 0) || !isFinite(brut)) return 100;
+            const p = Math.pow(10, Math.floor(Math.log10(brut)));
+            const r = brut / p;
+            return (r < 1.5 ? 1 : (r < 3.5 ? 2 : (r < 7.5 ? 5 : 10))) * p;
+        }
+
+        function _fmtCoordLocale(v) {
+            const a = Math.abs(v);
+            if (a >= 10000) return Math.round(v).toString();
+            if (a >= 100) return v.toFixed(0);
+            if (a >= 1) return v.toFixed(1);
+            return v.toPrecision(2);
+        }
+
+        // Grille X/Y : lignes + étiquettes de coordonnées dans chaque tuile.
+        // NB : createTile est une MÉTHODE (pas une option) → GridLayer.extend.
+        function _creerGrilleLocale(carteRef) {
+            return new (L.GridLayer.extend({
+                options: { tileSize: 256, updateWhenZooming: false, keepBuffer: 1 },
+                createTile: function (coords) {
+                    const tile = document.createElement('div');
+                    tile.style.cssText = 'width:256px;height:256px;position:relative;';
+                    const z = coords.z;
+                    const nw = carteRef.unproject([coords.x * 256, coords.y * 256], z);
+                    const se = carteRef.unproject([(coords.x + 1) * 256, (coords.y + 1) * 256], z);
+                    const x0 = Math.min(nw.lng, se.lng), x1 = Math.max(nw.lng, se.lng);
+                    const y0 = Math.min(nw.lat, se.lat), y1 = Math.max(nw.lat, se.lat);
+                    const pa = carteRef.project(L.latLng(0, 0), z);
+                    const pb = carteRef.project(L.latLng(0, 1), z);
+                    const pxUnite = Math.abs(pb.x - pa.x) || 1;
+                    const pas = _pasGrilleNice(80 / pxUnite);
+                    const NS = 'http://www.w3.org/2000/svg';
+                    const svg = document.createElementNS(NS, 'svg');
+                    svg.setAttribute('width', '256'); svg.setAttribute('height', '256');
+                    svg.setAttribute('viewBox', '0 0 256 256');
+                    svg.style.cssText = 'position:absolute;inset:0;pointer-events:none;';
+                    const dLignes = [];
+                    const etiquette = (gx, gy, txt, ancres) => {
+                        const t = document.createElementNS(NS, 'text');
+                        t.setAttribute('x', gx); t.setAttribute('y', gy);
+                        t.setAttribute('fill', '#94a3b8'); t.setAttribute('font-size', '9');
+                        t.setAttribute('font-family', 'monospace'); t.setAttribute('opacity', '0.85');
+                        t.textContent = txt; svg.appendChild(t);
+                    };
+                    // Graduations X (lignes verticales)
+                    for (let x = Math.ceil(x0 / pas) * pas; x <= x1 + pas * 1e-6; x += pas) {
+                        const pH = carteRef.project(L.latLng(y0, x), z);
+                        const pB = carteRef.project(L.latLng(y1, x), z);
+                        const vx = pH.x - coords.x * 256;
+                        if (vx < -2 || vx > 258) continue;
+                        dLignes.push(`M${vx.toFixed(1)},${(pH.y - coords.y * 256).toFixed(1)} L${vx.toFixed(1)},${(pB.y - coords.y * 256).toFixed(1)}`);
+                        etiquette(vx + 2, 10, 'X=' + _fmtCoordLocale(x));
+                    }
+                    // Graduations Y (lignes horizontales)
+                    for (let y = Math.ceil(y0 / pas) * pas; y <= y1 + pas * 1e-6; y += pas) {
+                        const pG = carteRef.project(L.latLng(y, x0), z);
+                        const pD = carteRef.project(L.latLng(y, x1), z);
+                        const hy = pG.y - coords.y * 256;
+                        if (hy < -2 || hy > 258) continue;
+                        dLignes.push(`M${(pG.x - coords.x * 256).toFixed(1)},${hy.toFixed(1)} L${(pD.x - coords.x * 256).toFixed(1)},${hy.toFixed(1)}`);
+                        etiquette(2, hy - 2, 'Y=' + _fmtCoordLocale(y));
+                    }
+                    if (dLignes.length) {
+                        const path = document.createElementNS(NS, 'path');
+                        path.setAttribute('d', dLignes.join(' '));
+                        path.setAttribute('stroke', 'rgba(100,116,139,0.35)');
+                        path.setAttribute('stroke-width', '1');
+                        path.setAttribute('fill', 'none');
+                        svg.appendChild(path);
+                    }
+                    tile.appendChild(svg);
+                    return tile;
+                }
+            }))();
+        }
+
+        // Échelle custom : CRS.Simple rend map.distance() inexploitable —
+        // on mesure les px/unité via project() et on choisit une distance
+        // « ronde » proche de 100 px.
+        function _controleEchelleLocale() {
+            const ctrl = L.control({ position: 'bottomleft' });
+            ctrl.onAdd = function (map) {
+                const div = L.DomUtil.create('div', 'echelle-locale');
+                div.style.cssText = 'background:rgba(255,255,255,.88);padding:2px 9px;' +
+                    'font:600 11px monospace;color:#334155;border-radius:4px;' +
+                    'border:1px solid rgba(100,116,139,.4);pointer-events:none;';
+                const maj = () => {
+                    try {
+                        const c = map.getCenter(), z = map.getZoom();
+                        const p1 = map.project(L.latLng(c.lat, c.lng), z);
+                        const p2 = map.project(L.latLng(c.lat, c.lng + 1), z);
+                        const pxUnite = Math.abs(p2.x - p1.x) || 1;
+                        const pas = _pasGrilleNice(100 / pxUnite);
+                        const u = (window._uniteReseau === 'ft') ? 'ft' : 'm';
+                        div.textContent = _fmtCoordLocale(pas) + ' ' + u;
+                        div.title = 'Échelle indicative — réseau non géoréférencé';
+                    } catch (_) {}
+                };
+                map.on('zoomend moveend resize', maj);
+                setTimeout(maj, 0);
+                return div;
+            };
+            return ctrl;
+        }
+
+        function _badgeModeLocal(actif) {
+            let b = document.getElementById('badge-mode-local');
+            if (actif && !b) {
+                b = document.createElement('span');
+                b.id = 'badge-mode-local';
+                b.textContent = ' non géoréférencé';
+                b.style.cssText = 'background:rgba(245,158,11,.18);color:#fbbf24;' +
+                    'border:1px solid rgba(245,158,11,.5);border-radius:10px;' +
+                    'padding:1px 8px;font-size:0.72rem;font-weight:600;' +
+                    'margin-left:8px;white-space:nowrap;';
+                b.title = 'Réseau sans projection : coordonnées locales, fond de carte désactivé';
+                const lbl = document.getElementById('topbar-project-label');
+                (lbl && lbl.parentNode ? lbl.parentNode : document.body).appendChild(b);
+            } else if (!actif && b) {
+                b.remove();
+            }
+        }
+
+        // Bascule à chaud EPSG:3857 ↔ CRS.Simple (voir note ci-dessus).
+        window.basculerModeReseauLocal = function (actif, unite) {
+            actif = !!actif;
+            if (unite === 'ft' || unite === 'm') window._uniteReseau = unite;
+            if (window._carteModeLocal === actif) return;
+            window._carteModeLocal = actif;
+            try {
+                if (actif) {
+                    if (window._fondOSM && carte.hasLayer(window._fondOSM)) {
+                        carte.removeLayer(window._fondOSM);
+                    }
+                    carte.options.crs = L.CRS.Simple;
+                    if (!window._grilleLocale) window._grilleLocale = _creerGrilleLocale(carte);
+                    if (!carte.hasLayer(window._grilleLocale)) window._grilleLocale.addTo(carte);
+                    if (!window._ctrlEchelleLocale) {
+                        window._ctrlEchelleLocale = _controleEchelleLocale();
+                        window._ctrlEchelleLocale.addTo(carte);
+                    }
+                } else {
+                    if (window._grilleLocale && carte.hasLayer(window._grilleLocale)) {
+                        carte.removeLayer(window._grilleLocale);
+                    }
+                    if (window._ctrlEchelleLocale) {
+                        carte.removeControl(window._ctrlEchelleLocale);
+                        window._ctrlEchelleLocale = null;
+                    }
+                    carte.options.crs = L.CRS.EPSG3857;
+                    if (window._fondOSM && !carte.hasLayer(window._fondOSM)) {
+                        window._fondOSM.addTo(carte);
+                    }
+                }
+                _badgeModeLocal(actif);
+                const bb = _lireBboxMode(actif);
+                if (bb) {
+                    try { carte.fitBounds(bb, { padding: [40, 40], maxZoom: actif ? 20 : 17 }); } catch (_) {}
+                } else {
+                    carte.setView(actif ? [0, 0] : [36.15, 1.33], actif ? 2 : 15);
+                }
+                setTimeout(() => { try { carte.invalidateSize(); } catch (_) {} }, 60);
+            } catch (e) {
+                console.warn('[carte] bascule mode local impossible :', e);
+            }
+        };
 
         // Fonction certifiée de calcul du rayon des ouvrages spéciaux et orphelins proportionnel au niveau de zoom
         function calculerRayonOuvrageSpecial(zoom) {

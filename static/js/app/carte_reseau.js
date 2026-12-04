@@ -71,12 +71,21 @@ function chargerDonneesInitiales() {
                     console.log('Données:', d.compteurs);
                     window._rawNetworkData = d;
 
+                    // Mode local (réseau sans projection) : basculer le CRS
+                    // de la carte (grille X/Y + échelle, pas de tuiles OSM)
+                    // AVANT tout fitBounds — les coords sont brutes.
+                    if (typeof window.basculerModeReseauLocal === 'function') {
+                        window.basculerModeReseauLocal(!!d.mode_local, d.unite_longueur);
+                    }
                     // Recadrage instantané : dès réception de la bbox calculée par l'API, zoomer
                     // immédiatement sans attendre la boucle de création DOM des milliers d'objets.
                     if (d.bbox && Array.isArray(d.bbox) && d.bbox.length === 2) {
                         try {
-                            carte.fitBounds(d.bbox, { padding: [40, 40], maxZoom: 17 });
-                            localStorage.setItem('swmm_last_bbox', JSON.stringify(d.bbox));
+                            carte.fitBounds(d.bbox, { padding: [40, 40], maxZoom: d.mode_local ? 20 : 17 });
+                            // Emprise mémorisée par mode : une bbox WGS84 ne doit
+                            // jamais être rejouée sur des coordonnées locales.
+                            localStorage.setItem(d.mode_local ? 'swmm_last_bbox_local' : 'swmm_last_bbox',
+                                JSON.stringify(d.bbox));
                         } catch (_) {}
                     }
                     // Contexte spatial : le snapshot réellement servi fait
@@ -396,9 +405,9 @@ function chargerDonneesInitiales() {
                         }
                     });
                     if (bounds.isValid()) {
-                        carte.fitBounds(bounds, { padding: [40, 40], maxZoom: 17 });
+                        carte.fitBounds(bounds, { padding: [40, 40], maxZoom: window._carteModeLocal ? 20 : 17 });
                         try {
-                            localStorage.setItem('swmm_last_bbox', JSON.stringify([
+                            localStorage.setItem(window._carteModeLocal ? 'swmm_last_bbox_local' : 'swmm_last_bbox', JSON.stringify([
                                 [bounds.getSouth(), bounds.getWest()],
                                 [bounds.getNorth(), bounds.getEast()]
                             ]));

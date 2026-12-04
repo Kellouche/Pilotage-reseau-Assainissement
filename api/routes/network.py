@@ -335,6 +335,8 @@ def reset_project_network(
 async def upload_network_gpkg(
     file: UploadFile = File(...),
     crs: Optional[str] = Form(None),
+    crs_mode: Optional[str] = Form(None),
+    unite: Optional[str] = Form(None),
     tenant_ctx: TenantContext = Depends(get_tenant_context),
     db: Session = Depends(get_db)
 ):
@@ -353,8 +355,21 @@ async def upload_network_gpkg(
 
     Règle CRS : si le fichier ne déclare pas de projection (ou si la détection
     .inp est incertaine), le paramètre `crs` (code EPSG, ex. "EPSG:32631") est
-    **obligatoire** — sans lui, toutes les mesures spatiales seraient faussées.
+    **obligatoire** — sauf si l'utilisateur choisit explicitement le
+    **mode local** (`crs_mode=local`) : le réseau est alors accepté avec ses
+    coordonnées brutes (affichage grille X/Y sans fond de carte, mesures en
+    mètres). `unite` ('m'|'ft') précise l'unité des coordonnées pour les
+    .gpkg sans CRS — tout est converti en mètres à l'import.
+
+    Garde-fou : des coordonnées ressemblant à du lat/lon (plage
+    [-180,180]x[-90,90]) ne peuvent JAMAIS passer en mode local — ce serait
+    une erreur silencieuse de ~100 km.
     """
+    _mode_local = (crs_mode or "").strip().lower() == "local"
+    _unite = (unite or "m").strip().lower()
+    if _unite not in ("m", "ft", "metre", "metres", "pied", "pieds"):
+        _unite = "m"
+    _facteur_unite = 0.3048 if _unite.startswith(("ft", "pied")) else 1.0
     fname_lower = (file.filename or "").lower()
     if not (fname_lower.endswith(".gpkg") or fname_lower.endswith(".inp")):
         raise HTTPException(
@@ -376,15 +391,51 @@ async def upload_network_gpkg(
     if fname_lower.endswith(".inp"):
         # Conversion transparente du fichier EPA SWMM .inp vers GeoPackage (.gpkg)
         from src.domain.inp_parser import convertir_inp_vers_gpkg
+        from api.services.gpkg_versions_crs import evaluer_gpkg_sans_crs
         gpkg_target_path = raw_target_path.with_suffix(".gpkg")
         try:
             conv_summary = convertir_inp_vers_gpkg(
-                raw_target_path, gpkg_target_path, force_crs=crs)
+                raw_target_path, gpkg_target_path,
+                force_crs=crs, sans_crs=_mode_local)
             crs_resultat = conv_summary.get("crs")
             crs_source_resultat = conv_summary.get("crs_source")
-            # .inp ne porte jamais de CRS : si l'heursement d'emprise est
-            # tombé sur le repli par défaut ("defaut"/"absent") et que
-            # l'utilisateur n'a rien fourni, on EXIGE la projection.
+            # .inp sans CRS détectable (defaut/absent) : le mode local est
+            # appliqué automatiquement quand les coordonnées sont
+            # manifestement un repère d'ingénierie (< 200 km, hors plage
+            # lat/lon) — sinon le choix CRS/local reste exigé (un .inp
+            # un .inp étranger peut avoir des coordonnées UTM hors de nos
+            # signatures algériennes).
+            if (not _mode_local and not crs
+                    and crs_source_resultat in ("defaut", "absent")):
+                _ev = evaluer_gpkg_sans_crs(gpkg_target_path)
+                if _ev["local_safe"]:
+                    conv_summary = convertir_inp_vers_gpkg(
+                        raw_target_path, gpkg_target_path, sans_crs=True)
+                    crs_resultat = None
+                    crs_source_resultat = "local"
+            # Garde-fou degrés : le mode local AUTOMATIQUE est refusé si les
+            # coordonnées ressemblent à du lat/lon. Le choix EXPLICITE
+            # (`crs_mode=local`) reste possible — l'utilisateur a été informé.
+            if crs_source_resultat == "local" and not _mode_local:
+                if evaluer_gpkg_sans_crs(gpkg_target_path)["coords_degres"]:
+                    try:
+                        gpkg_target_path.unlink(missing_ok=True)
+                    except Exception:
+                        pass
+                    raise HTTPException(
+                        status_code=status.HTTP_400_BAD_REQUEST,
+                        detail=(
+                            "Les coordonnées de ce fichier ressemblent à des "
+                            "coordonnées géographiques (lat/lon dégrés) : le "
+                            "mode local est refusé pour éviter une erreur de "
+                            "positionnement. Renvoyez avec le paramètre `crs` "
+                            "(ex. crs=EPSG:4326 ou le code EPSG de votre "
+                            "projection), ou `crs_mode=local` en assumant "
+                            "explicitement l'absence de projection."
+                        ),
+                    )
+            # Projection absente ou incertaine → on redemande une fois à
+            # l'utilisateur (jamais de repli silencieux sur une projection).
             if crs_source_resultat in ("defaut", "absent") and not crs:
                 try:
                     gpkg_target_path.unlink(missing_ok=True)
@@ -394,9 +445,11 @@ async def upload_network_gpkg(
                     status_code=status.HTTP_400_BAD_REQUEST,
                     detail=(
                         "Projection indéterminée pour ce fichier .inp : les coordonnées "
-                        "ne correspondent à aucune signature reconnue (WGS84, UTM, Lambert). "
+                        "ne correspondent à aucune signature reconnue (WGS84, UTM, Lambert) "
+                        "et ne sont pas manifestement locales. "
                         "Renvoyez le fichier avec le paramètre `crs` renseigné "
-                        "(ex. crs=EPSG:32631) pour garantir l'exactitude des mesures."
+                        "(ex. crs=EPSG:32631), ou `crs_mode=local` pour un "
+                        "réseau en coordonnées locales (mode sans fond de carte)."
                     ),
                 )
             target_path = gpkg_target_path
@@ -411,29 +464,59 @@ async def upload_network_gpkg(
     else:
         target_path = raw_target_path
         # Règle CRS : un GeoPackage sans projection déclarée est refusé tant
-        # que l'utilisateur n'a pas renseigné `crs` — sinon toutes les mesures
-        # spatiales (longueurs, surfaces, profils) seraient faussées.
+        # que l'utilisateur n'a pas renseigné `crs` — SAUF si les coordonnées
+        # sont manifestement un repère local (mode local automatique) ou si
+        # l'utilisateur a choisi explicitement `crs_mode=local` (avec `unite`
+        # m/ft pour les coordonnées en pieds, converties en mètres).
         from api.services.gpkg_versions import appliquer_crs_gpkg, detecter_crs_gpkg
+        from api.services.gpkg_versions_crs import (
+            convertir_unites_gpkg, evaluer_gpkg_sans_crs)
         crs_resultat = detecter_crs_gpkg(target_path)
         if crs_resultat is None:
-            if not crs:
+            _ev = evaluer_gpkg_sans_crs(target_path)
+            # coords_degres bloque le mode local AUTOMATIQUE ; le choix
+            # explicite `crs_mode=local` (utilisateur informé) passe.
+            if _ev["coords_degres"] and not _mode_local:
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
                     detail=(
-                        "Ce GeoPackage ne déclare aucune projection (CRS absent). "
-                        "Renvoyez le fichier avec le paramètre `crs` renseigné "
-                        "(ex. crs=EPSG:32631 pour l'Algérie, ou le code EPSG de votre "
-                        "projection source) — sans projection fiable, les mesures "
-                        "hydrauliques et spatiales ne peuvent pas être garanties."
+                        "Ce GeoPackage ne déclare aucune projection et ses "
+                        "coordonnées ressemblent à du lat/lon (degrés) : le "
+                        "mode local est refusé pour éviter une erreur de "
+                        "positionnement. Renvoyez avec `crs` (ex. "
+                        "crs=EPSG:4326), ou `crs_mode=local` en assumant "
+                        "explicitement l'absence de projection."
                     ),
                 )
-            try:
-                crs_resultat = appliquer_crs_gpkg(target_path, crs)
-                crs_source_resultat = "utilisateur"
-            except ValueError as e_crs:
+            if _mode_local or _ev["local_safe"]:
+                # Mode local : coordonnées d'ingénierie brutes — tout est
+                # converti en mètres (unite=ft → ×0.3048), affichage sans
+                # fond de carte.
+                if _facteur_unite != 1.0:
+                    convertir_unites_gpkg(target_path, _facteur_unite)
+                crs_source_resultat = "local"
+            elif crs:
+                try:
+                    crs_resultat = appliquer_crs_gpkg(target_path, crs)
+                    crs_source_resultat = "utilisateur"
+                except ValueError as e_crs:
+                    raise HTTPException(
+                        status_code=status.HTTP_400_BAD_REQUEST,
+                        detail=str(e_crs),
+                    )
+            else:
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
-                    detail=str(e_crs),
+                    detail=(
+                        "Ce GeoPackage ne déclare aucune projection (CRS absent) "
+                        "et ses coordonnées ne sont pas manifestement locales. "
+                        "Renvoyez le fichier avec le paramètre `crs` renseigné "
+                        "(ex. crs=EPSG:32631 pour l'Algérie), ou "
+                        "`crs_mode=local` (+ `unite=m|ft`) pour un réseau en "
+                        "coordonnées locales sans fond de carte — sans "
+                        "projection fiable, les mesures spatiales ne peuvent "
+                        "pas être garanties."
+                    ),
                 )
         else:
             crs_source_resultat = "fichier"
@@ -482,6 +565,16 @@ async def upload_network_gpkg(
         created_by_id=getattr(tenant_ctx.user, "id", None) if tenant_ctx else None,
         strict=True,
     )
+
+    # Provenance CRS de la version : 'local' (sans projection), 'utilisateur',
+    # 'fichier', 'utm', 'lambert', 'wgs84', 'defaut'. Persistée sur la version
+    # pour que /layers et la carte sachent afficher le bon mode.
+    if version is not None and crs_source_resultat:
+        version.crs_source = crs_source_resultat
+        # Mode local : les coordonnées sont canoniquement en mètres
+        # (unite=ft est converti à l'import via convertir_unites_gpkg).
+        version.unite_longueur = "m" if crs_source_resultat == "local" else None
+        db.flush()
 
     # Apports DWF issus du .inp [INFLOWS] → ApportDwf estampillés sur la
     # version GPKG fraîchement enregistrée (P1.4). Un apport existant sur
@@ -584,6 +677,11 @@ async def upload_network_gpkg(
         "conversion": conv_summary,
         "crs": crs_resultat,
         "crs_source": crs_source_resultat,
+        "mode_local": crs_source_resultat == "local",
+        # Unité SOURCE déclarée pour les coords ('ft' → converties en m) ;
+        # les coordonnées stockées restent canoniquement en mètres.
+        "unite": ("ft" if _facteur_unite != 1.0 else "m")
+                 if crs_source_resultat == "local" else None,
         "inventaire": rapport_inventaire,
         "project": {
             "id": project.id,

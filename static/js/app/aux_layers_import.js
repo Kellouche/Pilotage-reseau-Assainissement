@@ -501,7 +501,24 @@
         const cont = document.getElementById('aux-layers-list');
         if (cont) cont.innerHTML = '';
         const vide = document.getElementById('aux-layers-vide');
-        if (vide) vide.style.display = 'block';
+        // Réseau local sans projection : les couches satellites (SIG
+        // référencées en degrés/WGS84) sont sans objet — on purge et on
+        // désactive l'import au lieu de charger une liste inutilisable.
+        if (window._carteModeLocal) {
+            if (vide) {
+                vide.style.display = 'block';
+                vide.textContent = 'Couches satellites indisponibles : réseau non géoréférencé.';
+            }
+            const btnUp = document.getElementById('btn-aux-upload');
+            if (btnUp) { btnUp.disabled = true; btnUp.title = 'Indisponible : réseau sans projection'; }
+            return;
+        }
+        const btnUpGeo = document.getElementById('btn-aux-upload');
+        if (btnUpGeo) { btnUpGeo.disabled = false; btnUpGeo.removeAttribute('title'); }
+        if (vide) {
+            vide.style.display = 'block';
+            vide.textContent = 'Aucune couche satellite importée.';
+        }
         await chargerListeCouches();
     };
 

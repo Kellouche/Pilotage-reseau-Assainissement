@@ -131,12 +131,25 @@ def get_layers(
             "libelle": snap_meta.get("libelle"),
             "nb_regards": snap_meta.get("nb_regards"),
             "nb_conduites": snap_meta.get("nb_conduites"),
+            "crs_source": snap_meta.get("crs_source"),
+            "unite_longueur": snap_meta.get("unite_longueur"),
         }
 
+    # Mode local : version GPKG sans projection déclarée — le frontend
+    # affiche alors une grille X/Y sans fond de carte. Détecté via le
+    # drapeau persisté (crs_source='local') ; repli sur l'absence de CRS
+    # réel des couches pour les versions legacy non estampillées.
+    _crs_src = snap_meta.get("crs_source") if snap_meta else None
+    _mode_local = _crs_src == "local"
+
     def _with_snapshot(payload: dict) -> dict:
+        out = dict(payload)
+        out["mode_local"] = _mode_local
+        out["crs_source"] = _crs_src
+        out["unite_longueur"] = (snap_meta or {}).get("unite_longueur")
         if snap_payload:
-            return {**payload, "snapshot": snap_payload}
-        return payload
+            return {**out, "snapshot": snap_payload}
+        return out
 
     if not gpkg_target:
         empty_response["project_name"] = project_name

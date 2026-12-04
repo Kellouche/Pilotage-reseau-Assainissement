@@ -202,10 +202,19 @@
             }
         };
 
-        async function televerserReseauAvecCrs(file, crsSaisi) {
+        // Téléversement réseau avec gestion explicite de la projection :
+        // - `crs`      : code EPSG saisi par l'utilisateur ;
+        // - `crsMode`  : 'local' = import assumé sans projection (grille X/Y,
+        //   pas de fond de carte) ; `unite` = 'm'|'ft' pour les .gpkg.
+        // Le repli n'est JAMAIS silencieux : l'utilisateur choisit.
+        async function televerserReseauAvecCrs(file, options) {
+            options = options || {};
+            const ext = (file.name.split('.').pop() || '').toLowerCase();
             const formData = new FormData();
             formData.append('file', file);
-            if (crsSaisi) formData.append('crs', crsSaisi);
+            if (options.crs) formData.append('crs', options.crs);
+            if (options.crsMode) formData.append('crs_mode', options.crsMode);
+            if (options.unite) formData.append('unite', options.unite);
             const token = localStorage.getItem('swmm_access_token');
             const headers = {};
             if (token) headers['Authorization'] = `Bearer ${token}`;
@@ -216,19 +225,65 @@
                 body: formData
             });
             const data = await resp.json().catch(() => ({}));
-            // Projection absente ou incertaine → on redemande une fois à
-            // l'utilisateur (jamais de repli silencieux sur une projection).
-            if (!resp.ok && resp.status === 400 && !crsSaisi &&
-                /crs|projection/i.test(data.detail || '')) {
+            // Projection absente ou ambiguë (coords plausibles lat/lon) →
+            // choix explicite : mode local ou code EPSG. Jamais de repli
+            // silencieux sur une projection.
+            if (!resp.ok && resp.status === 400 && !options.crs && !options.crsMode &&
+                /crs|projection|mode.?local/i.test(data.detail || '')) {
+                const enLocal = window.dialogueConfirmer
+                    ? await window.dialogueConfirmer({
+                        titre: 'Projection non détectée',
+                        message: (data.detail || 'Projection non déclarée.') +
+                            '\n\nVoulez-vous importer en MODE LOCAL (sans fond cartographique,' +
+                            ' grille de coordonnées X/Y, échelle en unités du fichier) ?',
+                        libelleValider: 'Mode local',
+                        libelleIgnorer: 'Saisir un EPSG'
+                    })
+                    : confirm('Importer en mode local (sans projection) ?');
+                if (enLocal) {
+                    let unite;
+                    if (ext === 'gpkg') {
+                        unite = (window.dialogueConfirmer
+                            ? await window.dialogueConfirmer({
+                                titre: 'Unité de longueur',
+                                message: 'Le .gpkg n\'a pas de projection. Les coordonnées sont supposées en\n' +
+                                    'MÈTRES par défaut. Sélectionnez « pieds » uniquement si le fichier\n' +
+                                    'utilise des pieds (unités US).',
+                                libelleValider: 'Mètres (m)',
+                                libelleIgnorer: 'Pieds (ft)'
+                            })
+                            : confirm('Coordonnées en mètres ? (OK=m, Annuler=pieds)')) ? 'm' : 'ft';
+                    }
+                    return televerserReseauAvecCrs(file, { crsMode: 'local', unite: unite });
+                }
                 const saisie = window.prompt(
                     'Projection (CRS) non déclarée dans ce fichier.\n' +
                     'Saisissez le code EPSG de la projection source\n' +
                     '(ex. EPSG:32631 pour l\'UTM 31N Algérie) :',
                     'EPSG:32631');
                 if (saisie && saisie.trim()) {
-                    return televerserReseauAvecCrs(file, saisie.trim());
+                    return televerserReseauAvecCrs(file, { crs: saisie.trim() });
                 }
                 throw new Error(data.detail || 'Projection requise.');
+            }
+            // .gpkg accepté en mode local avec l'unité par défaut (mètres) :
+            // proposer une bascule en pieds — le choix reste à l'utilisateur.
+            // Le ré-import éventuel est retourné à la place (nouvelle version).
+            if (resp.ok && data && data.mode_local && ext === 'gpkg' &&
+                !options.unite && !options.crsMode) {
+                const enPieds = window.dialogueConfirmer
+                    ? !(await window.dialogueConfirmer({
+                        titre: 'Mode local — vérification des unités',
+                        message: 'Réseau importé SANS projection. Les coordonnées sont supposées en\n' +
+                            'MÈTRES. Si le fichier utilise des pieds (unités US), choisissez\n' +
+                            '« Réimporter en pieds » pour des mesures correctes.',
+                        libelleValider: 'Garder les mètres',
+                        libelleIgnorer: 'Réimporter en pieds (ft)'
+                    }))
+                    : !confirm('Coordonnées en mètres ? (OK = garder, Annuler = pieds)');
+                if (enPieds) {
+                    return televerserReseauAvecCrs(file, { crsMode: 'local', unite: 'ft' });
+                }
             }
             return { resp, data };
         }
