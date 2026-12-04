@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-12-03
+Date de modification : 2026-12-04
 Objet : Endpoints de gestion du réseau physique (nœuds, conduites, regards, exutoires)
 ================================================================================
 """
@@ -482,6 +482,47 @@ async def upload_network_gpkg(
         created_by_id=getattr(tenant_ctx.user, "id", None) if tenant_ctx else None,
         strict=True,
     )
+
+    # Apports DWF issus du .inp [INFLOWS] → ApportDwf estampillés sur la
+    # version GPKG fraîchement enregistrée (P1.4). Un apport existant sur
+    # le même nœud n'est pas dupliqué.
+    if fname_lower.endswith(".inp") and conv_summary and version is not None:
+        apports_inp = (conv_summary.get("parametres_inp") or {}).get("apports_dwf") or {}
+        if apports_inp:
+            from api.models import ApportDwf
+            from api.services.apports_dwf_service import generer_code_apport, noeuds_du_gpkg
+            from src.domain.moteur_swmm.constants import _clean_node_id
+            noeuds_gpkg = noeuds_du_gpkg(target_path)
+            for node_id_raw, info in apports_inp.items():
+                node_id = _clean_node_id(node_id_raw)
+                # Un apport [INFLOWS] sur un nœud absent du GPKG (ex. OUTFALLS
+                # ou nom divergent) serait rejeté à la simulation : on ignore.
+                if not node_id or node_id not in noeuds_gpkg:
+                    continue
+                existe = db.query(ApportDwf).filter(
+                    ApportDwf.project_id == project.id,
+                    ApportDwf.node_id == node_id,
+                ).first()
+                if existe:
+                    continue
+                db.add(ApportDwf(
+                    org_id=tenant_ctx.org_id,
+                    project_id=project.id,
+                    code_apport=generer_code_apport(db, project.id),
+                    node_id=node_id,
+                    nature="domestique",
+                    mode_determination="debit",
+                    debit_moyen_m3s=info["debit_m3s"],
+                    profile_key="constant",
+                    actif=True,
+                    gpkg_version_id=version.id,
+                    gpkg_sha256=version.sha256,
+                    source="importé .inp [INFLOWS] — à valider",
+                ))
+                # Flush : generer_code_apport doit voir les codes déjà
+                # attribués dans cette même transaction (unicité
+                # project_id+code_apport).
+                db.flush()
 
     # Quota plan (P0-09) : la taille réelle du réseau est connue après
     # validation du GPKG — refus 403 AVANT commit si le plan est dépassé.

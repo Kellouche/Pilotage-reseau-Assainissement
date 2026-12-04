@@ -171,6 +171,11 @@ SB1              553950.000         4006050.000
 [INFILTRATION]
 ;;Subcatchment  MaxRate  MinRate  Decay  DryTime  MaxVol
 SB1            1.969     0.197     2.0     168.0    0.787
+
+[INFLOWS]
+;;Node           Constituent   TimeSeries    BaseFlow   Pattern
+J1               DOMESTIC      NONE          1.766      DWF1
+J2               INDUSTRIAL    NONE          0.884      DWF1
 """
 
 
@@ -207,6 +212,13 @@ def test_inp_unites_us_conversions(tmp_path):
     assert abs(pi["hydro"]["horton_f0"] - 50.0) < 0.1
     assert abs(pi["hydro"]["horton_fc"] - 5.0) < 0.1
     assert abs(pi["hydro"]["horton_k"] - 2.0) < 0.01
+
+    # [INFLOWS] : 1,766 cfs → ~0,05 m³/s ; 0,884 cfs → ~0,025 m³/s
+    ap = pi["apports_dwf"]
+    assert "J1" in ap and "J2" in ap
+    assert abs(ap["J1"]["debit_m3s"] - 0.05) < 0.001
+    assert abs(ap["J2"]["debit_m3s"] - 0.025) < 0.001
+    assert ap["J1"]["contributor"] == "DOMESTIC"
 
 
 SAMPLE_INP_SI_HORTON = """[TITLE]

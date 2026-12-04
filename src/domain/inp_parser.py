@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-12-03
+Date de modification : 2026-12-04
 Objet : Parseur et lecteur de fichiers de modélisation SWMM au format .INP
 ================================================================================
 """
@@ -140,13 +140,51 @@ def _facteurs_unites(systeme: str) -> Dict[str, float]:
             "surface": 0.4046856,      # acre → ha
             "debit_pluie": 25.4,       # in/h → mm/h
             "diametre": 304.8,         # ft → mm
+            "debit": 0.0283168466,     # cfs → m³/s
         }
     return {
         "longueur": 1.0,
         "surface": 1.0,
         "debit_pluie": 1.0,
         "diametre": 1000.0,            # m → mm
+        "debit": 1.0,                  # m³/s → m³/s
     }
+
+
+def _parser_inflows(
+    lignes: Optional[List[str]],
+    facteur_debit: float,
+) -> Dict[str, Dict[str, float]]:
+    """
+    Parse la section [INFLOWS] SWMM : apports de temps sec constants.
+    Format : `Node, Constituent, TimeSeries, BaseFlow, Pattern, ...`.
+    Seuls les apports à débit de base constant sont importés (les séries
+    temporelles variables [TIMESERIES] restent hors scope phase 2).
+    Retourne {node_id: {"debit_m3s": …, "contributor": …}}.
+    """
+    apports: Dict[str, Dict[str, float]] = {}
+    for line in lignes or []:
+        parts = [p.strip() for p in line.split(",")]
+        if len(parts) < 4:
+            parts = line.split()
+        if len(parts) < 4 or parts[0].startswith(";"):
+            continue
+        node_id = parts[0]
+        timeseries = parts[2].strip().upper() if len(parts) > 2 else ""
+        # Time series nommé ≠ NONE → débit variable, non importé ici
+        if timeseries and timeseries not in ("NONE", "BASE", "CONSTANT"):
+            continue
+        try:
+            q = float(parts[3]) * facteur_debit
+        except (ValueError, IndexError):
+            continue
+        if q <= 0:
+            continue
+        apports[node_id] = {
+            "debit_m3s": round(q, 6),
+            "contributor": parts[1] if len(parts) > 1 else "DWF",
+        }
+    return apports
 
 
 def _parser_infiltration_horton(
@@ -487,12 +525,14 @@ def convertir_inp_vers_gpkg(
     infiltration = _parser_infiltration_horton(
         sec.get("INFILTRATION"), fac["debit_pluie"])
     hydro_agg, hetero = _aggregat_horton(infiltration)
+    apports_dwf = _parser_inflows(sec.get("INFLOWS"), fac["debit"])
     parametres_inp = {
         "unite_systeme": systeme_unites,
         "methode_infiltration": (opts_inp.get("INFILTRATION") or "").upper() or None,
         "infiltration": infiltration,
         "hydro": hydro_agg,
         "heterogene": hetero,
+        "apports_dwf": apports_dwf,
     }
 
     summary = {
