@@ -330,17 +330,16 @@
         window.ouvrirModalSimulationsBassin(cidStr, false);
     };
 
-    // Ligne épinglée « Paramètres par défaut » : visible dans l'historique
-    // d'un bassin précis (jamais dans la vue globale). Un seul bouton —
-    // « Simuler » — relance SWMM avec les paramètres par défaut du moteur
-    // (hydro_config projet, dont les valeurs importées .inp taggées
-    // « à valider », apports DWF actifs, décennale/4h/5s, état nominal).
-    // Le run est une VRAIE simulation enregistrée : mode_lancement=
-    // 'express_defauts' persisté → badge « Défauts » et flux « Modifier »
-    // fonctionnel pour ajuster ensuite les paramètres.
+    // Ligne épinglée « Paramètres par défaut » : proposition d'amorçage
+    // visible UNIQUEMENT tant qu'aucune simulation réussie n'existe pour
+    // ce bassin — après le premier run elle disparaît : l'historique ne
+    // montre que des lignes ordinaires, la sim « express » étant une sim
+    // comme une autre (mode_lancement reste persisté, non affiché).
     function _ligneSimulerDefauts() {
         if (window._historiqueBassin.isGlobal) return '';
         if (typeof window.lancerSimulationExpress !== 'function') return '';
+        const sims = window._historiqueBassin.sims || [];
+        if (sims.some(s => s.status === 'completed')) return '';
         return `
         <div style="background:linear-gradient(135deg,rgba(16,185,129,0.10),rgba(6,182,212,0.08));border:1px solid rgba(52,211,153,0.45);border-radius:10px;padding:12px 14px;margin-bottom:10px;">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
@@ -441,13 +440,6 @@
                 dwfBadge = `<span style="font-size:0.68rem;background:rgba(148,163,184,0.1);color:#94a3b8;border:1px solid rgba(148,163,184,0.25);padding:1px 7px;border-radius:9999px;">Sans DWF</span>`;
             }
 
-            // Badge « Défauts » : simulation lancée via « Simulation
-            // express » / ligne « Paramètres par défaut » de l'historique
-            // (mode_lancement persisté dans parameters par l'API).
-            const expressBadge = params.mode_lancement === 'express_defauts'
-                ? `<span title="Lancée avec les paramètres par défaut du moteur — modifiable via « Modifier »" style="font-size:0.68rem;background:rgba(52,211,153,0.15);color:#34d399;border:1px solid rgba(52,211,153,0.45);padding:1px 7px;border-radius:9999px;font-weight:800;"><i class="fas fa-bolt me-1"></i>Défauts</span>`
-                : '';
-
             const statutBadge = _badgeStatut(s.status);
 
             // Badge État du Réseau (Colmatage & Vieillissement)
@@ -533,7 +525,7 @@
                     ${identiteBassin ? `<span title="Identité stable du bassin (exutoire)" style="color:#64748b;"><i class="fas fa-map-marker-alt me-1"></i>${_esc(identiteBassin)}</span>` : ''}
                 </div>
                 <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:4px;justify-content:flex-start;">
-                    ${bmsBadge}${expressBadge}${etatBadge}${dwfBadge}${fiabBadge}${dureeBadge}${statutBadge}
+                    ${bmsBadge}${etatBadge}${dwfBadge}${fiabBadge}${dureeBadge}${statutBadge}
                 </div>
                 ${actions ? `<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">${actions}</div>` : ''}
             </div>`;
