@@ -346,6 +346,12 @@ def list_bassin_simulations_historique(
                 continue
 
         if is_global:
+            # Même isolement que la vue par bassin : la vue globale
+            # n'affiche que les simulations de la version GPKG COURANTE —
+            # sinon l'historique mélange les réseaux successivement
+            # importés dans le projet (.inp, .gpkg, datasets).
+            if not simulation_compatible_version_projet(db, s, proj):
+                continue
             resultats.append(s.to_dict())
             if len(resultats) >= limit:
                 break
