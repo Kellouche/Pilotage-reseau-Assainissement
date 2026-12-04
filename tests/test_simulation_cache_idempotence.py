@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-08
+Date de modification : 2026-12-04
 Objet : Tests d'idempotence et mise en cache des résultats de simulation SWMM
 ================================================================================
 """
@@ -116,6 +116,26 @@ def test_generer_cle_cache_simulation_determinisme(gpkg_ville):
     )
     hash3, _ = _generer_cle_cache_simulation(gpkg_p, p3)
     assert hash1 != hash3, "Un changement d'imperméabilisation doit modifier le hash"
+
+
+def test_mode_lancement_dans_params_dict(gpkg_ville):
+    """mode_lancement ('express_defauts' — bouton « Simulation express » /
+    ligne « Paramètres par défaut ») est persisté dans params_dict pour
+    le badge « Défauts » de l'historique. La clé n'est PAS créée pour les
+    runs classiques (compat caches existants) et entre dans l'empreinte :
+    un run express ne doit pas réutiliser le cache d'un run manuel à
+    paramètres identiques, sinon aucune ligne estampillée n'apparaîtrait."""
+    base = dict(cluster_id=15, scenario_key="pluie_decennale",
+                duree_heures=4.0)
+    p_classique = SimulationRunRequest(**base)
+    p_express = SimulationRunRequest(**base, mode_lancement="express_defauts")
+
+    h1, d1 = _generer_cle_cache_simulation(gpkg_ville, p_classique)
+    h2, d2 = _generer_cle_cache_simulation(gpkg_ville, p_express)
+
+    assert "mode_lancement" not in d1
+    assert d2["mode_lancement"] == "express_defauts"
+    assert h1 != h2
 
 
 def test_persistance_disque_et_base_de_donnees():

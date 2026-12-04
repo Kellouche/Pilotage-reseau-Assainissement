@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-12-03
-Date de modification : 2026-12-03
+Date de modification : 2026-12-04
 Objet : Schéma de requête de simulation SWMM (SimulationRunRequest) —
         extrait de api/routes/simulations_run.py pour respecter la limite
         de 600 lignes (P2-24). Ré-exporté par les modules routes pour
@@ -83,6 +83,10 @@ class SimulationRunRequest(BaseModel):
     # paramètres à l'état nominal et renvoie un comparatif de KPIs.
     # Opt-in (double le coût solve), sans effet si l'état est nominal.
     comparaison_etat: Optional[bool] = None
+    # Mode de lancement : "express_defauts" quand la simulation part du
+    # bouton « Simulation express » (paramètres 100 % par défaut) —
+    # persisté dans parameters pour le badge historique ; null sinon.
+    mode_lancement: Optional[str] = None
 
 
 SimulationRunRequest.model_rebuild()

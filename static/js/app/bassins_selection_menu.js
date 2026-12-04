@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-11-27
- * Date de modification : 2026-11-27
+ * Date de modification : 2026-12-04
  * Objet : Menu deroulant hierarchique bassin dans la topbar (extrait de static/js/app/bassins_selection.js)
  * ================================================================================
  */
@@ -73,8 +73,11 @@
                         <p style="margin: 0 0 12px 0; color: #94a3b8; font-size: 11px;">
                             Sélectionnez un bassin versant sur la carte pour inspecter ses résultats détaillés, ou configurez et lancez une simulation.
                         </p>
+                        <button type="button" onclick="fermerMenuBassin(); if (typeof lancerSimulationExpress === 'function') lancerSimulationExpress();" title="Lancer SWMM immédiatement avec les paramètres par défaut du moteur (plus grand bassin, décennale, état nominal)" style="width: 100%; padding: 8px 12px; margin-bottom: 8px; background: linear-gradient(135deg, #059669, #047857); border: none; color: #fff; border-radius: 6px; font-size: 11px; font-weight: 800; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 7px;">
+                            <i class="fas fa-bolt"></i> Simulation express (paramètres par défaut)
+                        </button>
                         <button type="button" onclick="fermerMenuBassin(); if (typeof ouvrirModalSimulation === 'function') ouvrirModalSimulation(true);" style="width: 100%; padding: 8px 12px; background: rgba(56, 189, 248, 0.15); border: 1px solid rgba(56, 189, 248, 0.4); color: #38bdf8; border-radius: 6px; font-size: 11px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 7px;">
-                            <i class="fas fa-play"></i> Configurer et lancer une simulation
+                            <i class="fas fa-sliders-h"></i> Configurer et lancer une simulation
                         </button>
                     </div>
                 `;
@@ -280,8 +283,11 @@
                     ${diagBlock}
 
                     <div style="display: flex; gap: 6px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.08); margin-top: 8px;">
+                        <button type="button" onclick="fermerMenuBassin(); if (typeof lancerSimulationExpress === 'function') lancerSimulationExpress('${_esc(cidStr)}');" title="Lancer immédiatement une simulation avec les paramètres par défaut du moteur pour ce bassin" style="flex: 1; padding: 6px 8px; background: linear-gradient(135deg, rgba(5,150,105,0.25), rgba(4,120,87,0.2)); border: 1px solid rgba(52, 211, 153, 0.4); color: #34d399; border-radius: 6px; font-size: 11px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 5px;">
+                            <i class="fas fa-bolt"></i> Défauts
+                        </button>
                         <button type="button" onclick="reSimulerBassin('${_esc(cidStr)}');" title="Configurer et relancer une simulation pour ce bassin" style="flex: 1.2; padding: 6px 10px; background: rgba(56, 189, 248, 0.15); border: 1px solid rgba(56, 189, 248, 0.35); color: #38bdf8; border-radius: 6px; font-size: 11px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 5px;">
-                            <i class="fas fa-play"></i> ${simActive ? 'Re-simuler' : 'Simuler'}
+                            <i class="fas fa-sliders-h"></i> ${simActive ? 'Re-simuler' : 'Simuler'}
                         </button>
                         <button type="button" onclick="fermerMenuBassin(); if (typeof ouvrirModalSimulationsBassin === 'function') ouvrirModalSimulationsBassin('${_esc(idHistorique)}', false);" title="Consulter l'historique des calculs enregistrés pour ce bassin" style="flex: 1; padding: 6px 8px; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.15); color: #94a3b8; border-radius: 6px; font-size: 11px; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 5px;">
                             <i class="fas fa-history"></i> Historique

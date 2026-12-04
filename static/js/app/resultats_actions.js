@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-04-20
- * Date de modification : 2026-12-03
+ * Date de modification : 2026-12-04
  * Objet : Réinitialisation de la simulation, masquage des couches et restitution au chargement
  * ================================================================================
  */
@@ -244,6 +244,17 @@ window.reinitialiserAffichageSimulation = function() {
             fetch(_urlLatest, { headers, credentials: 'include' })
                 .then(r => r.json())
                 .then(data => {
+                    // La « dernière simulation » peut être estampillée sur
+                    // une ANCIENNE version du GPKG (re-upload .inp/.gpkg,
+                    // cluster_id recyclés) : la restaurer afficherait les
+                    // résultats d'un autre réseau sous le nom d'un bassin
+                    // sans rapport — et figerait la topbar sur l'ancien
+                    // projet. On refuse l'auto-restauration ; la sim reste
+                    // consultable explicitement depuis l'historique.
+                    if (data && data.meta && data.meta.gpkg_version_mismatch === true) {
+                        console.info('Dernière simulation ignorée : estampillée sur une autre version du réseau (gpkg_version_mismatch).');
+                        return;
+                    }
                     if (data && data.status === 'success' && data.conduit_results && Object.keys(data.conduit_results).length > 0) {
                         window._dernierResultatSimulation = data;
                         if (!window._simulationsCache) window._simulationsCache = {};

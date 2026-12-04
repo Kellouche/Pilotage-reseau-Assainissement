@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-12-03
+Date de modification : 2026-12-04
 Objet : Cache disque et résolution GPKG versionné des simulations (empreintes, chemins, lecture/écriture).
 ================================================================================
 """
@@ -192,6 +192,16 @@ def generer_cle_cache_simulation(gpkg_path: Path, payload: Any,
     # que lorsqu'elle est fournie — les caches historiques restent valides.
     if getattr(payload, "bassin_ref", None):
         params_dict["bassin_ref"] = str(payload.bassin_ref)
+    # Mode de lancement (ex. 'express_defauts' — bouton « Simulation
+    # express » / ligne « Paramètres par défaut ») : métadonnée
+    # persistée dans parameters pour le badge « Défauts » de
+    # l'historique. Ajouté sous condition pour ne pas invalider les
+    # caches existants ; entre dans l'empreinte — un run « express »
+    # ne doit pas réutiliser le cache d'un run manuel aux paramètres
+    # identiques, sinon aucune nouvelle ligne estampillée
+    # n'apparaîtrait dans l'historique.
+    if getattr(payload, "mode_lancement", None):
+        params_dict["mode_lancement"] = str(payload.mode_lancement)
     # État du réseau (Colmatage & Vieillissement) — n'entre dans l'empreinte
     # que s'il est non-nominal, préservant les caches nominaux existants.
     raw_etat = getattr(payload, "etat_reseau", None)

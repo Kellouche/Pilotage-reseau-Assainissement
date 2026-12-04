@@ -330,6 +330,47 @@
         window.ouvrirModalSimulationsBassin(cidStr, false);
     };
 
+    // Ligne épinglée « Paramètres par défaut » : visible dans l'historique
+    // d'un bassin précis (jamais dans la vue globale). Un seul bouton —
+    // « Simuler » — relance SWMM avec les paramètres par défaut du moteur
+    // (hydro_config projet, dont les valeurs importées .inp taggées
+    // « à valider », apports DWF actifs, décennale/4h/5s, état nominal).
+    // Le run est une VRAIE simulation enregistrée : mode_lancement=
+    // 'express_defauts' persisté → badge « Défauts » et flux « Modifier »
+    // fonctionnel pour ajuster ensuite les paramètres.
+    function _ligneSimulerDefauts() {
+        if (window._historiqueBassin.isGlobal) return '';
+        if (typeof window.lancerSimulationExpress !== 'function') return '';
+        return `
+        <div style="background:linear-gradient(135deg,rgba(16,185,129,0.10),rgba(6,182,212,0.08));border:1px solid rgba(52,211,153,0.45);border-radius:10px;padding:12px 14px;margin-bottom:10px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+                <div style="min-width:0;">
+                    <div style="font-weight:800;font-size:0.84rem;color:#34d399;display:flex;align-items:center;gap:7px;">
+                        <i class="fas fa-bolt"></i> Paramètres par défaut
+                    </div>
+                    <div style="font-size:0.72rem;color:#94a3b8;margin-top:2px;">
+                        Modèle calibré du projet (pluie décennale · 4 h · pas 5 s · état nominal) — un clic, puis ajustable via « Modifier ».
+                    </div>
+                </div>
+                <button type="button" onclick="simulerDefautsDepuisHistorique()" title="Lancer une simulation SWMM avec les paramètres par défaut du moteur pour ce bassin" style="padding:7px 14px;background:linear-gradient(135deg,#059669,#047857);border:none;color:#fff;border-radius:7px;font-size:0.78rem;font-weight:800;cursor:pointer;white-space:nowrap;display:flex;align-items:center;gap:6px;">
+                    <i class="fas fa-play"></i> Simuler (paramètres par défaut)
+                </button>
+            </div>
+        </div>`;
+    }
+
+    window.simulerDefautsDepuisHistorique = function () {
+        const cidHist = String(window._historiqueBassin.clusterId || '');
+        const optValue = (typeof _trouverOptionBassin === 'function') ? _trouverOptionBassin(cidHist) : cidHist;
+        window.fermerModalSimulationsBassin();
+        if (typeof window.lancerSimulationExpress === 'function') {
+            // optValue = option #bassin-select correspondant à ce bassin ;
+            // repli sur l'id d'historique (l'express retombe alors sur la
+            // sélection courante — typiquement ce même bassin).
+            window.lancerSimulationExpress(optValue || cidHist);
+        }
+    };
+
     function _rendreListeSimulations() {
         const corps = document.getElementById('sim-hist-corps');
         const pied = document.getElementById('sim-hist-pied');
@@ -337,9 +378,9 @@
         if (!corps) return;
 
         if (!sims.length) {
-            corps.innerHTML = `<div style="text-align:center;color:#94a3b8;padding:34px;">
+            corps.innerHTML = _ligneSimulerDefauts() + `<div style="text-align:center;color:#94a3b8;padding:34px;">
                 <i class="fas fa-flask fa-2x mb-3" style="color:#38bdf8;"></i>
-                <p>Aucune simulation enregistrée pour ce bassin.<br><small>Lancez un calcul depuis la modale Simulation.</small></p>
+                <p>Aucune simulation enregistrée pour ce bassin.<br><small>Le bouton « Simuler (paramètres par défaut) » ci-dessus lance le modèle calibré du projet ; sinon lancez un calcul depuis la modale Simulation.</small></p>
                 <p style="margin-top:10px;font-size:0.74rem;color:#64748b;">Plusieurs bassins peuvent porter le même nom — vérifiez la surface et le nombre de regards dans la liste pour viser le bon exutoire.</p>
             </div>`;
             if (pied) pied.textContent = '';
@@ -347,7 +388,7 @@
         }
         if (pied) pied.textContent = `${sims.length} simulation(s) — plus récentes d'abord`;
 
-        corps.innerHTML = sims.map((s, i) => {
+        corps.innerHTML = _ligneSimulerDefauts() + sims.map((s, i) => {
             const rs = s.result_summary || {};
             const params = rs.parameters || {};
             const verdict = _fiabiliteDe(s);
@@ -399,6 +440,13 @@
             } else {
                 dwfBadge = `<span style="font-size:0.68rem;background:rgba(148,163,184,0.1);color:#94a3b8;border:1px solid rgba(148,163,184,0.25);padding:1px 7px;border-radius:9999px;">Sans DWF</span>`;
             }
+
+            // Badge « Défauts » : simulation lancée via « Simulation
+            // express » / ligne « Paramètres par défaut » de l'historique
+            // (mode_lancement persisté dans parameters par l'API).
+            const expressBadge = params.mode_lancement === 'express_defauts'
+                ? `<span title="Lancée avec les paramètres par défaut du moteur — modifiable via « Modifier »" style="font-size:0.68rem;background:rgba(52,211,153,0.15);color:#34d399;border:1px solid rgba(52,211,153,0.45);padding:1px 7px;border-radius:9999px;font-weight:800;"><i class="fas fa-bolt me-1"></i>Défauts</span>`
+                : '';
 
             const statutBadge = _badgeStatut(s.status);
 
@@ -485,7 +533,7 @@
                     ${identiteBassin ? `<span title="Identité stable du bassin (exutoire)" style="color:#64748b;"><i class="fas fa-map-marker-alt me-1"></i>${_esc(identiteBassin)}</span>` : ''}
                 </div>
                 <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:4px;justify-content:flex-start;">
-                    ${bmsBadge}${etatBadge}${dwfBadge}${fiabBadge}${dureeBadge}${statutBadge}
+                    ${bmsBadge}${expressBadge}${etatBadge}${dwfBadge}${fiabBadge}${dureeBadge}${statutBadge}
                 </div>
                 ${actions ? `<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">${actions}</div>` : ''}
             </div>`;

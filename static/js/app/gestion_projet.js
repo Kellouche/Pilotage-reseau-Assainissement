@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-04-20
- * Date de modification : 2026-11-08
+ * Date de modification : 2026-12-04
  * Objet : Catalogue des jeux de données, chargement démo, master et import INP/GPKG
  * ================================================================================
  */
@@ -233,6 +233,32 @@
             return { resp, data };
         }
 
+        // Après import .inp : la partition des bassins est asynchrone —
+        // on attend que #bassin-select soit peuplé puis on ouvre
+        // directement l'historique du bassin (un .inp contient en général
+        // un seul bassin). C'est le point d'entrée du « 1er modèle
+        // calibré » : la ligne « Simuler (paramètres par défaut) » y vit,
+        // avec les Horton/DWF importés du fichier taggés « à valider ».
+        function _ouvrirHistoriqueBassinApresChargement() {
+            let essais = 0;
+            const maxEssais = 120; // ~60 s à 500 ms
+            const tick = () => {
+                const sel = document.getElementById('bassin-select');
+                const pret = sel && sel.options.length > 1;
+                if (!pret) {
+                    if (++essais < maxEssais) setTimeout(tick, 500);
+                    return;
+                }
+                const cid = (typeof window._bassinExpressPlusGrand === 'function')
+                    ? window._bassinExpressPlusGrand()
+                    : String(sel.options[1].value);
+                if (cid && typeof window.ouvrirModalSimulationsBassin === 'function') {
+                    window.ouvrirModalSimulationsBassin(cid, false);
+                }
+            };
+            setTimeout(tick, 800);
+        }
+
         window.televerserFichierReseau = async function(event) {
             const file = event.target.files[0];
             if (!file) return;
@@ -249,6 +275,7 @@
                 montrerModalProjet(false);
                 window._modalProjetFermeeExplicite = true;
                 chargerDonneesInitiales();
+                if (ext === 'inp') _ouvrirHistoriqueBassinApresChargement();
 
                 // Verdict d'import : ne notifier que les couches non
                 // reconnues (actionnable) — le succès est visible sur la

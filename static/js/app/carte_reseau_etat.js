@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-11-27
- * Date de modification : 2026-11-27
+ * Date de modification : 2026-12-04
  * Objet : Etat bureau (sauvegarde/restauration par reseau) et desactivation boutons hydro (extrait de static/js/app/carte_reseau.js)
  * ================================================================================
  */
@@ -214,8 +214,34 @@ window.nettoyerEtatReseau = function(reseauId) {
     window._clustersData = null;
     window._bassinNoms = {};
     window._bassinBounds = {};
+    window._bassinProperties = {};
+    window._bassinsIsoleIds = new Set();
+    window._bassinModalPour = null;
+    window._historiqueBassin = { clusterId: null, sims: [] };
+    window._dwfSimulationInfo = null;
     window._selectedClusterId = null;
     window._simulationsCache = {};
+
+    // Génération de réseau : incrémentée à chaque nettoyage. Les fetchs
+    // asynchrones (ex. /simulations/bassin/{cid}) capturent la génération
+    // au départ et ignorent leur réponse si elle a changé — sinon une sim
+    // de l'ANCIEN réseau (cluster_id recyclé) repeuple
+    // _dernierResultatSimulation et fige la topbar sur l'ancien projet.
+    window._reseauGeneration = (window._reseauGeneration || 0) + 1;
+    window._simBassinEnChargement = null;
+    window._fiabiliteParBassin = {};
+
+    // Variables lexicales globales (let de common.js) : ce sont des
+    // bindings DISTINCTS des propriétés window.* — sans ce reset, la
+    // sélection de bassin survit au changement de projet et la topbar
+    // affiche l'ancien nom (bug « projet précédent »).
+    try { _selectedClusterId = null; } catch (_) {}
+    try { _bassinBounds = {}; } catch (_) {}
+
+    // Pastille topbar : revenir à « Tous les bassins » immédiatement.
+    if (typeof window.mettreAJourIndicateurBassin === 'function') {
+        try { window.mettreAJourIndicateurBassin(null, {}); } catch (_) {}
+    }
 
     // Détruire les graphiques Chart.js pour libérer la mémoire et éviter les courbes fantômes
     if (window.hyetoHydroState && window.hyetoHydroState.chartInstance) {

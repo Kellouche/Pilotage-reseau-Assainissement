@@ -207,6 +207,10 @@
                 bms_heure_fin: bmsHFin,
                 bms_profil: bmsProfil,
                 bms_date: bmsDate,
+                // Traçabilité du mode de lancement : 'express_defauts'
+                // quand la simulation part du bouton « Simulation
+                // express » — persisté dans parameters (badge historique).
+                mode_lancement: window._lancementExpressActif ? 'express_defauts' : null,
                 etat_reseau: (typeof window.lireConfigurationEtatReseau === 'function') ? window.lireConfigurationEtatReseau() : null
             };
 
@@ -436,7 +440,15 @@
             return meilleur || (sel.options.length > 1 ? String(sel.options[1].value) : null);
         }
 
-        window.lancerSimulationExpress = function() {
+        // Exposé pour le flux « après import .inp » (gestion_projet.js)
+        // qui doit retrouver le même bassin que le bouton express.
+        window._bassinExpressPlusGrand = _bassinExpressPlusGrand;
+
+        // clusterIdCible : basin explicite (ex. ligne « Simuler » de la
+        // fenêtre d'historique) — sinon le bassin actuellement sélectionné
+        // s'il est valide, sinon le plus grand. Priorité au choix explicite
+        // pour que l'historique d'un bassin ne simule jamais un autre.
+        window.lancerSimulationExpress = function(clusterIdCible) {
             const mainSel = document.getElementById('bassin-select');
             const hasOptions = mainSel && mainSel.options.length > 1;
             const hasLayers = (typeof couches !== 'undefined' && couches.bassins && couches.bassins.getLayers().length > 0)
@@ -472,8 +484,19 @@
                 }
             }
 
-            // 2. Choisir le bassin à plus grande surface.
-            const cid = _bassinExpressPlusGrand();
+            // 2. Choisir le bassin : cible explicite > sélection courante
+            //    > plus grande surface déclarée.
+            let cid = null;
+            const cible = (clusterIdCible === undefined || clusterIdCible === null || String(clusterIdCible).trim() === '')
+                ? null : String(clusterIdCible).trim();
+            if (cible && Array.from(simSel ? simSel.options : []).some(o => String(o.value) === cible)) {
+                cid = cible;
+            } else if (window._selectedClusterId && simSel && Array.from(simSel.options).some(o => String(o.value) === String(window._selectedClusterId))
+                       && !(window._bassinsIsoleIds && window._bassinsIsoleIds.has(String(window._selectedClusterId)))) {
+                cid = String(window._selectedClusterId);
+            } else {
+                cid = _bassinExpressPlusGrand();
+            }
             if (!cid || (simSel && !Array.from(simSel.options).some(o => String(o.value) === String(cid)))) {
                 if (typeof window.showToast === 'function') {
                     window.showToast('Aucun bassin versant sectorisé disponible pour la simulation express.', 'warning');
@@ -519,9 +542,11 @@
             const chkDwf = document.getElementById('sim-chk-dwf-actif');
             const etaitDesactive = chkDwf ? chkDwf.disabled : false;
             if (chkDwf) chkDwf.disabled = true;
+            window._lancementExpressActif = true;
             try {
                 declencherSimulationSWMM();
             } finally {
+                window._lancementExpressActif = false;
                 if (chkDwf) chkDwf.disabled = etaitDesactive;
             }
 

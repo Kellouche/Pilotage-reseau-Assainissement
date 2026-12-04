@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-11-27
- * Date de modification : 2026-11-27
+ * Date de modification : 2026-12-04
  * Objet : Affichage automatique de la simulation par bassin et selecteur (extrait de static/js/app/bassins_selection.js)
  * ================================================================================
  */
@@ -132,14 +132,24 @@
 
             const token = localStorage.getItem('swmm_access_token');
             const headers = token ? { 'Authorization': `Bearer ${token}` } : {};
+            // Génération de réseau au moment du fetch : si un
+            // chargement/projet démarre avant la réponse, celle-ci
+            // concerne l'ANCIEN réseau (cluster_id recyclé) — on
+            // l'ignore purement et simplement.
+            const _genFetch = window._reseauGeneration || 0;
             fetch('/api/v1/simulations/bassin/' + encodeURIComponent(cidStr), { headers, credentials: 'include' })
                 .then(r => r.json())
                 .then(d => {
                     window._simBassinEnChargement = null;
+                    if (_genFetch !== (window._reseauGeneration || 0)) return;
                     // Vérifier que l'utilisateur est toujours sur ce bassin
                     if (_selectedClusterId !== cidStr) return;
 
-                    if (d && d.status === 'success' && d.conduit_results && Object.keys(d.conduit_results).length > 0) {
+                    // Même règle que chargerDerniereSimulation : une sim
+                    // estampillée sur une autre version du GPKG n'est pas
+                    // auto-affichée (repli « Défauts » de l'historique).
+                    const _mismatchVersion = !!(d && d.meta && d.meta.gpkg_version_mismatch === true);
+                    if (!_mismatchVersion && d && d.status === 'success' && d.conduit_results && Object.keys(d.conduit_results).length > 0) {
                         if (!window._simulationsCache) window._simulationsCache = {};
                         window._simulationsCache[cidStr] = d;
                         if (nomBassin) window._simulationsCache[nomBassin] = d;
@@ -176,6 +186,7 @@
                 })
                 .catch(err => {
                     window._simBassinEnChargement = null;
+                    if (_genFetch !== (window._reseauGeneration || 0)) return;
                     console.warn("Vérification simulation bassin:", err);
                     if (_selectedClusterId === cidStr) {
                         if (typeof reinitialiserAffichageSimulation === 'function') {
