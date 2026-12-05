@@ -190,9 +190,20 @@ async function chargerDonneesQualite(forceRefresh = false) {
         const token = localStorage.getItem('swmm_access_token');
         const headers = token ? { 'Authorization': `Bearer ${token}` } : {};
 
-        // A. Synthèse immédiate (KPIs affichés sans attendre la cartographie)
+        // Les 3 requêtes sont indépendantes : on les lance EN PARALLÈLE
+        // (avant, elles étaient séquentielles → temps d'attente doublé
+        // sur un réseau de plusieurs milliers d'anomalies).
+        const inclureN3 = document.getElementById('chk-toggle-n3')?.checked || false;
         const synUrl = `${API_BASE}/synthese${forceRefresh ? '?force_refresh=true' : ''}`;
-        const respSyn = await fetch(synUrl, { headers, credentials: 'include' });
+        const geoUrl = `${API_BASE}/anomalies.geojson?inclure_manquants=${inclureN3}${forceRefresh ? '&force_refresh=true' : ''}`;
+
+        const promesseSynthese = fetch(synUrl, { headers, credentials: 'include' });
+        const promesseGeojson = fetch(geoUrl, { headers, credentials: 'include' });
+        const promesseOrphelins = fetch('/api/v1/network/orphelins', { headers, credentials: 'include' })
+            .then(r => (r.ok ? r.json() : null)).catch(() => null);
+
+        // A. Synthèse immédiate (KPIs affichés sans attendre la cartographie)
+        const respSyn = await promesseSynthese;
         if (!respSyn.ok) {
             const errPayload = await respSyn.json().catch(() => ({}));
             const detail = errPayload.detail || `HTTP ${respSyn.status}`;
@@ -207,9 +218,7 @@ async function chargerDonneesQualite(forceRefresh = false) {
         chargerScoresBassins(headers);
 
         // B. GeoJSON ciblé (par défaut ~180 Ko au lieu de 5 Mo si N3 désactivé)
-        const inclureN3 = document.getElementById('chk-toggle-n3')?.checked || false;
-        const geoUrl = `${API_BASE}/anomalies.geojson?inclure_manquants=${inclureN3}${forceRefresh ? '&force_refresh=true' : ''}`;
-        const respGeo = await fetch(geoUrl, { headers, credentials: 'include' });
+        const respGeo = await promesseGeojson;
         if (!respGeo.ok) {
             const errPayload = await respGeo.json().catch(() => ({}));
             const detail = errPayload.detail || `HTTP ${respGeo.status}`;
@@ -220,7 +229,9 @@ async function chargerDonneesQualite(forceRefresh = false) {
         // C. Orphelins réseau (regards isolés + tronçons hors graphe) —
         // endpoint /api/v1/network/orphelins, fusionnés en pseudo-anomalies
         // pour rejoindre la file et les compteurs topologiques.
-        await chargerEtFusionnerOrphelins(headers);
+        // La réponse a été demandée en parallèle : on la transmet à la
+        // fonction de fusion (qui refait un fetch si absente).
+        await chargerEtFusionnerOrphelins(headers, await promesseOrphelins);
 
         // Filtrage et affichage initial
         filtrerEtMettreAJourCarte();
@@ -249,12 +260,18 @@ async function chargerDonneesQualite(forceRefresh = false) {
 // (mapping conservé de l'ancien /carte décommissionné : orphelins_regards / orphelins_troncons).
 // cle_anomalie préfixé « orphelin_ » → statut géré localement (ces
 // éléments n'appartiennent pas au moteur d'anomalies persisté).
-async function chargerEtFusionnerOrphelins(headers) {
+async function chargerEtFusionnerOrphelins(headers, orpFournie) {
     _orphelinsStats = null;
     try {
-        const resp = await fetch('/api/v1/network/orphelins', { headers, credentials: 'include' });
-        if (!resp.ok) return;
-        const orp = await resp.json();
+        // orpFournie === undefined → fetch interne (appel direct) ;
+        // null → la requête parallèle a déjà échoué, on ne retente pas.
+        let orp = orpFournie;
+        if (orp === undefined) {
+            const resp = await fetch('/api/v1/network/orphelins', { headers, credentials: 'include' });
+            if (!resp.ok) return;
+            orp = await resp.json();
+        }
+        if (!orp) return;
         _orphelinsStats = orp.stats || null;
         // Compteur topologique : orphelins visibles dans le KPI dédié
         const topoEl = document.getElementById('kpi-topo-detail');
@@ -520,15 +537,18 @@ function filtrerEtMettreAJourCarte() {
         currentQueueList.push({ feature: feat, marker: marker, properties: p });
     });
 
-    // Tri de la file : criticité tronçon décroissante (moteur V2.2),
-    // puis sévérité — les orphelins (sans criticité) tombent en fin de file.
+    // Tri de la file : SÉVÉRITÉ d'abord (critique → informatif), puis
+    // criticité tronçon décroissante en départage — l'utilisateur traite
+    // d'abord les anomalies les plus graves, pas les plus « coûteuses ».
     const criticite = (currentSynthese && currentSynthese.criticite_troncons) || {};
     const _poidsSev = { critique: 4, majeure: 3, mineure: 1, informatif: 0 };
     currentQueueList.sort((a, b) => {
+        const sa = _poidsSev[a.properties.severite] || 0;
+        const sb = _poidsSev[b.properties.severite] || 0;
+        if (sb !== sa) return sb - sa;
         const ca = (criticite[a.properties.id_conduite] || {}).score || 0;
         const cb = (criticite[b.properties.id_conduite] || {}).score || 0;
-        if (cb !== ca) return cb - ca;
-        return (_poidsSev[b.properties.severite] || 0) - (_poidsSev[a.properties.severite] || 0);
+        return cb - ca;
     });
 
     // Ajout ultra-rapide par lots via addLayers
