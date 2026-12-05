@@ -89,7 +89,7 @@
 
                     let html = '';
                     if (epaDatasets.length > 0) {
-                        html += `<div style="display: grid; gap: 5px; margin-bottom: 10px;">
+                        html += `<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-bottom: 10px;">
                             ${epaDatasets.map(ds => ligneDataset(ds, true)).join('')}
                         </div>`;
                     }
