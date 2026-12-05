@@ -178,19 +178,10 @@ Objet : Cockpit Contrôle Qualité Réseau V2.2 — audit, file d'anomalies,
 
                 <select id="filter-categorie" class="filter-select">
                     <option value="">Toutes les catégories</option>
-                    <option value="inversions_sens_ecoulement">Sens d'écoulement suspect (vs terrain)</option>
-                    <option value="deconnexions_spatiales">Extrémités rattachées au mauvais nœud</option>
-                    <option value="pentes_suspectes">Pentes incohérentes (NGF ou terrain)</option>
-                    <option value="champs_manquants">Diamètre / matériau / longueur manquants</option>
-                    <option value="conduites_sans_regards">Extrémités sans nœud correspondant</option>
-                    <option value="troncons_orphelins,orphelins_troncons">Tronçons isolés du réseau</option>
-                    <option value="orphelins_regards">Ouvrages isolés (sans connexion)</option>
-                    <option value="identifiants_dupliques">Identifiants dupliqués (pollution de données)</option>
-                    <option value="discontinuites_pose">Discontinuité de pose (PROF_FE)</option>
-                    <option value="incoherences_amont_aval">Incohérences radier NGF amont/aval</option>
-                    <option value="geometries_invalides">Géométries invalides</option>
-                    <option value="capacite_debit">Capacité de débit insuffisante</option>
-                    <option value="donnees_manquantes">Altimétrie incomplète (cotes/MNT)</option>
+                    <option value="conduites_sans_regards,deconnexions_spatiales,troncons_orphelins,orphelins_troncons,orphelins_regards,identifiants_dupliques">Connexion & réseau (orphelins, déconnexions, IDs)</option>
+                    <option value="pentes_suspectes,incoherences_amont_aval,discontinuites_pose,donnees_manquantes">Altimétrie & pente</option>
+                    <option value="champs_manquants,geometries_invalides">Attributs & géométrie</option>
+                    <option value="capacite_debit,inversions_sens_ecoulement">Hydraulique & écoulement</option>
                 </select>
 
                 <select id="filter-severite" class="filter-select">
