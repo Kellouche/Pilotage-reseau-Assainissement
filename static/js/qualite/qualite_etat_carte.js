@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-11-24
- * Date de modification : 2026-12-05 (case N3 prime sur filtre sévérité)
+ * Date de modification : 2026-12-05 (tri alpha + compteur bassins visibles/total)
  * Objet : État global, initialisation carte Leaflet, chargement données et synthèse — extrait de templates/qualite.html (découpage 600 lignes)
  * ================================================================================
  */
@@ -479,9 +479,10 @@ function filtrerEtMettreAJourCarte() {
     });
 
     // Tri de la file : SÉVÉRITÉ d'abord (critique → informatif), puis
-    // criticité tronçon décroissante, puis identifiant alphabétique —
-    // l'utilisateur traite d'abord les anomalies les plus graves, dans
-    // un ordre stable et prévisible.
+    // IDENTIFIANT alphabétique — ordre de lecture prévisible. La
+    // criticité tronçon (scores hétérogènes) ne sert plus que de
+    // dernier départage : elle donnait une file en apparence
+    // aléatoire alors que la sévérité était déjà filtrée.
     const criticite = (currentSynthese && currentSynthese.criticite_troncons) || {};
     const _poidsSev = { critique: 4, majeure: 3, mineure: 1, informatif: 0 };
     const _cleTri = (it) => String(it.properties.id_conduite || it.properties.cle_anomalie || '');
@@ -489,11 +490,18 @@ function filtrerEtMettreAJourCarte() {
         const sa = _poidsSev[a.properties.severite] || 0;
         const sb = _poidsSev[b.properties.severite] || 0;
         if (sb !== sa) return sb - sa;
+        const ka = _cleTri(a), kb = _cleTri(b);
+        const cmp = ka.localeCompare(kb, 'fr', { numeric: true });
+        if (cmp !== 0) return cmp;
         const ca = (criticite[a.properties.id_conduite] || {}).score || 0;
         const cb = (criticite[b.properties.id_conduite] || {}).score || 0;
-        if (cb !== ca) return cb - ca;
-        return _cleTri(a).localeCompare(_cleTri(b), 'fr', { numeric: true });
+        return cb - ca;
     });
+
+    // Compteur « visibles / total » sur l'option du bassin actif :
+    // rend visible ce que les filtres masquent (ex. « 34/44 » au lieu
+    // du « 44 » du dropdown qui semblait contredire la file).
+    _majCompteurBassinVisible();
 
     // Rendu immédiat de la file : fiche, compteur, tableau — la liste
     // n'attend plus la création des markers.

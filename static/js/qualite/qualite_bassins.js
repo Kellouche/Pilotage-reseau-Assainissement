@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-12-05
-Date de modification : 2026-12-05 (case N3 prime sur filtre sévérité)
+Date de modification : 2026-12-05 (compteur visibles/total par bassin)
 Objet : Filtre « Bassin versant » du cockpit qualité — liste déroulante
         avec pastille score, filtrage carte/file par cle_anomalie et
         bascule des KPIs en vue bassin (extrait de qualite_etat_carte.js
@@ -61,10 +61,18 @@ function peuplerSelectBassins() {
             // nb_anomalies exclut « donnees_manquantes » (N3, informatif —
             // jamais anomalie) : le compteur colle avec la file et la carte.
             opt.textContent = `${_nomBassin(b)}${score} (${b.nb_anomalies ?? 0} anom.)`;
+            // Libellé de base conservé : _majCompteurBassinVisible le
+            // remplace par « visibles/total » quand des filtres masquent
+            // des anomalies du bassin sélectionné.
+            opt.dataset.libelleBase = opt.textContent;
             sel.appendChild(opt);
         });
     if (precedent && [...sel.options].some(o => o.value === precedent)) {
         sel.value = precedent;
+    }
+    // Si la file est déjà filtrée, réafficher « visibles/total ».
+    if (typeof currentQueueList !== 'undefined' && currentQueueList.length) {
+        _majCompteurBassinVisible();
     }
 }
 
@@ -75,12 +83,43 @@ function _bassinSelectionne() {
     return (_bassinsData.bassins || []).find(b => _cleBassin(b) === cle) || null;
 }
 
+// Réaffiche les libellés d'origine des options (désélection du bassin).
+function _restaurerLibellesBassins() {
+    const sel = document.getElementById('filter-bassin');
+    if (!sel) return;
+    [...sel.options].forEach(o => {
+        if (o.dataset.libelleBase) o.textContent = o.dataset.libelleBase;
+    });
+}
+
+// Après chaque filtrage : si un bassin est actif, le libellé de son
+// option passe de « (44 anom.) » à « (34/44 anom.) » — les filtres
+// actifs (sévérité, statut…) ne sont plus une contradiction muette.
+function _majCompteurBassinVisible() {
+    const sel = document.getElementById('filter-bassin');
+    const b = _bassinSelectionne();
+    if (!sel || !b) return;
+    const opt = [...sel.options].find(o => o.value === _cleBassin(b));
+    if (!opt || !opt.dataset.libelleBase) return;
+    const visibles = (typeof currentQueueList !== 'undefined')
+        ? currentQueueList.length : 0;
+    let total = 0;
+    (currentAnomaliesGeoJSON?.features || []).forEach(feat => {
+        const c = feat.properties && feat.properties.cle_anomalie;
+        if (c && _clesBassinActif && _clesBassinActif.has(c)) total++;
+    });
+    opt.textContent = total > 0
+        ? `${opt.dataset.libelleBase.replace(/\s*\(\d+ anom\.\)\s*$/, '')} (${visibles}/${total} anom.)`
+        : opt.dataset.libelleBase;
+}
+
 // Bascule des KPIs : vue réseau (synthèse globale) ou vue bassin.
 function majKpisBassin() {
     const b = _bassinSelectionne();
     if (!b) {
         _clesBassinActif = null;
         _kpiBassinTotalTexte = null;
+        _restaurerLibellesBassins();
         if (currentSynthese) afficherSynthese(currentSynthese);
         return;
     }
