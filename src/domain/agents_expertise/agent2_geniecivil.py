@@ -199,7 +199,7 @@ class AgentGenieCivil:
         }
 
         prescriptions_structurelles = {
-            "regles_fascicule": "Fascicule 70 du CCTG / Norme ONA Assainissement",
+            "regles_fascicule": "Fascicule 70-I du CCTG Travaux (pose et justification des matériaux)",
             "charges_roulantes": "Convoi lourd type Bc (30 tonnes) / Essieu isolé de 13 tonnes sous chaussée",
             "pehd_sn8": "Rigidité annulaire nominale >= 8 kN/m² (ISO 9969), lit de sable 0/10 épaisseur 10 cm compacté",
             "beton_135a": "Béton armé classe 135A haute résistance (NF EN 1916), joint élastomère étanche",

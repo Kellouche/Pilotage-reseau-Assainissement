@@ -39,7 +39,7 @@
 - **Livrable Zip Téléchargeable** : Production instantanée d'une archive contenant les Shapefiles thématiques par couche (`{nom}_regards.shp`, `{nom}_canalisations.shp`), le GeoPackage unifié `{nom}.gpkg` fusionné avec le polygone `pochoir`, et le fichier `manifeste.json` (statistiques et traçabilité).
 
 ### 3. Diagnostic Qualité Réseau & Corrections Supervisées
-- **Audit Topologique Automatisé** : Détection des contre-pentes, des sauts de radier anormaux, des diamètres non normalisés, des conduites orphelines et calcul des débits théoriques selon NP 650 et Manning-Strickler.
+- **Audit Topologique Automatisé** : Détection des contre-pentes, des sauts de radier anormaux, des diamètres non normalisés, des conduites orphelines et calcul des débits théoriques selon une formule empirique de dimensionnement et Manning-Strickler.
 - **Scores par Commune et par Bassin** : Évaluation objective de la santé de la donnée (0 à 100) et export des anomalies en CSV/Excel.
 - **Suggestions Hybrides et Profil Altimétrique** : Propositions statistiques de rattrapage de pente selon le diamètre et le matériau (`/corrections/{fid}/hybride`) avec validation supervisée par l'ingénieur.
 

@@ -112,13 +112,13 @@ class AgentGestionRisques:
                     "urgence": "P1 - CRITIQUE",
                     "type_risque": f"Point bas / Cuvette voirie ({vol_m3:.1f} m³)",
                     "probleme": f"Débordement de surface ({vol_m3:.1f} m³ pendant {fn.get('hours_flooded', 0.0)} h)",
-                    "action": "Pose d'avaloir siphoïde double à grand débit C250 & clapet anti-reflux ONA",
-                    "action_requise": "Pose d'avaloir siphoïde double à grand débit C250 & clapet anti-reflux ONA",
+                    "action": "Pose d'avaloir siphoïde double à grand débit C250 & clapet anti-reflux",
+                    "action_requise": "Pose d'avaloir siphoïde double à grand débit C250 & clapet anti-reflux",
                     "estimation_cout_dzd": cout_avaloir,
                     "delai_recommande": "3 mois (Urgence)"
                 })
 
-        # 3. P3 : Maintenance préventive (Curage hydrodynamique haute pression BPU ONA 1800 DZD/ml)
+        # 3. P3 : Maintenance préventive (Curage hydrodynamique haute pression — bordereau prix unitaire indicatif)
         for lv in diagnostic.get("low_velocity_links", []):
             c_lbl = lv.get("conduit", lv["cid"])
             l_m = float(lv.get("longueur_m") or lv.get("longueur") or 45.0)

@@ -233,15 +233,15 @@ def generer_scenarios_swmm_pour_station(station_id: str) -> Dict[str, Any]:
 
     scenarios = {}
 
-    # Scénario 1 : Pluie Décennale T=10 ans (Standard Réglementaire ONA)
+    # Scénario 1 : Pluie Décennale T=10 ans (scénario de référence)
     p10 = cfg_montana.get("T_10ans", {"a": 9.334, "b": 0.745, "i_max_15min_mmh": 74.9, "p_cumul_4h_mm": 42.8})
     ts10 = generer_hyetogramme_chicago(station_id, "T_10ans", duree_heures=4.0, pas_minutes=15)
     pic10 = round(max(v for _, v in ts10), 2)
     scenarios["pluie_decennale"] = {
-        "nom": f"{st_nom} — Pluie Décennale (T = 10 ans) [Standard ONA]",
+        "nom": f"{st_nom} — Pluie Décennale (T = 10 ans) [Scénario de référence]",
         "station": f"{st_nom} (Réf. ANRH {code_anrh})",
         "station_id": station_id,
-        "periode_retour": "T = 10 ans (Décennale réglementaire)",
+        "periode_retour": "T = 10 ans (Décennale de référence)",
         "intensite_max_defaut": pic10,
         "duree_heures": 4.0,
         "formule_montana": f"I(t) = {p10.get('a', 9.334)} · t^(-{p10.get('b', 0.745)}) (UHBC/ANRH, durée critique tc = 15 min)",
@@ -249,7 +249,7 @@ def generer_scenarios_swmm_pour_station(station_id: str) -> Dict[str, Any]:
         "hauteur_p24_mm": float(st.get("pluie_journaliere_gumbel_mm", {}).get("T_10ans", 56.0)),
         "hauteur_totale_mm": float(p10.get("p_cumul_4h_mm", 42.8)),
         "source": f"ANRH Antenne Chlef / UHBC Laboratoire Eau & Environnement (Code {code_anrh})",
-        "description": f"Pluie d'orage décennale réglementaire ONA selon les séries validées de la station {st_nom} (P24 = {st.get('pluie_journaliere_gumbel_mm', {}).get('T_10ans', 56.0)} mm, Imax IDF-15min = {p10.get('i_max_15min_mmh', 74.9)} mm/h, pic hyétogramme = {pic10} mm/h).",
+        "description": f"Pluie d'orage décennale de référence selon les séries validées de la station {st_nom} (P24 = {st.get('pluie_journaliere_gumbel_mm', {}).get('T_10ans', 56.0)} mm, Imax IDF-15min = {p10.get('i_max_15min_mmh', 74.9)} mm/h, pic hyétogramme = {pic10} mm/h).",
         "timeseries": ts10
     }
 

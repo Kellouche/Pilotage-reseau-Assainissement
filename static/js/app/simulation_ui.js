@@ -247,7 +247,7 @@ window.dessinerRaccordementsOrphelinsSurCarte = function() {
                 imax: 60.23,
                 station: 'Station ANRH Chlef Siège (010501)',
                 duree: 4.0,
-                note: 'Paramétrage ANRH Chlef Siège (UHBC) : Formule Montana I(t) = 9.334 · t⁻⁰·⁷⁴⁵ &bull; Hyétogramme Chicago centré (tc = 15 min) &bull; P₂₄ = 56.0 mm &bull; Hauteur cumulée P = 42.8 mm [Standard Réglementaire ONA].'
+                note: 'Paramétrage ANRH Chlef Siège (UHBC) : Formule Montana I(t) = 9.334 · t⁻⁰·⁷⁴⁵ &bull; Hyétogramme Chicago centré (tc = 15 min) &bull; P₂₄ = 56.0 mm &bull; Hauteur cumulée P = 42.8 mm [Scénario de référence].'
             },
             'pluie_cinquantennale': {
                 imax: 45.62,

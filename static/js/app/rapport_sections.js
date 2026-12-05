@@ -159,11 +159,11 @@ window._construireHtmlRapportDiagnostic = function(simDataOrParams, metaArg, kAr
         <div class="cartouche-item"><span>Bilan des débordements</span><b style="color: ${k.flooded_nodes_count > 0 ? '#ef4444' : '#10b981'};">${k.flooded_nodes_count || 0} débordements &bull; ${k.surcharged_nodes_count || 0} en charge</b></div>
     </div>
 
-    <!-- Cadre Hydro-Météorologique de Dimensionnement (Référentiel ANRH / ONA) -->
+    <!-- Cadre Hydro-Météorologique de Dimensionnement (Référentiel ANRH) -->
     <div style="background: #edf3fa; border: 1.5px solid #2d7ab3; border-left: 6px solid #2d7ab3; border-radius: 6px; padding: 9px 12px; margin-bottom: 10px; page-break-inside: avoid;">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
             <span style="font-weight: 800; font-size: 8.8pt; color: #1a4a7a; text-transform: uppercase;">
-                Cadre hydro-météorologique et sollicitation pluviométrique réglementaire (ANRH / ONA)
+                Cadre hydro-météorologique et sollicitation pluviométrique de référence (ANRH)
             </span>
             <span style="background: #2d7ab3; color: white; padding: 2px 8px; border-radius: 4px; font-weight: 700; font-size: 7.5pt;">
                 ${meta.pluvio_station || k.pluvio_station || 'Station ANRH Chlef Siège (Réf. 010501)'}
@@ -173,7 +173,7 @@ window._construireHtmlRapportDiagnostic = function(simDataOrParams, metaArg, kAr
             <div>
                 <span style="color: #6b7280; font-size: 7pt; text-transform: uppercase; display: block; font-weight: 700;">Période de retour (T)</span>
                 <b style="color: #1a1a1a; font-size: 8.5pt;">${meta.pluvio_periode_retour || k.pluvio_periode_retour || 'T = 10 ans (décennale)'}</b>
-                <small style="color: #6b7280; display: block; font-size: 6.8pt;">Conforme guide ONA assainissement</small>
+                <small style="color: #6b7280; display: block; font-size: 6.8pt;">Référentiel pluviométrique ANRH</small>
             </div>
             <div style="background: #e6eff8; padding: 3px 6px; border-radius: 4px; border: 1px solid #c3d9ec;">
                 <span style="color: #1a4a7a; font-size: 7pt; text-transform: uppercase; display: block; font-weight: 800;">Intensité de pointe (Imax)</span>
@@ -193,7 +193,7 @@ window._construireHtmlRapportDiagnostic = function(simDataOrParams, metaArg, kAr
         </div>
         <div style="font-size: 7.4pt; color: #4b5563; line-height: 1.35;">
             <b>Justification d'ingénierie légale &amp; opposabilité administrative :</b>
-            L'intensité maximale de précipitation ($I_{max} = ${k.pluvio_intensite_max_mmh || meta.pluvio_intensite_max_mmh || 74.9}\text{ mm/h}$) est issue des courbes Intensité-Durée-Fréquence (IDF) officielles de l'Agence Nationale des Ressources Hydriques (ANRH) pour la Wilaya de Chlef (Bassin hydrographique 01 - Chélif). L'hyétogramme synthétique de type Chicago centré (rapport de pic $r = 0.40$, durée totale $4.0\text{ h}$) sollicite le réseau à son niveau de contrainte réglementaire ONA.
+            L'intensité maximale de précipitation ($I_{max} = ${k.pluvio_intensite_max_mmh || meta.pluvio_intensite_max_mmh || 74.9}\text{ mm/h}$) est issue des courbes Intensité-Durée-Fréquence (IDF) du référentiel pluviométrique de l'Agence Nationale des Ressources Hydriques (ANRH) pour la Wilaya de Chlef (Bassin hydrographique 01 - Chélif). L'hyétogramme synthétique de type Chicago centré (rapport de pic $r = 0.40$, durée totale $4.0\text{ h}$) sollicite le réseau à son niveau de contrainte de dimensionnement de référence.
             Source : <i>${meta.pluvio_source || k.pluvio_source || 'Séries statistiques validées ANRH Direction Régionale Ouest & Laboratoire Eau UHBC Chlef (1970–2024)'}</i>.
         </div>
     </div>
@@ -353,10 +353,10 @@ window._construireHtmlRapportDiagnostic = function(simDataOrParams, metaArg, kAr
         ${gc.note_technique || "Conformément aux règles de l'art du dimensionnement gravitaire (formule de Manning-Strickler), les diamètres actuels sont recalibrés avec une marge de sécurité de +25% afin de maintenir un tirant d'eau H/D <= 0.80."}
     </div>
 
-    <!-- Prescriptions Structurelles & Règles de Pose Fascicule 70 / ONA -->
+    <!-- Prescriptions Structurelles & Règles de Pose — Fascicule 70-I du CCTG Travaux -->
     <div style="background: #edf3fa; border: 1px solid #d1d5db; border-left: 4.5px solid #2d7ab3; border-radius: 5px; padding: 7px 11px; margin: 6px 0 10px 0; font-size: 8pt; line-height: 1.4; page-break-inside: avoid;">
         <div style="font-weight: 800; color: #2d7ab3; font-size: 8.2pt; margin-bottom: 4px; display: flex; justify-content: space-between;">
-            <span>Prescriptions structurelles de pose et justification des matériaux (Fascicule 70 / ONA)</span>
+            <span>Prescriptions structurelles de pose et justification des matériaux (Fascicule 70-I du CCTG Travaux)</span>
             <span style="color: #6b7280; font-size: 7.2pt;">Charges roulantes : convoi Bc 30 t / essieu 13 t</span>
         </div>
         <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 4px;">

@@ -127,7 +127,7 @@
         })();
 
 // ==============================================================================
-        // FONCTIONS UTILITAIRES DE FORMATAGE HYDRAULIQUE & COMPTABLE (NORMES ONA / DRE)
+        // FONCTIONS UTILITAIRES DE FORMATAGE HYDRAULIQUE & COMPTABLE (RÉFÉRENTIELS TECHNIQUES)
         // ==============================================================================
         window.formaterNombre = function(val, decimales = 3) {
             if (val === null || val === undefined || isNaN(Number(val))) {

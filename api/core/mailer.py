@@ -72,7 +72,7 @@ def send_activation_email(to_email: str, code: str, full_name: str = "") -> bool
 
     <div class="footer">
       SWMM Platform SaaS — Plateforme d'audit capacitaire et de modélisation hydraulique.<br>
-      Fascicule 70 &amp; Norme Algérienne NP 650.
+      Fascicule 70 du CCTG Travaux (réseaux d'assainissement).
     </div>
   </div>
 </body>

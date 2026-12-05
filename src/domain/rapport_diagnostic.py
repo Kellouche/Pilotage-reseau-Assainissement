@@ -195,7 +195,7 @@ def generer_pdf_rapport_diagnostic(
 ) -> bytes:
     """
     Génère le rapport d'expertise hydraulique complet (PDF ReportLab) conforme
-    aux standards ONA / ANRH pour transmission à la direction technique.
+    aux référentiels techniques pour transmission à la direction technique.
 
     Args:
         simulation_data: Résultats complets de la simulation SWMM (meta, kpis, agents_expertise, buffer_sensitivity)

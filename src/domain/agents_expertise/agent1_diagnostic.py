@@ -119,7 +119,7 @@ class AgentDiagnosticCausal:
                     "velocity_ms": vel,
                     "vitesse": vel,
                     "flow_ratio": ratio,
-                    "cause": f"Vitesse maximale {vel:.2f} m/s < 0.6 m/s (seuil réglementaire d'auto-curage)"
+                    "cause": f"Vitesse maximale {vel:.2f} m/s < 0.6 m/s (seuil d'ingénierie d'auto-curage, heuristique paramétrable)"
                 })
 
             # Risque d'affouillement / érosion

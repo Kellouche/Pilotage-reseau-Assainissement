@@ -237,7 +237,7 @@ def _construire_story_rapport(
     idx_apres_garde = len(story)  # position d'insertion du sommaire
 
     # 4. Cadre Hydro-Météorologique
-    story.extend(_section("CADRE HYDRO-MÉTÉOROLOGIQUE ET SOLLICITATION PLUVIOMÉTRIQUE RÉGLEMENTAIRE (ANRH / ONA)"))
+    story.extend(_section("CADRE HYDRO-MÉTÉOROLOGIQUE ET SOLLICITATION PLUVIOMÉTRIQUE DE RÉFÉRENCE (ANRH)"))
 
     hydro_data = [
         [
@@ -255,7 +255,7 @@ def _construire_story_rapport(
         [
             Paragraph("<b>Station de référence</b>", style_tableau_bold),
             Paragraph(meta.get('pluvio_station', 'Station ANRH Chlef Siège (Réf. 010501)'), style_tableau),
-            Paragraph("<b>Source officielle</b>", style_tableau_bold),
+            Paragraph("<b>Source des données</b>", style_tableau_bold),
             Paragraph(meta.get('pluvio_source', kpis.get('pluvio_source', 'Séries ANRH 1970-2024')), style_tableau),
         ]
     ]
@@ -274,9 +274,9 @@ def _construire_story_rapport(
 
     justification = (
         "<b>Justification d'ingénierie légale & opposabilité administrative :</b> "
-        "L'intensité maximale de précipitation est issue des courbes Intensité-Durée-Fréquence (IDF) officielles "
-        "de l'Agence Nationale des Ressources Hydriques (ANRH) pour la Wilaya concernée. "
-        "L'hyétogramme synthétique de type Chicago centré sollicite le réseau à son niveau de contrainte réglementaire ONA."
+        "L'intensité maximale de précipitation est issue des courbes Intensité-Durée-Fréquence (IDF) "
+        "du référentiel pluviométrique de l'Agence Nationale des Ressources Hydriques (ANRH) pour la Wilaya concernée. "
+        "L'hyétogramme synthétique de type Chicago centré sollicite le réseau à son niveau de contrainte de dimensionnement de référence."
     )
     story.append(Paragraph(justification, style_corps))
     story.append(Spacer(1, 0.3 * cm))

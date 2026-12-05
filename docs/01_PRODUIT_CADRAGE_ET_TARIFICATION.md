@@ -27,7 +27,7 @@ DrainPilot 5.2 unifie l'analyse géospatiale, le contrôle qualité de données,
 
 ### 1.3 Capacités fonctionnelles de la plateforme
 
-1. **Audit automatique de la qualité géospatiale** de réseaux de plus de 10 000 regards et collecteurs (contre-pentes, sauts de radier, doublons, débits nominaux NP 650 et Manning-Strickler).
+1. **Audit automatique de la qualité géospatiale** de réseaux de plus de 10 000 regards et collecteurs (contre-pentes, sauts de radier, doublons, débits nominaux (formule empirique) et Manning-Strickler).
 2. **Analyse morphologique par MNT et nuages altimétriques réels** pour caler les cotes de terrain et orienter les écoulements de surface.
 3. **Simulation dynamique sur le moteur officiel EPA SWMM 5.2** (Saint-Venant 1D `DYNWAVE`) : crues, tronçons saturés, volumes d'inondation en surface.
 4. **Alertes météorologiques réelles (BMS)** et ordres de mission terrain préventifs de curage.
@@ -97,13 +97,13 @@ L'authentification repose sur hachage **Argon2id** et double session JWT/cookie 
 
 La transformation en SaaS s'apparente au **déménagement d'une usine** dans un site moderne, sécurisé et secouru :
 
-- **On déplace les machines sans les démonter ni altérer leurs réglages** : le moteur EPA SWMM 5.2, les algorithmes géométriques, le calcul des pentes, la détection des contre-pentes et la méthode NP 650 restent rigoureusement identiques.
+- **On déplace les machines sans les démonter ni altérer leurs réglages** : le moteur EPA SWMM 5.2, les algorithmes géométriques, le calcul des pentes, la détection des contre-pentes et la méthode de dimensionnement restent rigoureusement identiques.
 - **Ce qui change, c'est uniquement le bâtiment d'accueil** : stockage centralisé, accès par comptes chiffrés, calculs en arrière-plan.
 
 | Ce qui change (infrastructure) | Ce qui ne change jamais (cœur physique) |
 |---|---|
 | Fichiers locaux `.db` → PostgreSQL/PostGIS + objets S3/MinIO | Moteur EPA SWMM 5.2 via `pyswmm` et C-Toolkit |
-| Accès libre local → cloisonnement `org_id` étanche | Lois physiques : Saint-Venant, Manning-Strickler, NP 650 |
+| Accès libre local → cloisonnement `org_id` étanche | Lois physiques : Saint-Venant, Manning-Strickler |
 | Écran figé → calculs asynchrones | Détection des contre-pentes, diamètres nuls, orphelins, sauts de cote |
 | Installation PC → navigateur sans installation | Graphe topologique amont-aval, clusters, bassins versants |
 | Relevés papier → mobile synchronisée | Cotes piézométriques, débits de pointe, débordements |
@@ -150,7 +150,7 @@ La tarification est indexée sur la **valeur métier** délivrée, non sur des m
 | Tarif | 0 DZD (14 j) | 0 DZD permanent (non commercial) | 45 000 DZD/mois ou 450 000 DZD/an | À la carte : pack 3 modules 650 000 DZD/an ou convention |
 | Périmètre réseau | 2 000 regards | 500 regards | 15 000 regards/projet | Réseau communal complet |
 | Module A — Mobile terrain | ❌ | ❌ | ❌ | 250 000 DZD/an |
-| Module B — Diagnostics NP 650 & autocurage | Inclus (éval.) | Inclus (pédagogique) | Inclus (rapports) | 200 000 DZD/an |
+| Module B — Diagnostics autocurage & capacitaire | Inclus (éval.) | Inclus (pédagogique) | Inclus (rapports) | 200 000 DZD/an |
 | Module C — SWMM 5.2 & bassins MNT | 1 calcul | 1 calcul | 3 calculs simultanés | 350 000 DZD/an, file prioritaire |
 | Export `.inp` | Limité | Limité (filigrane) | Plein accès | Plein accès |
 | Rapports PDF | Aperçu | ❌ filigrane pédagogique | Certifié logo BET | Complets |
@@ -208,7 +208,7 @@ Décision structurante : le MVP est **strictement centré** sur la chaîne de va
 - **Saut de pente (dénivelée)** : différence de cote brutale entre conduite entrante et sortante (chute hydraulique).
 - **Écoulement à surface libre** : l'eau n'occupe pas toute la section ; en charge = canalisation pleine, risque de mise sous pression.
 - **Manning-Strickler** : $V = K \cdot R_h^{2/3} \cdot I^{1/2}$ (vitesse, rugosité, rayon hydraulique, pente).
-- **NP 650** : débit nominal d'une conduite circulaire, $Q \approx 3{,}1 \cdot D^{2{,}2}$.
+- **Formule empirique de débit nominal** (heuristique d'ingénierie paramétrable, non normative) : $Q \approx 3{,}1 \cdot D^{2{,}2}$.
 - **EPA SWMM 5.2** : moteur de simulation dynamique de référence (crues pluviales, ondes de crue, débordements).
 - **MNT / DEM** : grille raster d'altitude du sol, indispensable aux bassins versants réels.
 - **Cluster hydraulique** : groupe connexe de canalisations et regards s'écoulant vers un même exutoire.

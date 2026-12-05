@@ -232,7 +232,7 @@ def generate_proforma_pdf(
         plan_desc = (
             "Convention annuelle d'exploitation pour entreprises de gestion de l'assainissement et régies communales. "
             "Modélisation hydraulique de l'ensemble du réseau communal, diagnostics de conformité et autocurage "
-            "NP 650 / Fascicule 70, découpage des bassins versants sur MNT et simulations complètes SWMM 5.2."
+            "Fascicule 70 du CCTG Travaux, découpage des bassins versants sur MNT et simulations complètes SWMM 5.2."
         )
         monthly_ht = 180000.0
     else:

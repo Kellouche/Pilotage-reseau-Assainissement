@@ -72,7 +72,7 @@ class QualiteReseau(QualiteReseauConnectivite, QualiteReseauDetecteursPhysiques)
         print("Phase 0 : Detectons basiques (geometrie, pentes)")
         print("Phase 1 : Validations topologiques (fondations)")
         print("Phase 2 : Analyse pente et profil (sauts, courbes)")
-        print("Phase 3 : Capacite debitaire (NP 650)")
+        print("Phase 3 : Capacite debitaire (formule empirique)")
 
         session = self.SessionLocal()
         validateur_topo = ValidateurTopologie(session)

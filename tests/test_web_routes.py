@@ -29,7 +29,7 @@ def test_public_landing_page_unauthenticated():
     assert resp.status_code == 200
     assert "DrainPilot" in resp.body.decode("utf-8")
     assert "Fascicule 70" in resp.body.decode("utf-8")
-    assert "NP 650" in resp.body.decode("utf-8")
+    assert "Fascicule 70" in resp.body.decode("utf-8")
 
 
 def test_authenticated_user_redirects_to_cockpit():

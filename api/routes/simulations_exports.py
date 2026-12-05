@@ -318,7 +318,7 @@ def telecharger_rapport_diagnostic_pdf(
 ):
     """
     Génère et télécharge le rapport d'expertise hydraulique complet (PDF)
-    conforme aux standards ONA / ANRH pour transmission à la direction technique.
+    conforme aux référentiels techniques pour transmission à la direction technique.
     Contient : cartographie du réseau, liste des contre-pentes, anomalies critiques,
     bilan de continuité massique, volumes inondés, durées de submersion,
     estimation financière des travaux prioritaires.

@@ -268,10 +268,12 @@ class QualiteReseauDetecteursPhysiques:
         return None, None
 
     def detecter_capacite_debit(self, ids_conduites: List[int] = None) -> List[Dict[str, Any]]:
-        """Détecte les conduites sous-dimensionnées selon la formule NP 650.
+        """Détecte les conduites sous-dimensionnées selon une formule empirique
+        de débit nominal (heuristique d'ingénierie paramétrable).
 
         Formule : Q_nominal = 3.1 * D^2.2  (D en mm, Q en L/s)
         Vérifie également la vitesse d'écoulement : 0.3 < V < 3.0 m/s
+        (bornes heuristiques, non normatives)
         """
         anomalies = []
 
@@ -298,7 +300,7 @@ class QualiteReseauDetecteursPhysiques:
                 d_m = d_mm / 1000.0
                 l_m = float(longueur)
 
-                # Formule NP 650 : Q_nominal (L/s) = 3.1 * D^2.2
+                # Formule empirique : Q_nominal (L/s) = 3.1 * D^2.2
                 q_nominal_ls = 3.1 * (d_mm ** 2.2)
 
                 # Section mouillée pour conduite circulaire pleine

@@ -108,7 +108,7 @@
                     <label class="form-check p-2 rounded border bg-white mb-0 d-flex justify-content-between align-items-center" style="cursor: pointer;">
                         <div>
                             <input class="form-check-input ms-0 me-2" type="checkbox" id="modB" checked onchange="calcModularTotal()">
-                            <span class="small fw-semibold">Module B — Diagnostic autocurage NP 650</span>
+                            <span class="small fw-semibold">Module B — Diagnostic autocurage & capacitaire</span>
                         </div>
                         <span class="badge bg-light text-dark border">200 000 DZD/an</span>
                     </label>
