@@ -90,10 +90,25 @@
                             </button>
                         </div>`;
 
+                    // Modèles certifiés : petites cartes sans icône (nom +
+                    // compteurs, carte entière cliquable).
+                    const carteEpa = (ds) => `
+                        <div onclick="chargerJeuDeDonnees('${ds.id}')" style="background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 10px; padding: 10px 12px; cursor: pointer; transition: all 0.15s ease; display: flex; flex-direction: column; gap: 4px; justify-content: center; min-height: 62px;"
+                             onmouseover="this.style.background='rgba(2, 132, 199, 0.12)'; this.style.borderColor='#38bdf8';"
+                             onmouseout="this.style.background='rgba(255, 255, 255, 0.03)'; this.style.borderColor='rgba(56, 189, 248, 0.25)';"
+                             title="${ds.description}">
+                            <div style="font-weight: 700; color: #f8fafc; font-size: 0.8rem; line-height: 1.25; text-align: center;">
+                                ${ds.short_name || ds.title}
+                            </div>
+                            <div style="font-size: 0.64rem; color: #94a3b8; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                                ${ds.pipes_count} cond. &bull; ${ds.nodes_count} regards
+                            </div>
+                        </div>`;
+
                     let html = '';
                     if (epaDatasets.length > 0) {
-                        html += `<div style="display: grid; gap: 6px; margin-bottom: 12px;">
-                            ${epaDatasets.map(ds => ligneDataset(ds, true)).join('')}
+                        html += `<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; margin-bottom: 12px;">
+                            ${epaDatasets.map(carteEpa).join('')}
                         </div>`;
                     }
 
