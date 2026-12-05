@@ -230,7 +230,14 @@
                     libelleIgnorer: 'Plus tard'
                 });
                 if (ok && typeof window.lancerAuditQualiteDepuisSimulation === 'function') {
-                    window.lancerAuditQualiteDepuisSimulation();
+                    // Audit lancé depuis le prompt post-import : à la fin,
+                    // basculer sur la vue Qualité pour montrer les résultats
+                    // (contrairement au bouton « Auditer » de la modale
+                    // simulation qui reste sur place).
+                    await window.lancerAuditQualiteDepuisSimulation();
+                    if (typeof window.basculerVueCockpit === 'function') {
+                        window.basculerVueCockpit('qualite');
+                    }
                 }
             } catch (_) { /* silencieux : la proposition ne doit jamais gêner */ }
         };
