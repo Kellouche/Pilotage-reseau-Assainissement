@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-11-24
- * Date de modification : 2026-12-05 (chargement parallèle, file 2 passes, tri sévérité+alpha)
+ * Date de modification : 2026-12-05 (case N3 prime sur filtre sévérité)
  * Objet : État global, initialisation carte Leaflet, chargement données et synthèse — extrait de templates/qualite.html (découpage 600 lignes)
  * ================================================================================
  */
@@ -455,19 +455,21 @@ function filtrerEtMettreAJourCarte() {
         // Filtres
         // catFiltre accepte une liste « a,b » pour regrouper des catégories
         // homonymes (ex. tronçons orphelins moteur + hors graphe topologie)
+        const estN3 = p.categorie === 'donnees_manquantes';
         if (catFiltre && !catFiltre.split(',').includes(p.categorie)) return;
-        if (sevFiltre && p.severite !== sevFiltre) return;
+        // N3 « données manquantes » : jamais anomalie — masquées par
+        // défaut ; la case dédiée les affiche même si le filtre
+        // sévérité est restrictif (sinon la case semblait sans effet).
+        if (estN3 && !inclureN3 && !catFiltre && sevFiltre !== 'informatif') {
+            return;
+        }
+        if (sevFiltre && p.severite !== sevFiltre && !(estN3 && inclureN3)) return;
         if (statFiltre && (p.statut || 'a_traiter') !== statFiltre) return;
 
         // Filtre bassin : seules les anomalies rattachées au bassin
         // sélectionné (par cle_anomalie) restent visibles.
         if (_clesBassinActif &&
             (!p.cle_anomalie || !_clesBassinActif.has(p.cle_anomalie))) {
-            return;
-        }
-
-        // Filtre N3 Données Manquantes (désactivé par défaut)
-        if (p.categorie === 'donnees_manquantes' && !inclureN3 && !catFiltre && sevFiltre !== 'informatif') {
             return;
         }
 

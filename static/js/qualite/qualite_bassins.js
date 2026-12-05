@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-12-05
-Date de modification : 2026-12-05 (compteur anomalies hors N3)
+Date de modification : 2026-12-05 (case N3 prime sur filtre sévérité)
 Objet : Filtre « Bassin versant » du cockpit qualité — liste déroulante
         avec pastille score, filtrage carte/file par cle_anomalie et
         bascule des KPIs en vue bassin (extrait de qualite_etat_carte.js
@@ -119,16 +119,21 @@ function majKpisBassin() {
     const catF = document.getElementById('filter-categorie')?.value || '';
     const sevF = document.getElementById('filter-severite')?.value || '';
     const statF = document.getElementById('filter-statut')?.value || '';
+    const inclureN3 = document.getElementById('chk-toggle-n3')?.checked || false;
     let ouvertes = 0, total = 0, info = 0;
     const cles = _clesBassinActif;
     (currentAnomaliesGeoJSON?.features || []).forEach(feat => {
         const p = feat.properties || {};
         if (!p.cle_anomalie || !cles.has(p.cle_anomalie)) return;
         if (catF && !catF.split(',').includes(p.categorie)) return;
-        if (sevF && p.severite !== sevF) return;
+        const estN3 = p.categorie === 'donnees_manquantes';
+        // Même contournement que la file : la case N3 cochée prime
+        // sur le filtre sévérité pour les « données manquantes ».
+        if (sevF && p.severite !== sevF && !(estN3 && inclureN3)) return;
         if (statF && (p.statut || 'a_traiter') !== statF) return;
         total++;
-        if ((p.statut || 'a_traiter') === 'a_traiter') ouvertes++;
+        // N3 « jamais anomalie » : comptées en info, jamais « à traiter ».
+        if (!estN3 && (p.statut || 'a_traiter') === 'a_traiter') ouvertes++;
         if (p.severite === 'informatif') info++;
     });
     document.getElementById('kpi-anom-ouvertes').textContent = ouvertes;
