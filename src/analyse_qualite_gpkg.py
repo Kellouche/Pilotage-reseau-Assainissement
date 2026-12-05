@@ -41,6 +41,20 @@ from src.domain.topologie.resolution_noeuds import (
 )
 
 
+# Catégories d'anomalies rattachées à chaque dimension de score (V2.2).
+# `altimetrie` est traitée à part (formule de complétude, voir scores_qualite).
+# Exportée pour le scoring par bassin (api/routes/qualite_scores.py).
+DIMENSIONS_SCORES = {
+    "completude": ["champs_manquants"],
+    "topologie": ["conduites_sans_regards", "troncons_orphelins",
+                  "deconnexions_spatiales", "identifiants_dupliques"],
+    "geometrie": ["geometries_invalides"],
+    "hydraulique": ["pentes_suspectes", "inversions_sens_ecoulement",
+                    "incoherences_amont_aval", "capacite_debit",
+                    "discontinuites_pose"],
+}
+
+
 def analyser_qualite_gpkg(gpkg_path: Path, project_name: str = "Projet Actif",
                           contexte_terrain: Optional[Dict[str, Any]] = None,
                           config_qualite: Optional[Dict[str, Any]] = None
@@ -574,15 +588,7 @@ def analyser_qualite_gpkg(gpkg_path: Path, project_name: str = "Projet Actif",
     # les 4 orphelines sont désormais intégrées — discontinuites_pose est
     # classée en hydraulique : rupture de continuité de pose = doute
     # d'écoulement, pas un simple manque de mesure altimétrique).
-    _DIMENSIONS_SCORES = {
-        "completude": ["champs_manquants"],
-        "topologie": ["conduites_sans_regards", "troncons_orphelins",
-                      "deconnexions_spatiales", "identifiants_dupliques"],
-        "geometrie": ["geometries_invalides"],
-        "hydraulique": ["pentes_suspectes", "inversions_sens_ecoulement",
-                        "incoherences_amont_aval", "capacite_debit",
-                        "discontinuites_pose"],
-    }
+    _DIMENSIONS_SCORES = DIMENSIONS_SCORES
 
     def _cle_element_anomalie(a: Dict[str, Any]) -> str:
         return str(a.get("id_conduite") or a.get("id_regard")

@@ -10,6 +10,7 @@ Objet : Endpoints scores/statistiques qualite, validation incrementale, export C
 
 import asyncio
 import csv
+import json
 import logging
 import os
 from datetime import datetime
@@ -22,11 +23,21 @@ from src.analyse_qualite_gpkg import analyser_qualite_gpkg
 from api.core.security import TenantContext, require_role
 from api.database import get_db
 from api.services.qualite_cache_service import (
+    _appliquer_statuts_anomalies,
     _cache_qualite,
+    _charger_cache_disque,
+    _empreinte_couches_aux,
+    _projet_et_version,
     get_active_project_and_gpkg,
     reinitialiser_cache_qualite,
 )
-from api.services.qualite_config_service import config_pour_contexte
+from api.services.qualite_config_service import (
+    config_effective as config_qualite_effective,
+)
+from api.services.qualite_config_service import (
+    config_pour_contexte,
+    empreinte_config,
+)
 
 router = APIRouter(prefix="/qualite", tags=["Qualité réseau — Scores & exports"])
 
@@ -116,125 +127,418 @@ def valider_incremental(
         raise HTTPException(status_code=500, detail=f"Erreur validation incrémentale: {str(e)}")
 
 
+def _resoudre_rapport_qualite(db: Session, ctx: TenantContext) -> Dict[str, Any]:
+    """Retourne le rapport d'audit qualité sans jamais le recalculer :
+    cache mémoire puis cache disque (empreintes auxiliaires + config).
+    404 si aucun audit n'a jamais été produit pour le réseau courant."""
+    global _cache_qualite
+
+    gpkg_target, _project_name = get_active_project_and_gpkg(db, ctx)
+    if _cache_qualite["rapport"] is not None:
+        if gpkg_target is None or _cache_qualite.get("gpkg_path") == str(gpkg_target):
+            return _cache_qualite["rapport"]
+
+    if gpkg_target is None or not gpkg_target.exists():
+        raise HTTPException(
+            status_code=404,
+            detail="Aucun réseau actif pour lequel un audit qualité existe."
+        )
+
+    empreinte_aux = _empreinte_couches_aux(db, ctx)
+    _proj_q, cfg_qualite = config_pour_contexte(db, ctx)
+    emp_config = empreinte_config(config_qualite_effective(cfg_qualite))
+    rapport_disque = _charger_cache_disque(gpkg_target, empreinte_aux, emp_config)
+    if rapport_disque is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Aucun audit qualité disponible pour ce réseau. "
+                   "Lancez d'abord /qualite/analyse."
+        )
+    return rapport_disque
+
+
+def _ids_anomalies_bassin(G, edges) -> set:
+    """Identifiants d'anomalies des conduites d'un bassin (format `C_N`).
+
+    Les anomalies du moteur référencent les conduites par `C_<index_gpkg+1>`.
+    Le graphe topologique expose `index_gpkg` sur chaque arête (repli sur
+    `id` = index pour les graphes en cache antérieurs à l'attribut).
+    """
+    ids_conduites = set()
+    multigraph = G.is_multigraph()
+    for edge in edges or ():
+        u, v = edge[0], edge[1]
+        k = edge[2] if len(edge) > 2 else None
+        try:
+            data = G.edges[u, v, k] if (multigraph and k is not None) else G.edges[u, v]
+        except Exception:
+            continue
+        idx = data.get("index_gpkg")
+        if idx is None:
+            idx = data.get("id")
+        try:
+            ids_conduites.add(f"C_{int(idx) + 1}")
+        except (TypeError, ValueError):
+            continue
+    return ids_conduites
+
+
+def _exutoire_depuis_geojson_cluster(resultat: Dict[str, Any]):
+    """Extrait (exutoire_id, nom, bassin_ref) de la feature bassin_urbain
+    du GeoJSON d'un résultat de partitionnement."""
+    Features = ((resultat.get("geojson") or {}).get("features") or [])
+    for f in Features:
+        p = (f.get("properties") or {})
+        if p.get("type") == "bassin_urbain":
+            return (p.get("exutoire_id"), p.get("nom"),
+                    p.get("bassin_ref"))
+    return None, None, None
+
+
+def _sources_bassins(db: Session, ctx: TenantContext, project, gpkg_path,
+                     clusters_orm, G) -> list:
+    """Construit la liste des bassins à scorer.
+
+    Priorité : cache de partitionnement du GPKG courant
+    (`.clusters_cache.json`, content-adressé — toujours aligné sur la
+    version active). Repli : lignes ORM `Cluster` du projet (peuvent être
+    périmées après un nouvel import → signalées `non_evaluable`).
+    """
+    from pathlib import Path
+
+    sources = []
+    if gpkg_path:
+        cache_path = Path(str(gpkg_path)).with_suffix(".clusters_cache.json")
+        if cache_path.exists():
+            try:
+                data = json.loads(cache_path.read_text(encoding="utf-8"))
+                resultats = data.get("resultats") or []
+                orm_par_exutoire = {}
+                for c in clusters_orm:
+                    for cle in {str(c.exutoire_noeud or ""),
+                                str(c.bassin_ref or "")
+                                .removeprefix("exutoire:")}:
+                        if cle:
+                            orm_par_exutoire.setdefault(cle, c)
+                for res in resultats:
+                    exutoire_id, nom, bassin_ref = \
+                        _exutoire_depuis_geojson_cluster(res)
+                    stats = res.get("stats") or {}
+                    orm = (orm_par_exutoire.get(str(exutoire_id))
+                           if exutoire_id else None)
+                    sources.append({
+                        "cluster_id": orm.id if orm else None,
+                        "bassin_ref": (orm.bassin_ref if orm else bassin_ref),
+                        "nom": orm.nom if orm else nom,
+                        "exutoire_noeud": exutoire_id,
+                        "nb_conduites": (stats.get("nb_conduites")
+                                         or (orm.nb_conduites if orm else 0)),
+                    })
+            except Exception as exc:
+                logger.warning("[scores-bassins] cache clusters illisible : %s",
+                               exc)
+
+    if not sources:
+        for c in clusters_orm:
+            sources.append({
+                "cluster_id": c.id,
+                "bassin_ref": getattr(c, "bassin_ref", None),
+                "nom": c.nom,
+                "exutoire_noeud": c.exutoire_noeud,
+                "nb_conduites": c.nb_conduites or 0,
+            })
+    return sources
+
+
+def _calculer_scores_bassins(db: Session, ctx: TenantContext,
+                             rapport: Dict[str, Any]) -> Dict[str, Any]:
+    """Agrège les anomalies du rapport par bassin (cluster) et calcule les
+    scores par dimension avec la même grille de poids que le moteur."""
+    from pathlib import Path
+
+    from src.analyse_qualite_gpkg import DIMENSIONS_SCORES
+    from src.domain.detecteur_bassins import tracer_cluster_depuis_exutoire
+
+    stats = rapport.get("statistiques_globales") or {}
+    gpkg_path = stats.get("gpkg_path")
+    anomalies = rapport.get("anomalies") or {}
+    scores_global = rapport.get("scores_qualite") or {}
+    cfg_q = rapport.get("config_qualite") or {}
+    poids_sev = cfg_q.get("poids_severite") or {"critique": 4, "majeure": 3,
+                                              "mineure": 1, "informatif": 0}
+    poids_max = max(1, max(poids_sev.values()))
+    altimetrie_dispo = (scores_global.get("altimetrie") or {}).get(
+        "score_qualite") is not None
+
+    # Uniquement les bassins du projet actif (jamais ceux d'un autre projet
+    # de la même organisation).
+    project, _version_id = _projet_et_version(db, ctx)
+    if project is None:
+        return {"date_analyse": rapport.get("date_analyse"),
+                "nb_bassins": 0, "score_moyen": 0, "bassins": []}
+    from api import crud
+    clusters_orm = db.query(crud.Cluster).filter(
+        crud.Cluster.org_id == ctx.org_id,
+        crud.Cluster.network_id == project.id,
+    ).all()
+
+    # Graphe topologique unique (cache content-adressé) — mapping arêtes →
+    # indices de conduites pour rattacher chaque anomalie à son bassin.
+    G = None
+    if gpkg_path:
+        try:
+            from api.routes.clusters import _get_graph
+            G = _get_graph(str(gpkg_path))
+        except Exception as exc:
+            logger.warning("[scores-bassins] graphe indisponible : %s", exc)
+
+    # Sources de bassins : EN PRIORITÉ le cache de partitionnement du GPKG
+    # courant (content-adressé — toujours aligné sur la version active) ;
+    # REPLI sur les lignes ORM Cluster (qui survivent aux versions et peuvent
+    # être périmées → signalées `non_evaluable` si l'exutoire ne résout pas).
+    sources = _sources_bassins(db, ctx, project, gpkg_path, clusters_orm, G)
+
+    # Aplatir les anomalies actives une seule fois.
+    anomalies_actives = []
+    for categorie, items in anomalies.items():
+        for a in items or []:
+            if a.get("statut", "a_traiter") != "a_traiter":
+                continue
+            anomalies_actives.append((categorie, a))
+
+    def _cle_element(a):
+        return str(a.get("id_conduite") or a.get("id_regard")
+                   or a.get("id") or a.get("fid") or "")
+
+    bassins = []
+    for src in sources:
+        ids_conduites: set = set()
+        noeuds_bassin: set = set()
+        nb_elements = 0
+        non_evaluable = True
+
+        if G is not None and src.get("exutoire_noeud"):
+            noeud = str(src["exutoire_noeud"])
+            try:
+                import ast
+                _eval = ast.literal_eval(noeud)
+                if _eval is not None and str(_eval) in G.nodes:
+                    noeud = str(_eval)
+            except Exception:
+                pass
+            if noeud in G.nodes:
+                trace = tracer_cluster_depuis_exutoire(G, noeud)
+                edges = trace.get("edges") or set()
+                noeuds_bassin = {str(n) for n in (trace.get("noeuds") or set())}
+                ids_conduites = _ids_anomalies_bassin(G, edges)
+                nb_elements = len(edges)
+                non_evaluable = False
+
+        if not nb_elements:
+            nb_elements = int(src.get("nb_conduites") or 0)
+        denom = max(1, nb_elements)
+
+        # Rattacher les anomalies : par id_conduite (C_N) ou par code de
+        # nœud (id_regard) contenu dans le bassin.
+        bassins_anomalies = []
+        for categorie, a in anomalies_actives:
+            cle = _cle_element(a)
+            if not cle:
+                continue
+            if cle in ids_conduites or (
+                    cle in noeuds_bassin and a.get("id_regard")):
+                bassins_anomalies.append((categorie, a))
+
+        # Scores par dimension : pénalité par élément = poids max de ses
+        # anomalies dans la dimension (même règle que le moteur global).
+        dimensions = {}
+        for dim, cats in DIMENSIONS_SCORES.items():
+            penalties = {}
+            nb_brutes = 0
+            cats_set = set(cats)
+            for categorie, a in bassins_anomalies:
+                if categorie not in cats_set:
+                    continue
+                eid = _cle_element(a)
+                if not eid:
+                    continue
+                p = poids_sev.get(a.get("severite", "mineure"), 1)
+                penalties[eid] = max(penalties.get(eid, 0), p)
+                nb_brutes += 1
+            total_pen = sum(p / poids_max for p in penalties.values())
+            score = round(max(0.0, 100.0 * (1.0 - total_pen / denom)), 1)
+            dimensions[dim] = {
+                "score_qualite": score,
+                "total_anomalies": nb_brutes,
+                "elements_penalises": len(penalties),
+            }
+
+        # Altimétrie : complétude des données manquantes du bassin.
+        nb_donnees_manq = sum(
+            1 for categorie, _a in bassins_anomalies
+            if categorie == "donnees_manquantes")
+        if altimetrie_dispo:
+            dimensions["altimetrie"] = {
+                "score_qualite": round(
+                    max(0.0, 100.0 * (1.0 - nb_donnees_manq / denom)), 1),
+                "total_anomalies": nb_donnees_manq,
+                "elements_penalises": nb_donnees_manq,
+            }
+        else:
+            dimensions["altimetrie"] = {"score_qualite": None,
+                                       "total_anomalies": nb_donnees_manq,
+                                       "elements_penalises": nb_donnees_manq}
+
+        scores_dims = [d["score_qualite"] for d in dimensions.values()
+                       if d["score_qualite"] is not None]
+        score_bassin = round(min(scores_dims), 1) if scores_dims else None
+
+        nb_anomalies_par_categorie = {}
+        severite_counts = {"mineure": 0, "majeure": 0, "critique": 0,
+                           "informatif": 0}
+        cles_anomalies = []
+        for categorie, a in bassins_anomalies:
+            nb_anomalies_par_categorie[categorie] = (
+                nb_anomalies_par_categorie.get(categorie, 0) + 1)
+            sev = a.get("severite", "mineure")
+            if sev in severite_counts:
+                severite_counts[sev] += 1
+            cle = a.get("cle_anomalie")
+            if cle:
+                cles_anomalies.append(cle)
+
+        bassins.append({
+            "cluster_id": src.get("cluster_id"),
+            "bassin_ref": src.get("bassin_ref"),
+            "nom_bassin": src.get("nom"),
+            "score_qualite": score_bassin,
+            "dimensions": dimensions,
+            "nb_conduites": nb_elements or (src.get("nb_conduites") or 0),
+            "nb_anomalies": len(bassins_anomalies),
+            "anomalies_par_categorie": nb_anomalies_par_categorie,
+            "distribution_severite": severite_counts,
+            "cles_anomalies": cles_anomalies,
+            "non_evaluable": non_evaluable,
+            "exutoire_noeud": src.get("exutoire_noeud"),
+        })
+
+    bassins.sort(key=lambda x: (x["score_qualite"] is None,
+                                x["score_qualite"] if x["score_qualite"] is not None else 0))
+    scores_valides = [b["score_qualite"] for b in bassins
+                      if b["score_qualite"] is not None]
+    return {
+        "date_analyse": rapport.get("date_analyse"),
+        "nb_bassins": len(bassins),
+        "score_moyen": round(sum(scores_valides) / len(scores_valides), 1)
+        if scores_valides else None,
+        "bassins": bassins,
+    }
+
+
 @router.get("/scores-bassins", response_model=Dict[str, Any])
 def get_scores_qualite_par_bassin(
     db: Session = Depends(get_db),
     ctx: TenantContext = Depends(require_role("viewer"))
 ):
     """
-    Calcule les scores de qualité par bassin (cluster).
-    Agrège les anomalies par cluster et calcule un score par bassin.
+    Scores de qualité par bassin (cluster) : score global + détail par
+    dimension (complétude, topologie, géométrie, hydraulique, altimétrie),
+    anomalies actives et distribution de sévérité. Lit le cache d'audit
+    (mémoire puis disque) — ne déclenche jamais de recalcul.
     """
-    global _cache_qualite
-
-    if (_cache_qualite["rapport"] is None or
-        "anomalies" not in _cache_qualite["rapport"]):
-        raise HTTPException(
-            status_code=404,
-            detail="Aucune analyse de qualité disponible. Lancez d'abord /qualite/analyse"
-        )
-
+    rapport = _resoudre_rapport_qualite(db, ctx)
+    rapport = _appliquer_statuts_anomalies(rapport, db, ctx)
     try:
-
-        from api import crud
-
-        try:
-            # Récupérer tous les clusters avec leurs stats (filtré par organisation)
-            clusters = db.query(crud.Cluster).filter(crud.Cluster.org_id == ctx.org_id).all()
-
-            # Récupérer toutes les anomalies
-            anomalies = _cache_qualite["rapport"]["anomalies"]
-
-            # Aplatir toutes les anomalies avec leurs coordonnées
-            toutes_anomalies = []
-            for categorie, liste in anomalies.items():
-                for a in liste:
-                    a["categorie"] = categorie
-                    toutes_anomalies.append(a)
-
-            # Pour chaque cluster, compter les anomalies dans sa zone
-            scores_bassins = []
-            for cluster in clusters:
-                nb_anomalies = 0
-                nb_anomalies_par_categorie = {}
-                severite_counts = {"mineure": 0, "majeure": 0, "critique": 0}
-
-                # Compter les anomalies dont les coordonnées sont dans le cluster
-                # Pour l'instant, on utilise une approximation basée sur les IDs
-                # Une version plus précise utiliserait un point-in-polygon spatial
-                cluster_conduites = set()
-                if cluster.exutoire_noeud:
-                    try:
-                        import ast
-                        noeud = ast.literal_eval(cluster.exutoire_noeud)
-                        # Récupérer les conduites du cluster depuis le graphe
-                        from src.domain.graphe_reseau import _get_graph
-                        G = _get_graph()
-                        if noeud in G.nodes():
-                            # BFS depuis l'exutoire pour trouver toutes les conduites
-                            from collections import deque
-                            visites = set()
-                            file = deque([noeud])
-                            while file:
-                                n = file.popleft()
-                                if n in visites:
-                                    continue
-                                visites.add(n)
-                                for pred in G.predecessors(n):
-                                    if pred not in visites:
-                                        file.append(pred)
-                            # Récupérer les edge IDs
-                            for _u, _v, d in G.edges(visites, data=True):
-                                cid = d.get("conduit_id")
-                                if cid:
-                                    cluster_conduites.add(cid)
-                    except Exception:
-                        pass
-
-                # Compter les anomalies liées aux conduites de ce cluster
-                for a in toutes_anomalies:
-                    a_cid = a.get("id_conduite") or a.get("fid") or a.get("id_conduite1") or a.get("id_conduite2")
-                    if a_cid and str(a_cid) in cluster_conduites:
-                        nb_anomalies += 1
-                        cat = a.get("categorie", "inconnue")
-                        nb_anomalies_par_categorie[cat] = nb_anomalies_par_categorie.get(cat, 0) + 1
-                        sev = a.get("severite", "mineure")
-                        if sev in severite_counts:
-                            severite_counts[sev] += 1
-
-                # Calculer le score de qualité pour ce bassin
-                nb_conduites = cluster.nb_conduites or 1
-                score_bassin = max(0, 100 - (nb_anomalies / nb_conduites) * 100) if nb_conduites > 0 else 100
-
-                scores_bassins.append({
-                    "cluster_id": cluster.id,
-                    "nom_bassin": cluster.nom,
-                    "score_qualite": round(score_bassin, 1),
-                    "nb_conduites": nb_conduites,
-                    "nb_anomalies": nb_anomalies,
-                    "anomalies_par_categorie": nb_anomalies_par_categorie,
-                    "distribution_severite": severite_counts,
-                    "exutoire_type": cluster.exutoire_noeud
-                })
-
-            # Trier par score croissant (pires d'abord)
-            scores_bassins.sort(key=lambda x: x["score_qualite"])
-
-            return {
-                "date_analyse": _cache_qualite["rapport"]["date_analyse"],
-                "nb_bassins": len(scores_bassins),
-                "score_moyen": round(sum(b["score_qualite"] for b in scores_bassins) / len(scores_bassins), 1) if scores_bassins else 0,
-                "bassins": scores_bassins
-            }
-
-        finally:
-            db.close()
-
+        return _calculer_scores_bassins(db, ctx, rapport)
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(
             status_code=500,
             detail=f"Erreur calcul scores par bassin: {str(e)}"
         )
+
+
+_DIMENSIONS_VERDICT = ("completude", "topologie", "geometrie",
+                       "hydraulique", "altimetrie")
+
+
+def _resume_global(scores_qualite: Dict[str, Any]) -> Dict[str, Any]:
+    """Verdict réseau = plus faible score parmi les dimensions (règle
+    d'affichage de la page /qualite), avec le détail par dimension."""
+    dimensions = {}
+    for dim in _DIMENSIONS_VERDICT:
+        d = scores_qualite.get(dim) or {}
+        dimensions[dim] = {
+            "score_qualite": d.get("score_qualite"),
+            "total_anomalies": d.get("total_anomalies", 0),
+        }
+    scores_valides = [v["score_qualite"] for v in dimensions.values()
+                      if v["score_qualite"] is not None]
+    return {
+        "score_qualite": round(min(scores_valides), 1) if scores_valides else None,
+        "dimensions": dimensions,
+        "total_anomalies": (scores_qualite.get("global") or {}).get(
+            "total_anomalies_hors_informatif"),
+    }
+
+
+@router.get("/resume", response_model=Dict[str, Any])
+def resume_qualite_bassin(
+    bassin: str = "tous",
+    db: Session = Depends(get_db),
+    ctx: TenantContext = Depends(require_role("viewer"))
+):
+    """
+    Synthèse qualité légère pour la modale de simulation : verdict global,
+    détail par dimension et scores des bassins demandés — sans recalcul
+    (lecture du cache d'audit). `bassin` = cluster_id ORM, bassin_ref ou
+    « tous » (défaut).
+    """
+    rapport = _resoudre_rapport_qualite(db, ctx)
+    rapport = _appliquer_statuts_anomalies(rapport, db, ctx)
+
+    # Fraîcheur : l'audit est « obsolète » si le réseau ou la config a
+    # changé depuis sa production (empreintes comparées au cache).
+    gpkg_target, _ = get_active_project_and_gpkg(db, ctx)
+    try:
+        empreinte_aux = _empreinte_couches_aux(db, ctx)
+        _proj_q, cfg_q = config_pour_contexte(db, ctx)
+        emp_config = empreinte_config(config_qualite_effective(cfg_q))
+        obsolete = bool(
+            gpkg_target is None
+            or rapport.get("_empreinte_aux") != empreinte_aux
+            or rapport.get("_empreinte_config") != emp_config
+        )
+    except Exception:
+        obsolete = None
+
+    result = _calculer_scores_bassins(db, ctx, rapport)
+    bassins = result.get("bassins") or []
+    cible = str(bassin or "tous").strip().lower()
+    if cible in ("", "tous", "all", "null", "undefined"):
+        selection = bassins
+    else:
+        # Accepte : cluster_id ORM, bassin_ref (« exutoire:X »), nom de
+        # bassin, ou exutoire_id nu (« X » / « exutoire:X »).
+        cible_exutoire = cible.removeprefix("exutoire:")
+        selection = [
+            b for b in bassins
+            if str(b.get("cluster_id")) == cible
+            or str(b.get("bassin_ref") or "").lower() == cible
+            or str(b.get("exutoire_noeud") or "").lower() == cible_exutoire
+            or str(b.get("nom_bassin") or "").lower() == cible
+        ]
+
+    return {
+        "date_analyse": rapport.get("date_analyse"),
+        "obsolete": obsolete,
+        "global": _resume_global(rapport.get("scores_qualite") or {}),
+        "bassin_trouve": len(selection) > 0 if cible not in (
+            "", "tous", "all", "null", "undefined") else None,
+        "bassins": selection,
+        "nb_bassins": len(bassins),
+    }
 
 
 @router.post("/export-csv")

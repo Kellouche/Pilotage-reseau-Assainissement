@@ -331,6 +331,7 @@ class ConstructeurGrapheReseau:
                 v_reel,
                 key=troncon_id,
                 id=troncon_id,
+                index_gpkg=row.name,
                 geometry=geom,
                 diametre_mm=float(diametre) if diametre else 300.0,
                 length=float(longueur),

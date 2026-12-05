@@ -524,6 +524,22 @@ async def get_synthese_qualite(
     else:
         verdict = "action_requise"
 
+    # Fraîcheur : l'audit est « obsolète » si le réseau ou la config a
+    # changé depuis sa production (empreintes comparées au cache) —
+    # même règle que /qualite/resume.
+    try:
+        gpkg_target, _ = get_active_project_and_gpkg(db, ctx)
+        empreinte_aux = _empreinte_couches_aux(db, ctx)
+        _proj_q, cfg_q = config_pour_contexte(db, ctx)
+        emp_config = empreinte_config(config_qualite_effective(cfg_q))
+        obsolete = bool(
+            gpkg_target is None
+            or rapport.get("_empreinte_aux") != empreinte_aux
+            or rapport.get("_empreinte_config") != emp_config
+        )
+    except Exception:
+        obsolete = None
+
     # Verrou « conforme » : anomalies critiques ou déconnexions spatiales
     # (identifiants d'extrémités suspects → modèle non fiable) interdisent
     # le verdict favorable même si les scores agrégés restent bons.
@@ -573,6 +589,7 @@ async def get_synthese_qualite(
     return {
         "verdict": verdict,
         "date_analyse": rapport.get("date_analyse"),
+        "obsolete": obsolete,
         "moteur": rapport.get("moteur"),
         "nom_projet": rapport.get("nom_projet") or rapport.get("project_name"),
         "reseau": {

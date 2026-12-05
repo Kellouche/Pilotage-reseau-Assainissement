@@ -160,9 +160,13 @@ function initEventHandlers() {
         chargerDonneesQualite(true);
     });
 
-    // Filtres réactifs
-    ['filter-categorie', 'filter-severite', 'filter-statut'].forEach(id => {
-        document.getElementById(id).addEventListener('change', () => {
+    // Filtres réactifs — « Bassin » recalcule aussi les KPIs en mode
+    // vue bassin (dimensions + compteurs d'anomalies du bassin).
+    ['filter-bassin', 'filter-categorie', 'filter-severite', 'filter-statut'].forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.addEventListener('change', () => {
+            if (id === 'filter-bassin') majKpisBassin();
             filtrerEtMettreAJourCarte();
         });
     });
@@ -197,6 +201,10 @@ async function chargerDonneesQualite(forceRefresh = false) {
         currentSynthese = await respSyn.json();
         afficherSynthese(currentSynthese);
         if (typeof majBadgeConfigQualite === 'function') majBadgeConfigQualite();
+
+        // Scores par bassin (filtre « Bassin » + KPIs par bassin) —
+        // endpoint léger, repli cache disque : pas de recalcul.
+        chargerScoresBassins(headers);
 
         // B. GeoJSON ciblé (par défaut ~180 Ko au lieu de 5 Mo si N3 désactivé)
         const inclureN3 = document.getElementById('chk-toggle-n3')?.checked || false;
@@ -320,6 +328,32 @@ function afficherSynthese(syn) {
     const _vEl = document.getElementById('header-gpkg-version');
     if (_vEl) _vEl.style.display = 'none';
 
+    // Fraîcheur de l'audit : date de production + badge « obsolète »
+    // si le réseau ou la config a changé depuis (empreintes backend).
+    const _fraicheurEl = document.getElementById('header-audit-fraicheur');
+    if (_fraicheurEl) {
+        if (syn.date_analyse) {
+            const d = new Date(syn.date_analyse);
+            const txtDate = isNaN(d) ? String(syn.date_analyse)
+                : d.toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+            if (syn.obsolete === true) {
+                _fraicheurEl.textContent = `⚠ Audit obsolète — analysé le ${txtDate} (réseau modifié depuis)`;
+                _fraicheurEl.style.display = 'inline-flex';
+                _fraicheurEl.style.background = 'rgba(251,191,36,0.15)';
+                _fraicheurEl.style.color = '#fbbf24';
+                _fraicheurEl.style.border = '1px solid rgba(251,191,36,0.45)';
+            } else {
+                _fraicheurEl.textContent = `Analysé le ${txtDate}`;
+                _fraicheurEl.style.display = 'inline-flex';
+                _fraicheurEl.style.background = '';
+                _fraicheurEl.style.color = '';
+                _fraicheurEl.style.border = '';
+            }
+        } else {
+            _fraicheurEl.style.display = 'none';
+        }
+    }
+
     // Verdict
     const elVerdict = document.getElementById('kpi-verdict');
     elVerdict.textContent = syn.verdict ? syn.verdict.toUpperCase().replace('_', ' ') : 'INCONNU';
@@ -398,6 +432,13 @@ function filtrerEtMettreAJourCarte() {
         if (catFiltre && !catFiltre.split(',').includes(p.categorie)) return;
         if (sevFiltre && p.severite !== sevFiltre) return;
         if (statFiltre && (p.statut || 'a_traiter') !== statFiltre) return;
+
+        // Filtre bassin : seules les anomalies rattachées au bassin
+        // sélectionné (par cle_anomalie) restent visibles.
+        if (_clesBassinActif &&
+            (!p.cle_anomalie || !_clesBassinActif.has(p.cle_anomalie))) {
+            return;
+        }
 
         // Filtre N3 Données Manquantes (désactivé par défaut)
         if (p.categorie === 'donnees_manquantes' && !inclureN3 && !catFiltre && sevFiltre !== 'informatif') {

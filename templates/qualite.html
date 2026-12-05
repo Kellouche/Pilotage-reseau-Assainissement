@@ -39,6 +39,7 @@ Objet : Cockpit Contrôle Qualité Réseau V2.2 — audit, file d'anomalies,
             <h1><i class="fa-solid fa-clipboard-check" style="color:#38bdf8;"></i> Contrôle Qualité Réseau <span class="header-tag">V2.2</span></h1>
             <span id="header-projet-name" class="header-tag" style="background:#0284c7; color:white;">Chargement...</span>
             <span id="header-gpkg-version" class="header-tag">Version: ...</span>
+            <span id="header-audit-fraicheur" class="header-tag" style="display:none;" title="Date de production de l'audit qualité et état de fraîcheur par rapport au réseau actuel"></span>
             <button id="badge-config-qualite" class="header-tag" onclick="togglePanneauConfigQualite(event)"
                     style="cursor:pointer; border:none; display:none;" title="Réglages de l'audit qualité — seuils du verdict, poids des anomalies"></button>
         </div>
@@ -171,6 +172,10 @@ Objet : Cockpit Contrôle Qualité Réseau V2.2 — audit, file d'anomalies,
 
             <!-- Barre de filtrage -->
             <div class="filter-toolbar">
+                <select id="filter-bassin" class="filter-select" title="Filtrer par bassin versant">
+                    <option value="">Tous les bassins</option>
+                </select>
+
                 <select id="filter-categorie" class="filter-select">
                     <option value="">Toutes les catégories</option>
                     <option value="inversions_sens_ecoulement">Sens d'écoulement suspect (vs terrain)</option>
@@ -252,7 +257,8 @@ Objet : Cockpit Contrôle Qualité Réseau V2.2 — audit, file d'anomalies,
     </div>
 
     <!-- Scripts Logique Métier & Interaction -->
-    <script src="/static/js/qualite/qualite_etat_carte.js?v=5.2.31"></script>
+    <script src="/static/js/qualite/qualite_etat_carte.js?v=5.2.34"></script>
+    <script src="/static/js/qualite/qualite_bassins.js?v=5.2.34"></script>
     <script src="/static/js/qualite/qualite_file_fiche.js?v=5.2.28"></script>
     <script src="/static/js/qualite/qualite_orphelin_raccordement.js?v=5.2.26"></script>
     <script src="/static/js/qualite/qualite_table_modals.js?v=5.2.26"></script>

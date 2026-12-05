@@ -160,6 +160,7 @@
                 montrerModalProjet(false);
                 window._modalProjetFermeeExplicite = true;
                 chargerDonneesInitiales();
+                window.proposerAuditQualiteApresChargement();
             } catch (err) {
                 window.dialogueAlerte('Erreur : ' + err.message, 'erreur');
                 montrerChargement(false);
@@ -200,6 +201,38 @@
                 window.dialogueAlerte('Erreur : ' + err.message, 'erreur');
                 montrerChargement(false);
             }
+        };
+
+        // Proposition d'audit qualité après chargement d'un réseau :
+        // uniquement si aucun audit n'existe pour la version courante
+        // (404) ou si l'audit est obsolète (empreinte réseau/config
+        // modifiée) — jamais de relance si l'audit est à jour.
+        window.proposerAuditQualiteApresChargement = async function() {
+            try {
+                const r = await fetch('/api/v1/qualite/resume', { credentials: 'include' });
+                let besoin = false;
+                let obsolete = false;
+                if (r.status === 404) {
+                    besoin = true;
+                } else if (r.ok) {
+                    const d = await r.json();
+                    obsolete = d.obsolete === true;
+                    besoin = obsolete;
+                }
+                if (!besoin || typeof window.dialogueConfirmer !== 'function') return;
+                const ok = await window.dialogueConfirmer({
+                    titre: obsolete ? 'Audit qualité obsolète' : 'Audit qualité recommandé',
+                    type: 'confirmation',
+                    message: obsolete
+                        ? "Le réseau a changé depuis le dernier audit qualité. Relancer l'audit (~30 s) pour des scores et une simulation fiables ?"
+                        : "Le réseau vient d'être chargé sans audit qualité. Un audit (~30 s) détecte contre-pentes, cotes aberrantes et ruptures — recommandé avant toute simulation.",
+                    libelleValider: 'Lancer l\'audit',
+                    libelleIgnorer: 'Plus tard'
+                });
+                if (ok && typeof window.lancerAuditQualiteDepuisSimulation === 'function') {
+                    window.lancerAuditQualiteDepuisSimulation();
+                }
+            } catch (_) { /* silencieux : la proposition ne doit jamais gêner */ }
         };
 
         // Téléversement réseau avec gestion explicite de la projection :
@@ -331,6 +364,7 @@
                 window._modalProjetFermeeExplicite = true;
                 chargerDonneesInitiales();
                 if (ext === 'inp') _ouvrirHistoriqueBassinApresChargement();
+                window.proposerAuditQualiteApresChargement();
 
                 // Verdict d'import : ne notifier que les couches non
                 // reconnues (actionnable) — le succès est visible sur la

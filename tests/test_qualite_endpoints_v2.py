@@ -306,3 +306,72 @@ def test_qualite_cotes_fil_d_eau_patch(auth_headers):
     assert any("prof_fe_am" in c.lower() for c in data["champs_modifies"])
     assert any("prof_fe_av" in c.lower() for c in data["champs_modifies"])
 
+
+def test_qualite_scores_bassins(auth_headers):
+    """GET /scores-bassins : repli cache disque, scores par dimension,
+    clés d'anomalies pour le filtrage par bassin."""
+    client = TestClient(app)
+    # Force un audit pour garantir un rapport en cache
+    resp_a = client.get("/api/v1/qualite/analyse?force_refresh=true",
+                        headers=auth_headers)
+    assert resp_a.status_code == 200
+
+    resp = client.get("/api/v1/qualite/scores-bassins", headers=auth_headers)
+    assert resp.status_code == 200
+    data = resp.json()
+
+    assert "nb_bassins" in data
+    assert "score_moyen" in data
+    assert isinstance(data["bassins"], list)
+    for b in data["bassins"]:
+        assert "score_qualite" in b
+        assert "dimensions" in b
+        assert "cles_anomalies" in b
+        assert "non_evaluable" in b
+        # Les dimensions exposent le détail demandé (topo/alti/…)
+        for dim in ("topologie", "altimetrie"):
+            assert dim in b["dimensions"]
+            assert "score_qualite" in b["dimensions"][dim]
+
+
+def test_qualite_resume(auth_headers):
+    """GET /resume : synthèse légère sans recalcul, filtre par bassin
+    (exutoire_id nu ou préfixé) et indicateur d'obsolescence."""
+    client = TestClient(app)
+    client.get("/api/v1/qualite/analyse?force_refresh=true",
+               headers=auth_headers)
+
+    resp = client.get("/api/v1/qualite/resume", headers=auth_headers)
+    assert resp.status_code == 200
+    data = resp.json()
+    assert "date_analyse" in data
+    assert "obsolete" in data
+    assert "global" in data
+    assert "bassins" in data
+    # Vue globale : tous les bassins retournés
+    assert isinstance(data["bassins"], list)
+
+    # Filtre par le premier bassin disponible (par son exutoire_id)
+    bassins = data["bassins"]
+    if bassins:
+        b0 = bassins[0]
+        exutoire = b0.get("exutoire_noeud")
+        if exutoire is not None:
+            resp_f = client.get(
+                f"/api/v1/qualite/resume?bassin=exutoire:{exutoire}",
+                headers=auth_headers)
+            assert resp_f.status_code == 200
+            d_f = resp_f.json()
+            assert len(d_f["bassins"]) == 1
+            assert d_f["bassins"][0]["exutoire_noeud"] == exutoire
+
+
+def test_qualite_resume_sans_audit(auth_headers):
+    """GET /resume sans audit préalable → 404 propre (pas de recalcul)."""
+    # Réinitialiser le cache mémoire pour simuler un serveur frais ;
+    # le cache disque peut néanmoins répondre — on accepte 200 ou 404.
+    reinitialiser_cache_qualite()
+    client = TestClient(app)
+    resp = client.get("/api/v1/qualite/resume", headers=auth_headers)
+    assert resp.status_code in (200, 404)
+
