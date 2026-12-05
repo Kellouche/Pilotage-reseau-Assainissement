@@ -44,6 +44,12 @@ router = APIRouter(prefix="/qualite", tags=["Qualité réseau — Scores & expor
 
 logger = logging.getLogger(__name__)
 
+# Cache résultat /scores-bassins et /resume : le calcul parcourt les
+# ancêtres de ~150 exutoires sur le graphe (~1 s sur 10 000 arêtes) —
+# on le sert tel quel tant que ni le réseau, ni les bassins, ni les
+# statuts d'anomalies n'ont changé.
+_CACHE_SCORES_BASSINS = {"cle": None, "data": None}
+
 @router.get("/scores", response_model=Dict[str, Any])
 async def get_scores_qualite(
     db: Session = Depends(get_db),
@@ -257,7 +263,7 @@ def _calculer_scores_bassins(db: Session, ctx: TenantContext,
     from pathlib import Path
 
     from src.analyse_qualite_gpkg import DIMENSIONS_SCORES
-    from src.domain.detecteur_bassins import tracer_cluster_depuis_exutoire
+    from src.domain.detecteur_bassins import elements_bassin_depuis_exutoire
 
     stats = rapport.get("statistiques_globales") or {}
     gpkg_path = stats.get("gpkg_path")
@@ -272,10 +278,42 @@ def _calculer_scores_bassins(db: Session, ctx: TenantContext,
 
     # Uniquement les bassins du projet actif (jamais ceux d'un autre projet
     # de la même organisation).
-    project, _version_id = _projet_et_version(db, ctx)
+    project, version_id = _projet_et_version(db, ctx)
     if project is None:
         return {"date_analyse": rapport.get("date_analyse"),
                 "nb_bassins": 0, "score_moyen": 0, "bassins": []}
+
+    # Empreinte d'invalidation : réseau (chemin+mtime), version GPKG,
+    # config qualité, définition des bassins (cache clusters) et
+    # cycle de vie des anomalies (compteur + dernière mise à jour).
+    try:
+        gpkg_mtime = Path(gpkg_path).stat().st_mtime if gpkg_path else 0
+    except OSError:
+        gpkg_mtime = 0
+    try:
+        clusters_mtime = Path(str(gpkg_path)).with_suffix(
+            ".clusters_cache.json").stat().st_mtime if gpkg_path else 0
+    except OSError:
+        clusters_mtime = 0
+    try:
+        from api.models_domaine import QualiteAnomalieStatut
+        from sqlalchemy import func as _f
+        st = db.query(_f.count(QualiteAnomalieStatut.id),
+                      _f.max(QualiteAnomalieStatut.updated_at)).filter(
+            QualiteAnomalieStatut.project_id == project.id,
+            QualiteAnomalieStatut.org_id == ctx.org_id,
+        ).one()
+        empreinte_statuts = (st[0], str(st[1]))
+    except Exception:
+        empreinte_statuts = None
+    cle_cache = (
+        str(gpkg_path), gpkg_mtime, version_id,
+        rapport.get("_empreinte_config"), clusters_mtime,
+        empreinte_statuts,
+    )
+    if _CACHE_SCORES_BASSINS["cle"] == cle_cache:
+        return _CACHE_SCORES_BASSINS["data"]
+
     from api import crud
     clusters_orm = db.query(crud.Cluster).filter(
         crud.Cluster.org_id == ctx.org_id,
@@ -310,6 +348,15 @@ def _calculer_scores_bassins(db: Session, ctx: TenantContext,
         return str(a.get("id_conduite") or a.get("id_regard")
                    or a.get("id") or a.get("fid") or "")
 
+    # Index par clé d'élément : sans lui, chaque bassin reparcourait les
+    # ~10 000 anomalies (157 bassins × 9 500 ≈ 1,5 M comparaisons →
+    # ~12 s par appel). On ne consulte plus que les clés du bassin.
+    par_cle = {}
+    for categorie, a in anomalies_actives:
+        cle = _cle_element(a)
+        if cle:
+            par_cle.setdefault(cle, []).append((categorie, a))
+
     bassins = []
     for src in sources:
         ids_conduites: set = set()
@@ -327,9 +374,10 @@ def _calculer_scores_bassins(db: Session, ctx: TenantContext,
             except Exception:
                 pass
             if noeud in G.nodes:
-                trace = tracer_cluster_depuis_exutoire(G, noeud)
-                edges = trace.get("edges") or set()
-                noeuds_bassin = {str(n) for n in (trace.get("noeuds") or set())}
+                # Variante allégée : seules edges/noeuds sont utiles ici
+                # (find_cycle + statistiques ≈ 19 s pour 157 exutoires).
+                edges, noeuds_trace = elements_bassin_depuis_exutoire(G, noeud)
+                noeuds_bassin = {str(n) for n in noeuds_trace}
                 ids_conduites = _ids_anomalies_bassin(G, edges)
                 nb_elements = len(edges)
                 non_evaluable = False
@@ -338,16 +386,15 @@ def _calculer_scores_bassins(db: Session, ctx: TenantContext,
             nb_elements = int(src.get("nb_conduites") or 0)
         denom = max(1, nb_elements)
 
-        # Rattacher les anomalies : par id_conduite (C_N) ou par code de
-        # nœud (id_regard) contenu dans le bassin.
+        # Rattacher les anomalies via l'index par clé : seules les
+        # anomalies des conduites (C_N) ou nœuds du bassin sont
+        # candidates — sémantique identique à l'ancien parcours complet.
         bassins_anomalies = []
-        for categorie, a in anomalies_actives:
-            cle = _cle_element(a)
-            if not cle:
-                continue
-            if cle in ids_conduites or (
-                    cle in noeuds_bassin and a.get("id_regard")):
-                bassins_anomalies.append((categorie, a))
+        for cle in ids_conduites | noeuds_bassin:
+            for categorie, a in par_cle.get(cle, ()):
+                if cle in ids_conduites or (
+                        cle in noeuds_bassin and a.get("id_regard")):
+                    bassins_anomalies.append((categorie, a))
 
         # Scores par dimension : pénalité par élément = poids max de ses
         # anomalies dans la dimension (même règle que le moteur global).
@@ -432,13 +479,16 @@ def _calculer_scores_bassins(db: Session, ctx: TenantContext,
                                 x["score_qualite"] if x["score_qualite"] is not None else 0))
     scores_valides = [b["score_qualite"] for b in bassins
                       if b["score_qualite"] is not None]
-    return {
+    resultat = {
         "date_analyse": rapport.get("date_analyse"),
         "nb_bassins": len(bassins),
         "score_moyen": round(sum(scores_valides) / len(scores_valides), 1)
         if scores_valides else None,
         "bassins": bassins,
     }
+    _CACHE_SCORES_BASSINS["cle"] = cle_cache
+    _CACHE_SCORES_BASSINS["data"] = resultat
+    return resultat
 
 
 @router.get("/scores-bassins", response_model=Dict[str, Any])

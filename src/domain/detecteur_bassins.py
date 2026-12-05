@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-11-27
+Date de modification : 2026-12-05
 Objet : Partitionnement des bassins hydrauliques, geometries et geojson clusters (extrait de domain/detecteur_clusters.py)
 ================================================================================
 """
@@ -310,3 +310,20 @@ def tracer_cluster_depuis_exutoire(G: nx.DiGraph, exutoire_noeud: str) -> Dict[s
         'longueur_totale_m': stats['longueur_totale_m'],
         'cycles': cycles,
     }
+
+
+def elements_bassin_depuis_exutoire(G: nx.DiGraph, exutoire_noeud: str):
+    """Variante allégée de tracer_cluster_depuis_exutoire : retourne
+    uniquement (edges, noeuds) du bassin — sans find_cycle ni
+    calculer_statistiques, qui coûtaient ~19 s pour 157 exutoires sur
+    un réseau de ~10 000 arêtes (ces détails ne sont pas utilisés par
+    les consommateurs légers comme /qualite/scores-bassins)."""
+    if exutoire_noeud not in G:
+        return set(), set()
+
+    noeuds_amont = nx.ancestors(G, exutoire_noeud) | {exutoire_noeud}
+    edges_cluster = set()
+    for u, v, k, _data in _iterer_aretes_avec_data(G):
+        if u in noeuds_amont and v in noeuds_amont:
+            edges_cluster.add((u, v, k) if G.is_multigraph() else (u, v))
+    return edges_cluster, noeuds_amont
