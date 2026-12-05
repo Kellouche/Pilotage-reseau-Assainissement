@@ -71,35 +71,25 @@
                     let html = '';
                     if (epaDatasets.length > 0) {
                         html += `
-                            <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 12px; margin-bottom: 18px;">
+                            <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-bottom: 14px;">
                                 ${epaDatasets.map(ds => `
                                     <div onclick="chargerJeuDeDonnees('${ds.id}')"
-                                         style="background: rgba(255, 255, 255, 0.03); border: 1.5px solid rgba(255, 255, 255, 0.08); border-radius: 12px; padding: 14px 10px; text-align: center; cursor: pointer; transition: all 0.2s ease; display: flex; flex-direction: column; align-items: center; justify-content: space-between;"
-                                         onmouseover="this.style.background='rgba(2, 132, 199, 0.12)'; this.style.borderColor='#38bdf8'; this.style.transform='translateY(-2px)';"
-                                         onmouseout="this.style.background='rgba(255, 255, 255, 0.03)'; this.style.borderColor='rgba(255, 255, 255, 0.08)'; this.style.transform='translateY(0)';"
+                                         style="background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 8px 8px; text-align: center; cursor: pointer; transition: all 0.2s ease; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;"
+                                         onmouseover="this.style.background='rgba(2, 132, 199, 0.12)'; this.style.borderColor='#38bdf8';"
+                                         onmouseout="this.style.background='rgba(255, 255, 255, 0.03)'; this.style.borderColor='rgba(255, 255, 255, 0.08)';"
                                          title="${ds.description}">
-                                        
-                                        <div style="width: 48px; height: 48px; border-radius: 12px; background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.3); display: flex; align-items: center; justify-content: center; margin-bottom: 8px; font-size: 20px; color: ${ds.icon_color || '#38bdf8'};">
+
+                                        <div style="width: 30px; height: 30px; border-radius: 8px; background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.3); display: flex; align-items: center; justify-content: center; font-size: 14px; color: ${ds.icon_color || '#38bdf8'};">
                                             <i class="fas ${ds.icon || 'fa-tint'}"></i>
                                         </div>
 
-                                        <div style="font-weight: 700; color: #f8fafc; font-size: 0.86rem; margin-bottom: 4px; line-height: 1.25; min-height: 32px; display: flex; align-items: center; justify-content: center;">
+                                        <div style="font-weight: 700; color: #f8fafc; font-size: 0.78rem; line-height: 1.2;">
                                             ${ds.short_name || ds.title}
                                         </div>
 
-                                        <div style="margin-bottom: 6px;">
-                                            <span style="font-size: 0.65rem; background: rgba(16, 185, 129, 0.18); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.4); padding: 2px 6px; border-radius: 4px; font-weight: 700; text-transform: uppercase;">
-                                                <i class="fas fa-check-circle me-1"></i> EPA Certifié
-                                            </span>
-                                        </div>
-
-                                        <div style="font-size: 0.70rem; color: #94a3b8; margin-bottom: 10px;">
+                                        <div style="font-size: 0.64rem; color: #94a3b8;">
                                             ${ds.pipes_count} conduites &bull; ${ds.nodes_count} regards
                                         </div>
-
-                                        <button class="btn btn-sm" style="width: 100%; background: #0284c7; color: white; border: none; font-weight: 700; padding: 5px 10px; border-radius: 6px; font-size: 0.75rem; pointer-events: none;">
-                                            <i class="fas fa-folder-open me-1"></i> Charger
-                                        </button>
                                     </div>
                                 `).join('')}
                             </div>
