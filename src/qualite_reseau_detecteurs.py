@@ -269,11 +269,11 @@ class QualiteReseauDetecteursPhysiques:
 
     def detecter_capacite_debit(self, ids_conduites: List[int] = None) -> List[Dict[str, Any]]:
         """Détecte les conduites sous-dimensionnées selon une formule empirique
-        de débit nominal (heuristique d'ingénierie paramétrable).
+        de débit nominal (règles de l'art paramétrables).
 
         Formule : Q_nominal = 3.1 * D^2.2  (D en mm, Q en L/s)
         Vérifie également la vitesse d'écoulement : 0.3 < V < 3.0 m/s
-        (bornes heuristiques, non normatives)
+        (bornes de règles de l'art paramétrables, non normatives)
         """
         anomalies = []
 

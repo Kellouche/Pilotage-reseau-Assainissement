@@ -208,7 +208,7 @@ Décision structurante : le MVP est **strictement centré** sur la chaîne de va
 - **Saut de pente (dénivelée)** : différence de cote brutale entre conduite entrante et sortante (chute hydraulique).
 - **Écoulement à surface libre** : l'eau n'occupe pas toute la section ; en charge = canalisation pleine, risque de mise sous pression.
 - **Manning-Strickler** : $V = K \cdot R_h^{2/3} \cdot I^{1/2}$ (vitesse, rugosité, rayon hydraulique, pente).
-- **Formule empirique de débit nominal** (heuristique d'ingénierie paramétrable, non normative) : $Q \approx 3{,}1 \cdot D^{2{,}2}$.
+- **Formule empirique de débit nominal** (règles de l'art paramétrables, non normatives) : $Q \approx 3{,}1 \cdot D^{2{,}2}$.
 - **EPA SWMM 5.2** : moteur de simulation dynamique de référence (crues pluviales, ondes de crue, débordements).
 - **MNT / DEM** : grille raster d'altitude du sol, indispensable aux bassins versants réels.
 - **Cluster hydraulique** : groupe connexe de canalisations et regards s'écoulant vers un même exutoire.
