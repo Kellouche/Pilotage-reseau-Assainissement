@@ -119,15 +119,11 @@ function chargerDonneesInitiales() {
                         document.getElementById('stat-total').textContent = '0';
                         document.getElementById('mini-stats').innerHTML = '<span style="color: #f59e0b;"><i class="fas fa-info-circle me-1"></i> Projet vierge (aucun réseau)</span>';
                         document.getElementById('modal-project-status').textContent = 'Aucun réseau chargé — Espace de travail vierge';
-                        const resetSec = document.getElementById('section-reset-project');
-                        if (resetSec) resetSec.style.display = 'none';
                         if (!_modalDejaFermee) {
                             montrerModalProjet(true);
                         }
                         return;
                     } else {
-                        const resetSec = document.getElementById('section-reset-project');
-                        if (resetSec) resetSec.style.display = 'block';
                         document.getElementById('modal-project-status').textContent = `Réseau actif : ${d.project_name || 'Chargé'} (${totalObj} éléments)`;
                     }
                     document.getElementById('stat-total').textContent = d.compteurs.conduites || 0;

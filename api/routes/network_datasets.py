@@ -232,11 +232,6 @@ def load_benchmark_dataset(
     except Exception:
         pass
     try:
-        from api.routes.qualite import reinitialiser_cache_qualite
-        reinitialiser_cache_qualite()
-    except Exception:
-        pass
-    try:
         from api.main import reset_layers_cache
         reset_layers_cache()
     except Exception:

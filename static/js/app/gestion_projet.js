@@ -140,34 +140,6 @@
             return window.chargerJeuDeDonnees('ville_complete');
         };
 
-        window.reinitialiserProjetVierge = async function() {
-            const _okReset = window.dialogueConfirmer
-                ? await window.dialogueConfirmer({
-                    titre: 'Réinitialisation du projet',
-                    message: 'Voulez-vous réinitialiser votre projet et vider le réseau affiché ?',
-                    type: 'danger',
-                    libelleValider: 'Réinitialiser',
-                    libelleIgnorer: 'Annuler',
-                })
-                : confirm('Voulez-vous réinitialiser votre projet et vider le réseau affiché ?');
-            if (!_okReset) return;
-            montrerChargement(true, 'Réinitialisation du projet…', 15 * 60 * 1000);
-            try {
-                const token = localStorage.getItem('swmm_access_token');
-                const headers = { 'Content-Type': 'application/json' };
-                if (token) headers['Authorization'] = `Bearer ${token}`;
-                const resp = await fetch('/api/v1/network/reset', { method: 'POST', headers, credentials: 'include' });
-                const data = await resp.json();
-                if (!resp.ok) throw new Error(data.detail || 'Erreur lors de la réinitialisation');
-                sessionStorage.setItem('projet_charge', 'true');
-                montrerModalProjet(false);
-                chargerDonneesInitiales();
-            } catch (err) {
-                window.dialogueAlerte('Erreur : ' + err.message, 'erreur');
-                montrerChargement(false);
-            }
-        };
-
         // Proposition d'audit qualité après chargement d'un réseau :
         // uniquement si aucun audit n'existe pour la version courante
         // (404) ou si l'audit est obsolète (empreinte réseau/config
