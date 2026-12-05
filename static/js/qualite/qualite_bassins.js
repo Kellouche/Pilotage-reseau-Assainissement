@@ -15,6 +15,10 @@ Objet : Filtre « Bassin versant » du cockpit qualité — liste déroulante
 // alimente le filtre « Bassin » et la bascule des KPIs en mode basin.
 let _bassinsData = null;
 let _clesBassinActif = null;
+// Texte KPI « Total · À traiter · Info » calculé pour le bassin
+// courant — relu par mettreAJourCompteurQueue qui sinon réécrirait
+// les totaux GLOBAUX de la synthèse à chaque filtrage.
+let _kpiBassinTotalTexte = null;
 
 function _cleBassin(b) {
     return String(b.cluster_id || b.bassin_ref || b.exutoire_noeud ||
@@ -46,15 +50,19 @@ function peuplerSelectBassins() {
     if (!sel || !_bassinsData || !_bassinsData.bassins) return;
     const precedent = sel.value;
     sel.innerHTML = '<option value="">Tous les bassins</option>';
-    _bassinsData.bassins.forEach(b => {
-        const opt = document.createElement('option');
-        opt.value = _cleBassin(b);
-        const score = b.score_qualite != null ? ` — ${b.score_qualite} %` : ' — non évalué';
-        // nb_anomalies exclut « donnees_manquantes » (N3, informatif —
-        // jamais anomalie) : le compteur colle avec la file et la carte.
-        opt.textContent = `${_nomBassin(b)}${score} (${b.nb_anomalies ?? 0} anom.)`;
-        sel.appendChild(opt);
-    });
+    // Tri alphabétique nature (« 16_… » avant « 34_… ») : 157 bassins
+    // dans l'ordre du cache clusters étaient introuvables.
+    [..._bassinsData.bassins]
+        .sort((a, b) => _nomBassin(a).localeCompare(_nomBassin(b), 'fr', { numeric: true }))
+        .forEach(b => {
+            const opt = document.createElement('option');
+            opt.value = _cleBassin(b);
+            const score = b.score_qualite != null ? ` — ${b.score_qualite} %` : ' — non évalué';
+            // nb_anomalies exclut « donnees_manquantes » (N3, informatif —
+            // jamais anomalie) : le compteur colle avec la file et la carte.
+            opt.textContent = `${_nomBassin(b)}${score} (${b.nb_anomalies ?? 0} anom.)`;
+            sel.appendChild(opt);
+        });
     if (precedent && [...sel.options].some(o => o.value === precedent)) {
         sel.value = precedent;
     }
@@ -72,6 +80,7 @@ function majKpisBassin() {
     const b = _bassinSelectionne();
     if (!b) {
         _clesBassinActif = null;
+        _kpiBassinTotalTexte = null;
         if (currentSynthese) afficherSynthese(currentSynthese);
         return;
     }
@@ -103,18 +112,26 @@ function majKpisBassin() {
     document.getElementById('kpi-alti-detail').textContent =
         `À compléter : ${alti.total_anomalies ?? 0}`;
 
-    // Compteurs d'anomalies recalculés sur les features du bassin
-    // (statut « à traiter » = défaut, cohérent avec la synthèse globale).
+    // Compteurs d'anomalies recalculés sur les features du bassin en
+    // appliquant les MÊMES filtres que la file (catégorie, sévérité,
+    // statut) : sinon le KPI affichait le total du bassin alors que la
+    // liste en dessous était filtrée (ex. 44 au KPI vs 34 dans la file).
+    const catF = document.getElementById('filter-categorie')?.value || '';
+    const sevF = document.getElementById('filter-severite')?.value || '';
+    const statF = document.getElementById('filter-statut')?.value || '';
     let ouvertes = 0, total = 0, info = 0;
     const cles = _clesBassinActif;
     (currentAnomaliesGeoJSON?.features || []).forEach(feat => {
         const p = feat.properties || {};
         if (!p.cle_anomalie || !cles.has(p.cle_anomalie)) return;
+        if (catF && !catF.split(',').includes(p.categorie)) return;
+        if (sevF && p.severite !== sevF) return;
+        if (statF && (p.statut || 'a_traiter') !== statF) return;
         total++;
         if ((p.statut || 'a_traiter') === 'a_traiter') ouvertes++;
         if (p.severite === 'informatif') info++;
     });
     document.getElementById('kpi-anom-ouvertes').textContent = ouvertes;
-    document.getElementById('kpi-anom-total').textContent =
-        `Total: ${total} · À traiter: ${ouvertes} · Info: ${info}`;
+    _kpiBassinTotalTexte = `Total: ${total} · À traiter: ${ouvertes} · Info: ${info}`;
+    document.getElementById('kpi-anom-total').textContent = _kpiBassinTotalTexte;
 }

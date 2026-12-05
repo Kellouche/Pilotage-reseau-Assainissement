@@ -166,7 +166,9 @@ function initEventHandlers() {
         const el = document.getElementById(id);
         if (!el) return;
         el.addEventListener('change', () => {
-            if (id === 'filter-bassin') majKpisBassin();
+            // En mode bassin, les compteurs KPI suivent les filtres :
+            // majKpisBassin recompte avec les mêmes critères que la file.
+            if (id === 'filter-bassin' || _bassinSelectionne()) majKpisBassin();
             filtrerEtMettreAJourCarte();
         });
     });

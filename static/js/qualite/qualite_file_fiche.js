@@ -36,10 +36,17 @@ function mettreAJourCompteurQueue() {
     const kpiOuvertes = document.getElementById('kpi-anom-ouvertes');
     const kpiTotal = document.getElementById('kpi-anom-total');
     if (kpiOuvertes) kpiOuvertes.textContent = currentQueueList.length;
-    if (kpiTotal && currentSynthese) {
-        const anom = currentSynthese.anomalies || {};
-        const nbInfo = anom.nb_informatif ?? (anom.par_severite?.informatif || 0);
-        kpiTotal.textContent = `Total: ${anom.total ?? 0} · À traiter: ${anom.nb_a_traiter ?? 0} · Info: ${nbInfo}`;
+    if (kpiTotal) {
+        // Mode bassin : conserver les totaux du bassin (calculés par
+        // majKpisBassin avec les mêmes filtres) — sinon cette pastille
+        // réaffichait les totaux GLOBAUX de la synthèse.
+        if (_clesBassinActif && typeof _kpiBassinTotalTexte === 'string') {
+            kpiTotal.textContent = _kpiBassinTotalTexte;
+        } else if (currentSynthese) {
+            const anom = currentSynthese.anomalies || {};
+            const nbInfo = anom.nb_informatif ?? (anom.par_severite?.informatif || 0);
+            kpiTotal.textContent = `Total: ${anom.total ?? 0} · À traiter: ${anom.nb_a_traiter ?? 0} · Info: ${nbInfo}`;
+        }
     }
 }
 
