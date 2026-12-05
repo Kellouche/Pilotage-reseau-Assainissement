@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-12-05
-Date de modification : 2026-12-05
+Date de modification : 2026-12-05 (compteur anomalies hors N3)
 Objet : Filtre « Bassin versant » du cockpit qualité — liste déroulante
         avec pastille score, filtrage carte/file par cle_anomalie et
         bascule des KPIs en vue bassin (extrait de qualite_etat_carte.js
@@ -50,16 +50,9 @@ function peuplerSelectBassins() {
         const opt = document.createElement('option');
         opt.value = _cleBassin(b);
         const score = b.score_qualite != null ? ` — ${b.score_qualite} %` : ' — non évalué';
-        // nb_anomalies inclut les « donnees_manquantes » (N3), catégorie
-        // masquée par défaut dans la carte : on ventile pour que le
-        // compteur colle avec ce que l'utilisateur voit à l'écran.
-        const nbTotal = b.nb_anomalies ?? 0;
-        const nbN3 = (b.anomalies_par_categorie || {}).donnees_manquantes || 0;
-        const nbVisibles = Math.max(0, nbTotal - nbN3);
-        const libAnom = nbN3 > 0
-            ? `${nbVisibles} anom. + ${nbN3} N3`
-            : `${nbTotal} anom.`;
-        opt.textContent = `${_nomBassin(b)}${score} (${libAnom})`;
+        // nb_anomalies exclut « donnees_manquantes » (N3, informatif —
+        // jamais anomalie) : le compteur colle avec la file et la carte.
+        opt.textContent = `${_nomBassin(b)}${score} (${b.nb_anomalies ?? 0} anom.)`;
         sel.appendChild(opt);
     });
     if (precedent && [...sel.options].some(o => o.value === precedent)) {

@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-11-24
- * Date de modification : 2026-11-29 (filtre catégories multi-valeurs + fin auto-zoom rebuild)
+ * Date de modification : 2026-12-05 (chargement parallèle, file 2 passes, tri sévérité+alpha)
  * Objet : État global, initialisation carte Leaflet, chargement données et synthèse — extrait de templates/qualite.html (découpage 600 lignes)
  * ================================================================================
  */
@@ -424,6 +424,12 @@ function afficherSynthese(syn) {
 }
 
 // 5. Filtrage et mise à jour de la carte + file
+// Deux passes : (1) filtrage + tri + rendu de la liste/fiches, instantané ;
+// (2) création des markers Leaflet par lots asynchrones — sinon des
+// milliers de popup/tooltip figeaient l'UI plusieurs secondes avant
+// même que la liste n'apparaisse.
+let _filtreReq = 0; // jeton d'annulation : un nouveau filtrage invalide les lots en vol
+
 function filtrerEtMettreAJourCarte() {
     if (!currentAnomaliesGeoJSON || !currentAnomaliesGeoJSON.features) return;
 
@@ -431,13 +437,14 @@ function filtrerEtMettreAJourCarte() {
     const sevFiltre = document.getElementById('filter-severite').value;
     const statFiltre = document.getElementById('filter-statut').value;
     const inclureN3 = document.getElementById('chk-toggle-n3').checked;
+    const _req = ++_filtreReq;
 
     clusterGroup.clearLayers();
     currentQueueList = [];
-    const markersToAdd = [];
 
     const bounds = L.latLngBounds([]);
 
+    // Passe 1 — filtrage (léger, synchrone)
     currentAnomaliesGeoJSON.features.forEach(feat => {
         const p = feat.properties;
         const coords = feat.geometry?.coordinates;
@@ -462,112 +469,30 @@ function filtrerEtMettreAJourCarte() {
             return;
         }
 
-        const lat = coords[1];
-        const lon = coords[0];
-        const latLng = L.latLng(lat, lon);
+        const latLng = L.latLng(coords[1], coords[0]);
         bounds.extend(latLng);
-
-        // Couleur icône
-        let color = 'var(--sev-informatif)';
-        if (p.severite === 'critique') color = 'var(--sev-critique)';
-        else if (p.severite === 'majeure') color = 'var(--sev-majeure)';
-        else if (p.severite === 'mineure') color = 'var(--sev-mineure)';
-
-        const marker = L.circleMarker(latLng, {
-            radius: p.severite === 'critique' ? 7 : (p.severite === 'majeure' ? 6 : 4),
-            fillColor: color,
-            color: '#ffffff',
-            weight: 1.5,
-            opacity: 1,
-            fillOpacity: 0.9,
-            severite: p.severite
-        });
-
-        // Popup rapide — pour les orphelins, version compacte : titre +
-        // ID + une ligne de contexte (la description complète reste dans
-        // la fiche). Pour les autres anomalies, affichage standard.
-        if (p._orphelin) {
-            const _estRegard = p._orphelin.genre === 'regard';
-            const _typeLbl = _estRegard && p._orphelin.type_noeud
-                ? ` ${String(p._orphelin.type_noeud).toLowerCase()}` : '';
-            const _resume = p._orphelin.resume ? ` — ${p._orphelin.resume}` : '';
-            marker.bindPopup(`
-                <div style="font-size:12px; min-width:200px;">
-                    <div style="font-weight:700; margin-bottom:4px; color:${color};">${_estRegard ? 'Nœud' + _typeLbl + ' isolé' : 'Tronçon orphelin'}</div>
-                    <div><strong>ID :</strong> <span class="monospace-tag">${p._orphelin.id}</span></div>
-                    <div style="margin:4px 0; color:#334155;">Aucune connexion au réseau${_resume}</div>
-                    <div style="display:flex; justify-content:space-between; margin-top:6px; align-items:center;">
-                        <span class="badge-sev badge-${p.severite}">${p.severite}</span>
-                        <span style="font-size:11px; font-weight:600;">Statut: ${p.statut || 'a_traiter'}</span>
-                    </div>
-                </div>
-            `);
-        } else {
-        marker.bindPopup(`
-            <div style="font-size:12px; min-width:200px;">
-                <div style="font-weight:700; margin-bottom:4px; color:${color};">${libelleCategorie(p.categorie).toUpperCase()}</div>
-                <div><strong>Tronçon:</strong> ${p.id_conduite || p.cle_anomalie?.substring(0,8)}</div>
-                <div style="margin:4px 0; color:#334155;">${p.description || ''}</div>
-                <div style="display:flex; justify-content:space-between; margin-top:6px; align-items:center;">
-                    <span class="badge-sev badge-${p.severite}">${p.severite}</span>
-                    <span style="font-size:11px; font-weight:600;">Statut: ${p.statut || 'a_traiter'}</span>
-                </div>
-            </div>
-        `);
-        }
-
-        // Infobulle au survol : le numéro du nœud/tronçon sans ouvrir la fiche
-        if (p._orphelin) {
-            const _tip = p._orphelin.genre === 'regard'
-                ? `Nœud isolé : ${p._orphelin.id}`
-                : `Tronçon orphelin : ${p._orphelin.id}`;
-            marker.bindTooltip(_tip, { permanent: false, direction: 'top', offset: [0, -6] });
-        }
-
-        marker.on('click', () => {
-            const idx = currentQueueList.findIndex(item => item.properties.cle_anomalie === p.cle_anomalie);
-            if (idx >= 0) {
-                currentQueueIndex = idx;
-                afficherFicheAnomalie(currentQueueList[currentQueueIndex], false);
-                mettreAJourCompteurQueue();
-            }
-        });
-
-        markersToAdd.push(marker);
-        currentQueueList.push({ feature: feat, marker: marker, properties: p });
+        currentQueueList.push({ feature: feat, marker: null, properties: p, _latlng: latLng });
     });
 
     // Tri de la file : SÉVÉRITÉ d'abord (critique → informatif), puis
-    // criticité tronçon décroissante en départage — l'utilisateur traite
-    // d'abord les anomalies les plus graves, pas les plus « coûteuses ».
+    // criticité tronçon décroissante, puis identifiant alphabétique —
+    // l'utilisateur traite d'abord les anomalies les plus graves, dans
+    // un ordre stable et prévisible.
     const criticite = (currentSynthese && currentSynthese.criticite_troncons) || {};
     const _poidsSev = { critique: 4, majeure: 3, mineure: 1, informatif: 0 };
+    const _cleTri = (it) => String(it.properties.id_conduite || it.properties.cle_anomalie || '');
     currentQueueList.sort((a, b) => {
         const sa = _poidsSev[a.properties.severite] || 0;
         const sb = _poidsSev[b.properties.severite] || 0;
         if (sb !== sa) return sb - sa;
         const ca = (criticite[a.properties.id_conduite] || {}).score || 0;
         const cb = (criticite[b.properties.id_conduite] || {}).score || 0;
-        return cb - ca;
+        if (cb !== ca) return cb - ca;
+        return _cleTri(a).localeCompare(_cleTri(b), 'fr', { numeric: true });
     });
 
-    // Ajout ultra-rapide par lots via addLayers
-    if (markersToAdd.length > 0) {
-        clusterGroup.addLayers(markersToAdd);
-    }
-
-    // Ajuster la vue carte si des points existent — sans animation :
-    // fitBounds animé déclenche moveend pendant que markercluster anime
-    // ses clusters → crash interne hasLayer(undefined).
-    if (bounds.isValid() && currentQueueList.length > 0) {
-        globalBoundsReseau = bounds;
-        map.fitBounds(bounds, { padding: [30, 30], maxZoom: 16, animate: false });
-    }
-
-    // Réinitialiser la file navigable — pas de zoomToShowLayer ici : les
-    // marqueurs viennent d'être recréés et un zoom en vol rendererait
-    // markercluster instable (Crash '_leaflet_id' interne). fitBounds
-    // ci-dessus recadre déjà sur l'ensemble filtré.
+    // Rendu immédiat de la file : fiche, compteur, tableau — la liste
+    // n'attend plus la création des markers.
     currentQueueIndex = 0;
     if (currentQueueList.length > 0) {
         afficherFicheAnomalie(currentQueueList[0], false);
@@ -587,6 +512,32 @@ function filtrerEtMettreAJourCarte() {
     }
     mettreAJourCompteurQueue();
     remplirTableauRecapitulatif();
+
+    // Passe 2 — markers par lots de 400 (setTimeout laisse respirer
+    // l'UI entre les lots). fitBounds en tout dernier, sans animation :
+    // fitBounds animé + markercluster en vol = crash interne
+    // hasLayer(undefined).
+    const file = currentQueueList;
+    const LOT = 400;
+    let i = 0;
+    const suite = () => {
+        if (_req !== _filtreReq) return; // filtrage plus récent en cours
+        const fin = Math.min(i + LOT, file.length);
+        const lot = [];
+        for (; i < fin; i++) {
+            const m = creerMarqueurAnomalie(file[i]);
+            file[i].marker = m;
+            lot.push(m);
+        }
+        if (lot.length) clusterGroup.addLayers(lot);
+        if (i < file.length) {
+            setTimeout(suite, 0);
+        } else if (bounds.isValid() && file.length > 0) {
+            globalBoundsReseau = bounds;
+            map.fitBounds(bounds, { padding: [30, 30], maxZoom: 16, animate: false });
+        }
+    };
+    suite();
 }
 
 // 6. Navigation dans la file

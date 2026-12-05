@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-11-30
+Date de modification : 2026-12-05
 Objet : Endpoints scores/statistiques qualite, validation incrementale, export CSV et etat du cache (extraits de routes/qualite.py).
 ================================================================================
 """
@@ -414,7 +414,13 @@ def _calculer_scores_bassins(db: Session, ctx: TenantContext,
             "score_qualite": score_bassin,
             "dimensions": dimensions,
             "nb_conduites": nb_elements or (src.get("nb_conduites") or 0),
-            "nb_anomalies": len(bassins_anomalies),
+            # « donnees_manquantes » (N3) est un signal de complétude
+            # altimétrique — informatif, JAMAIS anomalie (spec 05) :
+            # exclu du compteur pour ne pas polluer la vue, il reste
+            # visible dans anomalies_par_categorie et dimensions.altimetrie.
+            "nb_anomalies": sum(
+                1 for categorie, _a in bassins_anomalies
+                if categorie != "donnees_manquantes"),
             "anomalies_par_categorie": nb_anomalies_par_categorie,
             "distribution_severite": severite_counts,
             "cles_anomalies": cles_anomalies,
