@@ -237,7 +237,7 @@ CRUD regards/conduites/rejets sur le GPKG actif ; données servies en WGS84.
 | `GET` | `/simulations/reconciliation` | **Réconciliation 1:1 SIG ↔ INP : inventaire, ventilation du parc, hypothèses** |
 | `GET` | `/simulations/profil-en-long` | Profil en long hydraulique HGL |
 | `GET` | `/simulations/download/inp` · `/download/rpt` | `.inp` / `.rpt` officiels |
-| `GET` | `/simulations/rapport-diagnostic-pdf` · `/bms/ordre-mission-pdf` · `/agents/interpretation` | PDF & interprétation multi-agents |
+| `GET` | `/simulations/rapport-diagnostic-pdf` · `/bms/ordre-mission-pdf` · `/agents/interpretation` | PDF & interprétation multi-agents (agents = règles déterministes `src/domain/agents_expertise/`, pas de LLM — P2-29) |
 
 ### 4.7 Apports DWF — `/api/v1/apports`
 

@@ -33,7 +33,7 @@ DrainPilot 5.2 unifie l'analyse géospatiale, le contrôle qualité de données,
 4. **Alertes météorologiques réelles (BMS)** et ordres de mission terrain préventifs de curage.
 5. **Apports de temps sec (DWF)** multi-profils (domestique, industriel, continu) avec sélection cartographique interactive.
 6. **Extraction de sous-réseaux par pochoir spatial** selon une règle stricte d'intersection produisant une archive clé en main.
-7. **Chaîne d'expertise multi-agents** consolidée dans un rapport d'audit PDF A4.
+7. **Chaîne d'expertise multi-agents** consolidée dans un rapport d'audit PDF A4. *(Les « agents » sont des modules de **règles déterministes et versionnées** — `src/domain/agents_expertise/` — exécutés sur les résultats SWMM ; aucun modèle de langage génératif n'intervient, chaque conclusion est reproductible et auditée — P2-29.)*
 8. **Synchronisation terrain temps réel** en mode déconnecté (Offline-First) avec audit trail immuable.
 9. **Inventaire des éléments orphelins** (regards isolés, tronçons hors graphe ou sans exutoire) avec localisation cartographique cliquable.
 
