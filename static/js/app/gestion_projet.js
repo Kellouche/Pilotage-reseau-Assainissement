@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-04-20
- * Date de modification : 2026-12-05
+ * Date de modification : 2026-12-06 (ouverture sur filtre « Démos & Réels »)
  * Objet : Catalogue des jeux de données, chargement démo, master et import INP/GPKG
  * ================================================================================
  */
@@ -15,10 +15,123 @@
             const el = document.getElementById('modal-project');
             if (el) {
                 el.style.display = show ? 'flex' : 'none';
-                if (show) chargerCatalogueDatasets();
+                if (show) {
+                    // Ouverture : positionnée sur « Démos & Réels » avec
+                    // recherche vidée — l'utilisateur voit d'abord les
+                    // réseaux représentatifs avant les modèles EPA.
+                    _catalogueFilterCat = 'demo';
+                    const q = document.getElementById('catalogue-search-input');
+                    if (q) q.value = '';
+                    if (typeof window.setCatalogueFilter === 'function') {
+                        window.setCatalogueFilter('demo');
+                    }
+                    chargerCatalogueDatasets();
+                }
             }
         }
         window.montrerModalProjet = montrerModalProjet;
+
+        let _catalogueDatasets = [];
+        let _catalogueIsSuperAdmin = false;
+        let _catalogueFilterCat = 'demo';
+
+        window.setCatalogueFilter = function(cat, btn) {
+            _catalogueFilterCat = cat || 'all';
+            document.querySelectorAll('#catalogue-filter-tabs .cat-tab').forEach(el => {
+                const active = el.dataset.cat === _catalogueFilterCat;
+                el.style.background = active ? '#0284c7' : 'rgba(255,255,255,0.05)';
+                el.style.color = active ? 'white' : '#cbd5e1';
+                el.style.borderColor = active ? '#38bdf8' : 'rgba(255,255,255,0.1)';
+            });
+            const dsSec = document.getElementById('catalogue-datasets-section');
+            if (dsSec) dsSec.style.display = (_catalogueFilterCat === 'import') ? 'none' : 'block';
+            window.filtrerCatalogueDatasets();
+        };
+
+        window.filtrerCatalogueDatasets = function() {
+            const cont = document.getElementById('container-benchmark-datasets');
+            if (!cont) return;
+            const q = (document.getElementById('catalogue-search-input')?.value || '').trim().toLowerCase();
+            const items = _catalogueDatasets.filter(ds => {
+                const estEpa = ds.category === 'epa_certified' || ds.is_official;
+                if (_catalogueFilterCat === 'epa' && !estEpa) return false;
+                if (_catalogueFilterCat === 'demo' && estEpa) return false;
+                if (!q) return true;
+                const hay = `${ds.title || ''} ${ds.short_name || ''} ${ds.description || ''} ${ds.badge || ''}`.toLowerCase();
+                return hay.includes(q);
+            });
+            if (items.length === 0) {
+                cont.innerHTML = '<div style="text-align:center;color:#94a3b8;font-size:0.8rem;padding:18px;">Aucun réseau ne correspond à votre recherche.</div>';
+                return;
+            }
+            const gabarit = (n) => n >= 500 ? 'Métropole' : (n >= 20 ? 'Quartier' : 'Micro');
+            const carteDataset = (ds) => {
+                const estEpa = ds.category === 'epa_certified' || ds.is_official;
+                const locked = ds.id === 'ville_complete' && !_catalogueIsSuperAdmin;
+                const rec = ds.id === 'demo_temoin';
+                const icColor = ds.icon_color || (estEpa ? '#34d399' : '#38bdf8');
+                const clickAttr = locked ? '' : `onclick="chargerJeuDeDonnees('${ds.id}')"`;
+                return `
+                    <div ${clickAttr} title="${ds.description || ''}"
+                         style="background: ${rec ? 'rgba(2, 132, 199, 0.08)' : 'rgba(255, 255, 255, 0.03)'}; border: 1px solid ${rec ? 'rgba(56, 189, 248, 0.35)' : 'rgba(255, 255, 255, 0.08)'}; border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; cursor: ${locked ? 'not-allowed' : 'pointer'}; opacity: ${locked ? '0.62' : '1'}; transition: all 0.15s ease;"
+                         onmouseover="${locked ? '' : "this.style.background='rgba(2,132,199,0.14)';this.style.borderColor='#38bdf8';"}"
+                         onmouseout="${locked ? '' : `this.style.background='${rec ? 'rgba(2,132,199,0.08)' : 'rgba(255,255,255,0.03)'}';this.style.borderColor='${rec ? 'rgba(56,189,248,0.35)' : 'rgba(255,255,255,0.08)'}';`}">
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                            <div style="width: 26px; height: 26px; border-radius: 7px; background: rgba(15,23,42,0.7); display: flex; align-items: center; justify-content: center; color: ${icColor}; font-size: 0.8rem; flex-shrink: 0;">
+                                <i class="fas ${ds.icon || 'fa-project-diagram'}"></i>
+                            </div>
+                            <span style="font-weight: 700; color: #f8fafc; font-size: 0.84rem; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                                ${ds.short_name || ds.title}
+                            </span>
+                            <span style="font-size: 0.58rem; background: ${locked ? 'rgba(245,158,11,0.18)' : (estEpa ? 'rgba(16,185,129,0.16)' : 'rgba(56,189,248,0.16)')}; color: ${locked ? '#fbbf24' : (estEpa ? '#34d399' : '#38bdf8')}; border: 1px solid ${locked ? 'rgba(245,158,11,0.4)' : (estEpa ? 'rgba(16,185,129,0.35)' : 'rgba(56,189,248,0.35)')}; padding: 1px 6px; border-radius: 4px; font-weight: 800; text-transform: uppercase; flex-shrink: 0;">
+                                ${locked ? 'SuperAdmin' : (rec ? 'Recommandé' : (estEpa ? 'EPA' : (ds.badge || 'Exemple')))}
+                            </span>
+                        </div>
+                        <div style="font-size: 0.7rem; color: #94a3b8; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">
+                            ${ds.description || ''}
+                        </div>
+                        <div style="display: flex; align-items: center; justify-content: space-between; margin-top: auto; padding-top: 2px;">
+                            <span style="font-size: 0.66rem; color: #64748b;">
+                                ${Number(ds.pipes_count || 0).toLocaleString('fr-FR')} cond. &bull; ${Number(ds.nodes_count || 0).toLocaleString('fr-FR')} reg. &bull; <b style="color:#94a3b8;">${gabarit(ds.pipes_count || 0)}</b>
+                            </span>
+                            <button type="button" ${locked ? 'disabled' : ''} class="btn btn-sm" style="background: ${locked ? '#475569' : '#0284c7'}; color: white; border: none; font-weight: 700; padding: 3px 10px; border-radius: 6px; font-size: 0.7rem; cursor: ${locked ? 'not-allowed' : 'pointer'};">
+                                ${locked ? 'Restreint' : 'Charger'}
+                            </button>
+                        </div>
+                    </div>`;
+            };
+
+            const epaItems = items.filter(ds => ds.category === 'epa_certified' || ds.is_official);
+            const otherItems = items.filter(ds => !(ds.category === 'epa_certified' || ds.is_official));
+            let html = '';
+            if (epaItems.length > 0) {
+                html += `<div style="font-weight:700;font-size:0.7rem;color:#34d399;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:6px;"><i class="fas fa-certificate me-1"></i>Modèles certifiés US EPA (${epaItems.length})</div>`;
+                html += `<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; margin-bottom: 12px;">${epaItems.map(carteDataset).join('')}</div>`;
+            }
+            if (otherItems.length > 0) {
+                html += `<div style="font-weight:700;font-size:0.7rem;color:#38bdf8;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:6px;"><i class="fas fa-city me-1"></i>Réseaux d'exemple &amp; patrimoine (${otherItems.length})</div>`;
+                html += `<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px;">${otherItems.map(carteDataset).join('')}</div>`;
+            }
+            cont.innerHTML = html;
+        };
+
+        (function initCatalogueDropzone() {
+            document.addEventListener('DOMContentLoaded', () => {
+                const dz = document.getElementById('catalogue-dropzone');
+                if (!dz) return;
+                dz.addEventListener('dragover', (e) => { e.preventDefault(); dz.style.borderColor = '#38bdf8'; dz.style.background = 'rgba(2,132,199,0.12)'; });
+                dz.addEventListener('dragleave', () => { dz.style.borderColor = 'rgba(148,163,184,0.3)'; dz.style.background = 'rgba(15,23,42,0.45)'; });
+                dz.addEventListener('drop', (e) => {
+                    e.preventDefault();
+                    dz.style.borderColor = 'rgba(148,163,184,0.3)';
+                    dz.style.background = 'rgba(15,23,42,0.45)';
+                    const f = e.dataTransfer?.files?.[0];
+                    if (f && typeof window.televerserFichierReseau === 'function') {
+                        window.televerserFichierReseau({ target: { files: [f], value: '' } });
+                    }
+                });
+            });
+        })();
 
         window.chargerCatalogueDatasets = async function() {
             const cont = document.getElementById('container-benchmark-datasets');
@@ -30,31 +143,23 @@
                 const resp = await fetch('/api/v1/network/datasets?_t=' + Date.now(), { headers, credentials: 'include', cache: 'no-store' });
                 const res = await resp.json();
 
-                // Affichage du projet en cours si disponible
                 if (activeCont) {
                     if (res && res.active_project) {
                         const ap = res.active_project;
                         activeCont.style.display = 'block';
                         activeCont.innerHTML = `
-                            <div style="background: linear-gradient(135deg, rgba(2, 132, 199, 0.18), rgba(15, 23, 42, 0.8)); border: 1px solid #0284c7; border-radius: 10px; padding: 8px 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px;">
+                            <div style="background: linear-gradient(135deg, rgba(2, 132, 199, 0.2), rgba(15, 23, 42, 0.85)); border: 1px solid #0284c7; border-radius: 10px; padding: 9px 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px;">
                                 <div style="flex: 1; min-width: 0;">
                                     <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
-                                        <span style="font-weight: 700; color: #38bdf8; font-size: 0.85rem;">
-                                            <i class="fas fa-history me-1"></i> ${ap.name}
-                                        </span>
-                                        <span style="font-size: 0.62rem; background: rgba(56, 189, 248, 0.25); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.5); padding: 1px 6px; border-radius: 4px; font-weight: 800; text-transform: uppercase;">
-                                            En cours
-                                        </span>
+                                        <span style="font-weight: 700; color: #38bdf8; font-size: 0.86rem;"><i class="fas fa-history me-1"></i> ${ap.name}</span>
+                                        <span style="font-size: 0.62rem; background: rgba(56, 189, 248, 0.25); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.5); padding: 1px 6px; border-radius: 4px; font-weight: 800; text-transform: uppercase;">En cours</span>
                                     </div>
-                                    <div style="font-size: 0.68rem; color: #94a3b8; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-                                        ${ap.pipes_count} canalisations &bull; ${ap.nodes_count} regards — reprendre vos travaux
-                                    </div>
+                                    <div style="font-size: 0.7rem; color: #94a3b8; margin-top: 2px;">${ap.pipes_count} canalisations &bull; ${ap.nodes_count} regards — reprendre vos travaux</div>
                                 </div>
                                 <button onclick="reprendreProjetEnCours();" class="btn btn-sm" style="background: #0284c7; color: white; border: none; font-weight: 700; padding: 6px 14px; border-radius: 7px; cursor: pointer; white-space: nowrap; font-size: 0.78rem;">
                                     <i class="fas fa-folder-open me-1"></i> Ouvrir
                                 </button>
-                            </div>
-                        `;
+                            </div>`;
                     } else {
                         activeCont.style.display = 'none';
                         activeCont.innerHTML = '';
@@ -62,50 +167,9 @@
                 }
 
                 if (res && res.datasets) {
-                    const epaDatasets = res.datasets.filter(ds => ds.category === 'epa_certified' || ds.is_official);
-                    const otherDatasets = res.datasets.filter(ds => !(ds.category === 'epa_certified' || ds.is_official));
-
-                    // Liste en colonne de petites cartes épurées : nom +
-                    // badge + compteurs + bouton Charger. Sans icône ni
-                    // texte descriptif — la description reste en infobulle.
-                    const ligneDataset = (ds, estEpa) => `
-                        <div onclick="chargerJeuDeDonnees('${ds.id}')" style="background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px; padding: 6px 12px; display: flex; align-items: center; gap: 10px; cursor: pointer; transition: all 0.15s ease;"
-                             onmouseover="this.style.background='rgba(2, 132, 199, 0.12)'; this.style.borderColor='#38bdf8';"
-                             onmouseout="this.style.background='rgba(255, 255, 255, 0.03)'; this.style.borderColor='rgba(255, 255, 255, 0.08)';"
-                             title="${ds.description || ''}">
-                            <span style="font-weight: 700; color: #f8fafc; font-size: 0.82rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; min-width: 0;">
-                                ${ds.short_name || ds.title}
-                            </span>
-                            <span style="font-size: 0.6rem; color: #64748b; white-space: nowrap; flex-shrink: 0;">
-                                ${ds.pipes_count} cond. &bull; ${ds.nodes_count} reg.
-                            </span>
-                            <span style="font-size: 0.58rem; background: ${estEpa ? 'rgba(16,185,129,0.15)' : 'rgba(100,116,139,0.15)'}; color: ${estEpa ? '#34d399' : '#94a3b8'}; border: 1px solid ${estEpa ? 'rgba(16,185,129,0.35)' : 'rgba(100,116,139,0.3)'}; padding: 1px 5px; border-radius: 3px; font-weight: 800; text-transform: uppercase; flex-shrink: 0;">
-                                ${estEpa ? 'EPA' : (ds.badge || 'Exemple')}
-                            </span>
-                            <button class="btn btn-sm" style="background: #0284c7; color: white; border: none; font-weight: 700; padding: 3px 10px; border-radius: 6px; font-size: 0.7rem; cursor: pointer; white-space: nowrap; flex-shrink: 0;">
-                                Charger
-                            </button>
-                        </div>`;
-
-                    let html = '';
-                    if (epaDatasets.length > 0) {
-                        html += `<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-bottom: 10px;">
-                            ${epaDatasets.map(ds => ligneDataset(ds, true)).join('')}
-                        </div>`;
-                    }
-
-                    if (otherDatasets.length > 0) {
-                        html += `
-                            <div style="font-weight: 700; font-size: 0.7rem; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 5px;">
-                                Réseaux d'exemple
-                            </div>
-                            <div style="display: grid; gap: 5px;">
-                                ${otherDatasets.map(ds => ligneDataset(ds, false)).join('')}
-                            </div>
-                        `;
-                    }
-
-                    cont.innerHTML = html;
+                    _catalogueDatasets = res.datasets;
+                    _catalogueIsSuperAdmin = Boolean(res.is_superadmin);
+                    window.filtrerCatalogueDatasets();
                 }
             } catch (e) {
                 console.warn('Erreur chargement catalogue datasets:', e);
