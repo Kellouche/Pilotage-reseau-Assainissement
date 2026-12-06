@@ -6,7 +6,7 @@ import pytest
 from api.core.auth import create_access_token, hash_password
 from api.core.security import TenantContext
 from api.database import Base, SessionLocal, engine
-from api.models import Canalisation, Cluster, Job, Membership, Organization, Project, Regard, Simulation, User
+from api.models import Canalisation, Cluster, Membership, Organization, Project, Regard, User
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -32,16 +32,13 @@ def test_setup(tmp_path, monkeypatch):
 
     db = SessionLocal()
 
-    # Nettoyage ordonné
-    db.query(Simulation).delete()
-    db.query(Job).delete()
-    db.query(Membership).delete()
-    db.query(User).delete()
-    db.query(Canalisation).delete()
-    db.query(Regard).delete()
-    db.query(Cluster).delete()
-    db.query(Project).delete()
-    db.query(Organization).delete()
+    # Nettoyage complet : toutes les tables ORM, enfants avant parents
+    # (sorted_tables = ordre topologique FK ; inversé = suppression sûre).
+    # La liste codée en dur laissait des lignes orphelines dès qu'un test
+    # externe peuplait une table hors liste → IntegrityError FK puis
+    # « database is locked » en cascade sous pytest-randomly.
+    for table in reversed(Base.metadata.sorted_tables):
+        db.execute(table.delete())
     db.commit()
 
     # Org A

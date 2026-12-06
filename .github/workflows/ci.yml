@@ -353,15 +353,17 @@ jobs:
       - name: Sonde /ready via Caddy
         run: |
           for i in $(seq 1 30); do
-            code=$(curl -sk -o /dev/null -w '%{http_code}' https://localhost/ready || true)
+            code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost/ready || true)
             [ "$code" = "200" ] && echo "ready OK" && exit 0
             sleep 10
           done
           echo "ready jamais 200 (dernier code: $code)"; docker compose logs --tail=50 web; exit 1
       - name: Scénario minimal API (health + auth)
         run: |
-          curl -sf https://localhost/health | grep -q '"status"'
-          code=$(curl -sk -o /dev/null -w '%{http_code}' https://localhost/auth/login)
+          # APP_DOMAIN=localhost → Caddy sert en HTTP simple sur :80
+          # (pas de TLS automatique pour localhost) — d'où http:// et non https://.
+          curl -sf http://localhost/health | grep -q '"status"'
+          code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost/auth/login)
           [ "$code" = "200" ] || [ "$code" = "302" ] || { echo "login page: $code"; exit 1; }
       - name: Arrêt et nettoyage
         if: always()
