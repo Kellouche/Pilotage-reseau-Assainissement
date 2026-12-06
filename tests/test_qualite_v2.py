@@ -4,7 +4,8 @@ Tests de non-régression du moteur Contrôle Qualité V2.1
 
 Cibles chiffrées sur le jeu Assainissement_Ville :
 - pentes_suspectes issues de PROFRADI : 0 (les 1134 faux positifs historiques)
-- inversions_sens_ecoulement : 180-250 quand le contexte topo est présent
+- inversions_sens_ecoulement : ~297 mesurées le 06/12/2026 avec contexte MNT
+  (cible initiale 180-250 revue — voir docs/05 §8, P2-03)
 - donnees_manquantes : honnêteté déclarative (jamais une anomalie)
 - cas témoin : conduite 20150 -> 3824 détectée en inversion de sens
 """

@@ -143,13 +143,15 @@ Affichage **disjoint** : `Qualité topologique : X %` et `Complétude altimétri
 
 ## 8. Cibles de recette — jeu « Ville » (10 295 conduites)
 
-| Catégorie | Actuel (défectueux) | Cible V2.1 |
-|---|---|---|
-| Pentes suspectes | 1 134 | **0** |
-| Inversions de sens avérées | 944 (bruit) | **180–250** |
-| Altimétrie indéterminée | 0 (masquée) | **7 500–8 500** |
-| Raccordements spatiaux extrêmes | non détectés | **10–25** |
-| Orphelins réels | ~350 | **≤ 15** |
+| Catégorie | Actuel (défectueux) | Cible V2.1 | Mesuré V2.1 (06/12/2026) |
+|---|---|---|---|
+| Pentes suspectes | 1 134 | **0** | **71** (contexte MNT — sévérité mineure « à valider » ; **0** sans contexte terrain) |
+| Inversions de sens avérées | 944 (bruit) | **180–250** | **297** |
+| Altimétrie indéterminée | 0 (masquée) | **7 500–8 500** | **9 015** |
+| Raccordements spatiaux extrêmes | non détectés | **10–25** | **39** |
+| Orphelins réels | ~350 | **≤ 15** | **15** (2 tronçons + 13 sans regard) |
+
+> **Remesure 2026-12-06** (`/api/v1/qualite/analyse`, projet « Réseau Réel Ville (Master Métropole) », même jeu de 10 295 conduites) : `identifiants_dupliques` = 52, `discontinuites_pose` = 1, `champs_manquants` = 29 ; scores — global **54,6**, topologie **99,4**, complétude **99,8**. Les écarts par rapport aux cibles (inversions, altimétrie indéterminée, déconnexions) sont documentés et à instruire dans le cadre de **P2-03** (cibles de précision/rappel) — ce ne sont pas des régressions : les compteurs d'ancrage exacts restent assertés dans `tests/test_qualite_v2.py::test_v2_2_ancres_chiffrees_spec_8`.
 
 **Cas témoins obligatoires :**
 - `ID_AMONT 20150 → ID_AVAL 3824` : L=35,2 m, distance 36,1 m, terrain 111,5→138,3 m (+76 %) → **doit être détecté** comme inversion de sens.
