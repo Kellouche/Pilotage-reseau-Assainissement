@@ -44,7 +44,7 @@ $$S_f = \frac{n^2 |Q| Q}{A_c^2 R_h^{4/3}}$$
 
 ### 1.2 Critères de validité
 
-- **Bilan de continuité massique** : erreur < ±5 % exigée par l'US EPA ; mesurée à **−0,166 %** (routage) et **−4,182 %** (ruissellement) sur le réseau de référence (cas d'illustration — chaque projet produit son propre bilan).
+- **Bilan de continuité massique** : erreur < ±5 % exigée par l'US EPA ; mesurée à **−0,009 à −0,065 %** (routage) et **−0,013 à −0,45 %** (ruissellement) sur les scénarios Ville des 02–03/12/2026 — tous « conforme » (cas d'illustration — chaque projet produit son propre bilan).
 - **Invariant produit** : les bilans de masse restent strictement tracés dans chaque `.rpt` archivé.
 
 ### 1.3 Interopérabilité `.inp`
@@ -176,11 +176,10 @@ La découverte est **générique** : elle ne présuppose aucune convention. Pour
 | Provenance | Extrémités | Part |
 |---|---|---|
 | `id` (identifiant strict) | 20 405 | 99,10 % |
-| `alias` / `alias_auto` | 79 + 75 | 0,75 % |
-| `snap` | (inclus ci-dessus) | — |
-| `spatial` (nœud créé, à vérifier) | 31 | 0,15 % |
+| `alias` / `alias_auto` | 79 + 0 | 0,38 % |
+| `snap` (≤ 0,50 m) | 80 | 0,39 % |
 | `absent` | **0** | 0 % |
-| **Total** | **20 590** | **99,85 % résolues** |
+| **Total résolues** | **20 564** | **99,87 %** (26 extrémités non résolues spatialement sur 20 590) |
 
 Sur ce même réseau de référence, la convention de nommage des codes de rejet est redécouverte par le mécanisme (distance mesurée 0,0 m) ; aucune convention supplémentaire ; snap 0,50 m conservé. Sur un autre projet, les conventions découvertes et la tolérance de snap sont **propres à son fichier** — conservées dans son propre `<fichier>.conventions.json`.
 
