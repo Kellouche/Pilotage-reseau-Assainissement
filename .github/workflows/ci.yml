@@ -365,6 +365,10 @@ jobs:
           echo "ready jamais 200"; docker compose logs --tail=50 web caddy; exit 1
       - name: Scénario minimal API (health + auth)
         run: |
+          echo "=== GET /health ==="
+          docker compose exec -T caddy wget -S -O - http://localhost/health 2>&1 | tail -15 || true
+          echo "=== GET /login ==="
+          docker compose exec -T caddy wget -S -O /dev/null http://localhost/login 2>&1 | tail -10 || true
           docker compose exec -T caddy wget -q -O - http://localhost/health | grep -q '"status"'
           # Page de connexion publique : /login (GET → 200 HTML ou 302 /cockpit)
           docker compose exec -T caddy wget -q -O /dev/null http://localhost/login
