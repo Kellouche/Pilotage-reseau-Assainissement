@@ -236,6 +236,11 @@ def init_db():
             )""",
             "CREATE UNIQUE INDEX IF NOT EXISTS uq_license_revocations_hash ON license_revocations (token_hash)",
             "CREATE INDEX IF NOT EXISTS ix_license_revocations_jti ON license_revocations (jti)",
+            # P2-23 — chaînage infalsifiable du journal d'audit (migration douce)
+            "ALTER TABLE audit_logs ADD COLUMN chain_seq INTEGER",
+            "ALTER TABLE audit_logs ADD COLUMN prev_hash VARCHAR(64)",
+            "ALTER TABLE audit_logs ADD COLUMN entry_hash VARCHAR(64)",
+            "CREATE UNIQUE INDEX IF NOT EXISTS uq_audit_logs_org_chain_seq ON audit_logs (org_id, chain_seq)",
         ):
             try:
                 conn.execute(text(ddl))

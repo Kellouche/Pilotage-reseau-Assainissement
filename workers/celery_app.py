@@ -71,6 +71,12 @@ celery_app.conf.update(
             "task": "workers.tasks.maintenance.purger_resultats_expires",
             "schedule": 86400.0,
         },
+        # P2-23 — vérification quotidienne des chaînes de hash du journal
+        # d'audit (infalsifiabilité) ; alerte si rupture détectée.
+        "verifier-chaines-audit-quotidien": {
+            "task": "workers.tasks.maintenance.verifier_chaines_audit",
+            "schedule": 86400.0,
+        },
     },
 )
 

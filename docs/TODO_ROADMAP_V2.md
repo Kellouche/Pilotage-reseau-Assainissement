@@ -45,7 +45,7 @@
 |---|---|---|---|---|---|
 | **P0** | Sécurité & vérité documentaire | 18 | 17 | Quasi bouclée — reste P0-04 | §2.4 |
 | **P1** | Industrialisation (Docker, CI, calcul async, état partagé, observabilité) | 67 | 65 | **QUASI TERMINÉE** — reste P1-31/32 (CI) | §3.12 |
-| **P2** | Fiabilité métier & Contrôle Qualité V2 | 30 | 18 (+1~) | **En cours** — P2-01/02/03 et P2-23→30 restantes | §4.7 |
+| **P2** | Fiabilité métier & Contrôle Qualité V2 | 30 | 22 (+1~) | **En cours** — P2-01/02/03, P2-21, P2-24→26, P2-28 restantes | §4.7 |
 | **P3** | UX, accessibilité, i18n | 30 | 0 | Non démarrée (chantier `/qualite` y contribue) | §5.7 |
 | **P4** | Mobile terrain offline-first | 20 | 0 | Non démarrée | §6.5 |
 | **P5** | Enrichissement produit & API publique | 22 | 0 | Non démarrée | §7.6 |
@@ -369,17 +369,17 @@
 ### 4.5 Synchronisation et intégrité
 
 - [x] **P2-22 · P2 · M — Politique de conflits des cotes** _(fait 2026-12-03 — `api/services/sync_conflits_service.py` : `evaluer_conflits_cotes` filtre les champs altimétriques (`profondeur`/`profrad`/`hfermsol` regards, `prof_fe_am`/`prof_fe_av` conduites) — écart > `SEUIL_CONFLIT_COTE_M` = 2 m (réf. ADR 0007) → rejet du champ + `conflit_cote` dans `SyncAck.conflicts` ; `consigner_conflits_cotes` upsert `NodeCoteValidation` statut `a_valider_bureau` (visible dans le registre cotes suspectes, `valeur_validee` préservée) + `AuditLog` immuable `terrain.sync.cote_conflit` ; câblé dans `POST /sync/push` regards+conduites (mise à jour seulement — la création n'a pas de base de comparaison) ; champs non-cote de la même poussée toujours appliqués ; UI : badge « Conflit sync » + comptage/filtre « à certifier » étendu ; **bug de résolution corrigé** : `feature_id` ambigu (code métier numérique vs PK) — `changes["id"]` de l'écho /delta prime, puis code/fid métier, PK en repli (avant : PK toujours essayée en premier → écriture possible sur le mauvais nœud) ; 11 tests `test_sync_conflits_cotes.py` (conflits + ambiguïtés) ; 942/942 verts)_
-- [ ] **P2-23 · P2 · M — Journal d'audit infalsifiable** : chaînage de hash des entrées d'audit, vérification périodique, export.
+- [x] **P2-23 · P2 · M — Journal d'audit infalsifiable** _(fait 2026-12-06 — `api/services/audit_chain.py` : chaque entrée reçoit `chain_seq` monotone par organisation + `prev_hash`/`entry_hash` SHA-256 sur sérialisation canonique ; contrainte unique `(org_id, chain_seq)` + retry sur savepoint pour les écritures concurrentes ; `chainer_entree_audit` câblé dans `crud.log_audit` et la suppression de compte (anonymisation RGPD → `rechainera_org` recalcule les empreintes des orgs touchées) ; migration alembic `l2m3n4o5p6q7` avec backfill des lignes historiques + migration douce `init_db` ; `GET /audit/chain/verify` et `GET /audit/export` (JSON/CSV, rôle admin) ; tâche beat quotidienne `verifier_chaines_audit` ; 10 tests `test_audit_chain.py` — rupture contenu/suppression/prev_hash détectée)_
 
 ### 4.6 Qualité du code
 
 - [ ] **P2-24 · P2 · XL — Découper les fichiers > 600 lignes** par lots (cibles : `api/routes/qualite.py` 1 657, `src/domain/rapport_diagnostic.py` 1 694, `api/services/aux_altimetrie_service.py` 1 471, `api/routes/simulations_profil.py`, `network.py`, `simulations.py`) ; un lot = une PR = Golden Master identique.
 - [ ] **P2-25 · P2 · M — Typage** : `mypy` progressif sur `api/core` puis `api/services`.
 - [ ] **P2-26 · P2 · M — Seuil de couverture** : 80 % sur `api/core`, 70 % sur `api/services`.
-- [ ] **P2-27 · P3 · S — Contrôle automatique de la taille des fichiers** dans la CI (échec au-delà de 600 lignes pour tout fichier **nouveau ou modifié**).
+- [x] **P2-27 · P3 · S — Contrôle automatique de la taille des fichiers** dans la CI (échec au-delà de 600 lignes pour tout fichier **nouveau ou modifié**).
 - [ ] **P2-28 · P2 · M — Rapport PDF** : refléter les hypothèses par défaut et la qualité des données (score disjoint) ; filigrane du plan.
-- [ ] **P2-29 · P3 · S — Clarifier le statut des « agents »** (règles déterministes vs modèle de langage) dans la doc produit et les rapports.
-- [ ] **P2-30 · P2 · S — Mise à jour de `docs/03` et `docs/05`** : remesurer tous les chiffres cités (règle d'or documentaire).
+- [x] **P2-29 · P3 · S — Clarifier le statut des « agents »** (règles déterministes vs modèle de langage) dans la doc produit et les rapports.
+- [x] **P2-30 · P2 · S — Mise à jour de `docs/03` et `docs/05`** : remesurer tous les chiffres cités (règle d'or documentaire).
 
 **Porte de sortie P2** : précision/rappel mesurés et conformes aux seuils ; paramètres hydrologiques explicites ; bilan de continuité tracé ; aucun fichier nouveau > 600 lignes ; doc 03/05 remesurées.
 

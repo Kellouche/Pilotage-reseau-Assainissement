@@ -315,6 +315,9 @@ class AuditLogResponse(BaseModel):
     ip_address: Optional[str] = None
     details: Optional[Dict[str, Any]] = None
     created_at: datetime
+    chain_seq: Optional[int] = None
+    prev_hash: Optional[str] = None
+    entry_hash: Optional[str] = None
 
     model_config = ConfigDict(from_attributes=True)
 

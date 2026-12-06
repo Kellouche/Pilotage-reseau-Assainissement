@@ -200,10 +200,16 @@ def delete_my_account(
     identifiants = _identifiants_personnels(user)
 
     # Anonymisation des journaux d'audit (conservés pour sécurité, P0-18)
+    org_ids = [m.org_id for m in user.memberships]
     db.execute(
         update(AuditLog).where(AuditLog.user_id == user.id)
         .values(user_id=None)
     )
+    # P2-23 — user_id est couvert par l'empreinte : recalculer la chaîne
+    # des organisations touchées pour conserver l'intégrité vérifiable.
+    from api.services.audit_chain import rechainera_org
+    for org_id in set(org_ids):
+        rechainera_org(db, org_id)
 
     # Anonymisation des fiches terrain rattachées au compte
     if identifiants:
@@ -221,8 +227,8 @@ def delete_my_account(
     )
 
     # Journal de suppression : tracé sans identifiant direct (RGPD, P0-18)
-    org_ids = [m.org_id for m in user.memberships]
-    db.add(AuditLog(
+    from api.services.audit_chain import chainer_entree_audit
+    chainer_entree_audit(db, AuditLog(
         org_id=org_ids[0] if org_ids else "",
         user_id=None,
         action="user.account_deleted",

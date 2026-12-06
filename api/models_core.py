@@ -250,6 +250,12 @@ class AuditLog(Base):
     ip_address: Mapped[Optional[str]] = mapped_column(String(45), nullable=True)
     details: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utc_now, index=True, nullable=False)
+    # P2-23 — chaînage infalsifiable : seq monotone par org, empreinte de
+    # l'entrée précédente et empreinte propre (SHA-256, voir
+    # api/services/audit_chain.py). NULL pour les lignes historiques.
+    chain_seq: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    prev_hash: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    entry_hash: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -262,11 +268,17 @@ class AuditLog(Base):
             "ip_address": self.ip_address,
             "details": self.details or {},
             "created_at": self.created_at.isoformat() if self.created_at else None,
+            "chain_seq": self.chain_seq,
+            "prev_hash": self.prev_hash,
+            "entry_hash": self.entry_hash,
         }
 
     __table_args__ = (
         # P1-36 — listing d'audit par organisation trié par date
         Index("ix_audit_logs_org_created", "org_id", "created_at"),
+        # P2-23 — un seul chain_seq par organisation (les NULL historiques
+        # sont multiples autorisés par SQL).
+        UniqueConstraint("org_id", "chain_seq", name="uq_audit_logs_org_chain_seq"),
     )
 
 
