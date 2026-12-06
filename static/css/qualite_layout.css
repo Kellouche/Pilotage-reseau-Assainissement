@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-11-24
- * Date de modification : 2026-11-28 (infobulles KPI + bandeau « Comment lire cet écran »)
+ * Date de modification : 2026-12-06 (filtres responsive : wrap + flex)
  * Objet : Layout cockpit qualité (en-tête, synthèse, split-screen, panneaux, filtres, file) — extrait de templates/qualite.html (découpage 600 lignes)
  * ================================================================================
  */
@@ -239,7 +239,7 @@ body {
 
 .map-overlay-controls {
     position: absolute;
-    top: 12px;
+    top: 56px;
     right: 12px;
     z-index: 990;
     display: flex;
@@ -314,13 +314,14 @@ body {
     box-shadow: 0 1px 3px rgba(0,0,0,0.06);
 }
 
-/* Filtres rapides */
+/* Filtres rapides — grille 2×2 : les 4 selects restent toujours
+   visibles dans le panneau (min-width 440px), quelle que soit la
+   longueur des libellés (noms de bassins + compteurs). */
 .filter-toolbar {
     padding: 10px 14px;
     border-bottom: 1px solid var(--border-color);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
     gap: 8px;
     background: #ffffff;
 }
@@ -332,6 +333,8 @@ body {
     border: 1px solid var(--border-color);
     background: white;
     color: var(--text-primary);
+    width: 100%;
+    min-width: 0;
 }
 
 /* Navigateur dans la file */
