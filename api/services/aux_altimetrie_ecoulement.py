@@ -268,6 +268,33 @@ def _charger_contexte_altimetrie(db, org_id: str, project_id: str, layer_id: str
             return {"statut": "absent", "raison": "Couches regards/canalisations absentes."}, None, None, None, None
         regards_gdf = gpd.read_file(str(gpkg_path), layer=nom_regards)
         canas_gdf = gpd.read_file(str(gpkg_path), layer=nom_canas)
+
+        # Mapping sémantique des colonnes (choix utilisateur persisté dans
+        # conventions_reseau > proposition automatique) — transmis aux
+        # consommateurs via gdf.attrs.
+        try:
+            from api.services.mapping_colonnes_service import resoudre_colonne_theme
+            _attrs = {}
+            for _theme, _attr in (("id", "col_id_noeud"),
+                                  ("profondeur_radier", "col_profondeur_radier")):
+                _col = resoudre_colonne_theme(gpkg_path, nom_regards, _theme)
+                if _col and _col in regards_gdf.columns:
+                    _attrs[_attr] = _col
+            if _attrs:
+                regards_gdf.attrs.update(_attrs)
+            _attrs_c = {}
+            for _theme, _attr in (("id_amont", "col_id_amont"),
+                                  ("id_aval", "col_id_aval"),
+                                  ("prof_amont", "col_prof_amont"),
+                                  ("prof_aval", "col_prof_aval"),
+                                  ("diametre", "col_diametre")):
+                _col = resoudre_colonne_theme(gpkg_path, nom_canas, _theme)
+                if _col and _col in canas_gdf.columns:
+                    _attrs_c[_attr] = _col
+            if _attrs_c:
+                canas_gdf.attrs.update(_attrs_c)
+        except Exception as _e:
+            logger.debug("[altimetrie] Mapping colonnes indisponible : %s", _e)
     except Exception as e:
         return {"statut": "erreur", "raison": f"Lecture GPKG impossible : {e}"}, None, None, None, None
 

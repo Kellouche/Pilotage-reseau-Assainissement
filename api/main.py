@@ -58,6 +58,7 @@ from api.routes import (
     jobs,
     layers,
     licensing,
+    mapping_colonnes,
     mnt,
     network,
     network_datasets,
@@ -740,6 +741,7 @@ app.include_router(apports_write.router, prefix="/api/v1", tags=["Apports DWF �
 app.include_router(garde_fou.router, prefix="/api/v1", tags=["Garde-fou hydraulicien"])
 app.include_router(aux_layers.router, prefix="/api/v1", tags=["Couches SIG satellite"])
 app.include_router(extractions.router, prefix="/api/v1", tags=["Extraction par pochoir"])
+app.include_router(mapping_colonnes.router, prefix="/api/v1", tags=["Réseau — mapping colonnes"])
 
 # Compat : reset_layers_cache est defini dans api/routes/layers.py
 from api.routes.layers import reset_layers_cache  # noqa: F401,E402
