@@ -42,14 +42,24 @@ def upgrade() -> None:
         op.add_column('audit_logs', sa.Column('entry_hash', sa.String(64), nullable=True))
 
     bind = op.get_bind()
-    index_existant = {
-        i["name"] for i in sa.inspect(bind).get_indexes("audit_logs")
+    insp = sa.inspect(bind)
+    index_existant = {i["name"] for i in insp.get_indexes("audit_logs")}
+    contrainte_existante = {
+        c["name"] for c in insp.get_unique_constraints("audit_logs")
     }
-    if "uq_audit_logs_org_chain_seq" not in index_existant:
-        op.create_index(
-            'uq_audit_logs_org_chain_seq', 'audit_logs',
-            ['org_id', 'chain_seq'], unique=True,
-        )
+    # Contrainte unique (et non simple index) pour correspondre au
+    # UniqueConstraint du modèle — sinon `alembic check` verrait un écart.
+    # SQLite ne supporte pas ADD CONSTRAINT : mode batch (recreate table).
+    if ("uq_audit_logs_org_chain_seq" not in contrainte_existante
+            and "uq_audit_logs_org_chain_seq" not in index_existant):
+        if bind.dialect.name == "sqlite":
+            with op.batch_alter_table('audit_logs') as batch:
+                batch.create_unique_constraint(
+                    'uq_audit_logs_org_chain_seq', ['org_id', 'chain_seq'])
+        else:
+            op.create_unique_constraint(
+                'uq_audit_logs_org_chain_seq', 'audit_logs',
+                ['org_id', 'chain_seq'])
 
     # Backfill : rechaîner les lignes historiques sans empreinte, par
     # organisation, dans l'ordre d'insertion reconstitué.
@@ -90,10 +100,18 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     bind = op.get_bind()
-    index_existant = {
-        i["name"] for i in sa.inspect(bind).get_indexes("audit_logs")
+    insp = sa.inspect(bind)
+    index_existant = {i["name"] for i in insp.get_indexes("audit_logs")}
+    contrainte_existante = {
+        c["name"] for c in insp.get_unique_constraints("audit_logs")
     }
-    if "uq_audit_logs_org_chain_seq" in index_existant:
+    # Sur base créée par create_all (env.py base vide), l'unicité est une
+    # CONTRAINTE qui porte l'index : il faut la supprimer en premier,
+    # l'index ne peut pas être droppé seul (DependentObjectsStillExist).
+    if "uq_audit_logs_org_chain_seq" in contrainte_existante:
+        op.drop_constraint(
+            'uq_audit_logs_org_chain_seq', 'audit_logs', type_='unique')
+    elif "uq_audit_logs_org_chain_seq" in index_existant:
         op.drop_index('uq_audit_logs_org_chain_seq', table_name='audit_logs')
     cols = _colonnes_audit()
     for col in ("entry_hash", "prev_hash", "chain_seq"):
