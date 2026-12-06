@@ -350,21 +350,23 @@ jobs:
         run: docker compose config --quiet
       - name: Démarrage de la pile
         run: docker compose up -d --build --wait --wait-timeout 600
+      # Sonde depuis le conteneur caddy (réseau frontend) : évite les aléas
+      # du publish de ports sur le runner (proxy env, IPv6…). Caddy sert
+      # https://localhost avec son cert interne — wget busybox ne vérifie
+      # pas les certificats. Exit 0 uniquement sur HTTP 2xx/3xx→200.
       - name: Sonde /ready via Caddy
         run: |
           for i in $(seq 1 30); do
-            code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost/ready || true)
-            [ "$code" = "200" ] && echo "ready OK" && exit 0
+            if docker compose exec -T caddy wget -q -O /dev/null https://localhost/ready 2>/dev/null; then
+              echo "ready OK"; exit 0
+            fi
             sleep 10
           done
-          echo "ready jamais 200 (dernier code: $code)"; docker compose logs --tail=50 web; exit 1
+          echo "ready jamais 200"; docker compose logs --tail=50 web caddy; exit 1
       - name: Scénario minimal API (health + auth)
         run: |
-          # APP_DOMAIN=localhost → Caddy sert en HTTP simple sur :80
-          # (pas de TLS automatique pour localhost) — d'où http:// et non https://.
-          curl -sf http://localhost/health | grep -q '"status"'
-          code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost/auth/login)
-          [ "$code" = "200" ] || [ "$code" = "302" ] || { echo "login page: $code"; exit 1; }
+          docker compose exec -T caddy wget -q -O - https://localhost/health | grep -q '"status"'
+          docker compose exec -T caddy wget -q -O /dev/null https://localhost/auth/login
       - name: Arrêt et nettoyage
         if: always()
         run: docker compose down -v --remove-orphans
