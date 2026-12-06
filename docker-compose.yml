@@ -34,6 +34,9 @@ x-infra-env: &infra-env
   JWT_SECRET_KEY: ${JWT_SECRET_KEY:-}
   APP_ENV: ${APP_ENV:-production}
   API_RELOAD: ${API_RELOAD:-false}
+  # Hôte canonique = domaine servi (middleware 301 localhost→canonique) ;
+  # sans ça, APP_DOMAIN=localhost renverrait vers 127.0.0.1 hors site Caddy.
+  APP_CANONICAL_HOST: ${APP_CANONICAL_HOST:-${APP_DOMAIN:-localhost}}
   SMTP_HOST: ${SMTP_HOST:-}
   SMTP_PORT: ${SMTP_PORT:-1025}
   SMTP_USER: ${SMTP_USER:-}
