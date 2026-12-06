@@ -155,6 +155,8 @@ Affichage **disjoint** : `Qualité topologique : X %` et `Complétude altimétri
 
 > **P2-03 — cibles révisées (2026-12-06)** : les plages de comptages ci-dessus sont des ordres de grandeur de recette, pas des critères d'acceptation. Le critère contractuel devient **précision ≥ 0,80 et rappel ≥ 0,70 par catégorie d'anomalie**, mesuré contre la vérité terrain (`tests/data/verite_terrain/`) par `scripts/metriques_verite_terrain.py` — actif dès qu'une catégorie atteint 5 labels confirmés (`anomalie_reelle`/`faux_positif`, sources `expert_*` ou `revue_hydraulicien` ; les pseudo-labels `consensus` sont rapportés hors score officiel). Les 3 cas témoins restent des assertions de non-régression obligatoires.
 
+> **Capture silencieuse des labels (2026-12-06, P2-01/02)** : aucun geste supplémentaire n'est demandé à l'utilisateur. Ses actions métier existantes dans la file d'anomalies **sont** la vérité terrain : `corrigé` → `anomalie_reelle` (confiance 0,85), `revu`/dérogation « conforme sur site » → `faux_positif` (confiance 0,80), `à traiter` → aucun signal. `GET /api/v1/qualite/verite-terrain/export` convertit ces statuts (`api/services/verite_terrain_service.py`) au format du fichier de vérité ; la catégorie est résolue par appariement de `cle_anomalie` sur le rapport d'analyse. La page de revue `docs/revue/verite_terrain.html` reste un outil one-shot pour une expertise externe (hydraulicien/BET) — elle alimente le même format.
+
 **Cas témoins obligatoires :**
 - `ID_AMONT 20150 → ID_AVAL 3824` : L=35,2 m, distance 36,1 m, terrain 111,5→138,3 m (+76 %) → **doit être détecté** comme inversion de sens.
 - Tronçon « 16,2 m » reliant deux regards à 4,2 km → `deconnexion_spatiale_extreme`, jamais pente.
