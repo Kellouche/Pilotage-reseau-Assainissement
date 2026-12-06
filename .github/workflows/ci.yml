@@ -366,7 +366,8 @@ jobs:
       - name: Scénario minimal API (health + auth)
         run: |
           docker compose exec -T caddy wget -q -O - http://localhost/health | grep -q '"status"'
-          docker compose exec -T caddy wget -q -O /dev/null http://localhost/auth/login
+          # Page de connexion publique : /login (GET → 200 HTML ou 302 /cockpit)
+          docker compose exec -T caddy wget -q -O /dev/null http://localhost/login
       - name: Arrêt et nettoyage
         if: always()
         run: docker compose down -v --remove-orphans
