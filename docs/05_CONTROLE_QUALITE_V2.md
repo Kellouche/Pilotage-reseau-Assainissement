@@ -153,6 +153,8 @@ Affichage **disjoint** : `Qualité topologique : X %` et `Complétude altimétri
 
 > **Remesure 2026-12-06** (`/api/v1/qualite/analyse`, projet « Réseau Réel Ville (Master Métropole) », même jeu de 10 295 conduites) : `identifiants_dupliques` = 52, `discontinuites_pose` = 1, `champs_manquants` = 29 ; scores — global **54,6**, topologie **99,4**, complétude **99,8**. Les écarts par rapport aux cibles (inversions, altimétrie indéterminée, déconnexions) sont documentés et à instruire dans le cadre de **P2-03** (cibles de précision/rappel) — ce ne sont pas des régressions : les compteurs d'ancrage exacts restent assertés dans `tests/test_qualite_v2.py::test_v2_2_ancres_chiffrees_spec_8`.
 
+> **P2-03 — cibles révisées (2026-12-06)** : les plages de comptages ci-dessus sont des ordres de grandeur de recette, pas des critères d'acceptation. Le critère contractuel devient **précision ≥ 0,80 et rappel ≥ 0,70 par catégorie d'anomalie**, mesuré contre la vérité terrain (`tests/data/verite_terrain/`) par `scripts/metriques_verite_terrain.py` — actif dès qu'une catégorie atteint 5 labels confirmés (`anomalie_reelle`/`faux_positif`, sources `expert_*` ou `revue_hydraulicien` ; les pseudo-labels `consensus` sont rapportés hors score officiel). Les 3 cas témoins restent des assertions de non-régression obligatoires.
+
 **Cas témoins obligatoires :**
 - `ID_AMONT 20150 → ID_AVAL 3824` : L=35,2 m, distance 36,1 m, terrain 111,5→138,3 m (+76 %) → **doit être détecté** comme inversion de sens.
 - Tronçon « 16,2 m » reliant deux regards à 4,2 km → `deconnexion_spatiale_extreme`, jamais pente.
