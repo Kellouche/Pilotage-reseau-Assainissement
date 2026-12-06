@@ -39,6 +39,8 @@ def log_audit(
 ) -> None:
     """Enregistre une trace d'audit immuable et cloisonnée."""
     try:
+        from api.services.audit_chain import chainer_entree_audit
+
         log = AuditLog(
             org_id=org_id or "system",
             user_id=user_id,
@@ -47,7 +49,7 @@ def log_audit(
             target_id=str(target_id) if target_id else None,
             details=details or {},
         )
-        db.add(log)
+        chainer_entree_audit(db, log)
         db.commit()
     except Exception:
         db.rollback()

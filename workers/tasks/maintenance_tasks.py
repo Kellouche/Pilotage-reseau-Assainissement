@@ -124,3 +124,43 @@ def purger_resultats_expires(self) -> dict:
         return {"organisations": rapport}
     finally:
         db.close()
+
+
+@celery_app.task(name="workers.tasks.maintenance.verifier_chaines_audit",
+                 bind=True, max_retries=0)
+def verifier_chaines_audit(self) -> dict:
+    """
+    P2-23 — vérification périodique des chaînes de hash du journal d'audit.
+
+    Recalcule chaque empreinte SHA-256 de chaque organisation et journalise
+    une alerte si une rupture est détectée (altération, suppression ou
+    insertion d'une entrée). Ne modifie jamais les données.
+    """
+    from api.database import SessionLocal
+    from api.models import Organization
+    from api.services.audit_chain import verifier_chaine_audit
+    from sqlalchemy import select
+
+    db = SessionLocal()
+    try:
+        orgs = db.execute(select(Organization.id)).scalars().all()
+        rapport = {}
+        ruptures = []
+        for org_id in orgs:
+            res = verifier_chaine_audit(db, org_id)
+            rapport[org_id] = {
+                "ok": res["ok"],
+                "entrees_verifiees": res["entrees_verifiees"],
+                "non_chaines": res["non_chaines"],
+            }
+            if not res["ok"]:
+                ruptures.append({"org_id": org_id, **(res["premiere_rupture"] or {})})
+        if ruptures:
+            logger.error("[audit-chain] %d rupture(s) de chaîne détectée(s) : %s",
+                         len(ruptures), ruptures)
+        else:
+            logger.info("[audit-chain] Chaînes intègres : %d organisation(s) vérifiée(s)",
+                        len(orgs))
+        return {"organisations": rapport, "ruptures": ruptures}
+    finally:
+        db.close()

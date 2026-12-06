@@ -271,7 +271,7 @@ CRUD + `/{id}/geojson`, `/{id}/elevation` (IDW), `/{id}/regards-terrain[/recalcu
 | Routeur | Endpoints clés |
 |---|---|
 | `/api/v1/artifacts` | `GET /download` (clé ou URL présignée) |
-| `/api/v1/audit` | `GET /logs[/{id}]`, `GET /regards/{id}/history`, `GET /conduites/{id}/history` |
+| `/api/v1/audit` | `GET /logs[/{id}]`, `GET /regards/{id}/history`, `GET /conduites/{id}/history`, `GET /chain/verify`, `GET /export` (JSON/CSV) — **P2-23** : chaque entrée chaînée par SHA-256 (`chain_seq`/`prev_hash`/`entry_hash` par organisation), vérification `admin` + tâche beat quotidienne, export horodaté pour audit externe |
 | `/api/v1/organization` | `GET`/`POST`/`DELETE /collaborators` |
 | `/api/v1/license` | `GET /status` `/orders` `/proforma` (PDF) ; `POST /order` `/activate` |
 | `/api/v1/admin` | `GET /orders` `/organizations` ; `POST /orders/{id}/approve|reject` `/organizations/{id}/extend-trial` — **404 pour tout non-superadmin** |

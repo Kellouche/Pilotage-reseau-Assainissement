@@ -8,15 +8,20 @@ Objet : Journal d'audit des actions utilisateurs, modifications et traçabilité
 ================================================================================
 """
 
-from typing import Any, List, Optional
+import csv
+import io
+import json
+from datetime import UTC, datetime
+from typing import Any, List, Literal, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
 
 from api import crud, schemas
 from api.core.security import TenantContext, require_role
 from api.database import get_db
 from api.models import AuditLog
+from api.services.audit_chain import verifier_chaine_audit
 
 router = APIRouter(prefix="/audit", tags=["Traçabilité / Audit"])
 
@@ -149,3 +154,89 @@ def get_conduite_history(
         history.append(entry)
 
     return history
+
+
+# ============================================================
+# P2-23 — INFALSIFIABILITÉ : VÉRIFICATION ET EXPORT DE LA CHAÎNE
+# ============================================================
+
+@router.get("/chain/verify")
+def verify_audit_chain_integrity(
+    db: Session = Depends(get_db),
+    ctx: TenantContext = Depends(require_role("admin")),
+):
+    """
+    Vérifie l'intégrité de la chaîne de hash des entrées d'audit de
+    l'organisation active : recalcule chaque empreinte SHA-256 et chaque
+    lien ``prev_hash``, puis localise la première rupture éventuelle.
+    Réservé au rôle 'admin'.
+    """
+    return verifier_chaine_audit(db, ctx.org_id)
+
+
+@router.get("/export")
+def export_audit_logs(
+    format: Literal["json", "csv"] = Query("json", description="Format d'export"),
+    action: Optional[str] = Query(None),
+    target_type: Optional[str] = Query(None),
+    user_id: Optional[str] = Query(None),
+    since: Optional[datetime] = Query(None, description="Entrées postérieures à (ISO 8601)"),
+    until: Optional[datetime] = Query(None, description="Entrées antérieures à (ISO 8601)"),
+    limit: int = Query(50000, ge=1, le=50000),
+    db: Session = Depends(get_db),
+    ctx: TenantContext = Depends(require_role("admin")),
+):
+    """
+    Exporte le journal d'audit de l'organisation avec ses empreintes de
+    chaîne (``chain_seq``, ``prev_hash``, ``entry_hash``) — base de la
+    vérification externe d'intégrité. Réservé au rôle 'admin'.
+    """
+    query = db.query(AuditLog).filter(AuditLog.org_id == ctx.org_id)
+    if action:
+        query = query.filter(AuditLog.action == action)
+    if target_type:
+        query = query.filter(AuditLog.target_type == target_type)
+    if user_id:
+        query = query.filter(AuditLog.user_id == user_id)
+    if since:
+        query = query.filter(AuditLog.created_at >= since)
+    if until:
+        query = query.filter(AuditLog.created_at <= until)
+
+    logs = query.order_by(AuditLog.chain_seq.asc().nulls_last(), AuditLog.created_at.asc()).limit(limit).all()
+
+    if format == "csv":
+        tampon = io.StringIO()
+        colonnes = [
+            "chain_seq", "id", "created_at", "user_id", "action",
+            "target_type", "target_id", "ip_address", "details",
+            "prev_hash", "entry_hash",
+        ]
+        ecrivain = csv.DictWriter(tampon, fieldnames=colonnes)
+        ecrivain.writeheader()
+        for log in logs:
+            ecrivain.writerow({
+                "chain_seq": log.chain_seq,
+                "id": log.id,
+                "created_at": log.created_at.isoformat() if log.created_at else "",
+                "user_id": log.user_id,
+                "action": log.action,
+                "target_type": log.target_type,
+                "target_id": log.target_id,
+                "ip_address": log.ip_address,
+                "details": json.dumps(log.details or {}, ensure_ascii=False, sort_keys=True),
+                "prev_hash": log.prev_hash,
+                "entry_hash": log.entry_hash,
+            })
+        return Response(
+            content=tampon.getvalue(),
+            media_type="text/csv; charset=utf-8",
+            headers={"Content-Disposition": "attachment; filename=audit_logs_export.csv"},
+        )
+
+    return {
+        "org_id": ctx.org_id,
+        "exported_at": datetime.now(UTC).isoformat(),
+        "count": len(logs),
+        "logs": [log.to_dict() for log in logs],
+    }
