@@ -1,0 +1,20 @@
+{
+  "jeu": "Assainissement_Ville",
+  "version_schema": 1,
+  "genere_le": "2026-12-06",
+  "description": "Vérité terrain pour les métriques précision/rappel (P2-01/P2-02). Chaque entrée labellise une anomalie détectée : verdict = anomalie_reelle | faux_positif | a_verifier. Sources : expert_contre_expertise_2 (docs/05 §10), revue_hydraulicien (package de revue), consensus (pseudo-labels multi-signaux, non comptés dans les métriques officielles). Appariement prioritaire par cle_anomalie, sinon composite id_conduite|id_amont|id_aval|categorie.",
+  "entrees": [
+    {
+      "cle_anomalie": "b4a1c39d0a9caec5e8b7542c7142afe66077f438",
+      "categorie": "inversions_sens_ecoulement",
+      "id_conduite": "C_3604",
+      "id_amont": "20150",
+      "id_aval": "3824",
+      "verdict": "anomalie_reelle",
+      "source": "expert_contre_expertise_2",
+      "confiance": 0.9,
+      "note": "Cas témoin spec docs/05 §8 — inversion avérée : terrain +76 % le long du flux sur ~36 m entre regards (ID dupliqué, résolveur retient le regard proche).",
+      "verifie_le": "2026-11-25"
+    }
+  ]
+}
