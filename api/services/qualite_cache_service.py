@@ -148,6 +148,27 @@ def _appliquer_statuts_anomalies(rapport: Dict[str, Any], db: Session,
     return rapport
 
 
+def categorie_depuis_cle_anomalie(cle: str,
+                                  version_id: Optional[str]) -> Optional[str]:
+    """
+    Retrouve la catégorie d'une anomalie (`inversions_sens_ecoulement`, …)
+    à partir de son `cle_anomalie` en scannant le rapport en cache.
+    Utilisé pour renseigner `type_anomalie` à la volée quand le client
+    ne l'envoie pas (vérité terrain silencieuse — P2-01/02).
+    """
+    rapport = _cache_qualite.get("rapport")
+    if not rapport:
+        return None
+    for categorie, items in (rapport.get("anomalies") or {}).items():
+        for a in items:
+            if not isinstance(a, dict):
+                continue
+            if a.get("cle_anomalie") == cle or \
+                    _cle_anomalie(categorie, a, version_id) == cle:
+                return categorie
+    return None
+
+
 
 
 def _construire_contexte_terrain_qualite(db: Session, ctx: TenantContext) -> Optional[Dict[str, Any]]:

@@ -50,25 +50,40 @@ def _clés_anomalie(a: dict, categorie: str) -> set:
     return cles
 
 
-def _clés_label(e: dict) -> set:
-    categorie = e.get("categorie", "")
+def _clés_label(e: dict, categorie: str = None) -> set:
+    categorie = categorie if categorie is not None else e.get("categorie", "")
     cles = set()
     if e.get("cle_anomalie"):
         cles.add(e["cle_anomalie"])
     composite = "|".join(str(e.get(k) or "") for k in
-                         ("id_conduite", "id_amont", "id_aval", "categorie"))
-    cles.add(composite)
+                         ("id_conduite", "id_amont", "id_aval"))
+    cles.add(f"{composite}|{categorie}")
     return cles
 
 
-def indexer_anomalies(anomalies: dict) -> set:
-    cles = set()
+def indexer_anomalies(anomalies: dict) -> dict:
+    """Indexe les anomalies détectées : clé d'appariement -> catégorie."""
+    index = {}
     for categorie, items in anomalies.items():
         if categorie in CATEGORIES_EXCLUES or not isinstance(items, list):
             continue
         for a in items:
-            cles |= _clés_anomalie(a, categorie)
-    return cles
+            for cle in _clés_anomalie(a, categorie):
+                index[cle] = categorie
+    return index
+
+
+def _resoudre_categorie(label: dict, cles_du_label: set,
+                        index_anomalies: dict) -> str:
+    """Catégorie du label : explicite, sinon déduite de l'anomalie
+    détectée correspondante (labels exportés du cockpit sans catégorie),
+    sinon 'inconnue'."""
+    if label.get("categorie"):
+        return label["categorie"]
+    for cle in cles_du_label:
+        if cle in index_anomalies:
+            return index_anomalies[cle]
+    return "inconnue"
 
 
 def _vide() -> dict:
@@ -85,7 +100,7 @@ def _scores(c: dict):
 
 
 def calculer_metriques(analyse: dict, verite: dict) -> dict:
-    cles_detectees = indexer_anomalies(analyse.get("anomalies") or {})
+    index_anomalies = indexer_anomalies(analyse.get("anomalies") or {})
 
     officiel = defaultdict(_vide)
     consensus = defaultdict(_vide)
@@ -93,7 +108,11 @@ def calculer_metriques(analyse: dict, verite: dict) -> dict:
     global_consensus = _vide()
 
     for label in verite.get("entrees", []):
-        categorie = label.get("categorie", "inconnue")
+        cles_brutes = _clés_label(label)
+        categorie = _resoudre_categorie(label, cles_brutes, index_anomalies)
+        # Recalcule les clés avec la catégorie résolue (composite).
+        cles_label = _clés_label(label, categorie) if not label.get("categorie") \
+            else cles_brutes
         verdict = label.get("verdict", "a_verifier")
         par_cat = consensus if label.get("source") == "consensus" else officiel
         par_glob = global_consensus if label.get("source") == "consensus" else global_officiel
@@ -105,7 +124,7 @@ def calculer_metriques(analyse: dict, verite: dict) -> dict:
         if verdict not in VERDICTS_OFFICIELS:
             continue
 
-        present = bool(_clés_label(label) & cles_detectees)
+        present = bool(cles_label & set(index_anomalies))
         if verdict == "anomalie_reelle":
             par_cat[categorie]["tp" if present else "fn"] += 1
             par_glob["tp" if present else "fn"] += 1

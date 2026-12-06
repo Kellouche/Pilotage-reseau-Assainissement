@@ -89,3 +89,37 @@ def test_gate_seuils():
     r2 = calculer_metriques(a, v)
     # inversions : TP=1 FP=6 FN=1 -> precision 1/7≈0.14 < 0.9 -> échec
     assert evaluer_gate(r2, 0.9, 0.9) == 1
+
+
+def test_labels_cockpit_sans_categorie():
+    """Labels exportés du cockpit (usage_metier) : la catégorie est
+    résolue dynamiquement depuis le rapport via cle_anomalie."""
+    verite = {"entrees": [
+        {"cle_anomalie": "K1", "categorie": "", "verdict": "anomalie_reelle",
+         "source": "usage_metier"},
+        {"cle_anomalie": "K3", "categorie": "", "verdict": "faux_positif",
+         "source": "usage_metier"},
+        {"cle_anomalie": "K_ABSENT", "categorie": "", "verdict": "anomalie_reelle",
+         "source": "usage_metier"},
+    ]}
+    r = calculer_metriques(_analyse(), verite)
+    inv = r["par_categorie"]["inversions_sens_ecoulement"]
+    assert (inv["tp"], inv["fn"]) == (1, 0)
+    pen = r["par_categorie"]["pentes_suspectes"]
+    assert pen["fp"] == 1
+    # K_ABSENT n'est plus détecté : sa catégorie est irrésoluble ->
+    # bucket « inconnue » (honnête : impossible à rattacher).
+    assert r["par_categorie"]["inconnue"]["fn"] == 1
+
+
+def test_labels_cockpit_categorie_resolue_a_l_ecriture():
+    """Quand le statut a stocké la catégorie (type_anomalie résolu au
+    POST), l'export l'émet et les métriques l'utilisent même si
+    l'anomalie n'est plus détectée."""
+    verite = {"entrees": [
+        {"cle_anomalie": "K_ABSENT", "categorie": "pentes_suspectes",
+         "verdict": "anomalie_reelle", "source": "usage_metier"},
+    ]}
+    r = calculer_metriques(_analyse(), verite)
+    assert r["par_categorie"]["pentes_suspectes"]["fn"] == 1
+    assert "inconnue" not in r["par_categorie"]

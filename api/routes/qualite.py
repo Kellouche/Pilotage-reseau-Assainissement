@@ -40,6 +40,7 @@ from api.services.qualite_cache_service import (  # noqa: F401
     _get_disk_cache_path,
     _projet_et_version,
     _sauvegarder_cache_disque,
+    categorie_depuis_cle_anomalie,
     get_active_project_and_gpkg,
     reinitialiser_cache_qualite,
 )
@@ -82,6 +83,12 @@ def definir_statut_anomalie(
     if project is None:
         raise HTTPException(status_code=404, detail="Projet introuvable.")
 
+    # Vérité terrain silencieuse (P2-01/02) : si le client n'envoie pas
+    # la catégorie, on la résout depuis le rapport en cache — le statut
+    # stocké devient un label exploitable par metriques_verite_terrain.
+    if not type_anomalie:
+        type_anomalie = categorie_depuis_cle_anomalie(cle, version_id) or "inconnu"
+
     row = db.query(QualiteAnomalieStatut).filter(
         QualiteAnomalieStatut.project_id == project.id,
         QualiteAnomalieStatut.cle_anomalie == cle,
@@ -103,7 +110,8 @@ def definir_statut_anomalie(
         row.statut = statut
         if request.get("commentaire") is not None:
             row.commentaire = request.get("commentaire")
-        if request.get("type_anomalie"):
+        if request.get("type_anomalie") or (
+                row.type_anomalie in (None, "", "inconnu") and type_anomalie != "inconnu"):
             row.type_anomalie = type_anomalie
         if request.get("id_conduite") is not None:
             row.id_conduite = request.get("id_conduite")
@@ -157,6 +165,28 @@ def lister_statuts_anomalies(
         "distribution": distribution,
         "statuts": [r.to_dict() for r in rows],
     }
+
+
+@router.get("/verite-terrain/export", response_model=Dict[str, Any])
+def exporter_verite_terrain(
+    db: Session = Depends(get_db),
+    ctx: TenantContext = Depends(require_role("viewer")),
+):
+    """
+    P2-01/02 — export silencieux de la vérité terrain : convertit les
+    statuts d'anomalies saisis dans le cockpit (`corrige` -> anomalie
+    réelle, `revu`/dérogation -> faux positif) au format
+    `tests/data/verite_terrain/`, consommé par
+    `scripts/metriques_verite_terrain.py`. Aucun geste supplémentaire
+    n'est demandé à l'utilisateur.
+    """
+    from api.services.verite_terrain_service import exporter_labels_verite
+
+    project, version_id = _projet_et_version(db, ctx)
+    if project is None:
+        raise HTTPException(status_code=404, detail="Projet introuvable.")
+    return exporter_labels_verite(
+        db, project.id, org_id=ctx.org_id, gpkg_version_id=version_id or None)
 
 
 @router.get("/analyse", response_model=Dict[str, Any])

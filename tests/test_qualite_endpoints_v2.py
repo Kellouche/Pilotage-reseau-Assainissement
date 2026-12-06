@@ -375,3 +375,41 @@ def test_qualite_resume_sans_audit(auth_headers):
     resp = client.get("/api/v1/qualite/resume", headers=auth_headers)
     assert resp.status_code in (200, 404)
 
+
+
+def test_qualite_export_verite_terrain(auth_headers):
+    """P2-01/02 — GET /verite-terrain/export convertit silencieusement
+    les statuts cockpit en labels de vérité terrain."""
+    client = TestClient(app)
+    resp_geo = client.get("/api/v1/qualite/anomalies.geojson", headers=auth_headers)
+    assert resp_geo.status_code == 200
+    features = resp_geo.json()["features"]
+    assert len(features) >= 2
+
+    cle_revu = features[0]["properties"]["cle_anomalie"]
+    cle_corrige = features[1]["properties"]["cle_anomalie"]
+
+    # revu -> faux_positif ; corrige -> anomalie_reelle ; a_traiter ignoré
+    for cle, statut in ((cle_revu, "revu"), (cle_corrige, "corrige")):
+        resp = client.post(
+            f"/api/v1/qualite/anomalies/{cle}/statut",
+            headers=auth_headers,
+            json={"statut": statut, "commentaire": "test export verite"})
+        assert resp.status_code == 200
+
+    resp_exp = client.get("/api/v1/qualite/verite-terrain/export",
+                          headers=auth_headers)
+    assert resp_exp.status_code == 200
+    data = resp_exp.json()
+    assert "entrees" in data and data["nb_entrees"] >= 2
+
+    par_cle = {e["cle_anomalie"]: e for e in data["entrees"]}
+    assert par_cle[cle_revu]["verdict"] == "faux_positif"
+    assert par_cle[cle_corrige]["verdict"] == "anomalie_reelle"
+    assert par_cle[cle_revu]["source"] == "usage_metier"
+
+    # Nettoyage : remettre les deux anomalies à a_traiter
+    for cle in (cle_revu, cle_corrige):
+        client.post(
+            f"/api/v1/qualite/anomalies/{cle}/statut",
+            headers=auth_headers, json={"statut": "a_traiter"})
