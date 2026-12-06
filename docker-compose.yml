@@ -19,11 +19,35 @@ x-s3-env: &s3-env
   AWS_ACCESS_KEY_ID: ${MINIO_ROOT_USER:-swmm_minio}
   AWS_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:?Définir MINIO_ROOT_PASSWORD dans .env}
 
+# Hôtes internes au réseau compose — explicites pour que la pile fonctionne
+# sans .env (smoke CI) ; l'interpolation lit aussi .env si présent, donc les
+# valeurs personnalisées restent prioritaires. Sans ces défauts, settings.py
+# retombe sur localhost et alembic/uvicorn ne joignent jamais db/redis.
+x-infra-env: &infra-env
+  DB_HOST: ${DB_HOST:-db}
+  DB_PORT: ${DB_PORT:-5432}
+  DB_NAME: ${DB_NAME:-swmm_platform}
+  DB_USER: ${DB_USER:-swmm_app}
+  DB_PASSWORD: ${DB_PASSWORD:?Définir DB_PASSWORD dans .env}
+  REDIS_HOST: ${REDIS_HOST:-redis}
+  REDIS_PORT: ${REDIS_PORT:-6379}
+  JWT_SECRET_KEY: ${JWT_SECRET_KEY:-}
+  APP_ENV: ${APP_ENV:-production}
+  API_RELOAD: ${API_RELOAD:-false}
+  SMTP_HOST: ${SMTP_HOST:-}
+  SMTP_PORT: ${SMTP_PORT:-1025}
+  SMTP_USER: ${SMTP_USER:-}
+  SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+  SMTP_TLS: ${SMTP_TLS:-false}
+
+x-runtime-env: &runtime-env
+  <<: [*s3-env, *infra-env]
+
 x-app-env: &app-env
   env_file:
     - path: .env
       required: false
-  environment: *s3-env
+  environment: *runtime-env
 
 # P1-56 — rotation des journaux conteneurs : json-file borné (10 Mo × 3 fichiers
 # = 30 Mo max par service). Conservation : les logs structurés JSON restent
@@ -140,7 +164,7 @@ services:
     <<: *app-env
     command: ["worker"]
     environment:
-      <<: *s3-env
+      <<: *runtime-env
       CELERY_CONCURRENCY: ${CELERY_CONCURRENCY:-2}
       CELERY_LOGLEVEL: ${CELERY_LOGLEVEL:-info}
     depends_on:

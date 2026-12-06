@@ -155,7 +155,7 @@ def calculer_imperv_sous_bassins(
 
     imperv_par_id: Dict[str, float] = {}
     aires = []
-    for sb_id, geom in zip(sb_gdf["subcatchment_id"], sb_gdf.geometry):
+    for sb_id, geom in zip(sb_gdf["subcatchment_id"], sb_gdf.geometry, strict=False):
         if geom is None or geom.is_empty:
             imperv_par_id[sb_id] = float(defaut_pct)
             stats["nb_repli_defaut"] += 1

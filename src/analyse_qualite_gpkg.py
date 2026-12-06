@@ -40,7 +40,6 @@ from src.domain.topologie.resolution_noeuds import (
     PROV_SNAP,
 )
 
-
 # Catégories d'anomalies rattachées à chaque dimension de score (V2.2).
 # `altimetrie` est traitée à part (formule de complétude, voir scores_qualite).
 # Exportée pour le scoring par bassin (api/routes/qualite_scores.py).

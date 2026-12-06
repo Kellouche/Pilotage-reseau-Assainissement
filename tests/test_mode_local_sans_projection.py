@@ -12,12 +12,11 @@ import uuid
 from pathlib import Path
 
 import pytest
-from starlette.testclient import TestClient
-
 from api.core.auth import create_access_token, hash_password
 from api.database import SessionLocal, init_db
 from api.main import app
 from api.models import GpkgVersion, Membership, Organization, Project, User
+from starlette.testclient import TestClient
 
 INP_SANS_CRS = """[TITLE]
 Test INP mode local

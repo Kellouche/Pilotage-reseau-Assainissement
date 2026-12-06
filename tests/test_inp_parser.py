@@ -301,8 +301,8 @@ def test_fusionner_params_inp(tmp_path):
     """fusionner_params_inp : import → hydro_config + source_inp, sans
     écraser une surcharge utilisateur."""
     from types import SimpleNamespace
-    from api.services.hydro_config_service import (
-        fusionner_params_inp, resoudre_hydro_params)
+
+    from api.services.hydro_config_service import fusionner_params_inp, resoudre_hydro_params
 
     projet = SimpleNamespace(hydro_config=None)
     params = {

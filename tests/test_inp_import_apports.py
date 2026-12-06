@@ -12,12 +12,11 @@ import uuid
 from pathlib import Path
 
 import pytest
-from starlette.testclient import TestClient
-
 from api.core.auth import create_access_token, hash_password
 from api.database import SessionLocal
 from api.main import app
 from api.models import ApportDwf, GpkgVersion, Membership, Organization, Project, User
+from starlette.testclient import TestClient
 
 INP_AVEC_INFLOWS = """[TITLE]
 Test INP avec apports DWF

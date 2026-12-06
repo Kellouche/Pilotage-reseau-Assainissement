@@ -24,7 +24,7 @@ logger = logging.getLogger("swmm_platform.services.aux_pente_mnt")
 
 def _materialiser_grille_npz(org_id: str, project_id: str, layer_id: str) -> Optional[Path]:
     """Télécharge derive/grid.npz de l'ArtifactStore vers le cache local."""
-    from api.services.aux_layers_service import cle_couche_aux, _store
+    from api.services.aux_layers_service import _store, cle_couche_aux
 
     cache_dir = Path("data/.aux_layers_cache")
     cache_dir.mkdir(parents=True, exist_ok=True)

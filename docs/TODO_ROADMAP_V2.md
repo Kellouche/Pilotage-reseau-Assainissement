@@ -44,7 +44,7 @@
 | Phase | Intitulé | Tâches | Fait | Statut | Porte de sortie |
 |---|---|---|---|---|---|
 | **P0** | Sécurité & vérité documentaire | 18 | 17 | Quasi bouclée — reste P0-04 | §2.4 |
-| **P1** | Industrialisation (Docker, CI, calcul async, état partagé, observabilité) | 67 | 64 | **QUASI TERMINÉE** — reste P1-05 (admin GitHub manuel), P1-31/32 (CI) | §3.12 |
+| **P1** | Industrialisation (Docker, CI, calcul async, état partagé, observabilité) | 67 | 65 | **QUASI TERMINÉE** — reste P1-31/32 (CI) | §3.12 |
 | **P2** | Fiabilité métier & Contrôle Qualité V2 | 30 | 18 (+1~) | **En cours** — P2-01/02/03 et P2-23→30 restantes | §4.7 |
 | **P3** | UX, accessibilité, i18n | 30 | 0 | Non démarrée (chantier `/qualite` y contribue) | §5.7 |
 | **P4** | Mobile terrain offline-first | 20 | 0 | Non démarrée | §6.5 |
@@ -150,7 +150,7 @@
 
 ### 3.2 Hygiène du dépôt & workflow de contribution
 
-- [ ] **P1-05 · P1 · S — Protéger `master`** _(action admin GitHub manuelle requise — pas de `gh`/token dans l'environnement agent ; à exécuter par le propriétaire du dépôt)_
+- [x] **P1-05 · P1 · S — Protéger `master`** _(fait 2026-12-06 — ruleset GitHub « Protection master » activé par le propriétaire : PR obligatoire (0 approbation, projet solo), checks CI requis (lint, js-syntax, docs-links, migrations, security, tests, tests-postgres, e2e, docker), historique linéaire, force-push et suppression interdits ; checks conditionnels infra exclus volontairement)_
   - Actions (GitHub → Settings → Branches) : PR obligatoire, au moins 1 approbation (ou auto-approbation documentée si projet à une personne), checks CI requis, historique linéaire, interdiction du push direct, suppression des branches après fusion.
   - CA : un `git push origin master` direct est refusé.
 - [x] **P1-06 · P1 · S — Adapter la règle « Zero-Prompt Git »** _(fait 2026-11-30 — AGENTS.md §1 + docs/04 §2.1 : branche + PR auto, merge sur CI verte)_
@@ -546,6 +546,7 @@ Test « 72 h hors-ligne » sans perte ; 0 jeton en clair ; conflits tous arbitra
 | 2026-11-29 | P0-09 | Quotas de plan branchés : taille réseau à l'upload/datasets (403 avant commit), projets+taille dans `network_datasets`, concurrent+mensuel au lancement async, mensuel sur `/run` ; `check_simulations_per_month_quota` créé ; correctif statuts `pending`/`job_type` et archives — 23 tests `test_p0_09_quotas.py` ; orgs de devpassées en `bet` (Ville = 11 000 nœuds > plafond demo) | commit dédié |
 | 2026-11-29 | P0-10 | Licences signées Ed25519 : `api/core/license_token.py` (SP-LIC2.<payload>.<sig>, vérif hors-ligne), table `license_revocations` + endpoint `/admin/licenses/revoke`, émission signée à l'approbation BC si `LICENSE_PRIVATE_KEY_B64` configurée — 12 tests `test_p0_10_license_signed.py` | commit dédié |
 | 2026-12-06 | — | **Reprise de pilotage** : tableau §1 resynchronisé avec l'état réel des cases (P0 17/18, P1 64/67, P2 18/30+1~). P1 quasi terminée — solde : P1-05 (protection `master`, action admin GitHub manuelle), P1-31 (Trivy, verdict au prochain run CI), P1-32 (smoke test compose CI). Chantier `/qualite` (perf `/scores-bassins` 24 s→1,6 s, filtres/bassins/N3, grille filtres) mené en session UX — alimente P2-12 et prépare P3-11 | ce fichier §1/§9 |
+| 2026-12-06 | P1-05 | **Protection `master` activée** (ruleset GitHub par le propriétaire) : push direct refusé, PR + checks CI obligatoires → bascule effective de la livraison sur branche + PR (AGENTS.md §1 mis à jour ; `gh` absent → PR via lien de comparaison) | ce fichier §1/§9 |
 
 ### Mesures de référence à renseigner (`P1-02`)
 

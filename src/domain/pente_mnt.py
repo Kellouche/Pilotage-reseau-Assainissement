@@ -156,7 +156,6 @@ def calculer_pentes_sous_bassins(
         stats["raison"] = "Aucun sous-bassin à évaluer."
         return {}, stats
 
-    import geopandas as gpd
     epsg = int(grille["utm_epsg"])
     try:
         sb = sb_gdf.to_crs(epsg) if sb_gdf.crs != f"EPSG:{epsg}" else sb_gdf
@@ -172,7 +171,7 @@ def calculer_pentes_sous_bassins(
     pentes: Dict[str, float] = {}
     pentes_valeurs = []
 
-    for sb_id, geom in zip(sb["subcatchment_id"], sb.geometry):
+    for sb_id, geom in zip(sb["subcatchment_id"], sb.geometry, strict=False):
         if geom is None or geom.is_empty:
             pentes[sb_id] = float(defaut_pct)
             stats["nb_repli_defaut"] += 1

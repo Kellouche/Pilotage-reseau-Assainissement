@@ -2,7 +2,6 @@
 Tests de l'analyse de sensibilité OAT (P2-18).
 """
 import pytest
-
 from src.domain.moteur_swmm.sensibilite_oat import (
     PARAMETRES_OAT,
     analyser_sensibilite_oat,

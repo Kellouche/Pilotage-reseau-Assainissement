@@ -391,6 +391,7 @@ async def upload_network_gpkg(
     if fname_lower.endswith(".inp"):
         # Conversion transparente du fichier EPA SWMM .inp vers GeoPackage (.gpkg)
         from src.domain.inp_parser import convertir_inp_vers_gpkg
+
         from api.services.gpkg_versions_crs import evaluer_gpkg_sans_crs
         gpkg_target_path = raw_target_path.with_suffix(".gpkg")
         try:
@@ -469,8 +470,7 @@ async def upload_network_gpkg(
         # l'utilisateur a choisi explicitement `crs_mode=local` (avec `unite`
         # m/ft pour les coordonnées en pieds, converties en mètres).
         from api.services.gpkg_versions import appliquer_crs_gpkg, detecter_crs_gpkg
-        from api.services.gpkg_versions_crs import (
-            convertir_unites_gpkg, evaluer_gpkg_sans_crs)
+        from api.services.gpkg_versions_crs import convertir_unites_gpkg, evaluer_gpkg_sans_crs
         crs_resultat = detecter_crs_gpkg(target_path)
         if crs_resultat is None:
             _ev = evaluer_gpkg_sans_crs(target_path)
@@ -582,9 +582,10 @@ async def upload_network_gpkg(
     if fname_lower.endswith(".inp") and conv_summary and version is not None:
         apports_inp = (conv_summary.get("parametres_inp") or {}).get("apports_dwf") or {}
         if apports_inp:
+            from src.domain.moteur_swmm.constants import _clean_node_id
+
             from api.models import ApportDwf
             from api.services.apports_dwf_service import generer_code_apport, noeuds_du_gpkg
-            from src.domain.moteur_swmm.constants import _clean_node_id
             noeuds_gpkg = noeuds_du_gpkg(target_path)
             for node_id_raw, info in apports_inp.items():
                 node_id = _clean_node_id(node_id_raw)

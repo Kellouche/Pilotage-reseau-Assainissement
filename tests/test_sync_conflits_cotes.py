@@ -15,8 +15,6 @@ import os
 os.environ["APP_ENV"] = "test"
 
 import pytest
-from fastapi.testclient import TestClient
-
 from api.core.auth import create_access_token
 from api.database import SessionLocal
 from api.main import app
@@ -31,6 +29,7 @@ from api.models import (
     User,
 )
 from api.routes.sync import _SYNC_LIMITER
+from fastapi.testclient import TestClient
 
 ORG_ID = "org_sync_conflit"
 USER_ID = "user_sync_conflit"

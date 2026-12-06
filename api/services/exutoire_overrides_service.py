@@ -9,10 +9,9 @@ Objet : Overrides manuels d'exutoires (P2-21) — exclusions et exutoires
 ================================================================================
 """
 
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
 
 import networkx as nx
-
 from src.domain.detecteur_exutoires import trouver_exutoires_physiques
 
 # Marge de snapping du « ciseau » : un clic dans ce rayon (mètres, CRS du
@@ -225,7 +224,9 @@ def resoudre_contexte_exutoires(db, chemin_gpkg: Optional[str],
     # le cache de sectorisation d'avant le premier override (sinon le
     # « reset » créerait une clé de cache distincte pour rien).
     actif = bool(exclus or secondaires)
-    emp = hashlib.md5(
+    # md5 non cryptographique : simple empreinte de cache (clés de
+    # sectorisation), jamais exposée ni utilisée pour l'authentification.
+    emp = hashlib.md5(  # nosec B324
         _json.dumps(overrides, sort_keys=True, ensure_ascii=False).encode("utf-8")
     ).hexdigest()[:10] if actif else ""
     return projet_cible, exclus, secondaires, emp
