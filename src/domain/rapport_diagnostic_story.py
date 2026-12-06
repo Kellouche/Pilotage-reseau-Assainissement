@@ -338,6 +338,18 @@ def _construire_story_rapport(
         "Les hydrogrammes sont propagés via les équations de Saint-Venant 1D (Dynamic Wave)."
     )
     story.append(Paragraph(methode, style_corps))
+    story.append(Spacer(1, 0.2 * cm))
+
+    # P2-29 — transparence : la « chaîne multi-agents » est un enchaînement
+    # d'agents de règles DÉTERMINISTES versionnés, pas un modèle de langage.
+    note_agents = (
+        "<b>Chaîne d'interprétation :</b> les « agents d'expertise » sont des modules "
+        "de règles déterministes et versionnées (diagnostic causal, génie civil, "
+        "hydrologie durable, risques, analyse financière) exécutés sur les résultats "
+        "SWMM — aucun modèle de langage génératif n'intervient : chaque conclusion "
+        "est reproductible et auditée."
+    )
+    story.append(Paragraph(note_agents, style_corps))
     story.append(Spacer(1, 0.4 * cm))
 
     # 6. Bilan Hydraulique Décisionnel
