@@ -88,7 +88,13 @@ def run_migrations_online() -> None:
         # scratch. Le metadata ORM est la source de vérité (identique à
         # init_db/create_all utilisé en dev et dans les tests) : on crée
         # toutes les tables puis on estampille head.
-        if not sa_inspect(connection).get_table_names():
+        # « Base vide » = aucune table applicative : les images PostGIS
+        # contiennent toujours spatial_ref_sys, ce qui invaliderait un
+        # test get_table_names() == [].
+        _tables = set(sa_inspect(connection).get_table_names())
+        _APP_TABLES = {"organizations", "users", "projects", "audit_logs",
+                       "alembic_version"}
+        if not (_tables & _APP_TABLES):
             target_metadata.create_all(connection)
             _heads = ScriptDirectory.from_config(config).get_heads()
             connection.execute(sa_text(

@@ -240,7 +240,9 @@ jobs:
 
   e2e:
     name: e2e Playwright (map-smoke)
-    runs-on: ubuntu-latest
+    # ubuntu-24.04 : Playwright ne publie pas encore de build chromium pour
+    # ubuntu26.04 (image par défaut des runners depuis fin 2026).
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -285,7 +287,9 @@ jobs:
       - name: Smoke import applicatif dans l'image
         run: docker run --rm --entrypoint python drainpilot-api:ci -c "import api.main; print('app import OK')"
       - name: Scan trivy de l'image (P1-31)
-        uses: aquasecurity/trivy-action@v0.28.0
+        # v0.36.0 : les versions intermédiaires référencent setup-trivy@vX
+        # inexistants en interne → échec "Set up job". v0.36+ épingle un SHA.
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: drainpilot-api:ci
           format: table

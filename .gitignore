@@ -73,6 +73,7 @@ data/.shared_cache/
 data/.gpkg_cache/
 data/.aux_layers_cache/
 *.clusters_cache.json
+!tests/data/*.clusters_cache.json
 *.subcatchments_cache.json
 *.qualite_cache.json
 *.conventions.json
