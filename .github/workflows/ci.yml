@@ -338,6 +338,12 @@ jobs:
       APP_DOMAIN: localhost
       GRAFANA_ADMIN_PASSWORD: ci_grafana_password
       APP_ENV: production
+      # Validateur P1-11 : SMTP requis en production — valeurs factices,
+      # aucune connexion SMTP n'est ouverte au démarrage (envoi paresseux).
+      SMTP_HOST: localhost
+      SMTP_USER: ci_smtp
+      SMTP_PASSWORD: ci_smtp_password
+      SMTP_TLS: "false"
     steps:
       - uses: actions/checkout@v4
       - name: Validation de la configuration compose
