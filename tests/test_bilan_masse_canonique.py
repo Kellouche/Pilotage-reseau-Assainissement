@@ -24,7 +24,6 @@ Verdict « conforme » du bilan P2-17 attendu dans les deux cas.
 import re
 
 import pytest
-
 from src.domain.moteur_swmm.execution_solver import executer_solver_swmm
 
 SEUIL_ROUTAGE_PCT = 0.5    # conservation stricte exigée par la spec P2-19

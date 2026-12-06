@@ -136,6 +136,8 @@ def get_profil_en_long(
 
     # 3D.3 — le profil est tracé sur le GPKG DE LA SIMULATION autorisée du
     # contexte (org/projet), jamais sur le fichier mutable ni la globale.
+    import time as _time
+
     from api.services.gpkg_versions import (
         GpkgSimulationError,
         resoudre_gpkg_pour_simulation,
@@ -144,8 +146,6 @@ def get_profil_en_long(
         _resoudre_projet_pour_simulation,
         resoudre_simulation_courante,
     )
-
-    import time as _time
     _t_debut = _time.monotonic()
     _etapes_temps: Dict[str, float] = {}
 

@@ -10,14 +10,13 @@ Objet : Execution native SWMM (/simulations/run) et dernier resultat (/latest) (
 
 import logging
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Union
+from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 logger = logging.getLogger(__name__)
 
-from pydantic import BaseModel
 
 from api.core.security import TenantContext, get_tenant_context
 from api.database import get_db
@@ -31,6 +30,10 @@ from api.routes.simulations_contexte import (
     _org_id_requete,
     _signaler_mismatch_version_gpkg,
 )
+
+# P2-24 — le schéma de requête vit dans api/schemas_simulation.py
+# (limite 600 lignes) ; ré-exporté ici pour compatibilité des imports.
+from api.schemas_simulation import SimulationRunRequest  # noqa: F401
 from api.services.bassin_reference import resoudre_bassin
 from api.services.simulation_service import (
     ContexteProjetIntrouvable,
@@ -70,10 +73,6 @@ from api.services.simulation_service import (
     sauvegarder_simulation as _sauvegarder_simulation,
 )
 
-
-# P2-24 — le schéma de requête vit dans api/schemas_simulation.py
-# (limite 600 lignes) ; ré-exporté ici pour compatibilité des imports.
-from api.schemas_simulation import SimulationRunRequest  # noqa: F401
 
 @router.post("/run")
 def run_native_swmm_simulation(

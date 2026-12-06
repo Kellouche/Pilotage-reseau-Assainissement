@@ -12,16 +12,15 @@ filtre `simulation_compatible_version_projet` que la vue par bassin.
 """
 
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone
 
 import pytest
-from starlette.testclient import TestClient
-
 from api.core.auth import create_access_token, hash_password
 from api.database import Base, SessionLocal, engine
 from api.main import app
 from api.models import Membership, Organization, Project, Simulation, User
 from api.models_simulation import GpkgVersion
+from starlette.testclient import TestClient
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -44,7 +43,7 @@ def ctx_historique():
     db.flush()
     db.add(Membership(org_id=org.id, user_id=user.id, role="admin"))
 
-    t0 = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    t0 = datetime(2026, 1, 1, tzinfo=UTC)
     proj = Project(id=f"{prefix}_proj", org_id=org.id, name="Projet Hist",
                    slug="projet-hist", is_archived=False)
     db.add(proj)

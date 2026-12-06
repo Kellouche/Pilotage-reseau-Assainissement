@@ -285,7 +285,7 @@ jobs:
       - name: Smoke import applicatif dans l'image
         run: docker run --rm --entrypoint python drainpilot-api:ci -c "import api.main; print('app import OK')"
       - name: Scan trivy de l'image (P1-31)
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.28.0
         with:
           image-ref: drainpilot-api:ci
           format: table

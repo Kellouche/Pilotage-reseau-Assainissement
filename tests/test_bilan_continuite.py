@@ -2,8 +2,7 @@
 Tests du bilan de continuité massique systématique (P2-17).
 """
 import pytest
-
-from src.domain.bilan_continuite import evaluer_bilan_continuite, SEUILS_DEFAUT
+from src.domain.bilan_continuite import SEUILS_DEFAUT, evaluer_bilan_continuite
 
 
 class TestEvaluerBilanContinuite:

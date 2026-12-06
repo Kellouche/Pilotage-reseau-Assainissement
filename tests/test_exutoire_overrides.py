@@ -8,14 +8,14 @@ Objet : Tests des overrides manuels d'exutoires (P2-21) — exclusions,
         exutoires secondaires, inventaire API et snap spatial.
 ================================================================================
 """
-import pytest
-
 import networkx as nx
-
-from src.domain.detecteur_exutoires import trouver_exutoires_physiques
+import pytest
 from api.services.exutoire_overrides_service import (
-    lister_exutoires, normaliser_overrides, snap_noeud_proche,
+    lister_exutoires,
+    normaliser_overrides,
+    snap_noeud_proche,
 )
+from src.domain.detecteur_exutoires import trouver_exutoires_physiques
 
 
 def _graphe_simple():
@@ -114,9 +114,10 @@ def test_resoudre_contexte_exutoires(tmp_path):
     avec les overrides — elle entre dans la clé de cache de sectorisation
     et dans celle du moteur (filtrage_bassin / apports)."""
     import uuid
+
+    from api.core.auth import hash_password
     from api.database import SessionLocal
     from api.models import Membership, Organization, Project, User
-    from api.core.auth import hash_password
     from api.services.exutoire_overrides_service import (
         resoudre_contexte_exutoires,
     )

@@ -10,7 +10,6 @@ Objet : Algorithme d'orientation automatique du sens d'écoulement
 """
 
 import numpy as np
-
 from src.domain.profondeurs import sanitiser_profondeur_m
 
 

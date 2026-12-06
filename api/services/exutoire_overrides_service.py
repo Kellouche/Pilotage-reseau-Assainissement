@@ -9,10 +9,9 @@ Objet : Overrides manuels d'exutoires (P2-21) — exclusions et exutoires
 ================================================================================
 """
 
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
 
 import networkx as nx
-
 from src.domain.detecteur_exutoires import trouver_exutoires_physiques
 
 # Marge de snapping du « ciseau » : un clic dans ce rayon (mètres, CRS du
