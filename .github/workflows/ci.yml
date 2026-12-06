@@ -28,6 +28,9 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          # P2-27 : historique complet requis pour le diff base...HEAD
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ env.PYTHON_VERSION }}
@@ -35,6 +38,10 @@ jobs:
       - run: pip install ruff==0.9.6
       - run: ruff check .
       - run: python -m compileall -q api src workers config scripts run_api.py run_server.py
+      - name: Taille des fichiers sources (P2-27)
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: python scripts/check_file_size.py
 
   js-syntax:
     name: js-syntax (node --check)
