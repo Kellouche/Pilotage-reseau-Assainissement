@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-12-05
-Date de modification : 2026-12-05 (compteur visibles/total par bassin)
+Date de modification : 2026-12-06 (bassins sans anomalie masqués)
 Objet : Filtre « Bassin versant » du cockpit qualité — liste déroulante
         avec pastille score, filtrage carte/file par cle_anomalie et
         bascule des KPIs en vue bassin (extrait de qualite_etat_carte.js
@@ -52,7 +52,11 @@ function peuplerSelectBassins() {
     sel.innerHTML = '<option value="">Tous les bassins</option>';
     // Tri alphabétique nature (« 16_… » avant « 34_… ») : 157 bassins
     // dans l'ordre du cache clusters étaient introuvables.
+    // Les bassins SANS anomalie (nb_anomalies = 0, N3 exclues) sont
+    // masqués : ils n'ont rien à inspecter dans la file et
+    // encombraient la liste.
     [..._bassinsData.bassins]
+        .filter(b => (b.nb_anomalies ?? 0) > 0)
         .sort((a, b) => _nomBassin(a).localeCompare(_nomBassin(b), 'fr', { numeric: true }))
         .forEach(b => {
             const opt = document.createElement('option');
