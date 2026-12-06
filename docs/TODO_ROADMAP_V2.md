@@ -43,10 +43,10 @@
 
 | Phase | Intitulé | Tâches | Fait | Statut | Porte de sortie |
 |---|---|---|---|---|---|
-| **P0** | Sécurité & vérité documentaire | 18 | 4 | Recommandée en parallèle de P1 (voir §2) | §2.4 |
-| **P1** | Industrialisation (Docker, CI, calcul async, état partagé, observabilité) | 67 | 6 | **ACTIVE** | §3.12 |
-| **P2** | Fiabilité métier & Contrôle Qualité V2 | 30 | 0 | Non démarrée | §4.7 |
-| **P3** | UX, accessibilité, i18n | 30 | 0 | Non démarrée | §5.7 |
+| **P0** | Sécurité & vérité documentaire | 18 | 17 | Quasi bouclée — reste P0-04 | §2.4 |
+| **P1** | Industrialisation (Docker, CI, calcul async, état partagé, observabilité) | 67 | 64 | **QUASI TERMINÉE** — reste P1-05 (admin GitHub manuel), P1-31/32 (CI) | §3.12 |
+| **P2** | Fiabilité métier & Contrôle Qualité V2 | 30 | 18 (+1~) | **En cours** — P2-01/02/03 et P2-23→30 restantes | §4.7 |
+| **P3** | UX, accessibilité, i18n | 30 | 0 | Non démarrée (chantier `/qualite` y contribue) | §5.7 |
 | **P4** | Mobile terrain offline-first | 20 | 0 | Non démarrée | §6.5 |
 | **P5** | Enrichissement produit & API publique | 22 | 0 | Non démarrée | §7.6 |
 
@@ -545,6 +545,7 @@ Test « 72 h hors-ligne » sans perte ; 0 jeton en clair ; conflits tous arbitra
 | 2026-11-29 | — | Garde de session frontend : interception globale des 401 (refresh transparent puis redirect `/login`) — corrige l'« Erreur 401 » de la modale historique simulations | commit `11c5e5a` |
 | 2026-11-29 | P0-09 | Quotas de plan branchés : taille réseau à l'upload/datasets (403 avant commit), projets+taille dans `network_datasets`, concurrent+mensuel au lancement async, mensuel sur `/run` ; `check_simulations_per_month_quota` créé ; correctif statuts `pending`/`job_type` et archives — 23 tests `test_p0_09_quotas.py` ; orgs de devpassées en `bet` (Ville = 11 000 nœuds > plafond demo) | commit dédié |
 | 2026-11-29 | P0-10 | Licences signées Ed25519 : `api/core/license_token.py` (SP-LIC2.<payload>.<sig>, vérif hors-ligne), table `license_revocations` + endpoint `/admin/licenses/revoke`, émission signée à l'approbation BC si `LICENSE_PRIVATE_KEY_B64` configurée — 12 tests `test_p0_10_license_signed.py` | commit dédié |
+| 2026-12-06 | — | **Reprise de pilotage** : tableau §1 resynchronisé avec l'état réel des cases (P0 17/18, P1 64/67, P2 18/30+1~). P1 quasi terminée — solde : P1-05 (protection `master`, action admin GitHub manuelle), P1-31 (Trivy, verdict au prochain run CI), P1-32 (smoke test compose CI). Chantier `/qualite` (perf `/scores-bassins` 24 s→1,6 s, filtres/bassins/N3, grille filtres) mené en session UX — alimente P2-12 et prépare P3-11 | ce fichier §1/§9 |
 
 ### Mesures de référence à renseigner (`P1-02`)
 
