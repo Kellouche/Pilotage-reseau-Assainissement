@@ -65,7 +65,10 @@ class SharedCache:
                     pass
                 return None
             with open(p, "rb") as f:
-                return pickle.load(f)
+                # nosec B301 — cache disque interne : les .pkl sont écrits
+                # par l'application elle-même (data/), jamais par une entrée
+                # utilisateur non fiable.
+                return pickle.load(f)  # nosec B301
         except Exception as exc:
             logger.debug("SharedCache get %s/%s : %s", self.namespace, cle, exc)
             return None

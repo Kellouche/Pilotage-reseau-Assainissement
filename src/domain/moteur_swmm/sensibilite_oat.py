@@ -96,7 +96,7 @@ def perturber_inp(inp_text: str, parametre: str, facteur: float) -> Optional[str
             nouveau = min(100.0, nouveau)
         # Remplace le token numérique en préservant la mise en page approximative
         motif = re.compile(rf"(\s+){re.escape(parts[col])}(?=\s|$)")
-        newline = motif.sub(lambda m: m.group(1) + f"{nouveau:.4f}", lignes[idx], count=1)
+        newline = motif.sub(lambda m, n=nouveau: m.group(1) + f"{n:.4f}", lignes[idx], count=1)
         lignes[idx] = newline
     return "".join(lignes)
 

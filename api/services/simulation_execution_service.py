@@ -490,7 +490,8 @@ def executer_moteur_swmm(
     if params.get("comparaison_etat"):
         try:
             from src.domain.moteur_swmm.etat_reseau import (
-                est_etat_nominal, normaliser_etat_reseau,
+                est_etat_nominal,
+                normaliser_etat_reseau,
             )
             etat_demande = normaliser_etat_reseau(params.get("etat_reseau"))
             if not est_etat_nominal(etat_demande):

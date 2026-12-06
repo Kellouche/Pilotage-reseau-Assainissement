@@ -46,6 +46,11 @@ def _construire_story_rapport(
     Corps deplace verbatim ; les styles et donnees sont passes
     explicitement. Retourne (story, sections_marquees, idx_apres_garde).
     """
+    import inspect as _inspect
+
+    # Valeurs Horton réellement utilisées par le moteur — défauts de
+    # GenerateurHydrologie, surchargeables via meta (traçabilité P2-14).
+    from src.domain.hydrologie import GenerateurHydrologie as _GH
     from src.domain.rapport_diagnostic import (  # noqa: E402  (import tardif anti-cycle)
         _COULEUR_BLEU,
         _COULEUR_BLEU_CLAIR,
@@ -56,10 +61,6 @@ def _construire_story_rapport(
         _MarqueurSection,
         formater_nombre_fr,
     )
-    # Valeurs Horton réellement utilisées par le moteur — défauts de
-    # GenerateurHydrologie, surchargeables via meta (traçabilité P2-14).
-    from src.domain.hydrologie import GenerateurHydrologie as _GH
-    import inspect as _inspect
     _GH_DEFS = {
         k: v.default for k, v in
         _inspect.signature(_GH.__init__).parameters.items()

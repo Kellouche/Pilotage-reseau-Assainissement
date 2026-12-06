@@ -296,8 +296,9 @@ def _calculer_scores_bassins(db: Session, ctx: TenantContext,
     except OSError:
         clusters_mtime = 0
     try:
-        from api.models_domaine import QualiteAnomalieStatut
         from sqlalchemy import func as _f
+
+        from api.models_domaine import QualiteAnomalieStatut
         st = db.query(_f.count(QualiteAnomalieStatut.id),
                       _f.max(QualiteAnomalieStatut.updated_at)).filter(
             QualiteAnomalieStatut.project_id == project.id,

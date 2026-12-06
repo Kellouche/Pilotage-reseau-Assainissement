@@ -122,6 +122,8 @@ jobs:
       - name: gitleaks
         uses: gitleaks/gitleaks-action@v2
         env:
+          # Requis par gitleaks-action v2 pour les scans de pull_request
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITLEAKS_ENABLE_SUMMARY: "true"
 
   tests:
@@ -240,7 +242,9 @@ jobs:
 
   e2e:
     name: e2e Playwright (map-smoke)
-    runs-on: ubuntu-latest
+    # ubuntu-24.04 : Playwright ne publie pas encore de build chromium pour
+    # ubuntu26.04 (image par défaut des runners depuis fin 2026).
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -285,7 +289,9 @@ jobs:
       - name: Smoke import applicatif dans l'image
         run: docker run --rm --entrypoint python drainpilot-api:ci -c "import api.main; print('app import OK')"
       - name: Scan trivy de l'image (P1-31)
-        uses: aquasecurity/trivy-action@0.28.0
+        # v0.36.0 : les versions intermédiaires référencent setup-trivy@vX
+        # inexistants en interne → échec "Set up job". v0.36+ épingle un SHA.
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: drainpilot-api:ci
           format: table
@@ -332,25 +338,40 @@ jobs:
       APP_DOMAIN: localhost
       GRAFANA_ADMIN_PASSWORD: ci_grafana_password
       APP_ENV: production
+      # Validateur P1-11 : SMTP requis en production — valeurs factices,
+      # aucune connexion SMTP n'est ouverte au démarrage (envoi paresseux).
+      SMTP_HOST: localhost
+      SMTP_USER: ci_smtp
+      SMTP_PASSWORD: ci_smtp_password
+      SMTP_TLS: "false"
     steps:
       - uses: actions/checkout@v4
       - name: Validation de la configuration compose
         run: docker compose config --quiet
       - name: Démarrage de la pile
         run: docker compose up -d --build --wait --wait-timeout 600
+      # Sonde depuis le conteneur caddy (réseau frontend) : évite les aléas
+      # du publish de ports sur le runner (proxy env, IPv6…). http:// suffit :
+      # si Caddy n'est qu'en HTTP il répond directement ; s'il sert HTTPS il
+      # renvoie 308→https que wget busybox suit (sans vérifier le cert).
       - name: Sonde /ready via Caddy
         run: |
           for i in $(seq 1 30); do
-            code=$(curl -sk -o /dev/null -w '%{http_code}' https://localhost/ready || true)
-            [ "$code" = "200" ] && echo "ready OK" && exit 0
+            if docker compose exec -T caddy wget -q -O /dev/null http://localhost/ready 2>/dev/null; then
+              echo "ready OK"; exit 0
+            fi
             sleep 10
           done
-          echo "ready jamais 200 (dernier code: $code)"; docker compose logs --tail=50 web; exit 1
+          echo "ready jamais 200"; docker compose logs --tail=50 web caddy; exit 1
       - name: Scénario minimal API (health + auth)
         run: |
-          curl -sf https://localhost/health | grep -q '"status"'
-          code=$(curl -sk -o /dev/null -w '%{http_code}' https://localhost/auth/login)
-          [ "$code" = "200" ] || [ "$code" = "302" ] || { echo "login page: $code"; exit 1; }
+          echo "=== GET /health ==="
+          docker compose exec -T caddy wget -S -O - http://localhost/health 2>&1 | tail -15 || true
+          echo "=== GET /login ==="
+          docker compose exec -T caddy wget -S -O /dev/null http://localhost/login 2>&1 | tail -10 || true
+          docker compose exec -T caddy wget -q -O - http://localhost/health | grep -q '"status"'
+          # Page de connexion publique : /login (GET → 200 HTML ou 302 /cockpit)
+          docker compose exec -T caddy wget -q -O /dev/null http://localhost/login
       - name: Arrêt et nettoyage
         if: always()
         run: docker compose down -v --remove-orphans

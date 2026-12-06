@@ -9,7 +9,6 @@ Objet : Tests du scénario Avant/Après curage — comparatif de KPIs (P2-20)
 """
 from api.services.comparaison_etat_service import construire_comparaison_etat as _construire_comparaison_etat
 
-
 ETAT_CRITIQUE = {
     "scenario_nom": "critique", "colmatage_pct": 25.0,
     "facteur_vieillissement": 1.45, "cible_colmatage": "faibles_pentes",

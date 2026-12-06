@@ -189,7 +189,8 @@ def push_changes(
                     # > seuil est rejeté et consigné `a_valider_bureau`
                     # au lieu d'écraser la valeur en base (LWW aveugle).
                     from api.services.sync_conflits_service import (
-                        consigner_conflits_cotes, evaluer_conflits_cotes,
+                        consigner_conflits_cotes,
+                        evaluer_conflits_cotes,
                     )
                     changes_acceptees, confs = evaluer_conflits_cotes(regard, changes, "regards")
                     for c in confs:
@@ -234,7 +235,8 @@ def push_changes(
                     # (prof_fe_am/av) ; le nœud consigné est celui de la
                     # cote de fil d'eau concernée.
                     from api.services.sync_conflits_service import (
-                        consigner_conflits_cotes, evaluer_conflits_cotes,
+                        consigner_conflits_cotes,
+                        evaluer_conflits_cotes,
                     )
                     changes_acceptees, confs = evaluer_conflits_cotes(canalisation, changes, "conduites")
                     for c in confs:

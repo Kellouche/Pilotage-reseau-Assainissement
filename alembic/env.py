@@ -35,6 +35,18 @@ if config.config_file_name is not None:
 # Métadonnées déclaratives cibles pour autogénérer les migrations
 target_metadata = Base.metadata
 
+
+def _include_object(object, name, type_, reflected, compare_to):
+    """Ne comparer que les tables gérées par le metadata ORM.
+
+    Les bases PostgreSQL hébergent des tables techniques hors ORM
+    (spatial_ref_sys, tables tiger/postgis_tiger_geocoder…) : sans ce
+    filtre, `alembic check`/autogenerate voulait les supprimer.
+    """
+    if type_ == "table":
+        return name in target_metadata.tables
+    return True
+
 # other values from the config, defined by the needs of env.py,
 # can be acquired:
 # my_important_option = config.get_main_option("my_important_option")
@@ -59,6 +71,7 @@ def run_migrations_offline() -> None:
         target_metadata=target_metadata,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
+        include_object=_include_object,
     )
 
     with context.begin_transaction():
@@ -80,7 +93,8 @@ def run_migrations_online() -> None:
 
     with connectable.connect() as connection:
         context.configure(
-            connection=connection, target_metadata=target_metadata
+            connection=connection, target_metadata=target_metadata,
+            include_object=_include_object,
         )
 
         # P1-35 — base vide : les migrations historiques supposent des tables
@@ -88,7 +102,13 @@ def run_migrations_online() -> None:
         # scratch. Le metadata ORM est la source de vérité (identique à
         # init_db/create_all utilisé en dev et dans les tests) : on crée
         # toutes les tables puis on estampille head.
-        if not sa_inspect(connection).get_table_names():
+        # « Base vide » = aucune table applicative : les images PostGIS
+        # contiennent toujours spatial_ref_sys, ce qui invaliderait un
+        # test get_table_names() == [].
+        _tables = set(sa_inspect(connection).get_table_names())
+        _APP_TABLES = {"organizations", "users", "projects", "audit_logs",
+                       "alembic_version"}
+        if not (_tables & _APP_TABLES):
             target_metadata.create_all(connection)
             _heads = ScriptDirectory.from_config(config).get_heads()
             connection.execute(sa_text(

@@ -35,7 +35,7 @@ def resoudre_couche_occupation(
     explicitement demandé le mode et qu'aucune couche n'est exploitable).
     """
     from api.models import ProjectAuxLayer
-    from api.services.aux_layers_service import lire_gdf_couche, _chemin_materialise
+    from api.services.aux_layers_service import _chemin_materialise, lire_gdf_couche
 
     if layer_id:
         couche = db.query(ProjectAuxLayer).filter(

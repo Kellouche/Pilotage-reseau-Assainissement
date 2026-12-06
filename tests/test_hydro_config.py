@@ -21,7 +21,6 @@ from api.services.hydro_config_service import (
     vers_parametres_moteur,
 )
 
-
 # ---------------------------------------------------------------------------
 # Défauts & catalogue
 # ---------------------------------------------------------------------------
@@ -42,7 +41,7 @@ def test_defauts_moteur_coherents():
 def test_catalogue_expose_toutes_les_cles():
     cat = catalogue()
     assert set(cat) == set(PARAMETRES_HYDRO)
-    for cle, entree in cat.items():
+    for entree in cat.values():
         assert "defaut" in entree and "bornes" in entree and "libelle" in entree
 
 
@@ -121,9 +120,10 @@ def test_vers_parametres_moteur_traduit_les_cles():
 
 def test_assemblage_hydro_params_projet():
     """hydro_params avec provenance 'projet' doit configurer GH."""
+    import inspect
+
     from src.domain.hydrologie import GenerateurHydrologie
     from src.domain.moteur_swmm.assemblage_inp import assembler_modele_inp_impl
-    import inspect
 
     # Vérification structurelle : assembler_modele_inp_impl accepte
     # hydro_params / hydro_provenance et les transmet à GH via gh_kwargs.
