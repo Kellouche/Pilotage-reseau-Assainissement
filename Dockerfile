@@ -35,7 +35,11 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 # Libs système requises par les wheels binaires (rasterio/GDAL → libexpat,
 # PROJ/GEOS, curl pour boto3/HTTPS) — python:slim n'en fournit aucune.
+# apt-get upgrade : applique les correctifs de sécurité Debian déjà
+# publiés (openssl, zstd…) — le scan trivy CI exige zéro CVE HIGH/CRITICAL
+# corrigible (P1-31).
 RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
     && apt-get install -y --no-install-recommends \
         libexpat1 libcurl4t64 libtiff6 libgeos-c1v5 libproj25 \
         libxml2 libsqlite3-0 \
