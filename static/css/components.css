@@ -1,0 +1,66 @@
+/**
+ * ================================================================================
+ * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
+ * Auteur : Dr Abdelhakim KELLOUCHE
+ * Date de création : 2026-12-07
+ * Date de modification : 2026-12-07
+ * Objet : Composants visuels réutilisables et utilitaires d'accessibilité.
+ * ================================================================================
+ */
+
+/* Bouton */
+.btn-dp {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: 6px 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--r-md);
+    background: rgba(255, 255, 255, .05);
+    color: var(--text-1);
+    font: 600 var(--fs-sm)/1 var(--font-ui);
+    cursor: pointer;
+    transition: background .15s, border-color .15s, transform .05s;
+}
+
+.btn-dp:hover { background: var(--brand-soft); border-color: var(--brand); }
+.btn-dp:active { transform: translateY(1px); }
+.btn-dp--primary { border-color: transparent; background: linear-gradient(135deg, var(--brand-strong), var(--brand-deep)); }
+.btn-dp--primary:hover { background: linear-gradient(135deg, var(--brand-strong), var(--brand-deep)); filter: brightness(1.1); }
+.btn-dp--danger { border-color: var(--danger); color: var(--danger); }
+.btn-dp--ghost { border-color: transparent; background: transparent; color: var(--text-3); }
+.btn-dp--sm { padding: 4px 8px; font-size: var(--fs-xs); }
+.btn-dp:disabled { opacity: .45; cursor: not-allowed; }
+
+/* Pastille / badge */
+.pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 9px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--r-pill);
+    background: rgba(255, 255, 255, .05);
+    color: var(--text-2);
+    font: 700 var(--fs-xs)/1.4 var(--font-ui);
+}
+
+.pill--brand { border-color: rgba(56, 189, 248, .35); background: var(--brand-soft); color: var(--brand); }
+.pill--ok { border-color: rgba(52, 211, 153, .35); background: rgba(52, 211, 153, .12); color: var(--ok); }
+.pill--warn { border-color: rgba(251, 191, 36, .40); background: rgba(251, 191, 36, .12); color: var(--warn); }
+.pill--danger { border-color: rgba(248, 113, 113, .40); background: rgba(248, 113, 113, .12); color: var(--danger); }
+
+/* Carte / section */
+.card-dp { padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--bg-2); }
+
+/* Chiffres techniques */
+.num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.truncate { max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: var(--r-sm); }
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; }
+}
+
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
