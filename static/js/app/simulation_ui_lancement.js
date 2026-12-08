@@ -348,25 +348,37 @@
                     });
                 }
 
-                // Le résultat est déjà référencé globalement : forcer le rendu
-                // pour contourner la garde anti-doublon des couches Leaflet.
-                afficherResultatsSimulation(data, true);
+                // L'ouverture automatique des résultats ne doit pas afficher
+                // la carte thématique avant la modale.
+                const autoOpenPref = localStorage.getItem('swmm_auto_open_results');
+                const ouvrirResultatsAuto = autoOpenPref !== 'false'
+                    && typeof window.ouvrirModalResultatsSimulation === 'function';
+                if (ouvrirResultatsAuto) {
+                    window._resultatsCarteEnAttente = data;
+                    if (typeof window.activerActionsSimulation === 'function') {
+                        window.activerActionsSimulation(true);
+                    }
+                } else {
+                    window._resultatsCarteEnAttente = null;
+                    // Forcer le rendu pour contourner la garde anti-doublon
+                    // des couches Leaflet quand l'utilisateur explore la carte.
+                    afficherResultatsSimulation(data, true);
+                }
 
                 // Fermeture automatique de la fenêtre modale de simulation
                 if (typeof window.fermerModalSimulation === 'function') {
                     window.fermerModalSimulation();
                 }
 
-                // Déclencher le zoom automatique à grande échelle pour visualiser le résultat
-                if (typeof window.zoomerSurZoneSimulee === 'function') {
+                // En mode sans ouverture automatique, afficher directement la zone simulée.
+                if (!ouvrirResultatsAuto && typeof window.zoomerSurZoneSimulee === 'function') {
                     setTimeout(() => {
                         window.zoomerSurZoneSimulee(data, 19);
                     }, 100);
                 }
 
                 // Ouverture automatique de la fenêtre dédiée des résultats si préférence active (par défaut activée)
-                const autoOpenPref = localStorage.getItem('swmm_auto_open_results');
-                if (autoOpenPref !== 'false' && typeof window.ouvrirModalResultatsSimulation === 'function') {
+                if (ouvrirResultatsAuto) {
                     setTimeout(() => {
                         window.ouvrirModalResultatsSimulation();
                     }, 350);

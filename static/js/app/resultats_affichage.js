@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-04-20
- * Date de modification : 2026-12-03
+ * Date de modification : 2026-12-08
  * Objet : Affichage des résultats hydrauliques SWMM, coloration des conduites et surcharges
  * ================================================================================
  */
@@ -241,6 +241,9 @@ window.actualiserLegendeDwf = function(data) {
 // POINTS 2 & 3 : COUCHES RÉSULTATS SWMM 5.2
 // ==========================================
 window._afficherResultatsSimulationNu = function(data, force = false) {
+            if (window._resultatsCarteEnAttente === data) {
+                window._resultatsCarteEnAttente = null;
+            }
             // Garde anti-récursion : l'affichage chaîne highlightCluster →
             // gererAffichageSimulationPourBassin → ré-affiche les résultats,
             // ce qui bouclait indéfiniment (« Maximum call stack size
@@ -556,28 +559,35 @@ window._afficherResultatsSimulationNu = function(data, force = false) {
  */
 if (typeof window._syncContexteAvecResultat === 'function') {
     window.afficherResultatsSimulation = function (data, force = false) {
-        if (!data) return;
-        window._syncContexteAvecResultat(data).then(function (res) {
+        if (!data) return Promise.resolve(false);
+        return window._syncContexteAvecResultat(data).then(function (res) {
             if (res && res.ok === false) {
                 if (typeof window._notifierMismatchSnapshot === 'function') {
                     window._notifierMismatchSnapshot();
                 }
-                return;
+                return false;
             }
             if (typeof window._afficherResultatsSimulationNu === 'function') {
                 window._afficherResultatsSimulationNu(data, force);
+                return true;
             }
+            return false;
         }).catch(function (e) {
             console.warn('[contexte-spatial] sync résultat impossible :', e);
             if (typeof window._afficherResultatsSimulationNu === 'function') {
                 window._afficherResultatsSimulationNu(data, force);
+                return true;
             }
+            return false;
         });
     };
 } else {
     window.afficherResultatsSimulation = function (data, force = false) {
+        if (!data) return Promise.resolve(false);
         if (typeof window._afficherResultatsSimulationNu === 'function') {
             window._afficherResultatsSimulationNu(data, force);
+            return Promise.resolve(true);
         }
+        return Promise.resolve(false);
     };
 }

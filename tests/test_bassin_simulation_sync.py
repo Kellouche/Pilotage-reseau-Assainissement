@@ -120,11 +120,23 @@ def test_fermeture_automatique_modale_et_zoom_grande_echelle():
     assert "padding: [35, 35]" in resultats_affichage_js
 
 
-def test_nouvelle_simulation_force_le_rendu_des_resultats():
+def test_ouverture_automatique_differe_le_rendu_cartographique():
     lancement_js = Path("static/js/app/simulation_ui_lancement.js").read_text(encoding="utf-8")
+    resultats_js = Path("static/js/app/resultats_statistiques.js").read_text(encoding="utf-8")
+    modal_html = Path("templates/partials/modal_resultats_simulation.html").read_text(encoding="utf-8")
 
     assert "window._dernierResultatSimulation = data;" in lancement_js
+    assert "const ouvrirResultatsAuto = autoOpenPref !== 'false'" in lancement_js
+    assert "window._resultatsCarteEnAttente = data;" in lancement_js
+    assert "if (!ouvrirResultatsAuto && typeof window.zoomerSurZoneSimulee === 'function')" in lancement_js
     assert "afficherResultatsSimulation(data, true);" in lancement_js
+    rendu_conditionnel = lancement_js.split("const ouvrirResultatsAuto =", 1)[1].split(
+        "// Fermeture automatique de la fenêtre modale de simulation", 1
+    )[0]
+    assert rendu_conditionnel.index("if (ouvrirResultatsAuto)") < rendu_conditionnel.index("else {")
+    assert rendu_conditionnel.index("else {") < rendu_conditionnel.index("afficherResultatsSimulation(data, true);")
+    assert "window.afficherResultatsSurCarte" in resultats_js
+    assert modal_html.count("window.afficherResultatsSurCarte()") == 2
 
 
 def test_anti_cache_et_cache_busting():
