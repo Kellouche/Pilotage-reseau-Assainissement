@@ -139,6 +139,19 @@ def test_ouverture_automatique_differe_le_rendu_cartographique():
     assert modal_html.count("window.afficherResultatsSurCarte()") == 2
 
 
+def test_ordre_mission_resultats_reserve_aux_simulations_bms():
+    remplissage_js = Path("static/js/app/resultats_statistiques_remplir.js").read_text(encoding="utf-8")
+    bms_js = Path("static/js/app/simulation_ui_bms.js").read_text(encoding="utf-8")
+    modal_html = Path("templates/partials/modal_resultats_simulation.html").read_text(encoding="utf-8")
+
+    assert '<button id="btn-res-ordre-mission" onclick="telechargerOrdreMissionTerrain()" disabled' in modal_html
+    assert "window._bmsInfoDeResultat(data)" in remplissage_js
+    assert "boutonOrdreMission.disabled = !disponible;" in remplissage_js
+    assert "if (!bmsInfo)" in bms_js
+    assert "window.dialogueAlerte(message, 'info')" in bms_js
+    assert "window.location.href = '/api/v1/simulations/bms/ordre-mission-pdf';" in bms_js
+
+
 def test_anti_cache_et_cache_busting():
     """Vérifie la présence du middleware anti-cache HTTP et des tags de cache-busting dans les templates."""
     main_py = Path("api/main.py").read_text(encoding="utf-8")

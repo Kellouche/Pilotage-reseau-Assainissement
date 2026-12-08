@@ -1,7 +1,7 @@
 /**
  * Projet : DrainPilot 5.2 — Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
- * Date de création : 2026-11-27 | Date de modification : 2026-12-03
+ * Date de création : 2026-11-27 | Date de modification : 2026-12-08
  * Objet : Remplissage modale résultats simulation (extrait resultats_statistiques.js)
  */
 
@@ -11,6 +11,18 @@ window.remplirModalResultatsSimulation = function(data) {
     const meta = data.meta || {};
     const cRes = data.conduit_results || {};
     const nRes = data.node_results || {};
+    const boutonOrdreMission = document.getElementById('btn-res-ordre-mission');
+    if (boutonOrdreMission) {
+        const bmsInfo = typeof window._bmsInfoDeResultat === 'function'
+            ? window._bmsInfoDeResultat(data) : null;
+        const disponible = Boolean(bmsInfo);
+        boutonOrdreMission.disabled = !disponible;
+        boutonOrdreMission.title = disponible
+            ? 'Télécharger l’ordre de mission terrain BMS'
+            : 'Disponible uniquement pour une simulation basée sur un BMS ONM';
+        boutonOrdreMission.style.opacity = disponible ? '1' : '0.45';
+        boutonOrdreMission.style.cursor = disponible ? 'pointer' : 'not-allowed';
+    }
 
     // 1. En-tête : Badge bassin, Badge État du Réseau & Sous-titre
     const badgeBassin = document.getElementById('res-modal-badge-bassin');

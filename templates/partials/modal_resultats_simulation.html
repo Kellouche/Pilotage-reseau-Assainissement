@@ -445,7 +445,7 @@ Objet : Fenêtre dédiée Haute Définition de restitution des résultats de sim
                         <div style="font-size: 0.74rem; color: #94a3b8;">Téléchargez les livrables certifiés conformes au solveur SWMM 5.2</div>
                     </div>
                     <div style="display: flex; gap: 10px;">
-                        <button onclick="telechargerOrdreMissionTerrain()" style="padding: 8px 14px; background: rgba(245, 158, 11, 0.15); border: 1px solid rgba(245, 158, 11, 0.35); color: #fbbf24; border-radius: 8px; font-size: 0.8rem; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 6px;">
+                        <button id="btn-res-ordre-mission" onclick="telechargerOrdreMissionTerrain()" disabled title="Disponible uniquement pour une simulation basée sur un BMS ONM" style="padding: 8px 14px; background: rgba(245, 158, 11, 0.15); border: 1px solid rgba(245, 158, 11, 0.35); color: #fbbf24; border-radius: 8px; font-size: 0.8rem; font-weight: 700; cursor: not-allowed; opacity: 0.45; display: flex; align-items: center; gap: 6px;">
                             <i class="fas fa-file-pdf"></i> Ordre de mission
                         </button>
                         <button onclick="telechargerRapportDiagnosticPDF()" style="padding: 8px 16px; background: linear-gradient(135deg, #0284c7, #0369a1); border: none; color: white; border-radius: 8px; font-size: 0.8rem; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 6px; box-shadow: 0 4px 12px rgba(2, 132, 199, 0.35);">

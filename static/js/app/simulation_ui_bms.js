@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-11-27
- * Date de modification : 2026-12-03
+ * Date de modification : 2026-12-08
  * Objet : Module BMS (Bulletin Meteorologique Special ONM) : bascule mode pluie, telegramme, ordre de mission (extrait de static/js/app/simulation_ui.js)
  * ================================================================================
  */
@@ -231,6 +231,18 @@
         };
 
         window.telechargerOrdreMissionTerrain = function() {
+            const bmsInfo = (typeof window._bmsInfoDeResultat === 'function')
+                ? window._bmsInfoDeResultat(window._dernierResultatSimulation)
+                : null;
+            if (!bmsInfo) {
+                const message = 'L’ordre de mission est disponible uniquement pour une simulation basée sur un BMS ONM.';
+                if (typeof window.dialogueAlerte === 'function') {
+                    window.dialogueAlerte(message, 'info');
+                } else {
+                    console.warn('[BMS] ' + message);
+                }
+                return;
+            }
             window.location.href = '/api/v1/simulations/bms/ordre-mission-pdf';
         };
 
