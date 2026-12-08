@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-26
+Date de modification : 2026-12-07
 Objet : Référentiel pluviométrique (Montana, courbes IDF et pluies de projet)
 ================================================================================
 """
@@ -20,7 +20,7 @@ _CACHE_REFERENTIEL: Optional[Dict[str, Any]] = None
 
 
 def charger_referentiel(chemin_json: Optional[Path] = None) -> Dict[str, Any]:
-    """Charge en cache mémoire le référentiel pluviométrique JSON certifié."""
+    """Charge en cache mémoire le référentiel pluviométrique JSON local."""
     global _CACHE_REFERENTIEL
     if _CACHE_REFERENTIEL is not None and chemin_json is None:
         return _CACHE_REFERENTIEL
@@ -52,7 +52,8 @@ def lister_wilayas() -> List[Dict[str, Any]]:
             "code_wilaya": val.get("code_wilaya", ""),
             "bassin": val.get("bassin_hydrographique_national", ""),
             "pluvio_moyenne_an": val.get("pluviometrie_moyenne_annuelle_mm", 0.0),
-            "nb_stations": len(val.get("stations", []))
+            "nb_stations": len(val.get("stations", [])),
+            "statut_validation": statut,
         })
     return wilayas
 
@@ -70,6 +71,9 @@ def obtenir_wilaya(nom_ou_code: str) -> Optional[Dict[str, Any]]:
 def lister_stations(wilaya_key: Optional[str] = None) -> List[Dict[str, Any]]:
     """Retourne toutes les stations ou celles d'une wilaya donnée."""
     ref = charger_referentiel()
+    statut = ref.get("metadata", {}).get(
+        "statut_validation", "provisoire_non_verifie"
+    )
     stations = []
     for w_key, w_val in ref.get("wilayas", {}).items():
         if wilaya_key and w_key.lower() != wilaya_key.lower():
@@ -78,6 +82,9 @@ def lister_stations(wilaya_key: Optional[str] = None) -> List[Dict[str, Any]]:
             st_copy = dict(st)
             st_copy["wilaya_key"] = w_key
             st_copy["wilaya_nom"] = w_val.get("nom", w_key)
+            st_copy["statut_validation"] = ref.get("metadata", {}).get(
+                "statut_validation", "provisoire_non_verifie"
+            )
             stations.append(st_copy)
     return stations
 
@@ -103,16 +110,21 @@ def calculer_intensite_montana(
     """
     st = obtenir_station(station_id)
     if not st:
-        # Valeur par défaut Chlef Siège T=10ans
-        return round(60.0 * 9.334 * (max(duree_minutes, 1.0) ** (-0.745)), 2)
+        raise ValueError(f"Station pluviométrique inconnue : {station_id}")
 
     cfg = st.get("coefficients_montana_uhbc_anrh", {}).get("parametres", {})
     if periode_retour not in cfg:
-        periode_retour = "T_10ans" if "T_10ans" in cfg else list(cfg.keys())[0]
+        raise ValueError(
+            f"Période de retour {periode_retour} indisponible pour la station {station_id}"
+        )
 
     params = cfg[periode_retour]
-    a = float(params.get("a", 9.334))
-    b = float(params.get("b", 0.745))
+    if params.get("a") is None or params.get("b") is None:
+        raise ValueError(
+            f"Coefficients de Montana incomplets pour {periode_retour} à la station {station_id}"
+        )
+    a = float(params["a"])
+    b = float(params["b"])
 
     # I en mm/min = a * t^(-b), converti en mm/h par multiplication par 60
     i_mmh = 60.0 * a * (max(duree_minutes, 1.0) ** (-b))
@@ -141,13 +153,42 @@ def _integrale_hyetogramme_mm(hyeto: List[Tuple[str, float]]) -> float:
 def _normaliser_hyetogramme(
     hyeto: List[Tuple[str, float]],
     cible_mm: float,
+    pic_cible_mmh: Optional[float] = None,
 ) -> List[Tuple[str, float]]:
     """
-    Recale linéairement les intensités pour que l'intégrale de l'hyétogramme
-    vaille exactement ``cible_mm`` (hauteur cumulée de projet du référentiel).
-    La forme et le positionnement du pic sont conservés ; aucun effet si la
-    cible est nulle ou si l'aire brute est nulle.
+    Recale l'aire de l'hyétogramme sur ``cible_mm``. Si une pointe cible est
+    fournie, elle reste fixe et seules les autres ordonnées sont recalées.
     """
+    if pic_cible_mmh is not None:
+        if cible_mm <= 0 or pic_cible_mmh <= 0 or not hyeto:
+            raise ValueError("Le cumul et la pointe cible doivent être positifs.")
+        index_pic = max(range(len(hyeto)), key=lambda index: hyeto[index][1])
+        profil_pic = [
+            (temps, float(pic_cible_mmh) if index == index_pic else 0.0)
+            for index, (temps, _) in enumerate(hyeto)
+        ]
+        profil_restant = [
+            (temps, 0.0 if index == index_pic else valeur)
+            for index, (temps, valeur) in enumerate(hyeto)
+        ]
+        aire_pic = _integrale_hyetogramme_mm(profil_pic)
+        aire_restante = _integrale_hyetogramme_mm(profil_restant)
+        if aire_restante <= 0 or cible_mm < aire_pic:
+            raise ValueError(
+                "Le cumul cible est incompatible avec la pointe et le pas de temps."
+            )
+        facteur = (float(cible_mm) - aire_pic) / aire_restante
+        return [
+            (
+                temps,
+                round(
+                    float(pic_cible_mmh) if index == index_pic else valeur * facteur,
+                    2,
+                ),
+            )
+            for index, (temps, valeur) in enumerate(hyeto)
+        ]
+
     if cible_mm <= 0:
         return hyeto
     aire = _integrale_hyetogramme_mm(hyeto)
@@ -165,36 +206,36 @@ def generer_hyetogramme_chicago(
     r: float = 0.40
 ) -> List[Tuple[str, float]]:
     """
-    Génère un hyétogramme de projet synthétique Chicago centré.
-    Le pic est calé sur l'intensité de durée 60 min (i_60min_mmh du référentiel,
-    plus représentative d'une averse de projet que le i_max 15 min qui surestime
-    la hauteur cumulée) et l'ensemble est normalisé pour intégrer exactement la
-    hauteur cumulée de projet p_cumul_4h_mm du référentiel.
+    Génère un profil synthétique de type Chicago centré.
+    La décroissance synthétique utilise l'exposant Montana ``b``; la pointe
+    i_max_15min_mmh et le cumul p_cumul_4h_mm restent ceux du référentiel.
     r : coefficient d'asymétrie du pic (généralement 0.35 à 0.45 pour les averses orageuses en Algérie).
     """
     st = obtenir_station(station_id)
     if not st:
-        st = obtenir_station("chlef_anrh_siege")
+        raise ValueError(f"Station pluviométrique inconnue : {station_id}")
 
-    cfg = st.get("coefficients_montana_uhbc_anrh", {}).get("parametres", {}) if st else {}
-    params = cfg.get(periode_retour, {"a": 9.334, "b": 0.745})
-    a = float(params.get("a", 9.334))
-    b = float(params.get("b", 0.745))
-    # Hauteur cumulée de projet déclarée par le référentiel (p. ex. 42.8 mm T=10).
-    p_cible_mm = float(params.get("p_cumul_4h_mm") or 0.0)
+    cfg = st.get("coefficients_montana_uhbc_anrh", {}).get("parametres", {})
+    params = cfg.get(periode_retour)
+    if not params:
+        raise ValueError(
+            f"Période de retour {periode_retour} indisponible pour la station {station_id}"
+        )
+    required = ("a", "b", "i_max_15min_mmh", "p_cumul_4h_mm")
+    if any(params.get(key) is None for key in required):
+        raise ValueError(
+            f"Paramètres incomplets pour {periode_retour} à la station {station_id}"
+        )
+    b = float(params["b"])
+    p_cible_mm = float(params["p_cumul_4h_mm"])
+    i_max_cible = float(params["i_max_15min_mmh"])
 
     # Si la station possède déjà un profil explicite pré-calé pour T=10ans
     if periode_retour == "T_10ans" and st and "hyetogrammes_chicago" in st:
         pre_profil = st["hyetogrammes_chicago"].get("profil_10ans")
         if pre_profil:
             hyeto = [(item["temps"], float(item["intensite_mmh"])) for item in pre_profil]
-            return _normaliser_hyetogramme(hyeto, p_cible_mm)
-
-    # Pic calé sur l'intensité 60 min : i_60min_mmh déclaré, sinon Montana à 60 min.
-    i_pic = float(params.get("i_60min_mmh") or 0.0)
-    if i_pic <= 0:
-        i_pic = 60.0 * a * (60.0 ** (-b))
-    i_max_cible = round(i_pic, 1)
+            return _normaliser_hyetogramme(hyeto, p_cible_mm, i_max_cible)
 
     steps_count = int((duree_heures * 60) / pas_minutes)
     tp_min = duree_heures * 60.0 * r  # Temps d'occurrence du pic (ex: 96 min pour 4h à r=0.4)
@@ -214,7 +255,7 @@ def generer_hyetogramme_chicago(
 
         hyeto.append((h_str, val))
 
-    return _normaliser_hyetogramme(hyeto, p_cible_mm)
+    return _normaliser_hyetogramme(hyeto, p_cible_mm, i_max_cible)
 
 
 def generer_scenarios_swmm_pour_station(station_id: str) -> Dict[str, Any]:
@@ -224,102 +265,73 @@ def generer_scenarios_swmm_pour_station(station_id: str) -> Dict[str, Any]:
     """
     st = obtenir_station(station_id)
     if not st:
-        st = obtenir_station("chlef_anrh_siege")
-        station_id = "chlef_anrh_siege"
+        raise ValueError(f"Station pluviométrique inconnue : {station_id}")
 
-    st_nom = st.get("nom", "Station ANRH Chlef")
-    code_anrh = st.get("code_anrh", "010501")
+    st_nom = st.get("nom", "Station non nommée")
+    code_anrh = st.get("code_anrh", "")
     cfg_montana = st.get("coefficients_montana_uhbc_anrh", {}).get("parametres", {})
+    pluies_p24 = st.get("pluie_journaliere_gumbel_mm", {})
 
     scenarios = {}
+    periodes = (
+        ("pluie_centennale", "T_100ans", "Pluie centennale", "100 ans"),
+        ("pluie_cinquantennale", "T_50ans", "Pluie cinquantennale", "50 ans"),
+        ("pluie_decennale", "T_10ans", "Pluie décennale", "10 ans"),
+        ("pluie_biennale", "T_2ans", "Pluie biennale", "2 ans"),
+    )
+    statut_validation = "provisoire_non_verifie"
+    source_non_verifiee = (
+        "Référentiel local du projet; source primaire et validation indépendante "
+        "non documentées."
+    )
+    for scenario_key, periode, libelle, periode_libelle in periodes:
+        params = cfg_montana.get(periode)
+        p24 = pluies_p24.get(periode)
+        champs_requis = ("a", "b", "i_max_15min_mmh", "p_cumul_4h_mm")
+        if (
+            not params
+            or p24 is None
+            or any(params.get(champ) is None for champ in champs_requis)
+        ):
+            continue
 
-    # Scénario 1 : Pluie Décennale T=10 ans (scénario de référence)
-    p10 = cfg_montana.get("T_10ans", {"a": 9.334, "b": 0.745, "i_max_15min_mmh": 74.9, "p_cumul_4h_mm": 42.8})
-    ts10 = generer_hyetogramme_chicago(station_id, "T_10ans", duree_heures=4.0, pas_minutes=15)
-    pic10 = round(max(v for _, v in ts10), 2)
-    scenarios["pluie_decennale"] = {
-        "nom": f"{st_nom} — Pluie Décennale (T = 10 ans) [Scénario de référence]",
-        "station": f"{st_nom} (Réf. ANRH {code_anrh})",
-        "station_id": station_id,
-        "periode_retour": "T = 10 ans (Décennale de référence)",
-        "intensite_max_defaut": pic10,
-        "duree_heures": 4.0,
-        "formule_montana": f"I(t) = {p10.get('a', 9.334)} · t^(-{p10.get('b', 0.745)}) (UHBC/ANRH, durée critique tc = 15 min)",
-        "coefficients_montana": {"a": p10.get("a", 9.334), "b": p10.get("b", 0.745)},
-        "hauteur_p24_mm": float(st.get("pluie_journaliere_gumbel_mm", {}).get("T_10ans", 56.0)),
-        "hauteur_totale_mm": float(p10.get("p_cumul_4h_mm", 42.8)),
-        "source": f"ANRH Antenne Chlef / UHBC Laboratoire Eau & Environnement (Code {code_anrh})",
-        "description": f"Pluie d'orage décennale de référence selon les séries validées de la station {st_nom} (P24 = {st.get('pluie_journaliere_gumbel_mm', {}).get('T_10ans', 56.0)} mm, Imax IDF-15min = {p10.get('i_max_15min_mmh', 74.9)} mm/h, pic hyétogramme = {pic10} mm/h).",
-        "timeseries": ts10
-    }
+        ts = generer_hyetogramme_chicago(
+            station_id, periode, duree_heures=4.0, pas_minutes=15
+        )
+        pic = round(max(v for _, v in ts), 2)
+        a = float(params["a"])
+        b = float(params["b"])
+        i_max_idf = float(params["i_max_15min_mmh"])
+        p4h = float(params["p_cumul_4h_mm"])
+        p24 = float(p24)
+        scenarios[scenario_key] = {
+            "nom": f"{st_nom} — {libelle} (T = {periode_libelle})",
+            "station": f"{st_nom} (code déclaré {code_anrh})",
+            "station_id": station_id,
+            "periode_retour": f"T = {periode_libelle}",
+            "intensite_max_defaut": pic,
+            "duree_heures": 4.0,
+            "formule_montana": f"I(t) = {a} · t^(-{b})",
+            "coefficients_montana": {"a": a, "b": b},
+            "hauteur_p24_mm": p24,
+            "hauteur_totale_mm": p4h,
+            "source": source_non_verifiee,
+            "statut_validation": statut_validation,
+            "description": (
+                f"Données provisoires non confirmées pour {st_nom} "
+                f"(T = {periode_libelle}; P24 déclaré = {p24} mm; "
+                f"Imax IDF-15 min déclaré = {i_max_idf} mm/h; "
+                f"pointe du profil = {pic} mm/h; cumul 4 h déclaré = {p4h} mm)."
+            ),
+            "timeseries": ts,
+        }
 
-    # Scénario 2 : Pluie Cinquantennale T=50 ans (Crise Majeure / Inondations de surface)
-    p50 = cfg_montana.get("T_50ans", {"a": 15.795, "b": 0.760, "i_max_15min_mmh": 120.0, "p_cumul_4h_mm": 67.5})
-    ts50 = generer_hyetogramme_chicago(station_id, "T_50ans", duree_heures=4.0, pas_minutes=15)
-    pic50 = round(max(v for _, v in ts50), 2)
-    scenarios["pluie_cinquantennale"] = {
-        "nom": f"{st_nom} — Pluie Cinquantennale (T = 50 ans) [Crise Majeure]",
-        "station": f"{st_nom} (Réf. ANRH {code_anrh})",
-        "station_id": station_id,
-        "periode_retour": "T = 50 ans (Cinquantennale)",
-        "intensite_max_defaut": pic50,
-        "duree_heures": 4.0,
-        "formule_montana": f"I(t) = {p50.get('a', 15.795)} · t^(-{p50.get('b', 0.760)})",
-        "coefficients_montana": {"a": p50.get("a", 15.795), "b": p50.get("b", 0.760)},
-        "hauteur_p24_mm": float(st.get("pluie_journaliere_gumbel_mm", {}).get("T_50ans", 81.0)),
-        "hauteur_totale_mm": float(p50.get("p_cumul_4h_mm", 67.5)),
-        "source": f"ANRH Chlef / Gumbel Extrêmes (Code {code_anrh})",
-        "description": f"Événement pluvieux exceptionnel cinquantennal simulant une crise d'inondation majeure (P24 = {st.get('pluie_journaliere_gumbel_mm', {}).get('T_50ans', 81.0)} mm, Imax IDF-15min = {p50.get('i_max_15min_mmh', 120.0)} mm/h, pic hyétogramme = {pic50} mm/h).",
-        "timeseries": ts50
-    }
-
-    # Scénario 3 : Pluie Centennale T=100 ans (Crue Historique)
-    p100 = cfg_montana.get("T_100ans", {"a": 19.338, "b": 0.764, "i_max_15min_mmh": 144.5, "p_cumul_4h_mm": 81.0})
-    ts100 = generer_hyetogramme_chicago(station_id, "T_100ans", duree_heures=4.0, pas_minutes=15)
-    pic100 = round(max(v for _, v in ts100), 2)
-    scenarios["pluie_centennale"] = {
-        "nom": f"{st_nom} — Pluie Centennale (T = 100 ans) [Crue Historique]",
-        "station": f"{st_nom} (Réf. ANRH {code_anrh})",
-        "station_id": station_id,
-        "periode_retour": "T = 100 ans (Centennale)",
-        "intensite_max_defaut": pic100,
-        "duree_heures": 4.0,
-        "formule_montana": f"I(t) = {p100.get('a', 19.338)} · t^(-{p100.get('b', 0.764)})",
-        "coefficients_montana": {"a": p100.get("a", 19.338), "b": p100.get("b", 0.764)},
-        "hauteur_p24_mm": float(st.get("pluie_journaliere_gumbel_mm", {}).get("T_100ans", 94.0)),
-        "hauteur_totale_mm": float(p100.get("p_cumul_4h_mm", 81.0)),
-        "source": f"ANRH Chlef / Gumbel-GEV Extrêmes (Code {code_anrh})",
-        "description": f"Pluie centennale de submersion totale (P24 = {st.get('pluie_journaliere_gumbel_mm', {}).get('T_100ans', 94.0)} mm, Imax IDF-15min = {p100.get('i_max_15min_mmh', 144.5)} mm/h, pic hyétogramme = {pic100} mm/h).",
-        "timeseries": ts100
-    }
-
-    # Scénario 4 : Pluie Biennale T=2 ans (Pluie Courante)
-    p2 = cfg_montana.get("T_2ans", {"a": 5.250, "b": 0.720, "i_max_15min_mmh": 45.0, "p_cumul_4h_mm": 26.0})
-    ts2 = generer_hyetogramme_chicago(station_id, "T_2ans", duree_heures=4.0, pas_minutes=15)
-    pic2 = round(max(v for _, v in ts2), 2)
-    scenarios["pluie_biennale"] = {
-        "nom": f"{st_nom} — Pluie Biennale (T = 2 ans) [Pluie Courante]",
-        "station": f"{st_nom} (Réf. ANRH {code_anrh})",
-        "station_id": station_id,
-        "periode_retour": "T = 2 ans (Biennale)",
-        "intensite_max_defaut": pic2,
-        "duree_heures": 4.0,
-        "formule_montana": f"I(t) = {p2.get('a', 5.250)} · t^(-{p2.get('b', 0.720)})",
-        "coefficients_montana": {"a": p2.get("a", 5.250), "b": p2.get("b", 0.720)},
-        "hauteur_p24_mm": float(st.get("pluie_journaliere_gumbel_mm", {}).get("T_2ans", 34.0)),
-        "hauteur_totale_mm": float(p2.get("p_cumul_4h_mm", 26.0)),
-        "source": f"ANRH Chlef / Fréquentiel (Code {code_anrh})",
-        "description": f"Pluie biennale d'exploitation normale (P24 = {st.get('pluie_journaliere_gumbel_mm', {}).get('T_2ans', 34.0)} mm, Imax IDF-15min = {p2.get('i_max_15min_mmh', 45.0)} mm/h, pic hyétogramme = {pic2} mm/h).",
-        "timeseries": ts2
-    }
-
-    # Scénario 5 : Orage estival brutal méditerranéen (2h)
-    p20 = cfg_montana.get("T_20ans", {"a": 11.823, "b": 0.752, "i_max_15min_mmh": 92.5, "p_cumul_4h_mm": 52.0})
+    # Averse illustrative : aucune période de retour ni station n'est attribuée.
     ts_orage = _normaliser_hyetogramme([
         ("00:00", 0.0),
         ("00:10", 12.0),
         ("00:20", 38.0),
-        ("00:30", float(p20.get("i_max_15min_mmh", 92.5))),
+        ("00:30", 92.5),
         ("00:40", 55.0),
         ("00:50", 18.0),
         ("01:00", 4.0),
@@ -327,18 +339,22 @@ def generer_scenarios_swmm_pour_station(station_id: str) -> Dict[str, Any]:
     ], 45.0)
     pic20 = round(max(v for _, v in ts_orage), 2)
     scenarios["pluie_orage_2h"] = {
-        "nom": f"{st_nom} — Orage d'Été Brutal Méditerranéen (2h — Imax = {pic20} mm/h)",
-        "station": f"{st_nom} (Réf. ANRH {code_anrh})",
-        "station_id": station_id,
-        "periode_retour": "T = 20 ans (Orage Convectif)",
+        "nom": f"Averse synthétique illustrative (2 h — Imax = {pic20} mm/h)",
+        "station": "Profil synthétique interne non stationnel",
+        "station_id": None,
+        "periode_retour": "Non établie",
         "intensite_max_defaut": pic20,
         "duree_heures": 2.0,
-        "formule_montana": f"Averse orageuse convective concentrée (a={p20.get('a', 11.823)}, b={p20.get('b', 0.752)})",
-        "coefficients_montana": {"a": p20.get("a", 11.823), "b": p20.get("b", 0.752)},
-        "hauteur_p24_mm": float(st.get("pluie_journaliere_gumbel_mm", {}).get("T_20ans", 66.5)),
+        "formule_montana": "Profil synthétique interne non calibré",
+        "coefficients_montana": {},
+        "hauteur_p24_mm": None,
         "hauteur_totale_mm": 45.0,
-        "source": f"Données orages convectifs estivaux Chélif / ANRH (Code {code_anrh})",
-        "description": f"Averse estivale brève et intense concentrée sur 60 minutes (Imax IDF-15min = {p20.get('i_max_15min_mmh', 92.5)} mm/h, pic hyétogramme = {pic20} mm/h, cumul = 45 mm).",
+        "source": "Profil synthétique interne; non calibré sur une station ni sur une fréquence.",
+        "statut_validation": "illustratif_non_calibre",
+        "description": (
+            f"Scénario illustratif sans période de retour vérifiée "
+            f"(pic synthétique = {pic20} mm/h, cumul = 45 mm)."
+        ),
         "timeseries": ts_orage
     }
 
@@ -355,26 +371,34 @@ def generer_scenarios_swmm_pour_station(station_id: str) -> Dict[str, Any]:
         "hauteur_p24_mm": 0.0,
         "hauteur_totale_mm": 0.0,
         "source": "Réseau d'assainissement par temps sec",
+        "statut_validation": "sans_objet",
         "description": "Simulation d'étiage et de transit des eaux usées domestiques sans précipitation.",
         "timeseries": [("00:00", 0.0), ("24:00", 0.0)]
     }
 
-    # Scénario 7 : Saisie Personnalisée
-    scenarios["personnalise"] = {
-        "nom": "✏️ Saisie Manuelle Ingénieur (Intensité Personnalisée)",
-        "station": f"{st_nom} (Profil Personnalisé)",
-        "station_id": station_id,
-        "periode_retour": "Saisie Manuelle",
-        "intensite_max_defaut": pic10,
-        "duree_heures": 4.0,
-        "formule_montana": "Hyétogramme Chicago proportionnel à l'intensité de pointe spécifiée",
-        "coefficients_montana": {"a": p10.get("a", 9.334), "b": p10.get("b", 0.745)},
-        "hauteur_p24_mm": float(st.get("pluie_journaliere_gumbel_mm", {}).get("T_10ans", 56.0)),
-        "hauteur_totale_mm": float(p10.get("p_cumul_4h_mm", 42.8)),
-        "source": "Saisie Directe Utilisateur",
-        "description": "Pluie de projet personnalisée générée d'après la valeur d'intensité de pointe spécifiée par l'ingénieur.",
-        "timeseries": ts10
-    }
+    if "pluie_decennale" in scenarios:
+        scenario_10 = scenarios["pluie_decennale"]
+        scenarios["personnalise"] = {
+            "nom": "Saisie manuelle (profil décennal provisoire)",
+            "station": f"{st_nom} (code déclaré {code_anrh})",
+            "station_id": station_id,
+            "periode_retour": "Saisie manuelle",
+            "intensite_max_defaut": scenario_10["intensite_max_defaut"],
+            "duree_heures": 4.0,
+            "formule_montana": (
+                "Profil de type Chicago proportionnel à la pointe saisie"
+            ),
+            "coefficients_montana": scenario_10["coefficients_montana"],
+            "hauteur_p24_mm": scenario_10["hauteur_p24_mm"],
+            "hauteur_totale_mm": scenario_10["hauteur_totale_mm"],
+            "source": source_non_verifiee,
+            "statut_validation": statut_validation,
+            "description": (
+                "Profil de base décennal provisoire; intensité de pointe modifiable "
+                "par l'utilisateur."
+            ),
+            "timeseries": scenario_10["timeseries"],
+        }
 
     for _s_key, s_data in scenarios.items():
         s_data["code_anrh"] = code_anrh

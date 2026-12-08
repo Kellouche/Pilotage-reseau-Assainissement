@@ -1,21 +1,22 @@
 {
   "metadata": {
-    "titre": "Référentiel National des Données Pluviométriques et Paramètres IDF d'Algérie",
-    "version": "1.0.0",
-    "date_mise_a_jour": "2026-11-05",
+    "titre": "Référentiel pluviométrique interne provisoire — Algérie",
+    "version": "1.1.0",
+    "date_mise_a_jour": "2026-12-07",
+    "statut_validation": "provisoire_non_verifie",
+    "avertissement": "Les valeurs stationnelles sont provisoires. Aucune source primaire ou validation officielle par station n'a été fournie ou confirmée; ne pas les présenter comme certifiées ou réglementaires.",
     "sources_officielles": [
-      "Agence Nationale des Ressources Hydriques (ANRH) — Direction Générale & Antenne Régionale de Chlef",
-      "Office National de l'Assainissement (ONA) — Prescriptions de dimensionnement des réseaux pluviaux et unitaires",
-      "Université Hassiba Ben Bouali de Chlef (UHBC) — Faculté de Génie Civil et d'Architecture, Master Génie Urbain & Assainissement",
-      "Office National de la Météorologie (ONM) — Réseau synoptique national",
-      "Séries statistiques validées ASJP / CERIST — Distributions des pluies maximales annuelles dans le bassin du Chéliff (Séries 1970-2020)"
+      "ANRH — Produits et études : https://anrh.dz/produits/",
+      "ANRH — Bulletins pluviométriques : https://anrh.dz/pluviometrie/"
     ],
-    "description": "Référentiel hydro-météorologique certifié pour la modélisation hydraulique EPA SWMM 5.2, l'analyse fréquentielle (Gumbel/GEV), le dimensionnement des collecteurs urbains et le contrôle de cohérence pluie-débit (méthode rationnelle).",
+    "description": "Référentiel interne provisoire de paramètres hydro-météorologiques; les liens institutionnels cités attestent de l'existence de données ANRH, pas des valeurs locales contenues dans ce fichier.",
+    "reference_valeurs_stationnelles": "Aucun tableau source, rapport IDF stationnel, millésime de série ni validation écrite par l'ANRH/ONM n'est disponible pour les valeurs listées.",
     "cadre_reglementaire_ona": {
-      "periode_retour_standard_urbain": "T = 10 ans (Pluie décennale réglementaire)",
-      "periode_retour_crise_majeure": "T = 50 ans (Protection contre les inondations de surface)",
-      "periode_retour_centennale": "T = 100 ans (Crues exceptionnelles et grands exutoires)",
-      "periode_retour_courante": "T = 2 à 5 ans (Exploitation et confort urbain)",
+      "statut": "non_documente",
+      "periode_retour_standard_urbain": "Non documenté — ne pas qualifier de réglementaire",
+      "periode_retour_crise_majeure": "Non documenté",
+      "periode_retour_centennale": "Non documenté",
+      "periode_retour_courante": "Non documenté",
       "formule_intensite_montana": "I(t) = a * t^(-b) [avec t en minutes et I en mm/min, converti en mm/h : I(t) = 60 * a * t^(-b)]"
     }
   },
@@ -42,7 +43,7 @@
             "longitude": 1.3328,
             "altitude_m": 154.0
           },
-          "periode_observation": "1970-2024 (54 ans de séries certifiées)",
+          "periode_observation": "1970-2024 (période déclarée, non vérifiée)",
           "pluviometrie_moyenne_annuelle_mm": 415.0,
           "pluie_journaliere_gumbel_mm": {
             "T_2ans": 34.0,
@@ -54,13 +55,13 @@
             "T_100ans": 94.0
           },
           "coefficients_montana_uhbc_anrh": {
-            "source": "Université Hassiba Ben Bouali de Chlef (UHBC) - Laboratoire Eau & Environnement / ANRH Chlef",
-            "reference_document": "Techniques et gestion durable des eaux pluviales (UHBC) & Synthèse IDF ANRH",
+            "source": "Attribution déclarée dans le fichier, non vérifiée",
+            "reference_document": "Référence primaire précise non fournie",
             "formule": "I(mm/h) = 60 * a * t^(-b) pour t en minutes [ou I(t_h) = a' * t_h^(-b)]",
             "parametres": {
               "T_2ans": { "a": 5.250, "b": 0.720, "i_max_15min_mmh": 45.0, "i_60min_mmh": 16.5, "p_cumul_4h_mm": 26.0 },
               "T_5ans": { "a": 7.107, "b": 0.733, "i_max_15min_mmh": 58.5, "i_60min_mmh": 21.0, "p_cumul_4h_mm": 33.5 },
-              "T_10ans": { "a": 9.334, "b": 0.745, "i_max_15min_mmh": 74.9, "i_60min_mmh": 26.7, "p_cumul_4h_mm": 42.8, "recommande_ona": true },
+              "T_10ans": { "a": 9.334, "b": 0.745, "i_max_15min_mmh": 74.9, "i_60min_mmh": 26.7, "p_cumul_4h_mm": 42.8 },
               "T_20ans": { "a": 11.823, "b": 0.752, "i_max_15min_mmh": 92.5, "i_60min_mmh": 32.5, "p_cumul_4h_mm": 52.0 },
               "T_30ans": { "a": 13.483, "b": 0.756, "i_max_15min_mmh": 104.0, "i_60min_mmh": 36.2, "p_cumul_4h_mm": 58.5 },
               "T_50ans": { "a": 15.795, "b": 0.760, "i_max_15min_mmh": 120.0, "i_60min_mmh": 41.5, "p_cumul_4h_mm": 67.5 },
@@ -97,7 +98,7 @@
             "longitude": 1.3983,
             "altitude_m": 142.0
           },
-          "periode_observation": "1972-2022 (50 ans)",
+          "periode_observation": "1972-2022 (période déclarée, non vérifiée)",
           "pluviometrie_moyenne_annuelle_mm": 398.0,
           "pluie_journaliere_gumbel_mm": {
             "T_2ans": 32.5,
@@ -125,7 +126,7 @@
             "longitude": 1.5333,
             "altitude_m": 180.0
           },
-          "periode_observation": "1968-2023 (55 ans)",
+          "periode_observation": "1968-2023 (période déclarée, non vérifiée)",
           "pluviometrie_moyenne_annuelle_mm": 440.0,
           "pluie_journaliere_gumbel_mm": {
             "T_2ans": 37.0,
@@ -153,7 +154,7 @@
             "longitude": 1.4833,
             "altitude_m": 480.0
           },
-          "periode_observation": "1975-2023 (48 ans)",
+          "periode_observation": "1975-2023 (période déclarée, non vérifiée)",
           "pluviometrie_moyenne_annuelle_mm": 580.0,
           "particularite": "Zone orographique à fortes pentes statistiques (variance élevée)",
           "pluie_journaliere_gumbel_mm": {
@@ -182,7 +183,7 @@
             "longitude": 1.2850,
             "altitude_m": 165.0
           },
-          "periode_observation": "1972-2020 (48 ans)",
+          "periode_observation": "1972-2020 (période déclarée, non vérifiée)",
           "pluviometrie_moyenne_annuelle_mm": 405.0,
           "pluie_journaliere_gumbel_mm": {
             "T_2ans": 33.0,
@@ -210,7 +211,7 @@
             "longitude": 1.3050,
             "altitude_m": 15.0
           },
-          "periode_observation": "1965-2024 (59 ans)",
+          "periode_observation": "1965-2024 (période déclarée, non vérifiée)",
           "pluviometrie_moyenne_annuelle_mm": 560.0,
           "particularite": "Forte sensibilité aux averses convectives maritimes brutales en automne",
           "pluie_journaliere_gumbel_mm": {
@@ -239,7 +240,7 @@
             "longitude": 1.1333,
             "altitude_m": 110.0
           },
-          "periode_observation": "1975-2022 (47 ans)",
+          "periode_observation": "1975-2022 (période déclarée, non vérifiée)",
           "pluviometrie_moyenne_annuelle_mm": 385.0,
           "pluie_journaliere_gumbel_mm": {
             "T_2ans": 31.0,
@@ -296,7 +297,7 @@
           "coefficients_montana_uhbc_anrh": {
             "parametres": {
               "T_2ans": { "a": 4.200, "b": 0.600, "i_max_15min_mmh": 38.0, "i_60min_mmh": 16.0, "p_cumul_4h_mm": 22.5 },
-              "T_10ans": { "a": 6.200, "b": 0.580, "i_max_15min_mmh": 62.0, "i_60min_mmh": 25.0, "p_cumul_4h_mm": 36.5, "recommande_ona": true },
+              "T_10ans": { "a": 6.200, "b": 0.580, "i_max_15min_mmh": 62.0, "i_60min_mmh": 25.0, "p_cumul_4h_mm": 36.5 },
               "T_50ans": { "a": 8.100, "b": 0.560, "i_max_15min_mmh": 85.0, "i_60min_mmh": 34.0, "p_cumul_4h_mm": 54.0 },
               "T_100ans": { "a": 9.800, "b": 0.550, "i_max_15min_mmh": 110.0, "i_60min_mmh": 42.0, "p_cumul_4h_mm": 72.0 }
             }

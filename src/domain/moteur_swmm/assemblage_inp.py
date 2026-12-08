@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-12-03
+Date de modification : 2026-12-07
 Objet : Compilation et assemblage du modèle hydrodynamique au format standard EPA SWMM 5.2 (.INP)
 ================================================================================
 """
@@ -17,7 +17,6 @@ import geopandas as gpd
 from src.domain.hydrologie import GenerateurHydrologie
 from src.domain.moteur_swmm.assainissement_topologique import _assainir_topologie_swmm
 from src.domain.moteur_swmm.constants import (
-    SCENARIOS_PLUIE,
     TYPOLOGIES_OCCUPATION_SOL,
 )
 from src.domain.moteur_swmm.filtrage_bassin import extraire_sous_reseau_bassin
@@ -126,17 +125,19 @@ def assembler_modele_inp_impl(
         **gh_kwargs,
     )
     st_id = station_id or "chlef_anrh_siege"
-    try:
-        from src.domain.referentiel_pluvio import generer_scenarios_swmm_pour_station
-        scenarios_actifs = generer_scenarios_swmm_pour_station(st_id)
-    except Exception:
-        scenarios_actifs = dict(SCENARIOS_PLUIE)
+    from src.domain.referentiel_pluvio import generer_scenarios_swmm_pour_station
+    scenarios_actifs = generer_scenarios_swmm_pour_station(st_id)
 
     if scenario_personnalise and isinstance(scenario_personnalise, dict):
         scenarios_actifs[scenario_key] = scenario_personnalise
 
-    if scenario_key not in scenarios_actifs:
+    if scenario_key == "decennale_chlef_orage":
         scenario_key = "pluie_decennale"
+
+    if scenario_key not in scenarios_actifs:
+        raise ValueError(
+            f"Scénario {scenario_key} indisponible pour la station {st_id}"
+        )
 
     scen = scenarios_actifs[scenario_key]
     duree_sim = duree_heures if (duree_heures and duree_heures > 0) else scen["duree_heures"]

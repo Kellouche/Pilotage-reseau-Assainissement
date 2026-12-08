@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-04-20
- * Date de modification : 2026-12-04
+ * Date de modification : 2026-12-07
  * Objet : Modale de simulation SWMM, sélection pluviométrique et raccordements orphelins
  * ================================================================================
  */
@@ -233,101 +233,87 @@ window.dessinerRaccordementsOrphelinsSurCarte = function() {
         };
 
         // ==========================================
-        // GESTION DYNAMIQUE DE LA PLUVIOMÉTRIE (Référentiel ANRH / UHBC Chlef)
+        // GESTION DYNAMIQUE DE LA PLUVIOMÉTRIE (référentiel local provisoire)
         // ==========================================
-        // ATTENTION : `imax` = pic de l'HYÉTogramME (intensite_max_defaut du
-        // scénario, valeur transmise comme intensite_max_mmh au moteur qui
-        // recale la série dessus) — PAS l'i_max_15min IDF. Les anciennes
-        // valeurs (74.9, 45.0…) étaient les ordinates IDF 15 min et
-        // multipliaient la hauteur de pluie totale (ex. biennale ×2,7).
-        // Ce dictionnaire n'est qu'un placeholder : onChangementStationPluie
-        // le remplace par les valeurs de l'API à chaque ouverture de modale.
-        window._scenariosPluieInfo = {
-            'pluie_decennale': {
-                imax: 60.23,
-                station: 'Station ANRH Chlef Siège (010501)',
-                duree: 4.0,
-                note: 'Paramétrage ANRH Chlef Siège (UHBC) : Formule Montana I(t) = 9.334 · t⁻⁰·⁷⁴⁵ &bull; Hyétogramme Chicago centré (tc = 15 min) &bull; P₂₄ = 56.0 mm &bull; Hauteur cumulée P = 42.8 mm [Scénario de référence].'
-            },
-            'pluie_cinquantennale': {
-                imax: 45.62,
-                station: 'Station ANRH Chlef Siège (010501)',
-                duree: 4.0,
-                note: 'Crise Majeure Cinquantennale ANRH Chlef : Formule Montana I(t) = 15.795 · t⁻⁰·⁷⁶⁰ &bull; P₂₄ = 81.0 mm &bull; Hauteur cumulée P = 67.5 mm.'
-            },
-            'pluie_centennale': {
-                imax: 55.0,
-                station: 'Station ANRH Chlef Siège (010501)',
-                duree: 4.0,
-                note: 'Crue Historique Centennale ANRH Chlef : Formule Montana I(t) = 19.338 · t⁻⁰·⁷⁶⁴ &bull; P₂₄ = 94.0 mm &bull; Hauteur cumulée P = 81.0 mm.'
-            },
-            'pluie_biennale': {
-                imax: 16.79,
-                station: 'Station ANRH Chlef Siège (010501)',
-                duree: 4.0,
-                note: 'Pluie Courante Biennale ANRH Chlef : Formule Montana I(t) = 5.250 · t⁻⁰·⁷²⁰ &bull; P₂₄ = 34.0 mm &bull; Hauteur cumulée P = 26.0 mm.'
-            },
-            'pluie_orage_2h': {
-                imax: 108.82,
-                station: 'Station ANRH Chlef Siège (010501)',
-                duree: 2.0,
-                note: 'Orage d\'été brutal méditerranéen convectif concentré sur 60 min &bull; pic hyétogramme ≈ 108.8 mm/h (T ≈ 20 ans) &bull; cumul = 45 mm.'
-            },
-            'temps_sec_pur': {
-                imax: 0.0,
-                station: 'Régime d\'Étiage Sans Pluie',
-                duree: 24.0,
-                note: 'Temps Sec Pur : Transit exclusif du débit d\'étiage des eaux usées (DWF) sans apport pluvial &bull; I = 0 mm/h.'
-            },
-            'personnalise': {
-                imax: 60.23,
-                station: 'Profil Saisi par l\'Utilisateur',
-                duree: 4.0,
-                note: 'Pluie personnalisée proportionnelle : l\'hyétogramme est généré d\'après l\'intensité de pointe spécifiée par l\'ingénieur.'
-            }
-        };
+        // Les scénarios et leurs pointes sont chargés depuis le référentiel API.
+        window._scenariosPluieInfo = {};
 
         window.onChangementStationPluie = function(stationId) {
             const badge = document.getElementById('sim-pluvio-station-badge');
             if (badge) badge.innerText = 'Chargement station...';
             
             fetch(`/api/v1/simulations/scenarios?station_id=${encodeURIComponent(stationId)}`)
-                .then(r => r.ok ? r.json() : null)
+                .then(r => {
+                    if (!r.ok) throw new Error(`Chargement des scénarios impossible (${r.status})`);
+                    return r.json();
+                })
                 .then(data => {
-                    if (data && data.scenarios) {
-                        const newScenInfo = {};
-                        const stName = (data.station && data.station.nom) ? data.station.nom : stationId;
-                        const stCode = (data.station && data.station.code_anrh) ? `(${data.station.code_anrh})` : '';
-                        
-                        data.scenarios.forEach(sc => {
-                            // Ne pas utiliser `||` : intensite_max_defaut = 0
-                            // (temps_sec_pur) est falsy et retomberait sur un
-                            // défaut pluvieux — exactement le type de valeur
-                            // fantôme que ce chantier élimine.
-                            const _imaxApi = sc.intensite_max_defaut;
-                            newScenInfo[sc.key] = {
-                                imax: (_imaxApi === undefined || _imaxApi === null)
-                                    ? ((((window._scenariosPluieInfo || {})[sc.key]) || {}).imax || 0)
-                                    : _imaxApi,
-                                station: `${stName} ${stCode}`,
-                                duree: sc.duree_heures || 4.0,
-                                note: sc.description || (sc.formule_montana ? `Formule Montana : ${sc.formule_montana}` : '')
-                            };
-                        });
-                        window._scenariosPluieInfo = newScenInfo;
-
-                        const scenSel = document.getElementById('sim-select-scenario');
-                        const curVal = scenSel ? scenSel.value : 'pluie_decennale';
-                        // Une intensité explicitement restaurée (Modifier sur
-                        // une sim historique) ne doit pas être écrasée par le
-                        // défaut du scénario — le flag est consommé une fois.
-                        const _preserveImax = !!window._imaxPersonnaliseActif;
-                        window._imaxPersonnaliseActif = false;
-                        window.onChangementScenarioPluie(curVal, _preserveImax);
+                    if (!data || !Array.isArray(data.scenarios)) {
+                        throw new Error('Réponse de scénarios invalide');
                     }
+                    const newScenInfo = {};
+                    const stName = (data.station && data.station.nom)
+                        ? String(data.station.nom).replace(/^Station\s+/i, '')
+                        : stationId;
+                    const stCode = (data.station && data.station.code_anrh)
+                        ? `(code déclaré ${data.station.code_anrh})`
+                        : '';
+
+                    data.scenarios.forEach(sc => {
+                        const imax = sc.intensite_max_defaut;
+                        if (imax === undefined || imax === null) {
+                            throw new Error(`Pointe absente pour le scénario ${sc.key}`);
+                        }
+                        newScenInfo[sc.key] = {
+                            imax: imax,
+                            station: `${stName} ${stCode} — données provisoires`,
+                            duree: sc.duree_heures || 4.0,
+                            note: sc.description || sc.source || ''
+                        };
+                    });
+                    window._scenariosPluieInfo = newScenInfo;
+
+                    const scenSel = document.getElementById('sim-select-scenario');
+                    let curVal = scenSel ? scenSel.value : data.default_scenario;
+                    if (scenSel) {
+                        Array.from(scenSel.options).forEach(option => {
+                            if (option.value === 'bms_onm' || !option.value) return;
+                            if (!option.dataset.label) option.dataset.label = option.textContent.trim();
+                            const available = !!newScenInfo[option.value];
+                            option.disabled = !available;
+                            option.textContent = available
+                                ? option.dataset.label
+                                : `${option.dataset.label} — indisponible pour cette station`;
+                        });
+                    }
+                    if (!newScenInfo[curVal] && curVal !== 'bms_onm') {
+                        curVal = data.default_scenario;
+                        if (scenSel) scenSel.value = curVal;
+                    }
+
+                    // Une intensité restaurée depuis une simulation historique
+                    // ne doit pas être écrasée pendant le chargement asynchrone.
+                    const preserveImax = !!window._imaxPersonnaliseActif;
+                    window._imaxPersonnaliseActif = false;
+                    if (badge) {
+                        badge.innerText = `${stName} ${stCode} — données provisoires, source non confirmée`;
+                    }
+                    window.onChangementScenarioPluie(curVal, preserveImax);
                 })
                 .catch(err => {
                     console.warn("Erreur chargement scénarios station:", err);
+                    window._scenariosPluieInfo = {};
+                    const scenSel = document.getElementById('sim-select-scenario');
+                    if (scenSel) {
+                        Array.from(scenSel.options).forEach(option => {
+                            if (option.value && option.value !== 'bms_onm') option.disabled = true;
+                        });
+                    }
+                    const inp = document.getElementById('sim-input-intensite-max');
+                    if (inp) inp.disabled = true;
+                    if (badge) badge.innerText = 'Scénarios indisponibles';
+                    const noteText = document.getElementById('sim-pluvio-note-text');
+                    if (noteText) noteText.textContent = err.message;
                 });
         };
 
@@ -339,11 +325,26 @@ window.dessinerRaccordementsOrphelinsSurCarte = function() {
             if (window._modePluieActif === 'bms') {
                 window.basculerModePluie('projet');
             }
-            const info = window._scenariosPluieInfo[scenKey] || window._scenariosPluieInfo['pluie_decennale'];
+            const info = window._scenariosPluieInfo[scenKey];
             const inp = document.getElementById('sim-input-intensite-max');
+            if (!info) {
+                if (inp) {
+                    inp.value = '';
+                    inp.disabled = true;
+                }
+                const badge = document.getElementById('sim-pluvio-station-badge');
+                if (badge) badge.innerText = 'Scénario indisponible pour cette station';
+                const noteText = document.getElementById('sim-pluvio-note-text');
+                if (noteText) {
+                    noteText.textContent =
+                        'Aucune donnée complète n’est disponible pour ce scénario; aucune période de retour de remplacement ne sera utilisée.';
+                }
+                return;
+            }
+            if (inp) inp.disabled = false;
             // preserveImax : ne pas écraser une intensité explicitement
             // restaurée (ex. « Modifier » d'une sim historique) lors du
-            // rechargement async des scénues depuis l'API.
+            // rechargement asynchrone des scénarios depuis l'API.
             if (inp && !preserveImax) inp.value = info.imax;
             const badge = document.getElementById('sim-pluvio-station-badge');
             if (badge) badge.innerText = info.station;
@@ -389,10 +390,8 @@ window.dessinerRaccordementsOrphelinsSurCarte = function() {
         // ==========================================
         // RÉFÉRENTIELS DYNAMIQUES (stations pluvio & typologies de sol)
         // ==========================================
-        // Les sélecteurs sont peuplés depuis l'API : une option codée en
-        // dur peut diverger du référentiel moteur — ex. un id de station
-        // inconnu fait retomber silencieusement le calcul sur Chlef Siège
-        // tout en affichant le nom choisi (valeur fantôme).
+        // Les sélecteurs sont alimentés par l'API; les stations et codes de
+        // ce référentiel restent provisoires tant que leur provenance n'est pas confirmée.
         window._typoMapImperv = {
             'centre_urbain_dense': 85, 'habitat_collectif': 75,
             'habitat_mixte': 65, 'habitat_individuel': 50,
@@ -440,12 +439,13 @@ window.dessinerRaccordementsOrphelinsSurCarte = function() {
                         const g = parWilaya[wk];
                         const estChlef = /chlef/i.test(g.nom);
                         const lbl = estChlef
-                            ? `${g.nom} (Bassin Versant 01 - Chélif) [ANRH / UHBC]`
-                            : g.nom;
+                            ? `${g.nom} (Bassin Versant 01 - Chélif) [données du projet, non vérifiées]`
+                            : `${g.nom} [données du projet, non vérifiées]`;
                         html += `<optgroup label="${estChlef ? '📍 ' : '🌍 '}${lbl}">`;
                         g.liste.forEach(st => {
-                            const label = `Station ${st.nom}` +
-                                (st.code_anrh ? ` [Code ${st.code_anrh}]` : '') +
+                            const nomStation = String(st.nom || st.id).replace(/^Station\s+/i, '');
+                            const label = `${nomStation}` +
+                                (st.code_anrh ? ` [Code déclaré ${st.code_anrh}]` : '') +
                                 (st.commune ? ` - ${st.commune}` : '');
                             html += `<option value="${st.id}">${label}</option>`;
                         });

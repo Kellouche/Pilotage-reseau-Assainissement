@@ -2,12 +2,14 @@
 ================================================================================
 Projet : DrainPilot 5.2 - Tests Hyétogramme ↔ Hydrogramme (Format A)
 Auteur : Dr Abdelhakim KELLOUCHE
-Date : 2026-11-09
+Date : 2026-12-07
 Objet : Vérification de l'extraction des données couplées pluie-débit et de l'UI
 ================================================================================
 """
 
 from pathlib import Path
+
+import pytest
 
 
 def test_hyeto_hydro_template_and_js_integrity():
@@ -121,5 +123,132 @@ def test_enrichir_timeseries_pluie_fallback():
     assert enriched["total_rain_volume_m3"] > 0
     assert enriched["total_outflow_volume_m3"] > 0
     assert 0.0 <= enriched["runoff_coefficient"] <= 1.0
+
+
+def test_scenarios_preserve_declared_peak_and_four_hour_depth():
+    from src.domain.referentiel_pluvio import (
+        _integrale_hyetogramme_mm,
+        generer_scenarios_swmm_pour_station,
+        obtenir_station,
+    )
+
+    station_id = "chlef_anrh_siege"
+    station = obtenir_station(station_id)
+    scenarios = generer_scenarios_swmm_pour_station(station_id)
+    periods = (
+        ("pluie_centennale", "T_100ans"),
+        ("pluie_cinquantennale", "T_50ans"),
+        ("pluie_decennale", "T_10ans"),
+        ("pluie_biennale", "T_2ans"),
+    )
+
+    assert [key for key, _ in periods if key in scenarios] == [
+        "pluie_centennale",
+        "pluie_cinquantennale",
+        "pluie_decennale",
+        "pluie_biennale",
+    ]
+    for scenario_key, period in periods:
+        params = station["coefficients_montana_uhbc_anrh"]["parametres"][period]
+        scenario = scenarios[scenario_key]
+        assert scenario["intensite_max_defaut"] == params["i_max_15min_mmh"]
+        assert abs(
+            _integrale_hyetogramme_mm(scenario["timeseries"])
+            - params["p_cumul_4h_mm"]
+        ) < 0.1
+        assert scenario["statut_validation"] == "provisoire_non_verifie"
+
+
+def test_available_return_periods_are_monotonic_for_each_station():
+    from src.domain.referentiel_pluvio import (
+        generer_scenarios_swmm_pour_station,
+        lister_stations,
+    )
+
+    periods = (
+        ("pluie_centennale", "T_100ans"),
+        ("pluie_cinquantennale", "T_50ans"),
+        ("pluie_decennale", "T_10ans"),
+        ("pluie_biennale", "T_2ans"),
+    )
+    for station in lister_stations():
+        scenarios = generer_scenarios_swmm_pour_station(station["id"])
+        available = [
+            (scenarios[key], period)
+            for key, period in periods
+            if key in scenarios
+        ]
+        for (larger, _), (smaller, _) in zip(available, available[1:]):
+            assert larger["intensite_max_defaut"] > smaller["intensite_max_defaut"]
+            assert larger["hauteur_totale_mm"] > smaller["hauteur_totale_mm"]
+            assert larger["hauteur_p24_mm"] > smaller["hauteur_p24_mm"]
+
+
+def test_missing_return_period_is_not_filled_from_another_station_or_default():
+    from src.domain.referentiel_pluvio import (
+        calculer_intensite_montana,
+        generer_hyetogramme_chicago,
+        generer_scenarios_swmm_pour_station,
+    )
+
+    station_id = "chlef_ponteba_oum_drou"
+    scenarios = generer_scenarios_swmm_pour_station(station_id)
+    assert "pluie_decennale" in scenarios
+    assert "pluie_cinquantennale" in scenarios
+    assert "pluie_biennale" not in scenarios
+    assert "pluie_centennale" not in scenarios
+
+    with pytest.raises(ValueError, match="inconnue"):
+        generer_scenarios_swmm_pour_station("station-inconnue")
+    with pytest.raises(ValueError, match="indisponible"):
+        generer_hyetogramme_chicago(station_id, "T_2ans")
+    with pytest.raises(ValueError, match="indisponible"):
+        calculer_intensite_montana(station_id, 15, "T_2ans")
+
+    from src.domain.moteur_swmm.assemblage_inp import assembler_modele_inp_impl
+
+    with pytest.raises(ValueError, match="indisponible"):
+        assembler_modele_inp_impl(
+            tampon_buffer_m_defaut=35,
+            gpkg_path=Path("missing-test-network.gpkg"),
+            scenario_key="pluie_biennale",
+            station_id=station_id,
+        )
+
+
+def test_scenario_api_exposes_only_station_periods_and_rejects_unknown_station():
+    from fastapi import HTTPException
+    from api.routes.simulations_scenarios import get_simulation_scenarios
+
+    response = get_simulation_scenarios(
+        station_id="chlef_ponteba_oum_drou",
+        ctx=None,
+    )
+    keys = [scenario["key"] for scenario in response["scenarios"]]
+    assert "pluie_decennale" in keys
+    assert "pluie_cinquantennale" in keys
+    assert "pluie_biennale" not in keys
+    assert "pluie_centennale" not in keys
+    assert response["default_scenario"] == "pluie_decennale"
+    assert response["default_intensite_max"] == 72.0
+    assert response["statut_validation"] == "provisoire_non_verifie"
+
+    with pytest.raises(HTTPException) as exc_info:
+        get_simulation_scenarios(station_id="station-inconnue", ctx=None)
+    assert exc_info.value.status_code == 404
+
+
+def test_missing_montana_coefficient_is_not_substituted(monkeypatch):
+    from src.domain import referentiel_pluvio
+
+    station = {
+        "coefficients_montana_uhbc_anrh": {
+            "parametres": {"T_10ans": {"a": 9.334}}
+        }
+    }
+    monkeypatch.setattr(referentiel_pluvio, "obtenir_station", lambda _: station)
+
+    with pytest.raises(ValueError, match="Coefficients de Montana incomplets"):
+        referentiel_pluvio.calculer_intensite_montana("station-test", 15)
 
 

@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-11-27
+Date de modification : 2026-12-07
 Objet : Endpoints scénarios de pluie, référentiels pluviométriques, BMS et ouvrages proches (extraits de simulations.py).
 ================================================================================
 """
@@ -14,7 +14,6 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
-from src.domain.moteur_swmm import SCENARIOS_PLUIE
 
 from api.core.security import TenantContext, get_tenant_context, require_role
 from api.database import get_db
@@ -55,7 +54,7 @@ def get_simulation_typologies_sol(
 def get_pluviometrie_referentiel(
     ctx: TenantContext = Depends(require_role("viewer"))
 ):
-    """Retourne le référentiel pluviométrique complet certifié (Wilayas, Stations, Métadonnées)."""
+    """Retourne le référentiel local et son statut de validation."""
     from src.domain.referentiel_pluvio import charger_referentiel, lister_stations, lister_wilayas
     ref = charger_referentiel()
     return {
@@ -85,16 +84,41 @@ def get_simulation_scenarios(
     """Retourne les scénarios de pluie et de sollicitation disponibles pour une station donnée."""
     from src.domain.referentiel_pluvio import generer_scenarios_swmm_pour_station, obtenir_station
     st_id = station_id or "chlef_anrh_siege"
-    scenarios_dict = generer_scenarios_swmm_pour_station(st_id)
-    if not scenarios_dict:
-        scenarios_dict = SCENARIOS_PLUIE
+    st_info = obtenir_station(st_id)
+    if not st_info:
+        raise HTTPException(status_code=404, detail="Station pluviométrique introuvable")
 
-    st_info = obtenir_station(st_id) or {}
-    default_i_max = scenarios_dict.get("pluie_decennale", {}).get("intensite_max_defaut", 74.9)
+    scenarios_dict = generer_scenarios_swmm_pour_station(st_id)
+    ordre_defaut = (
+        "pluie_decennale",
+        "pluie_biennale",
+        "pluie_cinquantennale",
+        "pluie_centennale",
+        "pluie_orage_2h",
+        "temps_sec_pur",
+        "personnalise",
+    )
+    default_scenario = next(
+        (key for key in ordre_defaut if key in scenarios_dict),
+        next(iter(scenarios_dict), None),
+    )
+    if default_scenario is None:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Aucun scénario disponible pour la station {st_id}",
+        )
+    default_i_max = scenarios_dict[default_scenario]["intensite_max_defaut"]
 
     return {
         "station": st_info,
         "station_id": st_id,
+        "statut_validation": st_info.get(
+            "statut_validation", "provisoire_non_verifie"
+        ),
+        "avertissement_donnees": (
+            "Les paramètres pluviométriques sont provisoires et leur source primaire "
+            "n'a pas été confirmée."
+        ),
         "scenarios": [
             {
                 "key": k,
@@ -103,18 +127,21 @@ def get_simulation_scenarios(
                 "station_id": v.get("station_id", st_id),
                 "code_anrh": v.get("code_anrh", ""),
                 "wilaya": v.get("wilaya", "Wilaya de Chlef"),
-                "periode_retour": v.get("periode_retour", "T = 10 ans"),
-                "intensite_max_defaut": v.get("intensite_max_defaut", default_i_max),
+                "periode_retour": v["periode_retour"],
+                "intensite_max_defaut": v["intensite_max_defaut"],
                 "duree_heures": v["duree_heures"],
                 "formule_montana": v.get("formule_montana", ""),
-                "hauteur_p24_mm": v.get("hauteur_p24_mm", 0.0),
-                "hauteur_totale_mm": v.get("hauteur_totale_mm", 0.0),
+                "hauteur_p24_mm": v["hauteur_p24_mm"],
+                "hauteur_totale_mm": v["hauteur_totale_mm"],
                 "source": v.get("source", ""),
+                "statut_validation": v.get(
+                    "statut_validation", "provisoire_non_verifie"
+                ),
                 "description": v["description"]
             }
             for k, v in scenarios_dict.items()
         ],
-        "default_scenario": "pluie_decennale",
+        "default_scenario": default_scenario,
         "default_intensite_max": default_i_max,
         "solver": "EPA SWMM 5.2 Dynamic Wave (DYNWAVE)",
         "infiltration_method": "Horton (f0=75 mm/h, fc=10 mm/h, k=4.0 1/h)",
