@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-27 (alignement test survol zone simulée sur le découpage resultats_couches.js → resultats_couches_zone.js)
+Date de modification : 2026-12-08
 Objet : Tests automatisés de synchronisation de la simulation par bassin et non-duplication des bandeaux
 ================================================================================
 """
@@ -118,6 +118,13 @@ def test_fermeture_automatique_modale_et_zoom_grande_echelle():
     assert "maxZoom: 19" in resultats_affichage_js
     assert "padding: [35, 35]" in resultats_couches_js
     assert "padding: [35, 35]" in resultats_affichage_js
+
+
+def test_nouvelle_simulation_force_le_rendu_des_resultats():
+    lancement_js = Path("static/js/app/simulation_ui_lancement.js").read_text(encoding="utf-8")
+
+    assert "window._dernierResultatSimulation = data;" in lancement_js
+    assert "afficherResultatsSimulation(data, true);" in lancement_js
 
 
 def test_anti_cache_et_cache_busting():

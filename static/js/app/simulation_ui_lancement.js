@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-11-27
- * Date de modification : 2026-12-04
+ * Date de modification : 2026-12-08
  * Objet : Declenchement de la simulation SWMM et gestion DWF dans le lancement (extrait de static/js/app/simulation_ui.js)
  * ================================================================================
  */
@@ -348,8 +348,9 @@
                     });
                 }
 
-                // Mettre à jour et afficher les couches thématiques Leaflet
-                afficherResultatsSimulation(data);
+                // Le résultat est déjà référencé globalement : forcer le rendu
+                // pour contourner la garde anti-doublon des couches Leaflet.
+                afficherResultatsSimulation(data, true);
 
                 // Fermeture automatique de la fenêtre modale de simulation
                 if (typeof window.fermerModalSimulation === 'function') {
