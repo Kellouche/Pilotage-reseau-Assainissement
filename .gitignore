@@ -83,4 +83,5 @@ elements_orphelins.geojson
 # Windows system files
 nul
 coverage.xml
+coverage.json
 *.conventions.json

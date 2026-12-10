@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-29
+Date de modification : 2026-12-10
 Objet : Contrôle de validité des licences et vérification des droits d'accès
 ================================================================================
 """
@@ -225,6 +225,8 @@ def _activer_jeton_signee(
     valide, claims, motif = verifier_jeton_signee(token_str)
     if not valide:
         return False, motif or "Jeton de licence invalide.", None
+    if claims is None:
+        return False, "Jeton de licence invalide.", None
 
     org = session.get(Organization, org_id)
     if not org:
@@ -324,8 +326,10 @@ def activate_license_token(
         return False, "Organisation introuvable.", None
 
     now = _utc_now()
-    if order.valid_until and _ensure_utc(order.valid_until) < now:
-        return False, "Ce jeton de licence a expiré.", None
+    if order.valid_until:
+        valid_until_utc = _ensure_utc(order.valid_until)
+        if valid_until_utc is not None and valid_until_utc < now:
+            return False, "Ce jeton de licence a expiré.", None
 
     # Application du plan et extension de validité
     org.billing_plan = order.target_plan

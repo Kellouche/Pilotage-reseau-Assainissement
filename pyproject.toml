@@ -52,3 +52,18 @@ filterwarnings = [
     "ignore::DeprecationWarning",
     "ignore::UserWarning",
 ]
+
+# ---------------------------------------------------------------------------
+# P2-25 — typage progressif (mypy).
+# Étape 1 : api/core uniquement (fait 2026-12-10).
+# Étape 2 (à venir) : ajouter "api/services" une fois ses erreurs corrigées.
+# `follow_imports = "skip"` borne l'analyse aux fichiers ciblés pendant la
+# montée en charge : les imports hors périmètre sont traités comme Any.
+# ---------------------------------------------------------------------------
+[tool.mypy]
+python_version = "3.12"
+files = ["api/core"]
+ignore_missing_imports = true
+follow_imports = "skip"
+show_error_codes = true
+pretty = true

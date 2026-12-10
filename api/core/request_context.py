@@ -59,7 +59,7 @@ def contexte_requete(
             var.reset(token)
 
 
-def request_id_depuis_headers(headers) -> str:
+def request_id_depuis_headers(headers) -> Optional[str]:
     """Extrait X-Request-ID d'un mapping d'en-têtes (ou None)."""
     try:
         return headers.get(_REQUEST_ID_HEADER) or headers.get(_REQUEST_ID_HEADER.lower())

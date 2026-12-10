@@ -45,7 +45,7 @@
 |---|---|---|---|---|---|
 | **P0** | Sécurité & vérité documentaire | 18 | 17 | Quasi bouclée — reste P0-04 | §2.4 |
 | **P1** | Industrialisation (Docker, CI, calcul async, état partagé, observabilité) | 67 | 65 | **QUASI TERMINÉE** — reste P1-31/32 (CI) | §3.12 |
-| **P2** | Fiabilité métier & Contrôle Qualité V2 | 30 | 22 (+1~) | **En cours** — P2-01/02/03, P2-21, P2-24→26, P2-28 restantes | §4.7 |
+| **P2** | Fiabilité métier & Contrôle Qualité V2 | 30 | 24 (+3~) | **En cours** — P2-01/02/21, P2-25, P2-24/P2-28 restantes | §4.7 |
 | **P3** | UX, accessibilité, i18n | 30 | 0 | Non démarrée (chantier `/qualite` y contribue) | §5.7 |
 | **P4** | Mobile terrain offline-first | 20 | 0 | Non démarrée | §6.5 |
 | **P5** | Enrichissement produit & API publique | 22 | 0 | Non démarrée | §7.6 |
@@ -374,8 +374,8 @@
 ### 4.6 Qualité du code
 
 - [ ] **P2-24 · P2 · XL — Découper les fichiers > 600 lignes** par lots (cibles : `api/routes/qualite.py` 1 657, `src/domain/rapport_diagnostic.py` 1 694, `api/services/aux_altimetrie_service.py` 1 471, `api/routes/simulations_profil.py`, `network.py`, `simulations.py`) ; un lot = une PR = Golden Master identique.
-- [ ] **P2-25 · P2 · M — Typage** : `mypy` progressif sur `api/core` puis `api/services`.
-- [ ] **P2-26 · P2 · M — Seuil de couverture** : 80 % sur `api/core`, 70 % sur `api/services`.
+- [~] **P2-25 · P2 · M — Typage** : `mypy` progressif sur `api/core` puis `api/services`. **2026-12-10 — étape `api/core` livrée** : config `[tool.mypy]` (`files=["api/core"]`, `follow_imports="skip"`, `ignore_missing_imports`), 7 erreurs corrigées (`request_context` Optional, `metrics` tuple à 3 éléments, `licensing` claims/valid_until None-guard), job CI `typecheck` (`mypy==1.20.2`) — `mypy` : 17 fichiers, 0 erreur. **Reste : `api/services`** (~30 erreurs, incrément suivant).
+- [x] **P2-26 · P2 · M — Seuil de couverture** _(fait 2026-12-10 — `scripts/check_coverage.py` : agrégation des lignes par paquet depuis le rapport JSON de coverage, `--core/--services/--no-fail`, sorties 0/1/2 ; job CI `tests` : `--cov-report=json:coverage.json` + étape « Seuils de couverture par paquet (P2-26) » ; mesure locale sur suite complète 994 tests : **`api/core` 84,3 % (≥ 80)**, **`api/services` 78,0 % (≥ 70)** ; gain obtenu par 13 tests ciblés sans réseau — `storage.py` 53 %→83 % (faux boto3/botocore), `mailer.py` 31 %→91 % — plus 5 tests du script de seuil)_
 - [x] **P2-27 · P3 · S — Contrôle automatique de la taille des fichiers** dans la CI (échec au-delà de 600 lignes pour tout fichier **nouveau ou modifié**).
 - [ ] **P2-28 · P2 · M — Rapport PDF** : refléter les hypothèses par défaut et la qualité des données (score disjoint) ; filigrane du plan.
 - [x] **P2-29 · P3 · S — Clarifier le statut des « agents »** (règles déterministes vs modèle de langage) dans la doc produit et les rapports.
@@ -547,6 +547,7 @@ Test « 72 h hors-ligne » sans perte ; 0 jeton en clair ; conflits tous arbitra
 | 2026-11-29 | P0-10 | Licences signées Ed25519 : `api/core/license_token.py` (SP-LIC2.<payload>.<sig>, vérif hors-ligne), table `license_revocations` + endpoint `/admin/licenses/revoke`, émission signée à l'approbation BC si `LICENSE_PRIVATE_KEY_B64` configurée — 12 tests `test_p0_10_license_signed.py` | commit dédié |
 | 2026-12-06 | — | **Reprise de pilotage** : tableau §1 resynchronisé avec l'état réel des cases (P0 17/18, P1 64/67, P2 18/30+1~). P1 quasi terminée — solde : P1-05 (protection `master`, action admin GitHub manuelle), P1-31 (Trivy, verdict au prochain run CI), P1-32 (smoke test compose CI). Chantier `/qualite` (perf `/scores-bassins` 24 s→1,6 s, filtres/bassins/N3, grille filtres) mené en session UX — alimente P2-12 et prépare P3-11 | ce fichier §1/§9 |
 | 2026-12-06 | P1-05 | **Protection `master` activée** (ruleset GitHub par le propriétaire) : push direct refusé, PR + checks CI obligatoires → bascule effective de la livraison sur branche + PR (AGENTS.md §1 mis à jour ; `gh` absent → PR via lien de comparaison) | ce fichier §1/§9 |
+| 2026-12-10 | P2-25, P2-26 | **Typage et couverture verrouillés** : `api/core` passe de 7 erreurs mypy à 0 (17 fichiers) avec `[tool.mypy]` progressif et job CI `typecheck` ; P2-26 activé par `scripts/check_coverage.py` + rapport JSON en CI, seuils mesurés `api/core` 84,3 % (≥ 80) / `api/services` 78,0 % (≥ 70) sur 994 tests ; `storage.py` S3 couvert sans réseau, `mailer.py` 31 %→91 % | ce fichier §1/§4/§9 |
 
 ### Mesures de référence à renseigner (`P1-02`)
 
