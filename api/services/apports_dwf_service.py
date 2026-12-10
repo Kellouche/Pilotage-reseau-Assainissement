@@ -1,6 +1,10 @@
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
+
+Auteur : Dr Abdelhakim KELLOUCHE
+Date de création : 2026-11-12
+Date de modification : 2026-12-10
 Objet : LOT P1.3/P1.4 — Résolution et validation des apports DWF pour une
         simulation
 
@@ -314,6 +318,8 @@ def preparer_apports_pour_simulation(
                 from api.services.apports_dwf_history_service import enregistrer_exclusion_simulation
                 for a in apports:
                     aid = a.get("id")
+                    if aid is None:
+                        continue
                     if aid in ids_incompatibles:
                         detail_inc = ids_incompatibles[aid]
                         motif_excl = "exclusion_utilisateur"

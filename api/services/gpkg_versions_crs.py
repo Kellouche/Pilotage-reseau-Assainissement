@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-11-27
+Date de modification : 2026-12-10
 Objet : Detection et application du CRS des GeoPackage (pyproj, SRS declares) (extrait de services/gpkg_versions.py)
 ================================================================================
 """
@@ -78,24 +78,25 @@ def evaluer_gpkg_sans_crs(path: Union[str, Path]) -> Dict[str, Any]:
     import geopandas as gpd
 
     path = Path(path)
-    minx = miny = maxx = maxy = None
+    emprises: list[tuple[float, float, float, float]] = []
     try:
         for layer in gpd.list_layers(path)["name"]:
             gdf = gpd.read_file(path, layer=layer)
             if gdf.empty:
                 continue
-            b = gdf.total_bounds
-            if minx is None:
-                minx, miny, maxx, maxy = (float(v) for v in b)
-            else:
-                minx, miny = min(minx, float(b[0])), min(miny, float(b[1]))
-                maxx, maxy = max(maxx, float(b[2])), max(maxy, float(b[3]))
+            b = [float(v) for v in gdf.total_bounds]
+            emprises.append((b[0], b[1], b[2], b[3]))
     except Exception as e:
         logger.warning("[crs_local] Évaluation des coordonnées impossible pour %s : %s", path, e)
         return {"coords_degres": False, "local_safe": False, "bounds": None}
 
-    if minx is None:
+    if not emprises:
         return {"coords_degres": False, "local_safe": False, "bounds": None}
+
+    minx = min(e[0] for e in emprises)
+    miny = min(e[1] for e in emprises)
+    maxx = max(e[2] for e in emprises)
+    maxy = max(e[3] for e in emprises)
 
     coords_degres = (-180.0 <= minx and maxx <= 180.0
                      and -90.0 <= miny and maxy <= 90.0)

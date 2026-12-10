@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-12-04
+Date de modification : 2026-12-10
 Objet : Cache disque et résolution GPKG versionné des simulations (empreintes, chemins, lecture/écriture).
 ================================================================================
 """
@@ -24,6 +24,11 @@ logger = logging.getLogger("swmm_platform.services.simulation_cache_service")
 # les simulations en cache calculées avec l'ancienne version.
 # v2 : intervalle RAINGAGES dérivé de la série (fix pluie diluée ~1/3).
 MOTEUR_VERSION_INP = "inp-gen-v2-raingage"
+
+
+def _float_si_present(valeur: Any) -> Optional[float]:
+    """float(value) si la valeur est renseignée, sinon None (jamais d'exception)."""
+    return float(valeur) if valeur is not None else None
 
 
 def _resoudre_gpkg_versionne(db: Session, proj: Any):
@@ -78,7 +83,7 @@ def iter_fichiers_cache_simulation(gpkg_path: Path, sha256: Optional[str] = None
     <gpkg_path.parent>/.simulation_cache (stem historique) pour compatibilité.
     """
     sha = sha256 or _sha256_gpkg(gpkg_path)
-    candidats = []
+    candidats: list[Path] = []
     cle = sha[:16] if sha else re.sub(
         r'[^\w\-]+', '_', Path(gpkg_path).stem if gpkg_path else "inconnu")
     dossier = _repertoire_cache_simulation()
@@ -166,14 +171,14 @@ def generer_cle_cache_simulation(gpkg_path: Path, payload: Any,
         "gpkg_size": gpkg_size,
         "cluster_id": str(getattr(payload, "cluster_id", None)),
         "scenario_key": str(getattr(payload, "scenario_key", "pluie_decennale")),
-        "duree_heures": float(getattr(payload, "duree_heures", None)) if getattr(payload, "duree_heures", None) is not None else None,
+        "duree_heures": _float_si_present(getattr(payload, "duree_heures", None)),
         "pas_routage_sec": int(getattr(payload, "pas_routage_sec", None) or 5),
         "pente_moyenne_pct": float(getattr(payload, "pente_moyenne_pct", None) or 1.0),
         "buffer_m": float(getattr(payload, "buffer_m", None) or 35.0),
         "valider_raccordement": bool(getattr(payload, "valider_raccordement", None) if getattr(payload, "valider_raccordement", None) is not None else True),
         "typologie_sol": str(getattr(payload, "typologie_sol", None) or "habitat_mixte"),
-        "imperv_pct": float(getattr(payload, "imperv_pct", None)) if getattr(payload, "imperv_pct", None) is not None else None,
-        "intensite_max_mmh": float(getattr(payload, "intensite_max_mmh", None)) if getattr(payload, "intensite_max_mmh", None) is not None else None,
+        "imperv_pct": _float_si_present(getattr(payload, "imperv_pct", None)),
+        "intensite_max_mmh": _float_si_present(getattr(payload, "intensite_max_mmh", None)),
         "station_id": str(getattr(payload, "station_id", None) or "chlef_anrh_siege"),
         "raccordements_orphelins": orph_ids,
         "bms_mode": bool(getattr(payload, "bms_mode", False)),

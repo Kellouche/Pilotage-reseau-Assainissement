@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-11-29
+Date de modification : 2026-12-10
 Objet : Cache qualite (rapport + topologie) et helpers de resolution projet/GPKG pour les endpoints qualite (extraits de routes/qualite.py).
 ================================================================================
 """
@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 from api.core.security import TenantContext
 from api.models import Project
 
-_cache_qualite = {
+_cache_qualite: Dict[str, Any] = {
     "gpkg_path": None,
     "rapport": None,
     "timestamp": None,
@@ -28,7 +28,7 @@ _cache_qualite = {
 }
 
 # Cache topologique pour requêtes rapides de snapping et raccordement
-_cache_topologie = {
+_cache_topologie: Dict[str, Any] = {
     "gpkg_path": None,
     "mtime": None,
     "resolveur": None,
@@ -116,7 +116,7 @@ def _projet_et_version(db: Session, ctx: TenantContext) -> Tuple[Optional[Any], 
     return project, (meta or {}).get("version_id") or ""
 
 
-def _cle_anomalie(categorie: str, anomalie: Dict[str, Any], version_id: str) -> str:
+def _cle_anomalie(categorie: str, anomalie: Dict[str, Any], version_id: Optional[str]) -> str:
     """Clé stable SHA-1(type | objet | version GPKG) — spec §5."""
     objet = "|".join(str(anomalie.get(k) or "") for k in (
         "id_conduite", "id_amont", "id_aval", "fid", "id_regard", "node_id"))

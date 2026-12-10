@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-11-27
+Date de modification : 2026-12-10
 Objet : Grille IDW pré-calculée, lookup elevation par coordonnées (extrait de services/aux_altimetrie_service.py)
 ================================================================================
 """
@@ -210,6 +210,8 @@ def construire_grille_altimetrie(
     # Centres des cellules
     xs = minx + (np.arange(nx) + 0.5) * dx
     ys = miny + (np.arange(ny) + 0.5) * dy
+    gx: Any
+    gy: Any
     gx, gy = np.meshgrid(xs, ys)  # (ny, nx)
     grid_pts = np.column_stack([gx.ravel(), gy.ravel()])
 

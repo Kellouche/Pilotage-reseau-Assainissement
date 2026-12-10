@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-12-03
+Date de modification : 2026-12-10
 Objet : Exécution des simulations : sauvegarde/persistance DB, moteur SWMM (PySWMM), réponse métier, contexte de simulation.
 ================================================================================
 """
@@ -633,5 +633,5 @@ class ContexteSimulation:
     project: Any = None                       # projet ORM propriétaire
     data: Optional[Dict[str, Any]] = None     # JSON résultat complet
     gpkg_path: Optional[Path] = None          # snapshot GPKG résolu (3C.0)
-    meta_version: Dict[str, Any] = None       # métadonnées de version GPKG
+    meta_version: Optional[Dict[str, Any]] = None  # métadonnées de version GPKG
     resolution: str = ""                      # "simulation_id" | "derniere" | "bassin"

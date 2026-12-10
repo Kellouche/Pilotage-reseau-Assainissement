@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-11-27
+Date de modification : 2026-12-10
 Objet : Détection raccordements orphelins, résolution elevations pour simulation (extrait de services/aux_altimetrie_service.py)
 ================================================================================
 """
@@ -53,7 +53,7 @@ def _coordonnees_regards_m(regards_gdf, artefact) -> Dict[str, Tuple[float, floa
     out: Dict[str, Tuple[float, float]] = {}
     for _, r in g.iterrows():
         codes = _normaliser_code_regard([r.get("Code")])
-        code = codes[0] if codes else ""
+        code = str(codes[0]) if codes else ""
         if not code:
             continue
         geom = r.geometry
@@ -134,7 +134,7 @@ def analyser_raccordements_terrain(regards_gdf, canalisations_gdf, artefact,
     par_code_art = (artefact or {}).get("regards") or {}
 
     # Ensemble des codes connectés (extrémités de conduites)
-    connectes = set()
+    connectes: set[str] = set()
     for _, c in (canalisations_gdf.iterrows() if canalisations_gdf is not None else []):
         for col in ("ID_AMANT", "ID_AVAL"):
             codes = _normaliser_code_regard([c.get(col)])
@@ -177,7 +177,7 @@ def analyser_raccordements_terrain(regards_gdf, canalisations_gdf, artefact,
     xy_cibles = np.array([[cibles[c]["x"], cibles[c]["y"]] for c in codes_cibles])
     arbre = cKDTree(xy_cibles)
 
-    resultats = []
+    resultats: List[Dict[str, Any]] = []
     nb_analyses = 0
     codes_orphelins = sorted(orphelins.keys())
     for code in codes_orphelins[:RACCORDEMENT_MAX_ORPHELINS]:
