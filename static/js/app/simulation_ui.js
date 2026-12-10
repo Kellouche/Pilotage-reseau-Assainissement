@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-04-20
- * Date de modification : 2026-12-04
+ * Date de modification : 2026-12-10
  * Objet : Modale de simulation SWMM, sélection pluviométrique et raccordements orphelins
  * ================================================================================
  */
@@ -321,7 +321,11 @@ window.dessinerRaccordementsOrphelinsSurCarte = function() {
                         // Une intensité explicitement restaurée (Modifier sur
                         // une sim historique) ne doit pas être écrasée par le
                         // défaut du scénario — le flag est consommé une fois.
-                        const _preserveImax = !!window._imaxPersonnaliseActif;
+                        // Idem pour une intensité saisie par l'ingénieur
+                        // (scénario « personnalise ») avant le retour de cette
+                        // requête : sans cela la simulation partait avec le
+                        // défaut 60.23 mm/h au lieu de la valeur saisie.
+                        const _preserveImax = !!window._imaxPersonnaliseActif || curVal === 'personnalise';
                         window._imaxPersonnaliseActif = false;
                         window.onChangementScenarioPluie(curVal, _preserveImax);
                     }
