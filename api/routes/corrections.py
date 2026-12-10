@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-27
+Date de modification : 2026-12-10
 Objet : Endpoints de validation et d'application des correctifs topologiques
 ================================================================================
 """
@@ -11,6 +11,7 @@ Objet : Endpoints de validation et d'application des correctifs topologiques
 from typing import Any, Dict
 
 from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from api.core.security import TenantContext, require_role
@@ -149,17 +150,30 @@ def correction_automatique(
     db: Session = Depends(get_db)
 ):
     """
-    Batch repair for obvious topology issues for the active organization.
+    Recense les conduites sans nœud amont de l'organisation (lecture seule).
+
+    L'ancienne version écrivait l'identifiant fictif « FIX_AUTO_AMONT » sur
+    ces conduites : une référence vers un regard inexistant, qui corrompt la
+    topologie au lieu de la réparer. Aucun nœud n'est désormais inventé ;
+    le rattachement se fait par correction manuelle (/manuel/{fid}).
     """
-    conduites = db.query(Canalisation).filter(
+    filtre = (
         Canalisation.org_id == ctx.org_id,
-        (Canalisation.id_amont is None) | (Canalisation.id_amont == "")
-    ).limit(50).all()
-
-    corrections_faites = 0
-    for conduite in conduites:
-        conduite.id_amont = "FIX_AUTO_AMONT"
-        corrections_faites += 1
-
-    db.commit()
-    return {"status": "success", "message": f"{corrections_faites} conduites corrigees automatiquement."}
+        or_(Canalisation.id_amont.is_(None), Canalisation.id_amont == ""),
+    )
+    total = db.query(Canalisation).filter(*filtre).count()
+    fids = [
+        fid for (fid,) in db.query(Canalisation.fid).filter(*filtre)
+        .order_by(Canalisation.fid).limit(50).all()
+    ]
+    return {
+        "status": "info",
+        "corrections_appliquees": 0,
+        "nb_sans_amont": total,
+        "conduites_sans_amont": fids,
+        "message": (
+            f"{total} conduite(s) sans nœud amont : rattachement manuel "
+            "requis, aucune correction automatique appliquée."
+            if total else "Aucune conduite sans nœud amont."
+        ),
+    }

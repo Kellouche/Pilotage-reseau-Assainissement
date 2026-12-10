@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-30
+Date de modification : 2026-12-10
 Objet : Endpoints de contrôle qualité topologique et audit de connectivité
 ================================================================================
 """
@@ -270,13 +270,19 @@ def diagnostic_tunnel(
     Endpoint allégé pour le tunnel de préparation.
     Renvoie le résumé des anomalies topologiques.
     """
+    vide: Dict[str, Any] = {"anomalies_count": 0, "orphelins_count": 0, "anomalies": []}
     try:
-        # Forcer la reconstruction pour avoir les anomalies fraîches
-        from api.routes.clusters import _get_graph, _reset_graph_cache
-        _reset_graph_cache()
-        G = _get_graph(db, org_id=ctx.org_id)
+        # Graphe résolu sur le GPKG actif de l'organisation. Son cache est
+        # content-adressé (SHA-256 du fichier) : un réseau modifié donne une
+        # nouvelle clé, inutile de vider le cache — l'ancien
+        # _reset_graph_cache() purgeait celui de TOUTES les organisations.
+        from api.routes.clusters import _get_graph
+        gpkg_path, _ = get_active_project_and_gpkg(db, ctx)
+        if gpkg_path is None or not gpkg_path.exists():
+            return vide
+        G = _get_graph(str(gpkg_path))
         if not G:
-            return {"anomalies_count": 0, "orphelins_count": 0, "anomalies": []}
+            return vide
 
         anomalies_topologiques = G.graph.get('anomalies_topologiques', [])
 
@@ -294,10 +300,11 @@ def diagnostic_tunnel(
             "orphelins_count": sum(1 for a in formatted_anomalies if a['type'] == 'noeud_orphelin'),
             "anomalies": formatted_anomalies
         }
-    except Exception as e:
-        import traceback
-        traceback.print_exc()
-        raise HTTPException(status_code=500, detail=str(e))
+    except Exception:
+        # Pas de texte d'exception renvoyé au client (fuite d'information).
+        logger.exception("Diagnostic qualité en échec")
+        raise HTTPException(status_code=500,
+                            detail="Diagnostic qualité indisponible")
 
 
 async def _assurer_rapport(db: Session, ctx: TenantContext, force_refresh: bool = False) -> Dict[str, Any]:
