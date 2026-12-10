@@ -1,99 +1,68 @@
+/**
+ * ================================================================================
+ * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
+ * Auteur : Dr Abdelhakim KELLOUCHE
+ * Date de création : 2026-11-30
+ * Date de modification : 2026-12-10
+ * Objet : e2e — chaque bassin issu de la sectorisation est d'un seul tenant :
+ *         ses conduites forment une composante connexe unique, sans îlot
+ *         orphelin déconnecté, et leur nombre correspond aux statistiques.
+ * ================================================================================
+ */
 import { test, expect } from '@playwright/test';
+import { ouvrirCockpit } from './helpers';
 
-test('Verify clean contiguous basin without disconnected orphan islands', async ({ page }) => {
-  test.setTimeout(90000);
+interface BilanBassin {
+  cluster: unknown;
+  nbConduites: number;
+  troncons: number;
+  orphelines: number;
+  composantes: number;
+}
 
-  const token = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJiNGEwNDcyMC05YzQ5LTQyNjctYWQ3Yy1mODM3ZTBiODM3MTEiLCJlbWFpbCI6ImtlbGxvdWNoZWFlaEBnbWFpbC5jb20iLCJvcmdfaWQiOiJhNjZlMzJhZC1mMzJiLTQ1MjktYWNjMy03YTYwMjZlYjVhOGEiLCJyb2xlIjoib3duZXIiLCJleHAiOjE3OTQ0MzIxNjksImlhdCI6MTc5MzgyNzM2OSwidHlwZSI6ImFjY2VzcyJ9.pt2S4Wfyjg-HH0ntCczdLs9FBtEtEMVd54f4eiMwMEA';
+test('les bassins sectorisés sont contigus, sans îlot orphelin', async ({ page, request }) => {
+  const erreursJs = await ouvrirCockpit(page, request);
 
-  // Set cookies
-  await page.context().addCookies([
-    {
-      name: 'access_token',
-      value: token,
-      domain: 'localhost',
-      path: '/'
-    }
-  ]);
-
-  // Navigate to cockpit
-  await page.goto('http://localhost:5002/cockpit', { waitUntil: 'domcontentloaded' });
-
-  // Set session and local storage
-  await page.evaluate((tok) => {
-    sessionStorage.setItem('projet_charge', 'true');
-    localStorage.setItem('swmm_access_token', tok);
-  }, token);
-
-  // Reload with storage set
-  await page.goto('http://localhost:5002/cockpit', { waitUntil: 'networkidle' });
-  await page.waitForTimeout(3000);
-
-  // Dismiss modal if present
-  const modalVisible = await page.evaluate(() => {
-    const m = document.getElementById('modal-project');
-    return m && m.style.display !== 'none';
-  });
-  if (modalVisible) {
-    await page.evaluate(() => {
-      const win = window as any;
-      if (typeof win.montrerModalProjet === 'function') win.montrerModalProjet(false);
-      if (typeof win.chargerDonneesInitiales === 'function') win.chargerDonneesInitiales();
+  const bilans: BilanBassin[] = await page.evaluate(() => {
+    type Feature = { properties: Record<string, unknown>; geometry: { type: string; coordinates: number[][] | number[][][] } };
+    const donnees = (window as unknown as { _clustersData: { resultats: Array<{ cluster: unknown; troncons: number; geojson: { features: Feature[] } }> } })._clustersData;
+    // Extrémités arrondies à ~1 m (1e-5°) : deux conduites qui partagent un regard
+    // partagent la même clé de sommet.
+    const cle = (p: number[]) => `${p[0].toFixed(5)},${p[1].toFixed(5)}`;
+    return donnees.resultats.map(r => {
+      const conduites = r.geojson.features.filter(f => f.properties.type === 'conduite');
+      const parent = new Map<string, string>();
+      const racine = (x: string): string => {
+        while (parent.get(x) !== x) { parent.set(x, parent.get(parent.get(x)!)!); x = parent.get(x)!; }
+        return x;
+      };
+      const ajouter = (x: string) => { if (!parent.has(x)) parent.set(x, x); };
+      for (const c of conduites) {
+        const lignes = (c.geometry.type === 'MultiLineString' ? c.geometry.coordinates : [c.geometry.coordinates]) as number[][][];
+        for (const ligne of lignes) {
+          const a = cle(ligne[0]);
+          const b = cle(ligne[ligne.length - 1]);
+          ajouter(a); ajouter(b);
+          parent.set(racine(a), racine(b));
+        }
+      }
+      const composantes = new Set([...parent.keys()].map(racine)).size;
+      return {
+        cluster: r.cluster,
+        nbConduites: conduites.length,
+        troncons: r.troncons,
+        orphelines: conduites.filter(c => Number(c.properties.is_orphelin) === 1).length,
+        composantes,
+      };
     });
-    await page.waitForTimeout(3000);
+  });
+
+  expect(bilans.length).toBeGreaterThan(0);
+  for (const b of bilans) {
+    expect(b.nbConduites, `bassin ${JSON.stringify(b.cluster)}`).toBeGreaterThan(0);
+    expect(b.nbConduites, 'conduites affichées = tronçons comptés').toBe(b.troncons);
+    expect(b.orphelines, 'aucune conduite orpheline rattachée au bassin').toBe(0);
+    expect(b.composantes, 'réseau du bassin d’un seul tenant').toBe(1);
   }
-
-  // Check if #bassin-select exists and has options
-  let optionsCount = await page.evaluate(() => {
-    const sel = document.getElementById('bassin-select') as HTMLSelectElement | null;
-    return sel ? sel.options.length : 0;
-  });
-  console.log(`Initial #bassin-select options count: ${optionsCount}`);
-
-  // If not partitioned yet, click partition button
-  if (optionsCount <= 1) {
-    console.log('Clicking #detect-cluster-btn to partition...');
-    const btn = page.locator('#detect-cluster-btn');
-    if (await btn.isVisible()) {
-      await btn.click();
-    }
-  }
-
-  // Wait for #bassin-select to have options
-  await page.waitForFunction(() => {
-    const sel = document.getElementById('bassin-select') as HTMLSelectElement | null;
-    return sel && sel.options.length > 5;
-  }, { timeout: 45000 });
-
-  // Select Cluster 63
-  console.log('Selecting Cluster 63...');
-  await page.selectOption('#bassin-select', '63');
-  await page.waitForTimeout(2000);
-
-  // Check info box
-  const infoText = await page.evaluate(() => {
-    const info = document.getElementById('bassin-info');
-    return info ? info.innerText : '';
-  });
-  console.log('Cluster 63 Info Box:\n', infoText);
-
-  expect(infoText).toContain('Regards : 1');
-  expect(infoText).not.toContain('orphelins rattachés');
-  expect(infoText).toContain('Conduites : 1');
-
-  // Verify map state and zoom
-  const mapState = await page.evaluate(() => {
-    const win = window as any;
-    if (!win.carte) return null;
-    return {
-      zoom: win.carte.getZoom(),
-      center: win.carte.getCenter()
-    };
-  });
-  console.log('Map State on Cluster 63:', mapState);
-  expect(mapState?.zoom).toBeGreaterThanOrEqual(15);
-
-  // Screenshot for proof
-  const screenshotPath = 'C:/Users/Hakim/.gemini/antigravity/brain/1a90cd7c-1c19-4094-9e1b-2ed2a9315109/test_decoupage_sans_orphelins.png';
-  await page.screenshot({ path: screenshotPath, fullPage: false });
-  console.log(`Screenshot saved to ${screenshotPath}`);
+  expect(erreursJs).toEqual([]);
 });

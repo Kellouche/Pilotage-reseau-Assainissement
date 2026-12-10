@@ -19,6 +19,9 @@ export default defineConfig({
     env: {
       API_RELOAD: 'false',
       APP_ENV: 'development',
+      // Simulations exécutées dans le processus API (pas de broker Redis/Celery
+      // en CI) : requis par les specs qui lancent un calcul SWMM.
+      CELERY_TASK_ALWAYS_EAGER: 'true',
     },
   },
   projects: [
