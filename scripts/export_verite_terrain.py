@@ -170,7 +170,9 @@ ECHANTILLON.entrees.forEach((e,i)=>{
 });
 try{
  const map=L.map('map').setView([36.15,1.32],11);
- L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',{maxZoom:19,subdomains:'abcd',attribution:'&copy; OpenStreetMap, &copy; CARTO'}).addTo(map);
+ const fond=L.GridLayer.extend({createTile(){const t=document.createElement('canvas'),s=this.getTileSize();t.width=s.x;t.height=s.y;const c=t.getContext('2d');c.fillStyle='#f8fafc';c.fillRect(0,0,s.x,s.y);c.strokeStyle='#dbe3ec';c.lineWidth=1;c.strokeRect(.5,.5,s.x-1,s.y-1);return t;}});
+ new fond({tileSize:64}).addTo(map);
+ L.control.attribution({prefix:false}).addTo(map).addAttribution('Fond neutre — positions GPS des anomalies');
  marqueurs.forEach(m=>L.circleMarker(m.slice(0,2),{radius:5,color:'#1f3a5f'}).addTo(map).bindPopup(m[2]));
 }catch(err){document.getElementById('map').innerHTML='<p style="padding:8px">Carte indisponible (hors ligne ?) — le tableau reste fonctionnel.</p>';}
 function filtre(){
