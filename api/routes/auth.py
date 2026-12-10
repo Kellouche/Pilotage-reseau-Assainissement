@@ -3,11 +3,12 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-29
+Date de modification : 2026-12-10
 Objet : Endpoints d'authentification JWT, inscription, connexion et sessions
 ================================================================================
 """
 
+import hashlib
 import logging
 import secrets
 from datetime import UTC, datetime, timedelta
@@ -35,7 +36,7 @@ from api.core.quotas import (
     normalize_plan_name,
 )
 from api.database import get_db
-from api.models import Organization, User
+from api.models import AuditLog, Organization, User
 from api.schemas_auth import (
     LoginRequest,
     OrgSummary,
@@ -63,7 +64,57 @@ from api.core.rate_limit import get_limiter as _get_limiter
 
 _RESEND_MIN = _get_limiter("resend_min", max_hits=1, window_s=_RESEND_MIN_INTERVALLE_S)
 _RESEND_HEURE = _get_limiter("resend_h", max_hits=_RESEND_MAX_PAR_HEURE, window_s=_RESEND_FENETRE_S)
-_LOGIN = _get_limiter("login", max_hits=10, window_s=300.0)
+
+# P0-04 — anti force-brute sur /login : 5 ÉCHECS par couple (email, IP) puis
+# blocage 15 min. Seuls les échecs consomment le quota (un succès le remet à
+# zéro). Compteur partagé Redis entre workers, repli mémoire en dev/tests.
+_LOGIN_MAX_ECHECS = 5
+_LOGIN_FENETRE_S = 900.0
+_LOGIN_ECHECS = _get_limiter("login_echecs", max_hits=_LOGIN_MAX_ECHECS,
+                             window_s=_LOGIN_FENETRE_S)
+
+
+def _ip_client(request: Optional[Request]) -> str:
+    """IP du client pour la clé anti force-brute (P0-04).
+
+    Respecte `X-Forwarded-For` quand l'app est derrière un reverse proxy
+    (Caddy), sinon l'adresse de socket. ``request`` peut être None lors
+    d'appels directs en test → valeur neutre.
+    """
+    if request is None:
+        return "inconnue"
+    entete = request.headers.get("x-forwarded-for") if request.headers else None
+    if entete:
+        return entete.split(",")[0].strip() or "inconnue"
+    return getattr(getattr(request, "client", None), "host", None) or "inconnue"
+
+
+def _cle_echecs_login(email: str, ip: str) -> str:
+    """Clé de comptage des échecs : couple (e-mail normalisé, IP)."""
+    return f"{(email or '').strip().lower()}|{ip}"
+
+
+def _auditer_echec_login(db: Session, email: str, ip: str, motif: str) -> None:
+    """Journalise un échec de connexion dans la chaîne d'audit (P0-04).
+
+    L'e-mail n'est stocké que sous forme d'empreinte SHA-256 (RGPD, P0-18) :
+    on conserve de quoi corréler les tentatives sans identifiant direct.
+    Ne doit jamais transformer un 401 en 500 : toute erreur est avalée.
+    """
+    try:
+        from api.services.audit_chain import chainer_entree_audit
+        empreinte = hashlib.sha256(
+            (email or "").strip().lower().encode("utf-8")).hexdigest()
+        chainer_entree_audit(db, AuditLog(
+            org_id="",
+            user_id=None,
+            action="auth.login_failed",
+            details={"email_sha256": empreinte, "ip": ip, "motif": motif},
+        ))
+        db.commit()
+    except Exception as exc:  # pragma: no cover - l'audit ne bloque pas l'auth
+        db.rollback()
+        logger.warning("Audit d'échec de connexion impossible : %s", exc)
 
 
 def _resend_autorise(email: str) -> Tuple[bool, int]:
@@ -372,16 +423,21 @@ def login(
     payload: LoginRequest,
     response: Response,
     db: Session = Depends(get_db),
+    request: Request = None,
 ):
     """
     Authentifie l'utilisateur par e-mail et mot de passe (vérification Argon2id).
     Génère les jetons JWT et configure la session HTTP-Only.
     """
-    # P1-44 — anti force-brute : 10 tentatives / 5 min par e-mail,
-    # compteur partagé Redis entre workers.
+    # P0-04 — anti force-brute : 5 ÉCHECS par couple (e-mail, IP) puis blocage
+    # 15 min ; seuls les échecs consomment le quota, un succès le remet à zéro.
     _email_login = (payload.email or "").strip().lower()
-    _ok_login, _retry_login = _LOGIN.allow(f"login:{_email_login}")
+    _ip_login = _ip_client(request)
+    _cle_login = _cle_echecs_login(_email_login, _ip_login)
+    _ok_login, _retry_login = _LOGIN_ECHECS.peek(_cle_login)
     if not _ok_login:
+        logger.warning("Connexion bloquée (force-brute) : e-mail=%s ip=%s",
+                       _email_login, _ip_login)
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail="Trop de tentatives de connexion. Veuillez patienter avant de réessayer.",
@@ -390,15 +446,22 @@ def login(
 
     user, auth_status = check_user_credentials(db, payload.email, payload.password)
     if auth_status in ("not_found", "invalid_password"):
+        _LOGIN_ECHECS.record(_cle_login)
+        _auditer_echec_login(db, _email_login, _ip_login, auth_status)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Identifiants incorrects. Veuillez vérifier vos accès ou créer un compte si ce n'est pas déjà fait.",
         )
     if auth_status == "inactive":
+        _LOGIN_ECHECS.record(_cle_login)
+        _auditer_echec_login(db, _email_login, _ip_login, auth_status)
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Ce compte utilisateur est inactif ou désactivé.",
         )
+
+    # Authentification réussie : le compteur d'échecs repart de zéro.
+    _LOGIN_ECHECS.reset(_cle_login)
 
     # Récupération de l'adhésion par défaut
     memberships = user.memberships

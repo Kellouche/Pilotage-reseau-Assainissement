@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-30
-Date de modification : 2026-11-30
+Date de modification : 2026-12-10
 Objet : Limiteur de débit à fenêtre glissante partagé (Redis) avec repli
         mémoire — LOT P1-44. Une même clé est comptée à l'identique par
         tous les workers uvicorn/Celery (vs dicts en mémoire par process).
@@ -47,6 +47,9 @@ class _ClientRedisFactice:
 
     def zrange(self, *a, **k):
         return self._r.zrange(*a, **k)
+
+    def delete(self, *a, **k):
+        return self._r.delete(*a, **k)
 
     def ping(self):
         return self._r.ping()
@@ -160,6 +163,23 @@ class RateLimiter:
         """Vide le repli mémoire (les clés Redis ne sont pas touchées)."""
         with self._memoire_verrou:
             self._memoire.clear()
+
+    def reset(self, cle: str) -> None:
+        """Efface le compteur d'une clé (ex. après une connexion réussie).
+
+        P0-04 : un succès doit repartir d'un compteur d'échecs vierge, sinon
+        quelques erreurs anciennes pénaliseraient un utilisateur légitime.
+        """
+        r = _client_redis()
+        if r is not None:
+            try:
+                r.delete(self._cle_redis(cle))
+                return
+            except Exception as exc:
+                logger.warning("Rate limiter Redis en échec (%s) — repli mémoire",
+                               exc)
+        with self._memoire_verrou:
+            self._memoire.pop(cle, None)
 
     # -------------------------------------------------------------- Mémoire
     def _purger_memoire(self, hits: Deque[float], now: float) -> None:

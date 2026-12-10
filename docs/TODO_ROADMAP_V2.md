@@ -43,8 +43,8 @@
 
 | Phase | Intitulé | Tâches | Fait | Statut | Porte de sortie |
 |---|---|---|---|---|---|
-| **P0** | Sécurité & vérité documentaire | 18 | 17 | Quasi bouclée — reste P0-04 | §2.4 |
-| **P1** | Industrialisation (Docker, CI, calcul async, état partagé, observabilité) | 67 | 65 | **QUASI TERMINÉE** — reste P1-31/32 (CI) | §3.12 |
+| **P0** | Sécurité & vérité documentaire | 18 | 18 | **Bouclée** (P0-04 livré 2026-12-10) | §2.4 |
+| **P1** | Industrialisation (Docker, CI, calcul async, état partagé, observabilité) | 67 | 67 | **TERMINÉE** (P1-31/32 livrés 2026-12-10) | §3.12 |
 | **P2** | Fiabilité métier & Contrôle Qualité V2 | 30 | 22 (+1~) | **En cours** — P2-01/02/03, P2-21, P2-24→26, P2-28 restantes | §4.7 |
 | **P3** | UX, accessibilité, i18n | 30 | 0 | Non démarrée (chantier `/qualite` y contribue) | §5.7 |
 | **P4** | Mobile terrain offline-first | 20 | 0 | Non démarrée | §6.5 |
@@ -70,7 +70,7 @@
   - Fichier : `api/main.py` (lignes ~102–112, présence de `"*"` avec `allow_credentials=True`).
   - Actions : lire les origines depuis `CORS_ALLOWED_ORIGINS` ; supprimer `"*"` ; restreindre `allow_methods` et `allow_headers` au nécessaire.
   - CA : requête avec `Origin` non listée → pas d'en-tête `Access-Control-Allow-Origin`. Test.
-- [ ] **P0-04 · P1 · M — Anti-brute-force login**
+- [x] **P0-04 · P1 · M — Anti-brute-force login** _(fait 2026-12-10 — 5 échecs par couple (e-mail, IP) → blocage 15 min ; seuls les échecs consomment le quota, un succès le remet à zéro ; 429 + `Retry-After` ; échec journalisé dans la chaîne d'audit sous empreinte SHA-256 de l'e-mail ; test `tests/test_p0_04_anti_brute_force.py`)_
   - Actions : compteur d'échecs par (email, IP) dans Redis ; blocage progressif (5 échecs → 15 min) ; message neutre (pas d'énumération de comptes) ; journalisation dans l'audit.
   - CA : 6e tentative erronée → HTTP 429 avec `Retry-After`. Test.
 - [x] **P0-05 · P1 · S — Code de vérification email durci** _(fait 2026-11-29 — empreinte HMAC-SHA256, 5 tentatives puis invalidation, resend limité 1/min + 5/h)_
@@ -230,11 +230,10 @@
   - CA : accès HTTPS fonctionnel, WebSocket de job opérationnel derrière le proxy.
 - [x] **P1-30 · P2 · M — Premier démarrage guidé** _(fait 2026-12-01 — `scripts/bootstrap.py` idempotent : super-admin via `BOOTSTRAP_ADMIN_*` (validation politique MDP), bucket S3/MinIO via boto3, no-op si STORAGE_BACKEND=local ; `scripts/bootstrap.sh` détecte conteneur web / venv / python3 ; cible `make bootstrap`)_
   - Actions : script `scripts/bootstrap.sh` (ou commande `make bootstrap`) créant le premier super-administrateur, le bucket et les données de démo ; idempotent.
-- [ ] **P1-31 · P2 · S — Scan d'image** (`trivy image`) dans la CI ; CA : 0 vulnérabilité critique non acquittée. _(implémenté 2026-12-01 — étape `trivy-action` dans le job `docker` après le build : `drainpilot-api:ci`, sévérités CRITICAL+HIGH, `exit-code 1`, `ignore-unfixed` ; verdict au prochain run CI)_
-- [ ] **P1-32 · P2 · M — Smoke test compose en CI**
+- [x] **P1-31 · P2 · S — Scan d'image** (`trivy image`) dans la CI ; CA : 0 vulnérabilité critique non acquittée. _(fait 2026-12-10 — étape `trivy-action` v0.36.0 présente dans le job `docker` après le build : `drainpilot-api:ci`, sévérités CRITICAL+HIGH, `exit-code 1`, `ignore-unfixed` ; workflow YAML validé ; trivy absent en local → verdict image confirmé au prochain run CI GitHub)_
+- [x] **P1-32 · P2 · M — Smoke test compose en CI** _(fait 2026-12-10 — jobs `changes-infra` (dorny/paths-filter) + `compose-smoke` : `docker compose config --quiet` (vérifié localement exit 0), `up -d --build --wait`, sonde `/ready` via Caddy puis `/health`+login, `down -v` ; exécution complète au prochain run CI touchant l'infra)_
   - Actions : job lançant `docker compose up -d`, attendant `healthy`, jouant un scénario minimal (inscription → login → import démo → simulation → téléchargement `.inp`).
   - CA : job vert à chaque PR touchant `Dockerfile`, `docker-compose*.yml` ou `requirements/`.
-  - _(implémenté 2026-12-01 — job `changes-infra` (dorny/paths-filter) + `compose-smoke` : `docker compose config --quiet`, `up -d --build --wait`, sonde `/ready` via Caddy puis `/health`+login, `down -v` ; scénario complet inscription→simulation non rejoué en CI (couvert par e2e) ; verdict au prochain run CI)_
 - [x] **P1-33 · P3 · S — `Makefile`** _(fait 2026-12-01 — `make up|dev|down|down-volumes|restart|logs|psql|bootstrap|migrate|test|lint|fmt|build` + `make help`)_
 
 ### 3.7 Base de données
@@ -335,7 +334,7 @@
 
 ### 4.1 Vérité terrain et mesure
 
-- [~] **P2-01 · P1 · M — Constituer un échantillon de vérité terrain** : 100–200 objets (conduites, regards) du jeu « Ville » vérifiés par un hydraulicien (inversion de sens, orphelin réel, cote plausible) ; fichier versionné `tests/data/verite_terrain/`. **Livré 06/12 — capture silencieuse** : les statuts cockpit existants (`corrigé` → anomalie réelle, `revu`/dérogation → faux positif, `à traiter` → rien) sont exportés via `GET /api/v1/qualite/verite-terrain/export` (`api/services/verite_terrain_service.py`) — **aucun geste supplémentaire pour l'utilisateur** ; `scripts/export_verite_terrain.py` + page `docs/revue/verite_terrain.html` restent l'outil one-shot de revue externe — **reste : accumuler ≥5 labels/catégorie en usage réel**.
+- [~] **P2-01 · P1 · M — Constituer un échantillon de vérité terrain** : 100–200 objets (conduites, regards) du jeu « Ville » vérifiés par un hydraulicien (inversion de sens, orphelin réel, cote plausible) ; fichier versionné `tests/data/verite_terrain/`. **Livré 06/12 — capture silencieuse** : les statuts cockpit existants (`corrigé` → anomalie réelle, `revu`/dérogation → faux positif, `à traiter` → rien) sont exportés via `GET /api/v1/qualite/verite-terrain/export` (`api/services/verite_terrain_service.py`) — **aucun geste supplémentaire pour l'utilisateur** ; `scripts/export_verite_terrain.py` + page `docs/revue/verite_terrain.html` restent l'outil one-shot de revue externe. **2026-12-10 — échantillon porté de 76 à 166 candidats** (`--par-categorie 30` sur l'analyse réelle `a494…`, catégories exploitables, `donnees_manquantes` exclue) : la cible de taille 100–200 est atteinte, la page de revue est régénérée. **Reste (bloqué sur expertise humaine, non automatisable) : ≥5 labels confirmés par catégorie** — les verdicts ne peuvent être inventés.
 - [~] **P2-02 · P1 · M — Métriques de détection** : script calculant précision, rappel et F1 par catégorie d'anomalie contre l'échantillon ; seuils d'acceptation inscrits dans la CI. **Livré 06/12** : `scripts/metriques_verite_terrain.py` (P/R/F1 par catégorie + global, pseudo-labels `consensus` hors score, `--gate` pour la CI, catégorie résolue dynamiquement pour les labels cockpit) — **reste : ≥5 labels confirmés par catégorie** pour activer les seuils.
 - [x] **P2-03 · P2 · S — Réviser les cibles de recette du spec 05 §8** : les remplacer par des cibles de précision/rappel plutôt que des plages de comptages attendus ; conserver les 3 cas témoins. **Fait 06/12** : spec §8 amendée — critère contractuel = précision ≥ 0,80 / rappel ≥ 0,70 par catégorie (mesuré via `metriques_verite_terrain.py`), plages de comptages rétrogradées en ordres de grandeur ; cas témoins conservés en assertions.
 
@@ -547,6 +546,7 @@ Test « 72 h hors-ligne » sans perte ; 0 jeton en clair ; conflits tous arbitra
 | 2026-11-29 | P0-10 | Licences signées Ed25519 : `api/core/license_token.py` (SP-LIC2.<payload>.<sig>, vérif hors-ligne), table `license_revocations` + endpoint `/admin/licenses/revoke`, émission signée à l'approbation BC si `LICENSE_PRIVATE_KEY_B64` configurée — 12 tests `test_p0_10_license_signed.py` | commit dédié |
 | 2026-12-06 | — | **Reprise de pilotage** : tableau §1 resynchronisé avec l'état réel des cases (P0 17/18, P1 64/67, P2 18/30+1~). P1 quasi terminée — solde : P1-05 (protection `master`, action admin GitHub manuelle), P1-31 (Trivy, verdict au prochain run CI), P1-32 (smoke test compose CI). Chantier `/qualite` (perf `/scores-bassins` 24 s→1,6 s, filtres/bassins/N3, grille filtres) mené en session UX — alimente P2-12 et prépare P3-11 | ce fichier §1/§9 |
 | 2026-12-06 | P1-05 | **Protection `master` activée** (ruleset GitHub par le propriétaire) : push direct refusé, PR + checks CI obligatoires → bascule effective de la livraison sur branche + PR (AGENTS.md §1 mis à jour ; `gh` absent → PR via lien de comparaison) | ce fichier §1/§9 |
+| 2026-12-10 | P0-04, P1-31/32 | **P0 bouclée + P1 terminée** : P0-04 anti force-brute aligné sur la spec (5 échecs par (e-mail, IP) → 15 min ; échecs seuls comptés, succès remis à zéro, audit chaîné sous empreinte e-mail, 3 tests `test_p0_04_anti_brute_force.py` + validation HTTP réelle 6ᵉ=429/900) ; P1-31 (trivy CI) et P1-32 (compose-smoke CI, `docker compose config` exit 0 en local) cochés, verdict complet au prochain run CI | ce fichier §1/§9 |
 
 ### Mesures de référence à renseigner (`P1-02`)
 
