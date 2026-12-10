@@ -6,9 +6,8 @@ Date de création : 2026-12-10
 Date de modification : 2026-12-10
 Objet : Non-régression des deux HTTP 500 relevés par l'audit exhaustif du
         2026-12-06 : GET /qualite/diagnostic (mauvaise signature _get_graph)
-        et POST /corrections/automatique (`is None` sur une colonne
-        SQLAlchemy). Vérifie aussi que l'endpoint de correction automatique
-        n'invente plus de nœud amont et reste isolé par organisation.
+        et POST /corrections/automatique (endpoint supprimé : il écrivait un
+        nœud amont fictif « FIX_AUTO_AMONT » sur les conduites).
 ================================================================================
 """
 
@@ -80,34 +79,13 @@ def contexte():
 
 # --------------------------------------------------- /corrections/automatique
 
-def test_correction_automatique_ne_plante_plus_et_reste_isolee(contexte):
+def test_correction_automatique_supprimee(contexte):
+    # Endpoint retiré : il écrivait un nœud amont fictif (FIX_AUTO_AMONT).
     resp = TestClient(app).post("/api/v1/corrections/automatique",
                                 headers=contexte["eng_a"])
-    assert resp.status_code == 200, resp.text
-    corps = resp.json()
-    assert corps["corrections_appliquees"] == 0
-    assert corps["nb_sans_amont"] == 2
-    # Les fid sont des entiers en base ; la conduite de l'org B n'apparaît pas.
-    assert sorted(int(f) for f in corps["conduites_sans_amont"]) == [905001, 905002]
-
-
-def test_correction_automatique_n_invente_pas_de_noeud(contexte):
-    TestClient(app).post("/api/v1/corrections/automatique", headers=contexte["eng_a"])
-    db = SessionLocal()
-    try:
-        amonts = {c.fid: c.id_amont for c in db.query(Canalisation)
-                  .filter(Canalisation.fid.in_(FIDS))}
-    finally:
-        db.close()
-    assert "FIX_AUTO_AMONT" not in amonts.values()
-    assert amonts[905001] is None and amonts[905002] == ""
-    assert amonts[905004] is None  # org B jamais touchée
-
-
-def test_correction_automatique_refusee_au_viewer(contexte):
-    resp = TestClient(app).post("/api/v1/corrections/automatique",
-                                headers=contexte["view_a"])
-    assert resp.status_code == 403
+    assert resp.status_code in (404, 405)
+    assert not any(getattr(r, "path", "") == "/api/v1/corrections/automatique"
+                   for r in app.routes)
 
 
 # ------------------------------------------------------- /qualite/diagnostic

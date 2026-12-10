@@ -11,7 +11,6 @@ Objet : Endpoints de validation et d'application des correctifs topologiques
 from typing import Any, Dict
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from api.core.security import TenantContext, require_role
@@ -140,40 +139,3 @@ def correction_manuelle(
         db.commit()
         return {"status": "success", "message": f"{modifications} champ(s) mis a jour pour {fid}"}
     return {"status": "info", "message": "Aucune modification apportee"}
-
-
-
-
-@router.post("/automatique")
-def correction_automatique(
-    ctx: TenantContext = Depends(require_role("engineer")),
-    db: Session = Depends(get_db)
-):
-    """
-    Recense les conduites sans nœud amont de l'organisation (lecture seule).
-
-    L'ancienne version écrivait l'identifiant fictif « FIX_AUTO_AMONT » sur
-    ces conduites : une référence vers un regard inexistant, qui corrompt la
-    topologie au lieu de la réparer. Aucun nœud n'est désormais inventé ;
-    le rattachement se fait par correction manuelle (/manuel/{fid}).
-    """
-    filtre = (
-        Canalisation.org_id == ctx.org_id,
-        or_(Canalisation.id_amont.is_(None), Canalisation.id_amont == ""),
-    )
-    total = db.query(Canalisation).filter(*filtre).count()
-    fids = [
-        fid for (fid,) in db.query(Canalisation.fid).filter(*filtre)
-        .order_by(Canalisation.fid).limit(50).all()
-    ]
-    return {
-        "status": "info",
-        "corrections_appliquees": 0,
-        "nb_sans_amont": total,
-        "conduites_sans_amont": fids,
-        "message": (
-            f"{total} conduite(s) sans nœud amont : rattachement manuel "
-            "requis, aucune correction automatique appliquée."
-            if total else "Aucune conduite sans nœud amont."
-        ),
-    }
