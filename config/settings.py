@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-30
+Date de modification : 2026-12-10
 Objet : Configuration centralisée (pydantic-settings) — P1-10 / P1-13.
         Toutes les variables d'environnement applicatives sont déclarées ici ;
         les secrets acceptent la lecture via `<NOM>_FILE` (fichiers Docker
@@ -120,6 +120,9 @@ class Settings(BaseSettings):
     # ------------------------------------------------------------------ gpkg
     gpkg_path: Path = ROOT_DIR / "data" / "demo_reseau.gpkg"
     gpkg_cache_dir: Path = ROOT_DIR / "data" / ".gpkg_cache"
+    # P3-31 — nombre de projets (les plus récemment simulés) dont le graphe
+    # réseau est préchauffé au démarrage ; 0 désactive le préchauffage.
+    graph_prewarm_projects: int = 3
 
     # ---------------------------------------------------------------- divers
     target_crs: str = "EPSG:32631"  # UTM Zone 31N

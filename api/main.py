@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-29
+Date de modification : 2026-12-10
 Objet : Application FastAPI principale, middlewares, CORS et montage des routeurs
 ================================================================================
 """
@@ -112,11 +112,13 @@ async def lifespan(app: FastAPI):
                 logger.error("ERREUR DB: %s", e)
                 logger.warning("L'API démarrera sans DB (mode démo)")
 
-        # Warm-up asynchrone du graphe
+        # Warm-up asynchrone du graphe — P3-31 : sur les GPKG effectifs des
+        # projets actifs (clés réellement utilisées par les simulations),
+        # et non plus sur la clé « default » qu'aucun appel n'emploie.
         async def warmup_graph():
             try:
-                from api.routes.clusters import _get_graph
-                await asyncio.to_thread(_get_graph)
+                from api.services.prechauffage_graphe_service import prechauffer_graphes
+                await asyncio.to_thread(prechauffer_graphes)
                 logger.info("Cache graphe prêt")
             except Exception as e:
                 logger.error("ERREUR warmup graphe: %s", e)

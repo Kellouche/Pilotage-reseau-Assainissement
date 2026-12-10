@@ -13,10 +13,9 @@ import threading
 import time
 from pathlib import Path
 
-import networkx as nx
-
 import api.core.shared_cache as shared_cache
 import api.routes.clusters as clusters
+import networkx as nx
 
 
 def _gpkg_factice(tmp_path: Path, contenu: bytes = b"gpkg-factice") -> str:

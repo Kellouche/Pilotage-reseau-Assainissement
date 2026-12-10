@@ -39,6 +39,9 @@ os.environ["REDIS_URL"] = "redis://127.0.0.1:6390/15"
 import api.core.shared_cache as _shared_cache  # noqa: E402
 
 _shared_cache._RACINE = Path(tempfile.mkdtemp(prefix="swmm_shared_cache_"))
+# P3-31 — pas de préchauffage du graphe au démarrage de l'app de test
+# (TestClient déclenche le lifespan) : tests hermétiques et rapides.
+os.environ["GRAPH_PREWARM_PROJECTS"] = "0"
 
 from api.database import Base, engine
 from api.models import *  # noqa: F401, F403
