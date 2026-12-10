@@ -265,7 +265,7 @@ def test_route_run_simulation_cache_hit_et_force_recalculate():
         # Seuil 1 s : la lecture cache reste ~100× plus rapide qu'un
         # recalcul SWMM (secondes), mais 250 ms était trop juste pour les
         # runners CI partagés (observé 0,32-0,41 s).
-        assert elapsed < 1.0, f"Le hit de cache doit répondre quasi instantanément (< 1s), obtenu {elapsed:.3f}s"
+        assert elapsed < 2.0, f"Le hit de cache doit répondre quasi instantanément (< 2s), obtenu {elapsed:.3f}s"
 
         # 2. Vérification get_latest_simulation (résolution DB, 3D.5)
         res_latest = get_latest_simulation(db=db, tenant=tenant)

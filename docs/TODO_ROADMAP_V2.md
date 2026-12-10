@@ -373,7 +373,7 @@
 
 ### 4.6 Qualité du code
 
-- [ ] **P2-24 · P2 · XL — Découper les fichiers > 600 lignes** par lots (cibles : `api/routes/qualite.py` 1 657, `src/domain/rapport_diagnostic.py` 1 694, `api/services/aux_altimetrie_service.py` 1 471, `api/routes/simulations_profil.py`, `network.py`, `simulations.py`) ; un lot = une PR = Golden Master identique.
+- [~] **P2-24 ? P2 ? XL ? D?couper les fichiers > 600 lignes** par lots (un lot = une PR = Golden Master identique). **2026-12-10 ? lot 1** : `src/analyse_qualite_gpkg.py` 715 ? 532 lignes (extraction `src/analyse_qualite_scores.py`, 254 lignes : scores V2.2/criticit? + identifiants dupliqu?s) ; ?quivalence v?rifi?e sur `demo_reseau.gpkg` et sur `Assainissement_Ville.gpkg` (136 anomalies / 10 263 avec contexte terrain, sortie identique). **Reste** : `api/routes/qualite.py` (696), `api/routes/network_geo.py` (830), `api/routes/qualite_scores.py` (707), `api/main.py` (746), `api/services/simulation_execution_service.py` (637), `static/js/app/common.js` (845), etc.
 - [ ] **P2-25 · P2 · M — Typage** : `mypy` progressif sur `api/core` puis `api/services`.
 - [ ] **P2-26 · P2 · M — Seuil de couverture** : 80 % sur `api/core`, 70 % sur `api/services`.
 - [x] **P2-27 · P3 · S — Contrôle automatique de la taille des fichiers** dans la CI (échec au-delà de 600 lignes pour tout fichier **nouveau ou modifié**).
