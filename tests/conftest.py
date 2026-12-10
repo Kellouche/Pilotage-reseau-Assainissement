@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-12-03
+Date de modification : 2026-12-10
 Objet : Fixtures Pytest globales, base de données de test et client HTTP
 ================================================================================
 """
@@ -31,6 +31,14 @@ os.environ["SIM_SYNC_FOR_TESTS"] = "true"
 # localhost:6379 répond (backend partagé P1-44) ; les tests injectent le
 # repli mémoire. On force une URL injoignable pour garantir ce repli.
 os.environ["REDIS_URL"] = "redis://127.0.0.1:6390/15"
+# P3-31 — herméticité : le cache disque partagé (graphes pickle, P1-45)
+# est redirigé vers un dossier temporaire. Sans cela, les tests qui
+# appellent POST /clusters/graph/rebuild purgeaient le vrai cache
+# data/.shared_cache, et le serveur local devait reconstruire le graphe
+# du réseau (≈16 s sur 11 000 nœuds) à la simulation suivante.
+import api.core.shared_cache as _shared_cache  # noqa: E402
+
+_shared_cache._RACINE = Path(tempfile.mkdtemp(prefix="swmm_shared_cache_"))
 
 from api.database import Base, engine
 from api.models import *  # noqa: F401, F403

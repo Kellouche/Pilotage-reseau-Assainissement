@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-12-03
+Date de modification : 2026-12-10
 Objet : Endpoints de sectorisation, détection de bassins et sous-bassins
 ================================================================================
 """
@@ -31,6 +31,22 @@ router = APIRouter(prefix="/clusters", tags=["Clusters"])
 
 _GRAPH_CACHES: Dict[str, nx.DiGraph] = {}
 _GRAPH_STATUS = "pending"  # pending | building | ready | error
+# P3-31 — construction « single-flight » : un verrou par clé de graphe.
+# Sans lui, le job de simulation et les requêtes concurrentes du cockpit
+# (apports, qualité…) reconstruisaient chacun le même graphe de 11 000
+# nœuds en parallèle (4 × ≈16 s sous contention GIL ≈ 80 s mesurées).
+_GRAPH_BUILD_LOCKS: Dict[str, threading.Lock] = {}
+_GRAPH_BUILD_LOCKS_GUARD = threading.Lock()
+
+
+def _verrou_construction(cache_key: str) -> threading.Lock:
+    """Retourne le verrou dédié à une clé de graphe (créé à la demande)."""
+    with _GRAPH_BUILD_LOCKS_GUARD:
+        verrou = _GRAPH_BUILD_LOCKS.get(cache_key)
+        if verrou is None:
+            verrou = threading.Lock()
+            _GRAPH_BUILD_LOCKS[cache_key] = verrou
+        return verrou
 
 
 def _log_cluster(*args, **kwargs):
@@ -90,31 +106,45 @@ def _get_graph(chemin_gpkg: Optional[str] = None):
             cache_key = str(chemin_gpkg)
     else:
         cache_key = "default"
-    if cache_key not in _GRAPH_CACHES or _GRAPH_CACHES[cache_key] is None:
-        # LOT P1-45 — second niveau partagé (disque pickle) : un worker
-        # ayant déjà construit ce graphe (même sha256|chemin) le sert
-        # aux autres sans recalcul ni redémarrage.
-        from api.core.shared_cache import get_shared_cache
-        _partage = get_shared_cache("graphe_reseau", max_items=16)
-        G_partage = _partage.get(cache_key)
-        if G_partage is not None:
-            _GRAPH_CACHES[cache_key] = G_partage
-            _GRAPH_STATUS = "ready"
-            _log_cluster(f"[clusters] Graph served from shared disk cache for {cache_key}.", flush=True)
-            return G_partage
-        _GRAPH_STATUS = "building"
-        try:
-            from src.domain.graphe_reseau import construire_graphe
-            _log_cluster(f"[clusters] Building graph for {cache_key}...", flush=True)
-            G = construire_graphe(chemin_gpkg)
-            _GRAPH_CACHES[cache_key] = G
-            _partage.put(cache_key, G)
-            _GRAPH_STATUS = "ready"
-            _log_cluster(f"[clusters] Graph built and cached for {cache_key}.", flush=True)
-        except Exception as e:
-            _GRAPH_STATUS = "error"
-            _log_cluster(f"[clusters] ERROR building graph: {e}", flush=True)
-            raise
+    G_memoire = _GRAPH_CACHES.get(cache_key)
+    if G_memoire is not None:
+        return G_memoire
+    with _verrou_construction(cache_key):
+        # Double vérification : un autre thread a pu construire le graphe
+        # pendant l'attente du verrou — on le sert sans recalcul.
+        G_memoire = _GRAPH_CACHES.get(cache_key)
+        if G_memoire is not None:
+            return G_memoire
+        return _charger_ou_construire_graphe(cache_key, chemin_gpkg)
+
+
+def _charger_ou_construire_graphe(cache_key: str, chemin_gpkg: Optional[str]):
+    """Sert le graphe depuis le cache disque partagé ou le construit (sous verrou)."""
+    global _GRAPH_STATUS
+    # LOT P1-45 — second niveau partagé (disque pickle) : un worker
+    # ayant déjà construit ce graphe (même sha256|chemin) le sert
+    # aux autres sans recalcul ni redémarrage.
+    from api.core.shared_cache import get_shared_cache
+    _partage = get_shared_cache("graphe_reseau", max_items=16)
+    G_partage = _partage.get(cache_key)
+    if G_partage is not None:
+        _GRAPH_CACHES[cache_key] = G_partage
+        _GRAPH_STATUS = "ready"
+        _log_cluster(f"[clusters] Graph served from shared disk cache for {cache_key}.", flush=True)
+        return G_partage
+    _GRAPH_STATUS = "building"
+    try:
+        from src.domain.graphe_reseau import construire_graphe
+        _log_cluster(f"[clusters] Building graph for {cache_key}...", flush=True)
+        G = construire_graphe(chemin_gpkg)
+        _GRAPH_CACHES[cache_key] = G
+        _partage.put(cache_key, G)
+        _GRAPH_STATUS = "ready"
+        _log_cluster(f"[clusters] Graph built and cached for {cache_key}.", flush=True)
+    except Exception as e:
+        _GRAPH_STATUS = "error"
+        _log_cluster(f"[clusters] ERROR building graph: {e}", flush=True)
+        raise
     return _GRAPH_CACHES[cache_key]
 
 _CLUSTERS_CACHE = {}

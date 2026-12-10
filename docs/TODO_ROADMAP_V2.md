@@ -436,6 +436,7 @@
 - [ ] **P3-28 · P3 · S — Mode sombre / contraste élevé** (si retenu par le design système).
 - [ ] **P3-29 · P3 · S — Landing et pages publiques** : performances, SEO de base, page « Sécurité & données » (hébergement, sauvegardes).
 - [ ] **P3-30 · P2 · M — Tests e2e** couvrant les 4 parcours de `docs/01` §2.
+- [ ] **P3-31 · P1 · M — Performance des simulations** : graphe réseau construit une seule fois sous verrou (fait) ; suites : lecture vectorisée du `.out` (`get_node_series` ≈ 16 s sur 24 h simulées), préchauffage du graphe sur la clé du GPKG projet (et non `default`), invalidation du graphe par org/projet au lieu d'un vidage global, simulations hors du processus API (worker Celery dédié).
 
 ### 5.7 Porte de sortie P3
 Aucune dépendance CDN ; 0 violation axe-core `serious/critical` ; 0 `alert()` natif ; parcours d'onboarding validé avec 3 utilisateurs réels (temps mesuré) ; interface disponible en FR et AR (RTL).
@@ -547,6 +548,7 @@ Test « 72 h hors-ligne » sans perte ; 0 jeton en clair ; conflits tous arbitra
 | 2026-11-29 | P0-10 | Licences signées Ed25519 : `api/core/license_token.py` (SP-LIC2.<payload>.<sig>, vérif hors-ligne), table `license_revocations` + endpoint `/admin/licenses/revoke`, émission signée à l'approbation BC si `LICENSE_PRIVATE_KEY_B64` configurée — 12 tests `test_p0_10_license_signed.py` | commit dédié |
 | 2026-12-06 | — | **Reprise de pilotage** : tableau §1 resynchronisé avec l'état réel des cases (P0 17/18, P1 64/67, P2 18/30+1~). P1 quasi terminée — solde : P1-05 (protection `master`, action admin GitHub manuelle), P1-31 (Trivy, verdict au prochain run CI), P1-32 (smoke test compose CI). Chantier `/qualite` (perf `/scores-bassins` 24 s→1,6 s, filtres/bassins/N3, grille filtres) mené en session UX — alimente P2-12 et prépare P3-11 | ce fichier §1/§9 |
 | 2026-12-06 | P1-05 | **Protection `master` activée** (ruleset GitHub par le propriétaire) : push direct refusé, PR + checks CI obligatoires → bascule effective de la livraison sur branche + PR (AGENTS.md §1 mis à jour ; `gh` absent → PR via lien de comparaison) | ce fichier §1/§9 |
+| 2026-12-10 | P3-31 | Simulation de 117 s sur le bassin réel 348883 (361 nœuds) expliquée : EPA SWMM seul = 10 s, chaîne moteur complète ≈ 20 s, le reste = graphe du réseau 11 000 nœuds reconstruit 4 fois en parallèle (job + 3 requêtes cockpit, ≈ 90 s sous contention GIL) après purge du cache disque par la suite pytest. Correctifs : verrou single-flight par clé dans `_get_graph`, cache disque des tests redirigé hors de `data/` — rafale de 4 requêtes concurrentes : 1 seule construction ; 981 tests verts ; e2e 10/10 | branche `fix/P3-31-graphe-simulation` |
 
 ### Mesures de référence à renseigner (`P1-02`)
 
