@@ -27,7 +27,7 @@
         const contenu = [
             PE.kpis([
                 PE.kpi('Regards en débordement', PE.nb(nDeb), '', 'Inondation de surface', Number(nDeb) > 0 ? 'crit' : 'ok'),
-                PE.kpi('Tronçons en charge', PE.nb(nSur), '', 'Q/Qcap > 1', Number(nSur) > 0 ? 'vigil' : 'ok'),
+                PE.kpi('Tronçons en charge', PE.nb(nSur), '', 'Q/Qcap ≥ 1 ou h/D ≥ 1', Number(nSur) > 0 ? 'vigil' : 'ok'),
                 PE.kpi('Goulots d\'étranglement', PE.nb(PE.premier(diag.nb_goulots, goulots.length)), '', 'Réduction de section vers l\'aval'),
                 PE.kpi('Autocurage insuffisant', PE.nb(PE.premier(diag.nb_autocurage_faible, lentes.length)), '', 'Vitesse < 0,6 m/s'),
                 PE.kpi('Vitesses excessives', PE.nb(PE.premier(diag.nb_erosion, rapides.length)), '', 'Risque d\'abrasion'),
@@ -219,8 +219,13 @@
                 vide: 'Aucune action requise.',
                 colonnes: [
                     { libelle: 'Priorité', valeur: a => a.priorite, rendu: a => a.priorite ? PE.badge(niveau(a.priorite), a.priorite) : '—' },
-                    { libelle: 'Cible', valeur: a => PE.idPropre(PE.premier(a.conduite, a.cible)),
-                      rendu: a => { const id = PE.premier(a.conduite, a.cible); return id ? PE.tableauCellule(typeCible(a), id) : '—'; } },
+                    { libelle: 'Cible', valeur: a => PE.premier(a.conduite, a.cible),
+                      rendu: a => {
+                          const libelle = PE.premier(a.conduite, a.cible);
+                          if (!libelle) return '—';
+                          const id = String(PE.premier(a.cible, a.conduite)).split(/[\s(]/)[0];   // « C_1 (2674➔2673) » → « C_1 »
+                          return PE.tableauCellule(typeCible(a), id, libelle);
+                      } },
                     { cle: 'type_risque', libelle: 'Type de risque' },
                     { libelle: 'Problème', long: true, valeur: a => PE.premier(a.probleme, a.type_risque) },
                     { libelle: 'Action requise', long: true, valeur: a => PE.premier(a.action_requise, a.action) },
@@ -233,8 +238,8 @@
     };
 
     // Lien de localisation réutilisable hors des colonnes typées
-    PE.tableauCellule = function (type, id) {
+    PE.tableauCellule = function (type, id, libelle) {
         const propre = PE.idPropre(id);
-        return `<button type="button" class="pe-lien" title="Localiser sur la carte" onclick="PE.localiser('${type === 'regard' ? 'regard' : 'conduite'}', '${propre.replace(/[^\w.:-]/g, '')}')">${PE.esc(propre)}<i class="fas fa-location-crosshairs"></i></button>`;
+        return `<button type="button" class="pe-lien" title="Localiser sur la carte" onclick="PE.localiser('${type === 'regard' ? 'regard' : 'conduite'}', '${propre.replace(/[^\w.:-]/g, '')}')">${PE.esc(libelle || propre)}<i class="fas fa-location-crosshairs"></i></button>`;
     };
 })();

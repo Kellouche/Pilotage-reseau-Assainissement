@@ -17,12 +17,14 @@ window._construireHtmlCorpsInterpretation = function(simData, k, cRes, nRes, met
     const PE = window.PE;
     const val = cle => PE.premier(simData && simData[cle], k && k[cle], meta && meta[cle]);
     const nbDeb = PE.premier(val('flooded_nodes_count'), floodedNodes);
-    const niveau = Number(nbDeb) > 0 ? 'crit' : (Number(nbSurcharge) > 0 || Number(surchargedNodes) > 0 ? 'vigil' : 'ok');
+    const niveau = Number(nbDeb) > 0 ? 'crit' : (Number(PE.premier(diag.nb_surcharges, nbSurcharge)) > 0 || Number(surchargedNodes) > 0 ? 'vigil' : 'ok');
     const bassin = PE.premier(meta.bassin_nom, meta.cluster_nom, synth.perimetre, meta.cluster_id !== undefined ? `Bassin ${meta.cluster_id}` : null, 'Bassin versant');
-    const ctx = { bassin, niveau, verdict, nbDebordements: nbDeb, nbSurcharges: nbSurcharge };
+    // Tronçons en charge : définition de l'agent 1 (Q/Qcap ≥ 1 ou h/D ≥ 1), commune au rapport PDF
+    const nbCharge = PE.premier(diag.nb_surcharges, nbSurcharge);
+    const ctx = { bassin, niveau, verdict, nbDebordements: nbDeb, nbSurcharges: nbCharge };
     PE.contexte = ctx;
     const sousTitre = document.getElementById('pe-sous-titre');
-    if (sousTitre) sousTitre.textContent = `${bassin} · ${PE.premier(val('pluvio_scenario_nom'), meta.scenario, 'scénario de simulation')}`;
+    if (sousTitre) sousTitre.textContent = PE.sobre(`${bassin} · ${PE.premier(val('pluvio_scenario_nom'), meta.scenario, 'scénario de simulation')}`);
 
     // Variante recommandée : son coût est le « programme » du bandeau
     const vReco = (variantes || []).find(v => v.id === finance.variante_recommandee) || {};
@@ -45,7 +47,7 @@ window._construireHtmlCorpsInterpretation = function(simData, k, cRes, nRes, met
             </div>
             ${PE.kpis([
                 PE.kpi('Regards débordants', PE.nb(nbDeb), '', 'Inondation de surface', Number(nbDeb) > 0 ? 'crit' : 'ok'),
-                PE.kpi('Tronçons en charge', PE.nb(nbSurcharge), `/ ${PE.nb(nbConduites)}`, 'Q/Qcap > 1', Number(nbSurcharge) > 0 ? 'vigil' : 'ok'),
+                PE.kpi('Tronçons en charge', PE.nb(nbCharge), '', 'Q/Qcap ≥ 1 ou h/D ≥ 1', Number(nbCharge) > 0 ? 'vigil' : 'ok'),
                 PE.kpi('Débit de pointe exutoire', PE.nb(PE.premier(val('peak_outflow_m3s'), peakOutflow), 3), 'm³/s'),
                 PE.kpi('Erreur de continuité', isFinite(continuite) ? PE.nb(continuite, 2) : PE.NC, '%', 'Routage SWMM', isFinite(continuite) ? (continuite <= 2 ? 'ok' : (continuite <= 5 ? 'vigil' : 'crit')) : ''),
                 PE.kpi('Programme recommandé', PE.da(vReco.cout_total_dzd), '', vReco.id ? `Variante ${vReco.id}` : 'Variante n.c.', 'accent'),
@@ -59,9 +61,9 @@ window._construireHtmlCorpsInterpretation = function(simData, k, cRes, nRes, met
     const onglets = [
         ['diag', 'Diagnostic causal', 'fa-magnifying-glass-chart', n(PE.premier(diag.nb_debordements, nbDeb))],
         ['gc', 'Génie civil', 'fa-ruler-combined', n(PE.premier(gc.nb_troncons_a_recalibrer, (gc.prescriptions || []).length))],
-        ['lid', 'Gestion durable (GDO)', 'fa-leaf', PE.estNombre(lid.volume_tampon_requis_m3) ? `${PE.nb(lid.volume_tampon_requis_m3)} m³` : ''],
-        ['risk', 'Priorisation des risques', 'fa-triangle-exclamation', n((risk.synthese || {}).nb_p1_critique)],
-        ['finance', 'Variantes et finances', 'fa-scale-balanced', n((variantes || []).length)],
+        ['lid', 'Gestion durable', 'fa-leaf', PE.estNombre(lid.volume_tampon_requis_m3) ? `${PE.nb(lid.volume_tampon_requis_m3)} m³` : ''],
+        ['risk', 'Risques et priorités', 'fa-triangle-exclamation', n((risk.synthese || {}).nb_p1_critique)],
+        ['finance', 'Variantes et coûts', 'fa-scale-balanced', n((variantes || []).length)],
         ['synth', 'Note exécutive', 'fa-file-signature', ''],
         ['buffer', 'Rayon tampon', 'fa-draw-polygon', n((bufferSens.curve || []).length)],
     ];
@@ -70,7 +72,7 @@ window._construireHtmlCorpsInterpretation = function(simData, k, cRes, nRes, met
         ${onglets.map(([id, libelle, icone, compte], i) => `
             <button type="button" id="btn-tab-agent-${id}" class="agent-tab-btn pe-nav-item" onclick="changerOngletAgent('agent-${id}')">
                 <span class="pe-nav-num">${i + 1}</span>
-                <span><i class="fas ${icone} me-2" style="opacity:.7"></i>${PE.esc(libelle)}</span>
+                <span><i class="fas ${icone} pe-ico"></i>${PE.esc(libelle)}</span>
                 ${compte ? `<span class="pe-nav-compte">${PE.esc(compte)}</span>` : '<span></span>'}
             </button>`).join('')}
     </nav>`;
@@ -110,7 +112,7 @@ window._panneauHypotheses = function(simData, k, meta) {
         ['Coefficient de ruissellement', PE.estNombre(val('effective_runoff_coeff')) ? PE.nb(val('effective_runoff_coeff'), 2) : PE.NC],
     ];
     return `<details class="pe-note" style="margin: 12px 0 0; background: transparent;">
-        <summary><span><i class="fas fa-sliders me-2" style="color: var(--pe-discret);"></i>Hypothèses de modélisation</span></summary>
+        <summary><span><i class="fas fa-sliders pe-ico"></i>Hypothèses de modélisation</span></summary>
         <div class="pe-note-corps">${PE.definitions(paires)}</div>
     </details>`;
 };

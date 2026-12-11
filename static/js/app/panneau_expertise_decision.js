@@ -68,7 +68,7 @@
             ? PE.bloc('Variantes', '<div class="pe-vide">Aucune variante chiffrée pour cette simulation.</div>')
             : [
                 `<div id="ma-ecart-v1" style="margin-bottom: 12px;">${ecart}</div>`,
-                PE.tableau({ id: 'variantes', titre: `Comparatif multicritère des ${vs.length} variantes`, lignes, colonnes, tri: false, recherche: false, classe: 'pe-comparatif' }),
+                PE.tableau({ id: 'variantes', titre: `Comparatif multicritère des ${vs.length} variantes`, lignes, colonnes, tri: false, recherche: false, compte: false, classe: 'pe-comparatif' }),
                 `<div id="ma-ratios-directeurs">${PE.bloc(`Ratios directeurs — variante ${PE.esc(idReco || 'recommandée')}`, tuiles)}</div>`,
                 PE.note('Note de l\'agent 5 — ingénierie financière', f.note_technique),
                 '<div class="pe-kpi-detail">Prix unitaires : étude de calage DrainPilot, à actualiser selon le bordereau des prix du maître d\'ouvrage.</div>',
@@ -119,9 +119,9 @@
                 ${synth.avis_direction_generale ? `<p><b>Avis à la direction : </b>${PE.esc(synth.avis_direction_generale)}</p>` : ''}</div>`,
                 `<button type="button" class="pe-btn pe-btn--mini" onclick="PE.copier(PE._texteNote, this)"><i class="fas fa-copy"></i> Copier la note</button>`),
             PE.tableau({ id: 'indicateurs', titre: 'Indicateurs marquants', lignes: indicateurs, recherche: false,
-                colonnes: [{ cle: 'indicateur', libelle: 'Indicateur' }, { cle: 'valeur', libelle: 'Valeur', classeCellule: () => 'pe-num' }] }),
+                compte: false, colonnes: [{ cle: 'indicateur', libelle: 'Indicateur' }, { cle: 'valeur', libelle: 'Valeur', classeCellule: () => 'pe-num' }] }),
             PE.tableau({ id: 'bilan', titre: 'Bilan hydraulique décisionnel', lignes: bilan, recherche: false,
-                colonnes: [{ cle: 'indicateur', libelle: 'Grandeur' }, { cle: 'valeur', libelle: 'Valeur', classeCellule: () => 'pe-num' }] }),
+                compte: false, colonnes: [{ cle: 'indicateur', libelle: 'Grandeur' }, { cle: 'valeur', libelle: 'Valeur', classeCellule: () => 'pe-num' }] }),
             PE.note('Note de l\'agent 6 — synthèse exécutive', synth.note_technique),
         ].join('');
         return PE.section('synth', 'Note exécutive', `Agent 6 — ${synth.perimetre || ctx.bassin || ''}${synth.scenario ? ' · ' + synth.scenario : ''}`, contenu);

@@ -89,7 +89,7 @@ Objet : Charte du panneau « Expertise multi-agents » (P3-38) — palette sobre
 
 /* Corps : bandeau de synthèse + navigation + contenu */
 .pe-corps { flex: 1; overflow-y: auto; padding: 16px 20px 24px; }
-.pe-mise-en-page { display: grid; grid-template-columns: 236px minmax(0, 1fr); gap: 18px; align-items: start; }
+.pe-mise-en-page { display: grid; grid-template-columns: 228px minmax(0, 1fr); gap: 18px; align-items: start; }
 @media (max-width: 960px) { .pe-mise-en-page { grid-template-columns: 1fr; } }
 
 .pe-bandeau {
@@ -178,11 +178,11 @@ Objet : Charte du panneau « Expertise multi-agents » (P3-38) — palette sobre
 .pe-table thead th[data-tri] { cursor: pointer; }
 .pe-table thead th[data-tri]:hover { color: var(--pe-texte-fort); }
 .pe-table thead th .pe-fleche { color: var(--pe-accent); margin-left: 4px; font-size: 0.66rem; }
-.pe-table td { padding: 6px 9px; border-bottom: 1px solid var(--pe-bord); color: var(--pe-texte); vertical-align: top; }
+.pe-table td { padding: 6px 9px; border-bottom: 1px solid var(--pe-bord); color: var(--pe-texte); vertical-align: top; white-space: nowrap; }
 .pe-table tbody tr:hover td { background: rgba(56, 189, 248, 0.04); }
 .pe-table tfoot td { font-weight: 700; color: var(--pe-texte-fort); background: var(--pe-surface-2); border-top: 1px solid var(--pe-bord-fort); }
 .pe-table .pe-num { text-align: right; white-space: nowrap; }
-.pe-table .pe-texte-long { min-width: 220px; line-height: 1.45; }
+.pe-table .pe-texte-long { min-width: 240px; max-width: 420px; white-space: normal; line-height: 1.45; }
 .pe-vide { color: var(--pe-discret); font-size: 0.8rem; padding: 10px 2px; }
 .pe-lien { background: none; border: none; padding: 0; color: var(--pe-accent); font-weight: 600; cursor: pointer; font-size: inherit; display: inline-flex; align-items: center; gap: 5px; }
 .pe-lien:hover { text-decoration: underline; }
@@ -191,7 +191,11 @@ Objet : Charte du panneau « Expertise multi-agents » (P3-38) — palette sobre
 /* Comparatif des variantes */
 .pe-comparatif th.pe-col-reco, .pe-comparatif td.pe-col-reco { background: var(--pe-accent-fond); }
 .pe-comparatif thead th.pe-col-reco { color: var(--pe-texte-fort); box-shadow: inset 0 3px 0 var(--pe-accent); }
-.pe-comparatif td:first-child { color: var(--pe-discret); font-weight: 600; white-space: nowrap; }
+.pe-comparatif { table-layout: fixed; }
+.pe-comparatif thead th { white-space: normal; vertical-align: bottom; line-height: 1.35; }
+.pe-comparatif thead th:first-child { width: 170px; }
+.pe-comparatif td { white-space: normal; line-height: 1.45; }
+.pe-comparatif td:first-child { color: var(--pe-discret); font-weight: 600; }
 
 /* Barre de répartition (monochrome) */
 .pe-repartition { display: flex; height: 12px; border-radius: 6px; overflow: hidden; background: var(--pe-fond); margin: 4px 0 10px; }
@@ -208,4 +212,6 @@ Objet : Charte du panneau « Expertise multi-agents » (P3-38) — palette sobre
 .pe-provenance { color: var(--pe-tres-discret); font-size: 0.68rem; margin-left: 4px; }
 
 .pe-filtres { display: flex; gap: 4px; }
+.pe-ico { margin-right: 8px; color: var(--pe-discret); width: 14px; text-align: center; }
+.pe-nav-item.actif .pe-ico { color: var(--pe-accent); }
 .pe-filtres .pe-btn.actif { border-color: var(--pe-accent); color: var(--pe-accent); }
