@@ -3,32 +3,35 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-11-27
- * Date de modification : 2026-11-27
- * Objet : Bandeau garde-fou hydraulicien (fiabilité modèle) des recommandations multi-agents
+ * Date de modification : 2026-12-11 (P3-38 : badge de fiabilité et détail repliable)
+ * Objet : Fiabilité du modèle (garde-fou hydraulicien, agent 0) dans le bandeau
+ *         du panneau « Expertise multi-agents » : badge d'état, anomalies et
+ *         recommandations dans un détail repliable (ouvert si non conforme).
  * ================================================================================
  */
 
 window._multiAgentsGardeFouBanner = function(agents) {
-    const gf = agents.controle_modele_hydraulique || {};
-    const gfFiabilite = gf.fiabilite_modele || "SAIN";
-    const gfAnomalies = gf.anomalies || [];
-    const gfCouleur = gfFiabilite === "DEGRADE" ? "#ef4444" : (gfFiabilite === "A_VERIFIER" ? "#f59e0b" : "#10b981");
-    const gfLibelle = gfFiabilite === "DEGRADE" ? "MODÈLE DÉGRADÉ — résultats non fiables" : (gfFiabilite === "A_VERIFIER" ? "MODÈLE À VÉRIFIER" : "Modèle hydraulique conforme");
-    let gfBanner = "";
-    if (gfFiabilite !== "SAIN" && gfAnomalies.length) {
-        const gfItems = gfAnomalies.map(a =>
-            `<div style="display:flex;gap:8px;align-items:flex-start;font-size:0.78rem;color:#e2e8f0;line-height:1.45;">
-                <span style="color:${a.severite==='critique'?'#ef4444':(a.severite==='majeure'?'#f59e0b':'#94a3b8')};font-weight:800;white-space:nowrap;">[${(a.severite||'').toUpperCase()}]</span>
-                <span><b style="color:#f8fafc;">${a.code||''}</b> — ${a.message||''}</span>
-            </div>`).join("");
-        gfBanner = `
-                <div style="background: rgba(239, 68, 68, 0.07); border: 1px solid ${gfCouleur}66; border-left: 6px solid ${gfCouleur}; border-radius: 12px; padding: 12px 16px; margin-bottom: 12px;">
-                    <div style="font-size: 0.85rem; font-weight: 800; color: ${gfCouleur}; margin-bottom: 8px; display:flex; align-items:center; gap:8px;">
-                        <i class="fas fa-shield-alt"></i> Garde-fou hydraulicien — ${gfLibelle}
-                    </div>
-                    ${gfItems}
-                    ${(gf.recommandations||[]).length ? `<div style="margin-top:8px;font-size:0.76rem;color:#fbbf24;"><i class="fas fa-lightbulb me-1"></i>${gf.recommandations[0]}</div>` : ""}
-                </div>`;
-    }
-    return gfBanner;
+    const PE = window.PE;
+    const gf = (agents && agents.controle_modele_hydraulique) || {};
+    if (!gf.fiabilite_modele) return '';
+    const etat = {
+        DEGRADE: ['crit', 'Modèle dégradé — résultats non fiables'],
+        A_VERIFIER: ['vigil', 'Modèle à vérifier'],
+    }[gf.fiabilite_modele] || ['ok', 'Modèle conforme'];
+    const anomalies = Array.isArray(gf.anomalies) ? gf.anomalies : [];
+    const recos = Array.isArray(gf.recommandations) ? gf.recommandations : [];
+    const niveau = s => ({ critique: 'crit', majeure: 'vigil' }[String(s || '').toLowerCase()] || '');
+    const detail = (anomalies.length || recos.length) ? `
+        <div class="pe-note-corps" style="padding: 8px 0 0; font-size: 0.76rem;">
+            ${anomalies.map(a => `<div style="display:flex; gap:8px; margin-bottom:6px;">${PE.badge(niveau(a.severite), a.severite || 'info')}<span><b>${PE.esc(a.code || '')}</b> — ${PE.esc(a.message || '')}</span></div>`).join('')}
+            ${recos.map(r => `<div style="color: var(--pe-discret);"><i class="fas fa-lightbulb me-1"></i>${PE.esc(r)}</div>`).join('')}
+        </div>` : '';
+    return `<details class="pe-fiabilite" data-fiabilite="${PE.esc(gf.fiabilite_modele)}"${etat[0] !== 'ok' ? ' open' : ''} style="max-width: 460px;">
+        <summary style="cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; justify-content: flex-end;">
+            <span style="font-size: 0.7rem; color: var(--pe-discret); text-transform: uppercase; letter-spacing: .5px;">Garde-fou</span>
+            ${PE.badge(etat[0], etat[1])}
+            ${anomalies.length ? `<span style="font-size: 0.72rem; color: var(--pe-discret);">${anomalies.length} anomalie(s)</span>` : ''}
+        </summary>
+        ${detail}
+    </details>`;
 };
