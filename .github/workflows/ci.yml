@@ -275,8 +275,12 @@ jobs:
         run: |
           npm ci
           npx playwright install --with-deps chromium
-      - name: Smoke e2e (map-smoke authentifié)
-        run: npx playwright test e2e/map-smoke.spec.ts
+      # Nom du job conservé (« map-smoke ») : il est référencé comme check
+      # obligatoire par la protection de master. La suite complète tourne sur
+      # le réseau témoin versionné (data/demo_reseau.gpkg), sans jeton ni
+      # donnée hors dépôt.
+      - name: Suite e2e complète (cockpit, bassins, simulation, rapport)
+        run: npx playwright test
       - name: Traces Playwright en cas d'échec
         if: failure()
         uses: actions/upload-artifact@v4

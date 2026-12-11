@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-29
+Date de modification : 2026-12-10
 Objet : Logique d'authentification, hachage de mots de passe et gestion des tokens
 ================================================================================
 """
@@ -21,6 +21,7 @@ from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
 from config.settings import env, is_test_runtime, settings
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from api.models import ApiKey, Membership, Organization, Project, User
@@ -287,14 +288,28 @@ def create_user_with_org(
         slug_candidate = f"{slug_base}-{counter}"
         counter += 1
 
-    org = Organization(
-        name=org_name,
-        slug=slug_candidate,
-        billing_plan=billing_plan,
-        org_type=org_type or "bet",
-    )
-    session.add(org)
-    session.flush()
+    # Deux inscriptions simultanées peuvent choisir le même slug libre (lecture
+    # puis écriture non atomiques) : l'insertion se fait dans un savepoint et,
+    # en cas de collision sur la contrainte d'unicité, on retente avec un
+    # suffixe aléatoire au lieu de renvoyer une erreur 500.
+    org = None
+    for tentative in range(5):
+        candidat = slug_candidate if tentative == 0 else f"{slug_base}-{secrets.token_hex(3)}"
+        org = Organization(
+            name=org_name,
+            slug=candidat,
+            billing_plan=billing_plan,
+            org_type=org_type or "bet",
+        )
+        try:
+            with session.begin_nested():
+                session.add(org)
+                session.flush()
+            break
+        except IntegrityError:
+            logger.info("Slug d'organisation déjà pris (%s), nouvel essai", candidat)
+    else:
+        raise ValueError("Impossible d'attribuer un identifiant d'organisation unique, réessayez.")
 
     # P0-08 : politique de mot de passe avant hachage
     validate_password_strength(password)

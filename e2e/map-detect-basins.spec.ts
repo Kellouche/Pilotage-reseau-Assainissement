@@ -1,19 +1,33 @@
+/**
+ * ================================================================================
+ * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
+ * Auteur : Dr Abdelhakim KELLOUCHE
+ * Date de création : 2026-11-30
+ * Date de modification : 2026-12-10
+ * Objet : e2e — détection des bassins versants. Le bouton historique
+ *         #detect-cluster-btn n'existe plus dans le cockpit unifié : le
+ *         partitionnement est lancé automatiquement à la reprise du projet.
+ * ================================================================================
+ */
 import { test, expect } from '@playwright/test';
+import { ouvrirCockpit } from './helpers';
 
-test('detect urban basins button completes without error', async ({ page }) => {
-  test.setTimeout(180000);
-  await page.goto('/map', { waitUntil: 'domcontentloaded' });
+test('le cockpit partitionne automatiquement les bassins à la reprise du projet', async ({ page, request }) => {
+  const erreursJs = await ouvrirCockpit(page, request);
 
-  await page.locator('#detect-cluster-btn').click();
+  await expect(page.locator('#cluster-status')).toContainText('Partitionnement terminé');
+  await expect(page.locator('#cluster-status')).not.toContainText('Erreur');
 
-  await expect(page.locator('#detect-cluster-btn')).toBeEnabled({ timeout: 120000 });
+  // Chaque bassin listé porte un nom, une surface et un nombre de regards.
+  const libelles = await page.locator('#bassin-select option').evaluateAll(
+    opts => (opts as HTMLOptionElement[]).filter(o => o.value !== '').map(o => o.text),
+  );
+  expect(libelles.length).toBeGreaterThan(0);
+  for (const libelle of libelles) {
+    expect(libelle).toMatch(/\(\d+(\.\d+)? ha\) • \d+ reg\./);
+  }
 
-  await page.waitForFunction(() => {
-    const status = document.getElementById('cluster-status')?.textContent || '';
-    return status.includes('Détection terminée') || status.includes('Erreur lors de la détection') || status.includes('Aucun cluster détecté');
-  }, { timeout: 120000 });
-
-  const status = await page.locator('#cluster-status').textContent();
-  expect(status).toContain('Détection terminée');
-  expect(status).not.toContain('Erreur lors de la détection');
+  // Le compteur de la pastille topbar reflète le nombre de bassins détectés.
+  await expect(page.locator('#topbar-bassin-pill')).toContainText(`${libelles.length} BV`);
+  expect(erreursJs).toEqual([]);
 });
