@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-04-20
- * Date de modification : 2026-11-08
+ * Date de modification : 2026-12-11
  * Objet : Modèle HTML des onglets experts du collège multi-agents (Diagnostic, GDO, Risques, Finances)
  * ================================================================================
  */
@@ -345,147 +345,7 @@ window._construireHtmlCorpsInterpretation = function(simData, k, cRes, nRes, met
                     </div>
                 </div>
 
-                <!-- CONTENU DE L'ONGLET 5 : ANALYSE DES VARIANTES & INGÉNIERIE FINANCIÈRE -->
-                <div id="pane-agent-finance" class="agent-tab-pane" style="display: none;">
-                    <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 16px; margin-bottom: 14px;">
-                        <div style="background: rgba(16, 185, 129, 0.08); border-left: 4px solid #10b981; border-radius: 6px; padding: 10px 14px; margin-bottom: 14px; font-size: 0.82rem; color: #e2e8f0; line-height: 1.5;">
-                            <strong style="color: #34d399; display: block; margin-bottom: 4px;"><i class="fas fa-coins me-1"></i> Mémoire de l'expert financier et marchés publics (Agent 5) :</strong>
-                            ${(agents.analyse_variantes_financiere && agents.analyse_variantes_financiere.note_technique) ? agents.analyse_variantes_financiere.note_technique : "L'analyse multicritère démontre la supériorité de la Variante 3 (mixte optimisée). En limitant les travaux lourds aux 97 goulots à déficit avéré (4 112.8 ml) et en créant un bassin d'écrêtement amont (6 595 m³), le coût est de 240.38 M DZD, soit 90.6 M DZD d'économie (-27.4%) par rapport au tout-réseau."}
-                        </div>
-
-                        <div style="font-weight: 700; font-size: 0.92rem; color: #34d399; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between;">
-                            <span><i class="fas fa-balance-scale me-1"></i> Comparatif multicritère des 3 variantes d'aménagement</span>
-                            <span style="font-size: 0.76rem; background: rgba(16,185,129,0.18); color: #34d399; border: 1px solid rgba(16,185,129,0.4); padding: 2px 8px; border-radius: 4px; font-weight: 700;">
-                                Gain net : 90,58 M DZD (-27,4%)
-                            </span>
-                        </div>
-
-                        <!-- Grille des 3 Cartes Variantes -->
-                        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 16px;">
-                            <!-- V1 -->
-                            <div style="background: rgba(239, 68, 68, 0.06); border: 1.5px solid rgba(239, 68, 68, 0.3); border-radius: 10px; padding: 12px;">
-                                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-                                    <span style="font-weight: 800; font-size: 0.84rem; color: #f87171;">V1 : 100 % tout-réseau</span>
-                                    <span style="font-size: 0.68rem; background: rgba(239,68,68,0.2); color: #fca5a5; padding: 1px 6px; border-radius: 3px; font-weight: 700;">NON RETENU</span>
-                                </div>
-                                <div style="font-size: 1.15rem; font-weight: 900; color: #f8fafc; margin-bottom: 4px;">330 964 500,00 DZD</div>
-                                <div style="font-size: 0.74rem; color: #94a3b8; line-height: 1.4; margin-bottom: 8px;">
-                                    Recalibrage intégral de 7 591,9 ml de conduites sans bassin d'écrêtement amont.
-                                </div>
-                                <div style="font-size: 0.72rem; color: #cbd5e1; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 6px;">
-                                    <div>🚨 <b>Impact voirie :</b> Très Élevé (7.6 km coupés)</div>
-                                    <div>🌊 <b>Risque aval :</b> Crue brute à l'exutoire</div>
-                                    <div>⏱️ <b>Délai :</b> 18 à 24 mois</div>
-                                    <div>⭐ <b>Résilience :</b> 5,5 / 10</div>
-                                </div>
-                            </div>
-
-                            <!-- V2 -->
-                            <div style="background: rgba(245, 158, 11, 0.06); border: 1.5px solid rgba(245, 158, 11, 0.3); border-radius: 10px; padding: 12px;">
-                                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-                                    <span style="font-weight: 800; font-size: 0.84rem; color: #fbbf24;">V2 : 100 % gestion durable des ouvrages (GDO)</span>
-                                    <span style="font-size: 0.68rem; background: rgba(245,158,11,0.2); color: #fde68a; padding: 1px 6px; border-radius: 3px; font-weight: 700;">INSUFFISANT</span>
-                                </div>
-                                <div style="font-size: 1.15rem; font-weight: 900; color: #f8fafc; margin-bottom: 4px;">112 500 000,00 DZD</div>
-                                <div style="font-size: 0.74rem; color: #94a3b8; line-height: 1.4; margin-bottom: 8px;">
-                                    Bassin géant (18 500 m³) + noues sans recalibrage de collecteurs sous voirie.
-                                </div>
-                                <div style="font-size: 0.72rem; color: #cbd5e1; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 6px;">
-                                    <div>⚠️ <b>Efficacité :</b> ~62% (débordements résiduels)</div>
-                                    <div>🏞️ <b>Emprise :</b> Très Élevée (~2.5 ha foncier)</div>
-                                    <div>⏱️ <b>Délai :</b> 12 à 15 mois</div>
-                                    <div>⭐ <b>Résilience :</b> 6,0 / 10</div>
-                                </div>
-                            </div>
-
-                            <!-- V3 -->
-                            <div style="background: rgba(16, 185, 129, 0.1); border: 2px solid #10b981; border-radius: 10px; padding: 12px; box-shadow: 0 0 15px rgba(16, 185, 129, 0.2);">
-                                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-                                    <span style="font-weight: 800; font-size: 0.84rem; color: #34d399;">V3 : Mixte optimisée</span>
-                                    <span style="font-size: 0.68rem; background: #10b981; color: white; padding: 2px 7px; border-radius: 3px; font-weight: 800;">RECOMMANDÉ</span>
-                                </div>
-                                <div style="font-size: 1.25rem; font-weight: 900; color: #34d399; margin-bottom: 4px;">240 384 400,00 DZD</div>
-                                <div style="font-size: 0.74rem; color: #cbd5e1; line-height: 1.4; margin-bottom: 8px;">
-                                    Recalibrage ciblé 97 goulots (4 112,8 ml) + Bassin amont régulé 6 595 m³ + noues.
-                                </div>
-                                <div style="font-size: 0.72rem; color: #f8fafc; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 6px;">
-                                    <div>✅ <b>Efficacité :</b> 100% résorption hydrodynamique</div>
-                                    <div>📉 <b>Économie :</b> 90 580 100,00 DZD (-27,4%)</div>
-                                    <div>🛡️ <b>Protection aval :</b> Débit pointe écrêté à 0,65 m³/s</div>
-                                    <div>⭐ <b>Résilience :</b> 9,2 / 10</div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- KPIs Ratios Directeurs & Rentabilité -->
-                        <div style="font-weight: 700; font-size: 0.88rem; color: #38bdf8; margin-bottom: 8px;">
-                            <i class="fas fa-chart-pie me-1"></i> Ratios directeurs et indicateurs décisionnels (aide à la décision ONA / wilaya)
-                        </div>
-                        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; font-size: 0.78rem;">
-                            <div style="background: rgba(255,255,255,0.03); padding: 8px 10px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.08);">
-                                <span style="color: #94a3b8; display: block; font-size: 0.7rem;">Coût par ml rénové</span>
-                                <b style="color: #38bdf8; font-size: 0.95rem;">${window.formaterCoutDZD(agents.analyse_variantes_financiere?.ratios_decisionnels?.cout_par_ml_renove_dzd || 47871)} / ml</b>
-                                <small style="color: #64748b; display: block; font-size: 0.68rem;">Base 4 112.8 ml ciblés</small>
-                            </div>
-                            <div style="background: rgba(255,255,255,0.03); padding: 8px 10px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.08);">
-                                <span style="color: #94a3b8; display: block; font-size: 0.7rem;">Coût par habitant</span>
-                                <b style="color: #38bdf8; font-size: 0.95rem;">${window.formaterCoutDZD(agents.analyse_variantes_financiere?.ratios_decisionnels?.cout_par_habitant_protege_dzd || 16026)} / hab</b>
-                                <small style="color: #64748b; display: block; font-size: 0.68rem;">15 000 hab équivalents</small>
-                            </div>
-                            <div style="background: rgba(16,185,129,0.08); padding: 8px 10px; border-radius: 6px; border: 1px solid rgba(16,185,129,0.25);">
-                                <span style="color: #34d399; display: block; font-size: 0.7rem; font-weight: 700;">Dommages annuels évités</span>
-                                <b style="color: #34d399; font-size: 0.95rem;">45,0 M DZD / an</b>
-                                <small style="color: #6ee7b7; display: block; font-size: 0.68rem;">Voirie, sous-sols, caves, RN4</small>
-                            </div>
-                            <div style="background: rgba(16,185,129,0.08); padding: 8px 10px; border-radius: 6px; border: 1px solid rgba(16,185,129,0.25);">
-                                <span style="color: #34d399; display: block; font-size: 0.7rem; font-weight: 700;">Rentabilité socio-économique</span>
-                                <b style="color: #34d399; font-size: 0.95rem;">Payback 5,3 ans &bull; TRI 14,8%</b>
-                                <small style="color: #6ee7b7; display: block; font-size: 0.68rem;">VAN 20 ans : +275,8 M DZD</small>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                                <div style="font-size: 1.25rem; font-weight: 900; color: #34d399; margin-bottom: 4px;">240 384 400,00 DZD</div>
-                                <div style="font-size: 0.74rem; color: #cbd5e1; line-height: 1.4; margin-bottom: 8px;">
-                                    Recalibrage ciblé 97 goulots (4 112,8 ml) + Bassin amont régulé 6 595 m³ + noues.
-                                </div>
-                                <div style="font-size: 0.72rem; color: #f8fafc; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 6px;">
-                                    <div>✅ <b>Efficacité :</b> 100% résorption hydrodynamique</div>
-                                    <div>📉 <b>Économie :</b> 90 580 100,00 DZD (-27,4%)</div>
-                                    <div>🛡️ <b>Protection aval :</b> Débit pointe écrêté à 0,65 m³/s</div>
-                                    <div>⭐ <b>Résilience :</b> 9,2 / 10</div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- KPIs Ratios Directeurs & Rentabilité -->
-                        <div style="font-weight: 700; font-size: 0.88rem; color: #38bdf8; margin-bottom: 8px;">
-                            <i class="fas fa-chart-pie me-1"></i> Ratios Directeurs &amp; Indicateurs Décisionnels (Aide à la Décision ONA / Wilaya)
-                        </div>
-                        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; font-size: 0.78rem;">
-                            <div style="background: rgba(255,255,255,0.03); padding: 8px 10px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.08);">
-                                <span style="color: #94a3b8; display: block; font-size: 0.7rem;">Coût par ml Rénové</span>
-                                <b style="color: #38bdf8; font-size: 0.95rem;">${window.formaterCoutDZD(agents.analyse_variantes_financiere?.ratios_decisionnels?.cout_par_ml_renove_dzd || 47871)} / ml</b>
-                                <small style="color: #64748b; display: block; font-size: 0.68rem;">Base 4 112.8 ml ciblés</small>
-                            </div>
-                            <div style="background: rgba(255,255,255,0.03); padding: 8px 10px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.08);">
-                                <span style="color: #94a3b8; display: block; font-size: 0.7rem;">Coût par Habitant</span>
-                                <b style="color: #38bdf8; font-size: 0.95rem;">${window.formaterCoutDZD(agents.analyse_variantes_financiere?.ratios_decisionnels?.cout_par_habitant_protege_dzd || 16026)} / hab</b>
-                                <small style="color: #64748b; display: block; font-size: 0.68rem;">15 000 hab équivalents</small>
-                            </div>
-                            <div style="background: rgba(16,185,129,0.08); padding: 8px 10px; border-radius: 6px; border: 1px solid rgba(16,185,129,0.25);">
-                                <span style="color: #34d399; display: block; font-size: 0.7rem; font-weight: 700;">Dommages Annuels Évités</span>
-                                <b style="color: #34d399; font-size: 0.95rem;">45,0 M DZD / an</b>
-                                <small style="color: #6ee7b7; display: block; font-size: 0.68rem;">Voirie, sous-sols, caves, RN4</small>
-                            </div>
-                            <div style="background: rgba(16,185,129,0.08); padding: 8px 10px; border-radius: 6px; border: 1px solid rgba(16,185,129,0.25);">
-                                <span style="color: #34d399; display: block; font-size: 0.7rem; font-weight: 700;">Rentabilité Socio-Éco</span>
-                                <b style="color: #34d399; font-size: 0.95rem;">Payback 5,3 ans &bull; TRI 14,8%</b>
-                                <small style="color: #6ee7b7; display: block; font-size: 0.68rem;">VAN 20 ans : +275,8 M DZD</small>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+                ${window._multiAgentsHtmlFinance(agents, variantes, ratios)}
 
                 <!-- CONTENU DE L'ONGLET 6 : NOTE EXÉCUTIVE STRATÉGIQUE -->
                 <div id="pane-agent-synth" class="agent-tab-pane" style="display: none;">
@@ -589,4 +449,115 @@ window._construireHtmlCorpsInterpretation = function(simData, k, cRes, nRes, met
                 </div>
             `;
     return html;
+};
+
+// ── Onglet 5 : variantes et ingénierie financière (P3-34) ────────────────────
+// Rendu piloté exclusivement par agents_expertise.analyse_variantes_financiere
+// (agent 5) : aucune valeur codée en dur, « n.c. » pour toute donnée absente.
+window._multiAgentsEchapper = function(valeur) {
+    return String(valeur === null || valeur === undefined ? '' : valeur)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+};
+
+window._multiAgentsHtmlFinance = function(agents, variantes, ratios) {
+    const esc = window._multiAgentsEchapper;
+    const f = (agents && agents.analyse_variantes_financiere) || {};
+    const liste = Array.isArray(variantes) ? variantes : [];
+    const r = ratios || {};
+    const estNombre = v => v !== null && v !== undefined && v !== '' && !isNaN(Number(v));
+    const cout = v => estNombre(v) ? window.formaterCoutDZD(v, false) : 'n.c.';
+    const nb = (v, d = 0) => estNombre(v)
+        ? Number(v).toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d }) : 'n.c.';
+    const idReco = f.variante_recommandee || '';
+
+    const note = f.note_technique
+        ? esc(f.note_technique)
+        : '<i style="color:#94a3b8;">Note financière non produite pour cette simulation.</i>';
+
+    // Économie (ou surcoût) de la variante recommandée par rapport au tout-réseau
+    let badge = '<span style="color:#94a3b8;">Écart vs V1 : n.c.</span>';
+    if (estNombre(f.economie_realisee_dzd)) {
+        const eco = Number(f.economie_realisee_dzd);
+        const pct = estNombre(f.economie_pourcentage)
+            ? ` (${eco >= 0 ? '−' : '+'}${nb(Math.abs(f.economie_pourcentage), 1)} %)` : '';
+        badge = eco >= 0
+            ? `Économie vs V1 : ${cout(eco)}${pct}`
+            : `Surcoût vs V1 : ${cout(-eco)}${pct}`;
+    }
+
+    const teinte = v => {
+        const statut = String(v.statut || '').toUpperCase();
+        if (v.id === idReco) return { c: '#34d399', fond: 'rgba(16,185,129,0.10)', bord: '#10b981', reco: true };
+        if (v.id === 'V0') return { c: '#22d3ee', fond: 'rgba(34,211,238,0.07)', bord: 'rgba(34,211,238,0.35)' };
+        if (statut.includes('INSUFFISANT')) return { c: '#fbbf24', fond: 'rgba(245,158,11,0.06)', bord: 'rgba(245,158,11,0.3)' };
+        return { c: '#f87171', fond: 'rgba(239,68,68,0.06)', bord: 'rgba(239,68,68,0.3)' };
+    };
+    const ligne = (libelle, valeur) => (valeur === null || valeur === undefined || valeur === '') ? ''
+        : `<div><b>${libelle} :</b> ${esc(valeur)}</div>`;
+
+    const cartes = liste.map(v => {
+        const t = teinte(v);
+        const statut = t.reco ? 'RECOMMANDÉ' : (v.statut || '');
+        return `
+            <div data-variante="${esc(v.id)}" style="background: ${t.fond}; border: ${t.reco ? '2px' : '1.5px'} solid ${t.bord}; border-radius: 10px; padding: 12px;${t.reco ? ' box-shadow: 0 0 15px rgba(16,185,129,0.2);' : ''}">
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; margin-bottom: 6px;">
+                    <span style="font-weight: 800; font-size: 0.82rem; color: ${t.c};">${esc(v.nom || v.id)}</span>
+                    <span style="font-size: 0.66rem; background: ${t.reco ? '#10b981' : 'rgba(255,255,255,0.08)'}; color: ${t.reco ? 'white' : t.c}; padding: 1px 6px; border-radius: 3px; font-weight: 800; white-space: nowrap;">${esc(statut)}</span>
+                </div>
+                <div style="font-size: 1.15rem; font-weight: 900; color: ${t.reco ? '#34d399' : '#f8fafc'}; margin-bottom: 4px;">${cout(v.cout_total_dzd)}</div>
+                <div style="font-size: 0.72rem; color: #94a3b8; margin-bottom: 6px;">
+                    Réseau : ${cout(v.cout_reseau_dzd)} &bull; Rétention : ${cout(v.cout_retention_dzd)}<br>
+                    ${nb(v.recalibrage_ml, 1)} ml recalibrés &bull; ${nb(v.volume_retention_m3)} m³ de rétention
+                </div>
+                <div style="font-size: 0.74rem; color: #cbd5e1; line-height: 1.4; margin-bottom: 8px;">${esc(v.description || '')}</div>
+                <div style="font-size: 0.72rem; color: #cbd5e1; border-top: 1px solid rgba(255,255,255,0.08); padding-top: 6px; line-height: 1.45;">
+                    ${ligne('Efficacité', v.gain_hydraulique)}
+                    ${ligne('Impact voirie', v.impact_voirie)}
+                    ${ligne('Risque aval', v.risque_aval)}
+                    ${ligne('Délai', v.delai_mois)}
+                    <div><b>Résilience :</b> ${estNombre(v.score_resilience) ? nb(v.score_resilience, 1) + ' / 10' : 'n.c.'}</div>
+                </div>
+                ${v.avis_expert ? `<div style="font-size: 0.7rem; color: #94a3b8; margin-top: 6px; font-style: italic;">${esc(v.avis_expert)}</div>` : ''}
+            </div>`;
+    }).join('');
+
+    const reco = liste.find(v => v.id === idReco) || {};
+    const signe = estNombre(r.van_actualisee_20ans_dzd) && Number(r.van_actualisee_20ans_dzd) >= 0 ? '+' : '';
+    const tuile = (titre, valeur, detail, vert) => `
+        <div style="background: ${vert ? 'rgba(16,185,129,0.08)' : 'rgba(255,255,255,0.03)'}; padding: 8px 10px; border-radius: 6px; border: 1px solid ${vert ? 'rgba(16,185,129,0.25)' : 'rgba(255,255,255,0.08)'};">
+            <span style="color: ${vert ? '#34d399' : '#94a3b8'}; display: block; font-size: 0.7rem; font-weight: 700;">${titre}</span>
+            <b style="color: ${vert ? '#34d399' : '#38bdf8'}; font-size: 0.95rem;">${valeur}</b>
+            <small style="color: ${vert ? '#6ee7b7' : '#64748b'}; display: block; font-size: 0.68rem;">${detail}</small>
+        </div>`;
+
+    const corps = liste.length === 0
+        ? '<div style="color: #94a3b8; font-size: 0.82rem;"><i class="fas fa-info-circle me-1"></i> Aucune variante chiffrée pour cette simulation.</div>'
+        : `
+            <div style="display: grid; grid-template-columns: repeat(${Math.min(liste.length, 4)}, 1fr); gap: 12px; margin-bottom: 16px;">${cartes}</div>
+            <div style="font-weight: 700; font-size: 0.88rem; color: #38bdf8; margin-bottom: 8px;">
+                <i class="fas fa-chart-pie me-1"></i> Ratios directeurs et indicateurs décisionnels (variante ${esc(idReco || 'recommandée')})
+            </div>
+            <div id="ma-ratios-directeurs" style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; font-size: 0.78rem;">
+                ${tuile('Coût par ml rénové', estNombre(r.cout_par_ml_renove_dzd) && Number(r.cout_par_ml_renove_dzd) > 0 ? cout(r.cout_par_ml_renove_dzd) + ' / ml' : 'n.c.', `Base ${nb(reco.recalibrage_ml, 1)} ml recalibrés`)}
+                ${tuile('Coût par habitant protégé', estNombre(r.cout_par_habitant_protege_dzd) && Number(r.cout_par_habitant_protege_dzd) > 0 ? cout(r.cout_par_habitant_protege_dzd) + ' / hab' : 'n.c.', `${nb(r.population_protegee_hab)} hab. estimés`)}
+                ${tuile('Dommages annuels évités', estNombre(r.dommages_annuels_evites_dzd) && Number(r.dommages_annuels_evites_dzd) > 0 ? cout(r.dommages_annuels_evites_dzd) + ' / an' : 'n.c.', 'Estimation forfaitaire par habitant', true)}
+                ${tuile('Rentabilité socio-économique', `Payback ${estNombre(r.payback_annees) ? nb(r.payback_annees, 1) + ' ans' : 'n.c.'} &bull; TRI ${estNombre(r.tri_pourcentage) ? nb(r.tri_pourcentage, 1) + ' %' : 'n.c.'}`, `VAN 20 ans @ ${estNombre(r.taux_actualisation_pct) ? nb(r.taux_actualisation_pct, 0) : 'n.c.'} % : ${estNombre(r.van_actualisee_20ans_dzd) ? signe + cout(r.van_actualisee_20ans_dzd) : 'n.c.'}`, true)}
+            </div>
+            <div style="font-size: 0.7rem; color: #64748b; margin-top: 8px;">Prix unitaires : étude de calage DrainPilot, à actualiser selon le BPU du maître d'ouvrage.</div>`;
+
+    return `
+                <div id="pane-agent-finance" class="agent-tab-pane" style="display: none;">
+                    <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 16px; margin-bottom: 14px;">
+                        <div style="background: rgba(16, 185, 129, 0.08); border-left: 4px solid #10b981; border-radius: 6px; padding: 10px 14px; margin-bottom: 14px; font-size: 0.82rem; color: #e2e8f0; line-height: 1.5;">
+                            <strong style="color: #34d399; display: block; margin-bottom: 4px;"><i class="fas fa-coins me-1"></i> Mémoire de l'expert financier et marchés publics (Agent 5) :</strong>
+                            ${note}
+                        </div>
+                        <div style="font-weight: 700; font-size: 0.92rem; color: #34d399; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+                            <span><i class="fas fa-balance-scale me-1"></i> Comparatif multicritère des ${liste.length} variantes d'aménagement</span>
+                            <span id="ma-ecart-v1" style="font-size: 0.76rem; background: rgba(16,185,129,0.18); color: #34d399; border: 1px solid rgba(16,185,129,0.4); padding: 2px 8px; border-radius: 4px; font-weight: 700;">${badge}</span>
+                        </div>
+                        ${corps}
+                    </div>
+                </div>`;
 };
