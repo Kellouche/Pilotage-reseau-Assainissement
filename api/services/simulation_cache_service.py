@@ -29,7 +29,7 @@ MOTEUR_VERSION_INP = "inp-gen-v2-raingage"
 # sorties sont stockées avec le résultat — un correctif d'agent doit
 # invalider les résultats en cache, sinon les anciens chiffres sont resservis.
 # v2 (P3-32) : agent financier dérivé du bassin, synthèse sur débordements.
-AGENTS_VERSION = "agents-v4-variante0-raccordements-reels"
+AGENTS_VERSION = "agents-v5-indicateurs-racine"
 
 
 def _resoudre_gpkg_versionne(db: Session, proj: Any):
