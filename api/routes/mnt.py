@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-30
+Date de modification : 2026-12-11
 Objet : Endpoints d'analyse altimétrique et découpage topographique MNT
 ================================================================================
 """
@@ -15,6 +15,7 @@ from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException
 from src.domain.extracteur_contours import clipper_contours, extract_contours_from_dem
 
+from api.core.modules_souscrits import require_module
 from api.core.security import TenantContext, require_role
 
 logger = logging.getLogger(__name__)
@@ -30,7 +31,7 @@ _cache_mnt = {
 }
 
 
-@router.post("/analyser-bassins")
+@router.post("/analyser-bassins", dependencies=[Depends(require_module("C"))])
 def analyser_bassins_mnt(
     dem_path: str,
     contour_interval: float = 10.0,

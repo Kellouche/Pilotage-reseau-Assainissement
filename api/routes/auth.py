@@ -31,6 +31,7 @@ from api.core.auth import (
     is_academic_email,
 )
 from api.core.mailer import send_activation_email
+from api.core.modules_souscrits import valider_modules_inscription
 from api.core.quotas import (
     normalize_plan_name,
 )
@@ -185,6 +186,12 @@ def register(
             ),
         )
 
+    # P0-22 : modules du plan exploitation (B exige C) — enregistrés, puis appliqués
+    try:
+        modules = valider_modules_inscription(clean_plan, payload.modules)
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e))
+
     code = f"{secrets.randbelow(1000000):06d}"
 
     try:
@@ -200,6 +207,7 @@ def register(
             is_active=True,
             email_verified=False,
         )
+        org.modules_souscrits = modules
         user.verification_code = hacher_code_verification(code)
         user.verification_code_expires_at = datetime.now(UTC) + timedelta(minutes=15)
         user.verification_attempts = 0

@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-11-29
+Date de modification : 2026-12-11
 Objet : Endpoints d'export et de génération de documents : INP, RPT, PDF diagnostic, ordre de mission BMS, réconciliation (extraits de simulations.py).
 ================================================================================
 """
@@ -18,6 +18,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from fastapi.responses import PlainTextResponse
 from sqlalchemy.orm import Session
 
+from api.core.modules_souscrits import require_module
 from api.core.security import TenantContext, get_tenant_context
 from api.core.watermark import apply_inp_watermark, apply_texte_watermark, watermark_label
 from api.database import get_db
@@ -310,7 +311,7 @@ def telecharger_ordre_mission_bms_pdf(
 # RAPPORT D'EXPERTISE HYDRAULIQUE COMPLET (Phase 6.C)
 # ============================================================
 
-@router.get("/rapport-diagnostic-pdf")
+@router.get("/rapport-diagnostic-pdf", dependencies=[Depends(require_module("B"))])
 def telecharger_rapport_diagnostic_pdf(
     cluster_id: Optional[str] = None,
     db: Session = Depends(get_db),

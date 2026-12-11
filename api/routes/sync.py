@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-12-03
+Date de modification : 2026-12-11
 Objet : Endpoints de synchronisation bidirectionnelle mobile/terrain et bureau
 ================================================================================
 """
@@ -15,6 +15,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, s
 from sqlalchemy.orm import Session
 
 from api import crud, crud_terrain, schemas
+from api.core.modules_souscrits import require_module
 from api.core.security import TenantContext, require_role
 from api.database import get_db
 from api.websocket import manager
@@ -28,7 +29,7 @@ router = APIRouter(prefix="/sync", tags=["Synchronisation"])
 
 logger = logging.getLogger(__name__)
 
-@router.get("/delta", response_model=schemas.DeltaResponse)
+@router.get("/delta", response_model=schemas.DeltaResponse, dependencies=[Depends(require_module("A"))])
 def get_delta(
     since_version: int = Query(..., ge=0, description="Version client actuelle"),
     tables: str = Query("regards,conduites,rejets", description="Tables à synchroniser"),
@@ -141,7 +142,7 @@ def _resoudre_conduite_push(db: Session, feature_id, changes: dict, org_id):
     return None
 
 
-@router.post("/push", response_model=schemas.SyncAck)
+@router.post("/push", response_model=schemas.SyncAck, dependencies=[Depends(require_module("A"))])
 def push_changes(
     push: schemas.SyncPush,
     background_tasks: BackgroundTasks,
@@ -398,7 +399,7 @@ def push_changes(
 # SESSION SYNC (pour mobile : enregistrer dernier sync)
 # ============================================================
 
-@router.post("/session")
+@router.post("/session", dependencies=[Depends(require_module("A"))])
 def register_sync_session(
     device_id: str,
     ctx: TenantContext = Depends(require_role("viewer")),

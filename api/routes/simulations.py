@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-30
+Date de modification : 2026-12-11
 Objet : Endpoints de lancement de simulation SWMM 5.2 et restitution des résultats
 ================================================================================
 """
@@ -20,6 +20,7 @@ from src.domain.moteur_swmm import SCENARIOS_PLUIE, MoteurSWMM  # noqa: F401
 
 from api import crud, schemas
 from api.core.jobs import create_job, update_job
+from api.core.modules_souscrits import require_module
 from api.core.security import TenantContext, get_tenant_context
 from api.database import get_db
 from api.models import Project
@@ -42,7 +43,7 @@ def list_simulations(
     sims = crud.get_simulations(db=db, skip=skip, limit=limit, status=status, org_id=_org_id_requete(tenant))
     return [s.to_dict() for s in sims]
 
-@router.post("", response_model=schemas.SimulationResponse, status_code=status.HTTP_202_ACCEPTED)
+@router.post("", response_model=schemas.SimulationResponse, status_code=status.HTTP_202_ACCEPTED, dependencies=[Depends(require_module("C"))])
 def launch_simulation(
     simulation: schemas.SimulationCreate,
     user_id: str = "system",

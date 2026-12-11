@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-12-02
-Date de modification : 2026-12-03
+Date de modification : 2026-12-11
 Objet : Paramétrage hydrologique par projet (P2-14) — Horton, imperméabili-
         sation, pente/largeur sous-bassins, buffer. Persisté sur
         projects.hydro_config ; défauts « par défaut — à valider ».
@@ -18,6 +18,7 @@ from typing import Any, Dict
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
+from api.core.modules_souscrits import require_module
 from api.core.security import TenantContext, require_role
 from api.database import get_db
 from api.services.hydro_config_service import (
@@ -65,7 +66,7 @@ def lire_config_hydro(
     }
 
 
-@router.put("/hydro-config", response_model=Dict[str, Any])
+@router.put("/hydro-config", response_model=Dict[str, Any], dependencies=[Depends(require_module("C"))])
 def ecrire_config_hydro(
     request: Dict[str, Any],
     db: Session = Depends(get_db),

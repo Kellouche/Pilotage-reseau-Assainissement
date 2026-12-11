@@ -149,6 +149,9 @@ def setup_test_database():
             # d'une session à l'autre : colonnes ajoutées par la migration m3n4o5p6q7r8
             "ALTER TABLE users ADD COLUMN mot_de_passe_provisoire BOOLEAN NOT NULL DEFAULT 0",
             "ALTER TABLE memberships ADD COLUMN invitation_en_attente BOOLEAN NOT NULL DEFAULT 0",
+            # P0-22 — la base de test SQLite (./test_swmm_platform.db) persiste
+            # d'une session à l'autre : colonne ajoutée par la migration n4o5p6q7r8s9
+            "ALTER TABLE organizations ADD COLUMN modules_souscrits JSON",
         ):
             try:
                 conn.execute(text(ddl))

@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-24
-Date de modification : 2026-11-27
+Date de modification : 2026-12-11
 Objet : Endpoint GET /simulations/profil-en-long — profil en long hydraulique
         HGL (Phase 6.A), extrait de api/routes/simulations.py (découpage 600 lignes)
 ================================================================================
@@ -15,6 +15,7 @@ from typing import Any, Dict, Optional
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
+from api.core.modules_souscrits import JALONS_MODULE_B, module_actif
 from api.core.security import TenantContext, get_tenant_context
 from api.database import get_db
 
@@ -511,7 +512,11 @@ def get_profil_en_long(
         _n_liens_radier = 0
         _n_contre_pentes = 0
 
+        _diag_b = module_actif(getattr(tenant, "org", None), "B")  # P0-22
+
         def _jalon(cible, type_, severite, message, **kw):
+            if not _diag_b and type_ in JALONS_MODULE_B:
+                return  # diagnostic d'autocurage : module B non souscrit
             a = {"type": type_, "severite": severite, "message": message, **kw}
             cible["anomalies"].append(a)
             anomalies_liste.append({
