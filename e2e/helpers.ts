@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-11-30
- * Date de modification : 2026-12-10
+ * Date de modification : 2026-12-11
  * Objet : Helpers e2e Playwright — session provisionnée, réseau versionné,
  *         parcours cockpit réel (Ouvrir le projet → bassin → Simuler → résultats),
  *         capture du rapport imprimable. Aucun jeton ni chemin machine en dur :
@@ -180,6 +180,12 @@ export async function texteRapport(page: Page): Promise<string> {
     doc.querySelectorAll('style, script').forEach(n => n.remove());
     return (doc.body.textContent || '').replace(/[  ]/g, ' ').replace(/\s+/g, ' ');
   });
+}
+
+/** Formate un nombre à la française (« 1 613,8 »), espaces normalisés. */
+export function nombreRapport(valeur: number, decimales: number): string {
+  return Number(valeur).toLocaleString('fr-FR', { minimumFractionDigits: decimales, maximumFractionDigits: decimales })
+    .replace(/[\u00a0\u202f]/g, ' ');
 }
 
 /** Formate un montant comme le rapport (« 330 964 500,00 »). */

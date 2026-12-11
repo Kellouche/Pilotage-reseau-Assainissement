@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-11-30
- * Date de modification : 2026-12-10
+ * Date de modification : 2026-12-11
  * Objet : e2e Phase 1 — opposabilité juridique et validation hydrologique :
  *         note pluviométrique sans LaTeX brut, surface drainée cohérente avec
  *         la courbe de sensibilité du tampon, formulation prudente de la
@@ -11,7 +11,7 @@
  * ================================================================================
  */
 import { test, expect } from '@playwright/test';
-import { ouvrirCockpit, ouvrirModaleSimulation, premierBassin, simulerEnSurcharge, texteRapport } from './helpers';
+import { nombreRapport, ouvrirCockpit, ouvrirModaleSimulation, premierBassin, simulerEnSurcharge, texteRapport } from './helpers';
 
 test('note pluviométrique lisible, sans notation LaTeX brute', async ({ page, request }) => {
   const erreursJs = await ouvrirCockpit(page, request);
@@ -45,9 +45,10 @@ test('Phase 1 : surface harmonisée, formulation prudente et cadre hydrologique 
   expect(rapport).toContain("Rapport d'expertise hydraulique");
   expect(rapport).toContain("Cadre de validation hydrologique et modèle d'infiltration");
   expect(rapport).toContain('Horton');
-  expect(rapport).toMatch(/C_imp = \d+%/);
+  // Format indifférent : « C_imp = 65% » ou « Imperméabilisation (C_imp) 65 % »
+  expect(rapport).toMatch(/C_imp\)?\s*=?\s*\d+\s*%/);
   expect(rapport).toContain('Station ANRH Chlef Siège');
-  expect(rapport).toContain(`${surface} ha`);
+  expect([`${surface} ha`, `${nombreRapport(surface, 2)} ha`].some(s => rapport.includes(s))).toBe(true);
   expect(rapport).toContain('résorption théorique intégrale');
   expect(rapport).not.toContain('éliminera 100%');
   expect(erreursJs).toEqual([]);
