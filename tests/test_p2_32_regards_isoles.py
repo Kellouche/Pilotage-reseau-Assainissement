@@ -22,16 +22,19 @@ from api.routes.qualite import reinitialiser_cache_qualite
 from fastapi.testclient import TestClient
 from shapely.geometry import LineString, Point
 from src.analyse_qualite_gpkg import analyser_qualite_gpkg
+from src.domain.graphe_reseau import construire_graphe
 from src.domain.qualite_regards_isoles import (
     CATEGORIE,
     calculer_verdict_qualite,
     detecter_regards_isoles,
     evaluer_regards_isoles,
+    noeuds_regards_depuis_graphe,
     plafonner_verdict,
 )
 from src.qualite_seuils import SEUILS_QUALITE_DEFAUT
 
 CRS_TEST = "EPSG:32631"
+GPKG_HAY_GAZ = Path(__file__).parent / "data" / "network_HAY_GAZ_HASSANIA.gpkg"
 
 
 def _creer_gpkg(chemin: Path, nb_regards: int = 10, nb_isoles: int = 0) -> Path:
@@ -187,8 +190,74 @@ def test_verdict_inchange_sans_regard_isole(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# Endpoints : concordance des trois chemins + isolation multi-tenant
+# Décompte unique par point (P2-32 tâche 1) : moteur == graphe, identifiants
 # ---------------------------------------------------------------------------
+
+def _ids_moteur(rapport) -> set:
+    return {a["id_regard"] for a in rapport["anomalies"][CATEGORIE]}
+
+
+def _ids_graphe(G) -> set:
+    return {a["id_regard"] for a in detecter_regards_isoles(
+        noeuds_regards_depuis_graphe(G))}
+
+
+def test_concordance_identifiants_ville(gpkg_ville):
+    """Sur Ville, le moteur et /network/orphelins donnent le MÊME ensemble
+    d'identifiants de regards isolés (pas seulement le même nombre)."""
+    G = construire_graphe(str(gpkg_ville))
+    rapport = analyser_qualite_gpkg(gpkg_ville)
+    ids_m = _ids_moteur(rapport)
+    ids_g = _ids_graphe(G)
+    assert ids_m == ids_g, (
+        f"moteur seul={sorted(ids_m - ids_g)[:5]} "
+        f"graphe seul={sorted(ids_g - ids_m)[:5]}")
+    assert len(ids_m) == len(ids_g)
+
+
+def test_concordance_hay_gaz():
+    """Hay Gaz : 25 regards isolés sur 126, moteur et graphe concordants."""
+    assert GPKG_HAY_GAZ.exists(), f"Jeu de test absent : {GPKG_HAY_GAZ}"
+    G = construire_graphe(str(GPKG_HAY_GAZ))
+    rapport = analyser_qualite_gpkg(GPKG_HAY_GAZ)
+    ids_m = _ids_moteur(rapport)
+    ids_g = _ids_graphe(G)
+    assert ids_m == ids_g
+    assert len(ids_m) == 25
+    assert rapport["statistiques_globales"]["nb_regards"] == 126
+
+
+def test_code_duplique_un_seul_regard_isole(tmp_path):
+    """Deux regards de même code, l'un raccordé : un seul isolé (par point),
+    et le doublon reste signalé par identifiants_dupliques."""
+    chemin = tmp_path / "doublons.gpkg"
+    regards = gpd.GeoDataFrame(
+        {"Code": ["X", "X", "Y"]},
+        geometry=[Point(1000.0, 2000.0), Point(1100.0, 2000.0),
+                  Point(1040.0, 2000.0)],
+        crs=CRS_TEST,
+    )
+    conduites = gpd.GeoDataFrame(
+        [{"ID": "C1", "ID_AMONT": "Y", "ID_AVAL": "X", "DIAMETRE": 300,
+          "LONGUEUR": 40.0, "MATERIAU": "BETON", "PROF_FE_AM": 1.0,
+          "PROF_FE_AV": 1.0,
+          "geometry": LineString([(1040.0, 2000.0), (1000.0, 2000.0)])}],
+        geometry="geometry", crs=CRS_TEST)
+    regards.to_file(chemin, layer="Regard", driver="GPKG")
+    conduites.to_file(chemin, layer="Canalisation", driver="GPKG")
+
+    G = construire_graphe(str(chemin))
+    rapport = analyser_qualite_gpkg(chemin)
+    ids_m = _ids_moteur(rapport)
+    ids_g = _ids_graphe(G)
+
+    assert ids_m == ids_g
+    assert len(ids_m) == 1, f"un seul regard isolé attendu, obtenu {ids_m}"
+    doublons = rapport["anomalies"]["identifiants_dupliques"]
+    assert any(a.get("id_regard") == "X" and a.get("type") == "code_duplique"
+               for a in doublons), doublons
+
+
 
 @pytest.fixture(scope="module")
 def contexte_endpoints(tmp_path_factory):

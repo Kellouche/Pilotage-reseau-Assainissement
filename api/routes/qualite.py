@@ -241,9 +241,19 @@ async def analyser_qualite_reseau(
 
     try:
         contexte_terrain = _construire_contexte_terrain_qualite(db, ctx)
+        # P2-32 : graphe du domaine déjà en cache (même instance que
+        # /network/orphelins) pour un décompte unique des regards isolés,
+        # sans reconstruire le graphe à chaque audit.
+        graphe = None
+        try:
+            from api.routes.clusters import _get_graph
+            graphe = _get_graph(str(gpkg_target))
+        except Exception as exc:
+            logger.warning("[qualite] Graphe indisponible, reconstruit par "
+                           "l'audit : %s", exc)
         rapport = await asyncio.to_thread(
             analyser_qualite_gpkg, gpkg_target, project_name, contexte_terrain,
-            cfg_qualite)
+            cfg_qualite, graphe)
         rapport["_empreinte_aux"] = empreinte_aux
         rapport["_empreinte_config"] = emp_config
 
@@ -365,9 +375,17 @@ async def _assurer_rapport(db: Session, ctx: TenantContext, force_refresh: bool 
 
     # 3. Recalcul complet via moteur V2.1
     contexte_terrain = _construire_contexte_terrain_qualite(db, ctx)
+    # P2-32 : graphe déjà construit (cache partagé) si disponible.
+    graphe = None
+    try:
+        from api.routes.clusters import _get_graph
+        graphe = _get_graph(str(gpkg_target))
+    except Exception as exc:
+        logger.warning("[qualite] Graphe indisponible, reconstruit par "
+                       "l'audit : %s", exc)
     rapport = await asyncio.to_thread(
         analyser_qualite_gpkg, gpkg_target, project_name, contexte_terrain,
-        cfg_qualite)
+        cfg_qualite, graphe)
     rapport["_empreinte_aux"] = empreinte_aux
     rapport["_empreinte_config"] = emp_config
     _sauvegarder_cache_disque(gpkg_target, rapport)

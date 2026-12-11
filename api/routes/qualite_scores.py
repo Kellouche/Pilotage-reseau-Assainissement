@@ -44,7 +44,22 @@ from api.services.qualite_config_service import (
     empreinte_config,
 )
 
-router = APIRouter(prefix="/qualite", tags=["Qualité réseau — Scores & exports"])
+router = APIRouter(prefix="/qualite", tags=["Qualité réseau - Scores & exports"])
+
+
+def _graphe_en_cache(gpkg_target):
+    """P2-32 : graphe du domaine déjà construit (cache partagé) pour que
+    l'audit et /network/orphelins comptent les regards isolés sur la MÊME
+    construction. None si le graphe n'est pas disponible."""
+    if gpkg_target is None:
+        return None
+    try:
+        from api.routes.clusters import _get_graph
+        return _get_graph(str(gpkg_target))
+    except Exception as exc:
+        logger.warning("[qualite] Graphe indisponible, reconstruit par "
+                       "l'audit : %s", exc)
+        return None
 
 
 logger = logging.getLogger(__name__)
@@ -71,7 +86,8 @@ async def get_scores_qualite(
         if gpkg_target and gpkg_target.exists():
             _proj_q, cfg_q = config_pour_contexte(db, ctx)
             rapport = await asyncio.to_thread(
-                analyser_qualite_gpkg, gpkg_target, project_name, None, cfg_q)
+                analyser_qualite_gpkg, gpkg_target, project_name, None, cfg_q,
+                _graphe_en_cache(gpkg_target))
             _cache_qualite["rapport"] = rapport
             _cache_qualite["timestamp"] = datetime.now().timestamp()
             _cache_qualite["gpkg_path"] = str(gpkg_target)
@@ -100,7 +116,8 @@ async def get_statistiques_reseau(
         if gpkg_target and gpkg_target.exists():
             _proj_q, cfg_q = config_pour_contexte(db, ctx)
             rapport = await asyncio.to_thread(
-                analyser_qualite_gpkg, gpkg_target, project_name, None, cfg_q)
+                analyser_qualite_gpkg, gpkg_target, project_name, None, cfg_q,
+                _graphe_en_cache(gpkg_target))
             _cache_qualite["rapport"] = rapport
             _cache_qualite["timestamp"] = datetime.now().timestamp()
             _cache_qualite["gpkg_path"] = str(gpkg_target)

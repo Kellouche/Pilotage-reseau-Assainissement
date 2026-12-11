@@ -13,9 +13,13 @@ import os
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 os.environ.setdefault("OMP_NUM_THREADS", "1")
 
+import logging
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional
+
+logger = logging.getLogger(__name__)
+
 
 import geopandas as gpd
 import pandas as pd
@@ -36,7 +40,10 @@ from src.domain.profondeurs import PROF_FE_MIN_M, sanitiser_profondeur_m
 from src.domain.qualite_regards_isoles import (
     CATEGORIE as CATEGORIE_REGARDS_ISOLES,
 )
-from src.domain.qualite_regards_isoles import detecter_regards_isoles
+from src.domain.qualite_regards_isoles import (
+    detecter_regards_isoles,
+    noeuds_regards_depuis_graphe,
+)
 from src.domain.topologie.resolution_noeuds import (
     PROV_ALIAS,
     PROV_ALIAS_AUTO,
@@ -61,7 +68,8 @@ DIMENSIONS_SCORES = {
 
 def analyser_qualite_gpkg(gpkg_path: Path, project_name: str = "Projet Actif",
                           contexte_terrain: Optional[Dict[str, Any]] = None,
-                          config_qualite: Optional[Dict[str, Any]] = None
+                          config_qualite: Optional[Dict[str, Any]] = None,
+                          graphe: Optional[Any] = None
                           ) -> Dict[str, Any]:
     """
     Exécute un audit de qualité géométrique, attributaire et topologique
@@ -71,6 +79,12 @@ def analyser_qualite_gpkg(gpkg_path: Path, project_name: str = "Projet Actif",
     seuils détecteurs + grille de poids sévérité ; None = défauts
     src/qualite_seuils.py. La config effective est renvoyée dans le
     rapport (`config_qualite`) pour traçabilité.
+
+    `graphe` : graphe topologique du domaine déjà construit (P2-32) —
+    fourni par l'API (cache partagé) pour un décompte unique des regards
+    isolés ; s'il est absent, il est construit ici depuis les couches
+    déjà chargées, avec la même chaîne que
+    src.domain.graphe_reseau.construire_graphe.
     """
     from src.qualite_seuils import config_effective as _cfg_eff
     cfg_qualite = _cfg_eff(config_qualite)
@@ -191,10 +205,6 @@ def analyser_qualite_gpkg(gpkg_path: Path, project_name: str = "Projet Actif",
     }
 
     # 1. Analyse des canalisations
-    # Nœuds effectivement raccordés à au moins une conduite (extrémité résolue
-    # par la chaîne canonique) : même critère que le degré du graphe, pour que
-    # la détection des regards isolés soit commune à /network/orphelins.
-    noeuds_connectes: set = set()
     for pos, idx in enumerate(pipes.index):
         cid = f"C_{idx+1}"
         u = u_l[pos]
@@ -234,9 +244,6 @@ def analyser_qualite_gpkg(gpkg_path: Path, project_name: str = "Projet Actif",
         manque_aval, sev_aval, det_aval = _statut_extremite(d, "d")
         res_u = _res_holder.get("u")
         res_d = _res_holder.get("d")
-        for _res in (res_u, res_d):
-            if _res is not None and _res.resolu:
-                noeuds_connectes.add(_res.noeud)
 
         if manque_amont or manque_aval:
             desc = []
@@ -472,46 +479,6 @@ def analyser_qualite_gpkg(gpkg_path: Path, project_name: str = "Projet Actif",
                 })
 
     # ------------------------------------------------------------------
-    # H. Regards isolés (P2-32) : nœud de type regard sans aucune conduite
-    #    raccordée (degré 0). Détection partagée avec /network/orphelins et
-    #    les synthèses via src/domain/qualite_regards_isoles.py ; ils entrent
-    #    dans la dimension topologie (dénominateur = nombre de regards).
-    # ------------------------------------------------------------------
-    if regards is not None and not regards.empty:
-        from src.domain.moteur_swmm.constants import _clean_node_id
-
-        _cn_reg = _resoudre_colonne(
-            map_regards, regards.columns,
-            "Code", "CODE", "id", "ID", "swmm_id", "SWMM_ID", "NOM", "nom")
-        _codes_reg = (regards[_cn_reg].tolist() if _cn_reg is not None
-                      else [None] * len(regards))
-        _reg_wgs = (regards if regards.crs is None or regards.crs == "EPSG:4326"
-                    else regards.to_crs("EPSG:4326"))
-        _geoms_wgs = list(_reg_wgs.geometry.values)
-        _noeuds_regards: List[Dict[str, Any]] = []
-        for _i, _code_brut in enumerate(_codes_reg):
-            _code = _clean_node_id(_code_brut)
-            if not _code:
-                continue
-            _lat = _lon = None
-            try:
-                _g = _geoms_wgs[_i]
-                if _g is not None and not _g.is_empty:
-                    _p = _g.representative_point()
-                    _lat, _lon = round(float(_p.y), 6), round(float(_p.x), 6)
-            except Exception:
-                pass
-            _noeuds_regards.append({
-                "id": _code,
-                "type_noeud": "regard",
-                "degre": 0 if _code not in noeuds_connectes else 1,
-                "latitude": _lat,
-                "longitude": _lon,
-            })
-        anomalies[CATEGORIE_REGARDS_ISOLES] = detecter_regards_isoles(
-            _noeuds_regards)
-
-    # ------------------------------------------------------------------
     # G. Polluants (spec §4.2 étape 5) : sanitisation des identifiants —
     #    doublons de `Code` dans une même couche et IDs partagés entre
     #    couches (regards ∩ rejets). Le graphe renomme déjà ces collisions
@@ -580,6 +547,22 @@ def analyser_qualite_gpkg(gpkg_path: Path, project_name: str = "Projet Actif",
             "latitude": _lat,
             "longitude": _lon,
         })
+
+    # ------------------------------------------------------------------
+    # H. Regards isolés (P2-32) : nœud regard sans aucune conduite
+    #    raccordée (degré 0 dans le graphe). Décompte UNIQUE : le graphe est
+    #    celui de /network/orphelins (fourni par l'API ou construit ici
+    #    depuis les couches déjà chargées), donc un regard physique est jugé
+    #    par point, même quand son code est partagé (les doublons restent
+    #    signalés par identifiants_dupliques). Ils entrent dans la dimension
+    #    topologie.
+    # ------------------------------------------------------------------
+    if graphe is None:
+        graphe = _construire_graphe_audit(
+            gpkg_path, regard_layer, rejet_layer, pipes, conventions_gpkg)
+    if graphe is not None:
+        anomalies[CATEGORIE_REGARDS_ISOLES] = detecter_regards_isoles(
+            noeuds_regards_depuis_graphe(graphe, _convertisseur_wgs84(graphe)))
 
     # Calcul des scores
     total_anomalies_brutes = sum(len(v) for v in anomalies.values())
@@ -774,3 +757,86 @@ def analyser_qualite_gpkg(gpkg_path: Path, project_name: str = "Projet Actif",
     }
 
     return rapport
+
+
+def _construire_graphe_audit(gpkg_path: Path, regard_layer: Optional[str],
+                             rejet_layer: Optional[str], pipes: Any,
+                             conventions: Optional[Dict[str, Any]]):
+    """
+    Graphe topologique du domaine pour l'audit (P2-32), identique à
+    src.domain.graphe_reseau.construire_graphe(chemin) mais sans relire les
+    couches déjà chargées par l'audit (regards, rejets, canalisations) ni
+    redécouvrir les conventions. Retourne None en cas d'échec.
+    """
+    try:
+        from src.domain.graphe_reseau import ConstructeurGrapheReseau
+        from src.domain.processeur_noeuds import ProcesseurNoeuds
+
+        couches = gpd.list_layers(str(gpkg_path))["name"].tolist()
+
+        def _trouver(mots_cles, exclusions=()):
+            for nom in couches:
+                nom_bas = nom.lower()
+                if any(e in nom_bas for e in exclusions):
+                    continue
+                if any(m in nom_bas for m in mots_cles):
+                    return nom
+            return None
+
+        def _lire(couche):
+            if not couche:
+                return gpd.GeoDataFrame()
+            try:
+                return gpd.read_file(str(gpkg_path), layer=couche)
+            except Exception:
+                return gpd.GeoDataFrame()
+
+        regards = _lire(regard_layer)
+        rejets = _lire(rejet_layer)
+        ouvrages = _lire(_trouver(['ouvrage']))
+        stations = _lire(_trouver(['station', 'pompage', 'relevage']))
+        step = _lire(_trouver(['step', 'epuration']))
+
+        noeuds_gdf, _ = ProcesseurNoeuds().traiter(
+            regards, rejets, ouvrages, stations, step)
+        if noeuds_gdf.empty and not regards.empty:
+            noeuds_gdf = regards
+
+        G = ConstructeurGrapheReseau().construire_graphe(
+            noeuds_gdf, pipes, conventions=conventions)
+        if not regards.empty and regards.crs:
+            G.graph['crs'] = regards.crs
+        elif not pipes.empty and pipes.crs:
+            G.graph['crs'] = pipes.crs
+        return G
+    except Exception as exc:
+        logger.warning("[audit] Graphe indisponible pour les regards isolés : %s",
+                       exc)
+        return None
+
+
+def _convertisseur_wgs84(graphe: Any):
+    """Callable (x, y) -> (lat, lon) WGS84 selon le CRS du graphe, ou None."""
+    import math
+
+    try:
+        import pyproj
+
+        crs_src = graphe.graph.get('crs') or "EPSG:32631"
+        transformer = pyproj.Transformer.from_crs(
+            crs_src, "EPSG:4326", always_xy=True)
+    except Exception:
+        return None
+
+    def _convertir(x, y):
+        if x is None or y is None:
+            return None, None
+        try:
+            lon, lat = transformer.transform(float(x), float(y))
+        except Exception:
+            return None, None
+        if not (math.isfinite(lon) and math.isfinite(lat)):
+            return None, None
+        return round(lat, 6), round(lon, 6)
+
+    return _convertir
