@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-04-20
- * Date de modification : 2026-12-03
+ * Date de modification : 2026-12-11 (P3-38 : localisation des tronçons par regards d'extrémité, couches imbriquées)
  * Objet : Mise à jour des indicateurs décisionnels, débits hydrologiques et KPIs SWMM
  * ================================================================================
  */
@@ -323,8 +323,27 @@ window.afficherToastRetourResultats = function(message) {
 };
 
 // Localisation instantanée avec centrage fluide et impulsion visuelle
+// Parcours récursif : les couches GeoJSON sont imbriquées dans des groupes
+function _parcourirFeuillesCouche(groupe, fn) {
+    if (!groupe || typeof groupe.eachLayer !== 'function') return;
+    groupe.eachLayer(l => {
+        if (!l.feature && typeof l.eachLayer === 'function') _parcourirFeuillesCouche(l, fn);
+        else fn(l);
+    });
+}
+
+// Les tronçons SIG ne portent souvent que leurs regards d'extrémité : le nom
+// SWMM (« C_24 ») est résolu via les extrémités issues de la simulation.
+function _extremitesTroncon(cid) {
+    const sim = window._dernierResultatSimulation || {};
+    const r = (sim.conduit_results || (sim.kpis || {}).conduit_results || {})[cid] || {};
+    const ep = ((sim.meta || {}).conduit_endpoints || {})[cid] || {};
+    const propre = v => String(v === undefined || v === null ? '' : v).replace(/\.0$/, '').trim();
+    return { u: propre(r.u_node || ep.u), d: propre(r.d_node || ep.d) };
+}
+
 window.localiserElementSurCarte = function(type, id) {
-    if (!id) return;
+    if (!id) return false;
     const strId = String(id).trim();
     const cleanId = strId.endsWith('.0') ? strId.slice(0, -2) : strId;
 
@@ -333,14 +352,14 @@ window.localiserElementSurCarte = function(type, id) {
     const carte = (typeof window.carte !== 'undefined' && window.carte)
         || (typeof window.map !== 'undefined' && window.map)
         || (typeof carte !== 'undefined' ? carte : null);
-    if (!carte) return;
+    if (!carte) return false;
 
     if (type === 'regard') {
         let coords = null;
         let targetLayer = null;
 
         if (typeof couches !== 'undefined' && couches.res_regards && couches.res_regards.eachLayer) {
-            couches.res_regards.eachLayer(l => {
+            _parcourirFeuillesCouche(couches.res_regards, l => {
                 if (coords) return;
                 const p = (l.feature && l.feature.properties) || {};
                 const code = String(p.Code || p.code || p.CODE || p.id || '').trim();
@@ -353,7 +372,7 @@ window.localiserElementSurCarte = function(type, id) {
         }
 
         if (!coords && typeof couches !== 'undefined' && couches.regards && couches.regards.eachLayer) {
-            couches.regards.eachLayer(l => {
+            _parcourirFeuillesCouche(couches.regards, l => {
                 if (coords) return;
                 const p = (l.feature && l.feature.properties) || {};
                 const code = String(p.Code || p.code || p.CODE || p.id || '').trim();
@@ -401,6 +420,7 @@ window.localiserElementSurCarte = function(type, id) {
                 setTimeout(() => { try { targetLayer.openPopup(); } catch(_) {} }, 1250);
             }
             window.afficherToastRetourResultats(`Regard <b>${strId}</b> centré sur la carte.`);
+            return true;
         } else {
             if (typeof window.dialogueAlerte === 'function') {
                 window.dialogueAlerte(`Coordonnées du regard ${strId} introuvables.`, 'info');
@@ -409,28 +429,26 @@ window.localiserElementSurCarte = function(type, id) {
     } else if (type === 'conduite') {
         let targetLayer = null;
         let bounds = null;
-
-        if (typeof couches !== 'undefined' && couches.res_conduites && couches.res_conduites.eachLayer) {
-            couches.res_conduites.eachLayer(l => {
+        const noms = new Set([strId, strId.replace(/^C_/i, '')]);
+        const ext = _extremitesTroncon(strId);
+        const propre = v => String(v === undefined || v === null ? '' : v).replace(/\.0$/, '').trim();
+        const correspond = p => {
+            const cid = propre(p.link_id || p.ID || p.id || p.Name || p.CODE || p.code);
+            if (cid && noms.has(cid)) return true;
+            const pu = propre(p.ID_AMONT || p.id_amont || p.AMONT || p.amont || p.NODE1 || p.node1);
+            const pd = propre(p.ID_AVAL || p.id_aval || p.AVAL || p.aval || p.NODE2 || p.node2);
+            return !!(ext.u && ext.d && ((pu === ext.u && pd === ext.d) || (pu === ext.d && pd === ext.u)));
+        };
+        if (typeof couches !== 'undefined') {
+            [couches.res_conduites, couches.conduites].forEach(groupe => {
                 if (targetLayer) return;
-                const p = (l.feature && l.feature.properties) || {};
-                const cid = String(p.link_id || p.ID || p.id || p.Name || '').trim();
-                if (cid === strId) {
-                    targetLayer = l;
-                    if (l.getBounds) bounds = l.getBounds();
-                }
-            });
-        }
-
-        if (!targetLayer && typeof couches !== 'undefined' && couches.conduites && couches.conduites.eachLayer) {
-            couches.conduites.eachLayer(l => {
-                if (targetLayer) return;
-                const p = (l.feature && l.feature.properties) || {};
-                const cid = String(p.ID || p.id || p.Name || p.link_id || '').trim();
-                if (cid === strId) {
-                    targetLayer = l;
-                    if (l.getBounds) bounds = l.getBounds();
-                }
+                _parcourirFeuillesCouche(groupe, l => {
+                    if (targetLayer) return;
+                    if (correspond((l.feature && l.feature.properties) || {})) {
+                        targetLayer = l;
+                        if (l.getBounds) bounds = l.getBounds();
+                    }
+                });
             });
         }
 
@@ -445,6 +463,7 @@ window.localiserElementSurCarte = function(type, id) {
                 setTimeout(() => { try { targetLayer.openPopup(); } catch(_) {} }, 1250);
             }
             window.afficherToastRetourResultats(`Tronçon <b>${strId}</b> centré sur la carte.`);
+            return true;
         } else {
             if (typeof window.dialogueAlerte === 'function') {
                 window.dialogueAlerte(`Tracé de la conduite ${strId} introuvable.`, 'info');

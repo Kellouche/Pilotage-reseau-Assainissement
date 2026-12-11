@@ -210,47 +210,15 @@
         const toast = document.getElementById('toast-retour-modal-resultats');
         if (toast) toast.style.display = 'none';
     };
-    // Les agents nomment les tronçons comme SWMM (« C_24 ») ; la carte porte
-    // l'identifiant SIG. Appariement par nom puis par regards d'extrémité.
-    PE._identifiantCarteConduite = function (id) {
-        const sim = window._dernierResultatSimulation || {};
-        const r = (sim.conduit_results || (sim.kpis || {}).conduit_results || {})[id] || {};
-        const ep = ((sim.meta || {}).conduit_endpoints || {})[id] || {};
-        const u = PE.idPropre(r.u_node || ep.u), d = PE.idPropre(r.d_node || ep.d);
-        const noms = new Set([String(id), String(id).replace(/^C_/i, '')]);
-        const groupes = window.couches || (typeof couches !== 'undefined' ? couches : {});   // eslint-disable-line no-undef
-        const essais = [
-            [groupes.res_conduites, p => p.link_id || p.ID || p.id || p.Name],
-            [groupes.conduites, p => p.ID || p.id || p.Name || p.link_id],
-        ];
-        for (const [groupe, cle] of essais) {
-            if (!groupe || !groupe.eachLayer) continue;
-            let trouve = null;
-            groupe.eachLayer(l => {
-                if (trouve) return;
-                const p = (l.feature && l.feature.properties) || {};
-                const pid = String(cle(p) || '').trim();
-                const pu = PE.idPropre(p.ID_AMONT || p.id_amont || p.AMONT || p.amont || p.NODE1 || p.node1);
-                const pd = PE.idPropre(p.ID_AVAL || p.id_aval || p.AVAL || p.aval || p.NODE2 || p.node2);
-                if (pid && (noms.has(pid) || (u && d && ((pu === u && pd === d) || (pu === d && pd === u))))) trouve = pid;
-            });
-            if (trouve) return trouve;
-        }
-        return null;
-    };
+    // Localisation déléguée à localiserElementSurCarte (résolution des noms
+    // SWMM par regards d'extrémité) ; le panneau n'est masqué qu'en cas de
+    // succès, son état (section, tri, filtres) est conservé.
     PE.localiser = function (type, id) {
         if (typeof window.localiserElementSurCarte !== 'function') return;
-        let cible = id;
-        if (type === 'conduite') {
-            cible = PE._identifiantCarteConduite(id);
-            if (!cible) {
-                if (typeof window.dialogueAlerte === 'function') window.dialogueAlerte(`Le tronçon ${id} n'est pas représenté sur la carte.`, 'info');
-                return;
-            }
-        }
         const m = document.getElementById('modal-interpretation');
-        if (m) m.style.display = 'none';   // masquage simple : l'état du panneau est conservé
-        window.localiserElementSurCarte(type, cible);
+        const ok = window.localiserElementSurCarte(type, id);
+        if (!ok) return;
+        if (m) m.style.display = 'none';
         const toast = document.getElementById('toast-retour-modal-resultats');
         const bouton = toast && toast.querySelector('button');
         if (bouton) {
