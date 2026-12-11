@@ -436,6 +436,7 @@
 - [ ] **P3-28 · P3 · S — Mode sombre / contraste élevé** (si retenu par le design système).
 - [ ] **P3-29 · P3 · S — Landing et pages publiques** : performances, SEO de base, page « Sécurité & données » (hébergement, sauvegardes).
 - [ ] **P3-30 · P2 · M — Tests e2e** couvrant les 4 parcours de `docs/01` §2.
+- [x] **P3-34 · P2 · S — Panneau cockpit « recommandations multi-agents » branché sur les données réelles** : l'onglet « Variantes et ingénierie financière » ne contient plus aucune valeur en dur (240 384 400 DZD, 97 goulots, 6 595 m³, 45 M DZD, TRI 14,8 %) : cartes générées depuis `analyse_variantes_financiere.variantes` (V0 éventuelle comprise), variante recommandée lue dans `variante_recommandee`, écart signé (économie **ou surcoût**) vs V1, ratios lus dans `ratios_directeurs` (clé erronée `ratios_decisionnels` supprimée), « n.c. » pour toute valeur absente (TRI non atteint…), textes des agents échappés (XSS), fragment HTML dupliqué supprimé.
 
 ### 5.7 Porte de sortie P3
 Aucune dépendance CDN ; 0 violation axe-core `serious/critical` ; 0 `alert()` natif ; parcours d'onboarding validé avec 3 utilisateurs réels (temps mesuré) ; interface disponible en FR et AR (RTL).
@@ -547,6 +548,7 @@ Test « 72 h hors-ligne » sans perte ; 0 jeton en clair ; conflits tous arbitra
 | 2026-11-29 | P0-10 | Licences signées Ed25519 : `api/core/license_token.py` (SP-LIC2.<payload>.<sig>, vérif hors-ligne), table `license_revocations` + endpoint `/admin/licenses/revoke`, émission signée à l'approbation BC si `LICENSE_PRIVATE_KEY_B64` configurée — 12 tests `test_p0_10_license_signed.py` | commit dédié |
 | 2026-12-06 | — | **Reprise de pilotage** : tableau §1 resynchronisé avec l'état réel des cases (P0 17/18, P1 64/67, P2 18/30+1~). P1 quasi terminée — solde : P1-05 (protection `master`, action admin GitHub manuelle), P1-31 (Trivy, verdict au prochain run CI), P1-32 (smoke test compose CI). Chantier `/qualite` (perf `/scores-bassins` 24 s→1,6 s, filtres/bassins/N3, grille filtres) mené en session UX — alimente P2-12 et prépare P3-11 | ce fichier §1/§9 |
 | 2026-12-06 | P1-05 | **Protection `master` activée** (ruleset GitHub par le propriétaire) : push direct refusé, PR + checks CI obligatoires → bascule effective de la livraison sur branche + PR (AGENTS.md §1 mis à jour ; `gh` absent → PR via lien de comparaison) | ce fichier §1/§9 |
+| 2026-12-11 | P3-34 | Panneau multi-agents du cockpit : onglet 5 rendu depuis les sorties de l'agent 5 (cartes, écart vs V1, ratios directeurs) ; validé dans le navigateur sur une simulation réelle, 0 erreur console | branche `fix/P3-34-panneau-multi-agents` |
 
 ### Mesures de référence à renseigner (`P1-02`)
 
