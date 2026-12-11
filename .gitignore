@@ -84,3 +84,8 @@ elements_orphelins.geojson
 nul
 coverage.xml
 *.conventions.json
+
+# Agents IA : seul Claude Code est utilisé (config partagée dans .claude/ et CLAUDE.md)
+.claude/settings.local.json
+.kilo/
+.devin/

@@ -219,7 +219,7 @@ confiance ; statistiques couverture, **inversions amont/aval** détectées.
 - **P3 — Profils en long** : profil terrain/radier superposé dans `profile/{fid}`.
 - **P4+ — Autres satellites** : `BV.shp` (validation sectorisation vs BV officiels), `Points de métrologie.shp` (calage), MNT raster si disponible.
 
-Chaque phase = suite pytest complète + `node --check` JS + commit/push conventionnel (AGENTS.md).
+Chaque phase = suite pytest complète + `node --check` JS + commit/push conventionnel (`CLAUDE.md`).
 
 ---
 

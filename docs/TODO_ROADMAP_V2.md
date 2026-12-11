@@ -44,7 +44,7 @@
 | Phase | Intitulé | Tâches | Fait | Statut | Porte de sortie |
 |---|---|---|---|---|---|
 | **P0** | Sécurité & vérité documentaire | 18 | 17 | Quasi bouclée — reste P0-04 | §2.4 |
-| **P1** | Industrialisation (Docker, CI, calcul async, état partagé, observabilité) | 67 | 65 | **QUASI TERMINÉE** — reste P1-31/32 (CI) | §3.12 |
+| **P1** | Industrialisation (Docker, CI, calcul async, état partagé, observabilité) | 68 | 66 | **QUASI TERMINÉE** — reste P1-31/32 (CI) | §3.12 |
 | **P2** | Fiabilité métier & Contrôle Qualité V2 | 30 | 22 (+1~) | **En cours** — P2-01/02/03, P2-21, P2-24→26, P2-28 restantes | §4.7 |
 | **P3** | UX, accessibilité, i18n | 30 | 0 | Non démarrée (chantier `/qualite` y contribue) | §5.7 |
 | **P4** | Mobile terrain offline-first | 20 | 0 | Non démarrée | §6.5 |
@@ -316,6 +316,7 @@
   - CA : aucun identifiant ni URL d'environnement codé en dur dans `src/` et `api/` (vérifié par grep) ; une seule fabrique d'engine dans le dépôt.
   - **Reste à faire (hors code)** : **faire pivoter le mot de passe** s'il a servi en dehors de la machine de dev (il figurait dans `.env` local et dans l'historique git — rotation recommandée quelle que soit l'exposition réelle) ; `gitleaks` en CI (`P1-21`).
 - [x] **P1-67 · P1 · M — Retirer la détection de test du code de production** _(fait 2026-12-01 — plus aucune introspection `pytest`/`PYTEST_CURRENT_TEST`/`TESTING` dans `api/` et `src/` (CA grep : 0 résultat hors commentaire) ; `is_test_runtime()` (`config/settings.py`) centralise la décision via `Settings.app_env` ; `conftest.py` fixe `APP_ENV=test` + neutralise `REDIS_URL` ; appelants migrés : `api/database.py`, `api/main.py`, `api/core/auth.py`, `api/core/mailer.py`, `src/qualite_reseau.py` ; suite verte)_
+- [x] **P1-68 · P2 · S — Outillage agent unique : Claude Code** _(fait 2026-12-11 — `AGENTS.md`, `GEMINI.md` et la config Kilo suivie retirés ; règles opérationnelles reprises dans `CLAUDE.md` ; `.claude/` : `settings.json` (permissions, hook `node --check` + rappel 600 lignes), skills `demarrer-api`/`livrer`/`tache-roadmap`/`valider-ui`, sous-agents `relecteur-hydraulique`/`auditeur-multitenant`/`validateur-navigateur`/`gardien-conventions`, synthèses `projet/` (vision business, roadmap, carte du code) ; `.mcp.json` Playwright ; job docs-links étendu à `CLAUDE.md` et `.claude`)_
 
 **Porte de sortie P1 (toutes obligatoires)** :
 0. Tests hermétiques : 0 échec, 0 skip « donnée absente », dépôt inchangé après la suite (`P1-65`).
@@ -547,6 +548,7 @@ Test « 72 h hors-ligne » sans perte ; 0 jeton en clair ; conflits tous arbitra
 | 2026-11-29 | P0-10 | Licences signées Ed25519 : `api/core/license_token.py` (SP-LIC2.<payload>.<sig>, vérif hors-ligne), table `license_revocations` + endpoint `/admin/licenses/revoke`, émission signée à l'approbation BC si `LICENSE_PRIVATE_KEY_B64` configurée — 12 tests `test_p0_10_license_signed.py` | commit dédié |
 | 2026-12-06 | — | **Reprise de pilotage** : tableau §1 resynchronisé avec l'état réel des cases (P0 17/18, P1 64/67, P2 18/30+1~). P1 quasi terminée — solde : P1-05 (protection `master`, action admin GitHub manuelle), P1-31 (Trivy, verdict au prochain run CI), P1-32 (smoke test compose CI). Chantier `/qualite` (perf `/scores-bassins` 24 s→1,6 s, filtres/bassins/N3, grille filtres) mené en session UX — alimente P2-12 et prépare P3-11 | ce fichier §1/§9 |
 | 2026-12-06 | P1-05 | **Protection `master` activée** (ruleset GitHub par le propriétaire) : push direct refusé, PR + checks CI obligatoires → bascule effective de la livraison sur branche + PR (AGENTS.md §1 mis à jour ; `gh` absent → PR via lien de comparaison) | ce fichier §1/§9 |
+| 2026-12-11 | P1-68 | Claude Code devient le seul agent IA du projet : `CLAUDE.md` remplace `AGENTS.md`/`GEMINI.md`, configuration, skills, sous-agents et synthèses projet sous `.claude/` ; références docs/CI/PR mises à jour | branche `chore/P1-68-config-claude-code` |
 
 ### Mesures de référence à renseigner (`P1-02`)
 

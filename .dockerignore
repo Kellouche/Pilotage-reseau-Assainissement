@@ -70,3 +70,8 @@ _*_tmp.py
 
 # Artefacts transitoires pytest (basetemp)
 pytest-cache-files-*/
+
+# Configuration Claude Code (inutile dans l'image)
+.claude/
+.mcp.json
+CLAUDE.md

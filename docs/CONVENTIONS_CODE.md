@@ -1,7 +1,7 @@
 # Conventions de Codage — DrainPilot 5.2
 
 > **Statut** : Règles opposables pour tout nouveau code et pour toute modification
-> substantielle de code existant. Référence : `AGENTS.md` §2.
+> substantielle de code existant. Référence : `CLAUDE.md` §6.
 
 ## 1. En-tête explicatif obligatoire
 
@@ -72,7 +72,7 @@ Placée **avant** `<!DOCTYPE html>` pour les templates.
 | Champ | Règle |
 |---|---|
 | `Projet` | Toujours `DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM` |
-| `Auteur` | `Dr Abdelhakim KELLOUCHE` (propriétaire) ; les contributions agent signées `Devin` dans le commit Git, pas dans l'en-tête |
+| `Auteur` | `Dr Abdelhakim KELLOUCHE` (propriétaire) ; les contributions de Claude Code sont signées par la ligne `Co-Authored-By` du commit Git, pas dans l'en-tête |
 | `Date de création` | Date de création du fichier, jamais modifiée ensuite |
 | `Date de modification` | **Mise à jour à chaque modification substantielle** du fichier |
 | `Objet` | Rôle précis du fichier (endpoint, composant UI, module métier…) — pas de tautologie (« fichier python ») |
