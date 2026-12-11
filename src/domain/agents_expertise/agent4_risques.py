@@ -5,12 +5,13 @@ Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
 Date de modification : 2026-12-11
 Objet : Agent Expert 4 : Cartographie et évaluation multidimensionnelle des risques
+        (P3-42 : P1 et avaloirs réservés aux déversements mesurés par SWMM)
 ================================================================================
 """
 
 from typing import Any, Dict
 
-from .common import formater_cout_dzd
+from .common import formater_cout_dzd, formater_nombre_fr
 
 
 class AgentGestionRisques:
@@ -30,8 +31,12 @@ class AgentGestionRisques:
         actions_p2 = []  # Alerte majeure (Mise sous pression continue sans inondation)
         actions_p3 = []  # Maintenance & confort (Ensablement / vitesse < 0.6 m/s)
 
+        # P3-42 — seuls les regards dont SWMM mesure un déversement fondent une
+        # action d'urgence ; un regard mis en pression jusqu'au tampon sans
+        # volume mesuré est suivi (« sous surveillance »), pas facturé.
         flooded = diagnostic.get("flooded_nodes", [])
-        flooded_map = {str(fn.get("node_id", "")).strip(): fn for fn in flooded if fn.get("node_id")}
+        deversants = [fn for fn in flooded if _volume(fn) > 0.0]
+        flooded_map = {str(fn.get("node_id", "")).strip(): fn for fn in deversants if fn.get("node_id")}
         bottlenecks = diagnostic.get("bottlenecks", [])
         bottleneck_cids = {b.get("aval_cid") for b in bottlenecks if b.get("aval_cid")} | {b.get("amont_cid") for b in bottlenecks if b.get("amont_cid")}
 
@@ -56,12 +61,12 @@ class AgentGestionRisques:
                 # P1 - Critique
                 if fn_u:
                     regards_traites_par_conduite.add(u_node)
-                    motif = f"Submersion voirie au Regard {u_node} ({fn_u.get('flood_volume_m3', 0.0)} m³)"
-                    prob = f"Refoulement en amont vers Regard {u_node} ({fn_u.get('hours_flooded', 0.0)} h d'inondation)"
+                    motif = f"Submersion voirie au regard {u_node} ({_m3(fn_u)})"
+                    prob = f"Refoulement en amont vers le regard {u_node} ({_heures(fn_u)} d'inondation)"
                 elif fn_d:
                     regards_traites_par_conduite.add(d_node)
-                    motif = f"Submersion voirie au Regard {d_node} ({fn_d.get('flood_volume_m3', 0.0)} m³)"
-                    prob = f"Goulot refoulant vers le Regard {d_node} ({fn_d.get('hours_flooded', 0.0)} h d'inondation)"
+                    motif = f"Submersion voirie au regard {d_node} ({_m3(fn_d)})"
+                    prob = f"Goulot refoulant vers le regard {d_node} ({_heures(fn_d)} d'inondation)"
                 elif is_bottleneck:
                     motif = "Étranglement géométrique majeur & mise en charge"
                     prob = "Rupture brutale de section générant un remous amont critique"
@@ -77,8 +82,8 @@ class AgentGestionRisques:
                     "urgence": "P1 - CRITIQUE",
                     "type_risque": motif,
                     "probleme": prob,
-                    "action": f"Recalibrage d'urgence en {prescr['materiau']} Ø{prescr['diam_prescrit_mm']} mm ({prescr['longueur_m']} m)",
-                    "action_requise": f"Recalibrage d'urgence en {prescr['materiau']} Ø{prescr['diam_prescrit_mm']} mm ({prescr['longueur_m']} m)",
+                    "action": f"Recalibrage d'urgence en {prescr['materiau']} Ø{prescr['diam_prescrit_mm']} mm ({formater_nombre_fr(prescr['longueur_m'], 1)} m)",
+                    "action_requise": f"Recalibrage d'urgence en {prescr['materiau']} Ø{prescr['diam_prescrit_mm']} mm ({formater_nombre_fr(prescr['longueur_m'], 1)} m)",
                     "estimation_cout_dzd": cout_dzd,
                     "delai_recommande": "3 mois (Urgence)"
                 })
@@ -92,17 +97,17 @@ class AgentGestionRisques:
                     "urgence": "P2 - MAJEUR",
                     "type_risque": "Mise en pression continue (saturation 100%)",
                     "probleme": f"Conduite en charge à {int(flow_ratio*100)}% (Ø{prescr['diam_actuel_mm']} mm saturé)",
-                    "action": f"Remplacement programmé par {prescr['materiau']} Ø{prescr['diam_prescrit_mm']} mm ({prescr['longueur_m']} m)",
-                    "action_requise": f"Remplacement programmé par {prescr['materiau']} Ø{prescr['diam_prescrit_mm']} mm ({prescr['longueur_m']} m)",
+                    "action": f"Remplacement programmé par {prescr['materiau']} Ø{prescr['diam_prescrit_mm']} mm ({formater_nombre_fr(prescr['longueur_m'], 1)} m)",
+                    "action_requise": f"Remplacement programmé par {prescr['materiau']} Ø{prescr['diam_prescrit_mm']} mm ({formater_nombre_fr(prescr['longueur_m'], 1)} m)",
                     "estimation_cout_dzd": cout_dzd,
                     "delai_recommande": "12 mois (Programmation)"
                 })
 
-        # 2. Regards inondés résiduels (points bas / cuvettes sans collecteur recalibré rattaché)
-        for fn in flooded:
+        # 2. Regards déversants résiduels (points bas / cuvettes sans collecteur recalibré rattaché)
+        for fn in deversants:
             nid = str(fn.get("node_id", "")).strip()
             if nid and nid not in regards_traites_par_conduite:
-                vol_m3 = float(fn.get("flood_volume_m3", 0.0) or 0.0)
+                vol_m3 = _volume(fn)
                 cout_avaloir = round(380000.0 + min(vol_m3 * 1500.0, 320000.0), 0)
                 actions_p1.append({
                     "priorite": "P1",
@@ -110,8 +115,8 @@ class AgentGestionRisques:
                     "conduite": f"Regard {nid}",
                     "type_element": "Regard",
                     "urgence": "P1 - CRITIQUE",
-                    "type_risque": f"Point bas / Cuvette voirie ({vol_m3:.1f} m³)",
-                    "probleme": f"Débordement de surface ({vol_m3:.1f} m³ pendant {fn.get('hours_flooded', 0.0)} h)",
+                    "type_risque": f"Point bas / cuvette de voirie ({_m3(fn)})",
+                    "probleme": f"Débordement de surface ({_m3(fn)} pendant {_heures(fn)})",
                     "action": "Pose d'avaloir siphoïde double à grand débit C250 & clapet anti-reflux",
                     "action_requise": "Pose d'avaloir siphoïde double à grand débit C250 & clapet anti-reflux",
                     "estimation_cout_dzd": cout_avaloir,
@@ -137,6 +142,9 @@ class AgentGestionRisques:
                 "delai_recommande": "Entretien régulier"
             })
 
+        sous_surveillance = sorted(str(fn.get("node_id", "")).strip() for fn in flooded
+                                   if fn.get("node_id") and _volume(fn) <= 0.0)
+
         # Totaux budgétaires par niveau d'urgence
         cout_p1 = sum(a["estimation_cout_dzd"] for a in actions_p1)
         cout_p2 = sum(a["estimation_cout_dzd"] for a in actions_p2)
@@ -153,6 +161,11 @@ class AgentGestionRisques:
             f"{len(actions_p3)} action(s) P3 - Maintenance ({fmt_p3} pour curage préventif des zones de sédimentation V < 0.60 m/s). "
             f"Cette priorisation optimise l'allocation budgétaire et assure la cohérence avec le programme de travaux de génie civil."
         )
+        if sous_surveillance:
+            note_technique += (
+                f" {len(sous_surveillance)} regard(s) atteignent le tampon sans déversement mesurable par SWMM (< 1 m³) : "
+                "ils sont placés sous surveillance en épisode pluvieux, sans travaux propres."
+            )
 
         # P3-40 — plan d'action COMPLET : la liste était tronquée (15 P1, 10 P2,
         # 6 P3) alors que la synthèse et les coûts portaient sur toutes les
@@ -178,6 +191,22 @@ class AgentGestionRisques:
                 "P2": actions_p2,
                 "P3": actions_p3
             },
-            "actions_liste": actions_liste
+            "actions_liste": actions_liste,
+            "regards_sous_surveillance": sous_surveillance,
         }
 
+
+def _volume(fn: Dict[str, Any]) -> float:
+    try:
+        return float(fn.get("flood_volume_m3") or 0.0)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _m3(fn: Dict[str, Any]) -> str:
+    vol = _volume(fn)
+    return f"{formater_nombre_fr(vol, 1 if vol < 10 else 0)} m³"
+
+
+def _heures(fn: Dict[str, Any]) -> str:
+    return f"{formater_nombre_fr(fn.get('hours_flooded') or 0.0, 2)} h"

@@ -16,7 +16,7 @@ from reportlab.lib import colors
 from reportlab.lib.units import cm
 from reportlab.platypus import Paragraph, Spacer, Table, TableStyle
 from src.domain import rapport_pdf_charte as ch
-from src.domain.rapport_pdf_indicateurs import Indicateurs, verdict
+from src.domain.rapport_pdf_indicateurs import Indicateurs, phrase_regards, verdict
 
 
 def _bandeau_verdict(ind: Indicateurs, st: ch.Styles) -> Table:
@@ -37,7 +37,10 @@ def _bandeau_verdict(ind: Indicateurs, st: ch.Styles) -> Table:
 def tuiles_cles(ind: Indicateurs, st: ch.Styles) -> Table:
     rouge, orange = ch.ROUGE, ch.ORANGE
     return ch.tuiles([
-        (str(ind.nb_debordements), "regard(s) en débordement", rouge if ind.nb_debordements else ch.VERT),
+        (str(ind.nb_deversants or ind.nb_debordements),
+         (f"regard(s) déversant(s) sur {ind.nb_debordements} en surface"
+          if 0 < ind.nb_deversants < ind.nb_debordements else "regard(s) en débordement"),
+         rouge if ind.nb_debordements else ch.VERT),
         (str(ind.nb_troncons_charge), "tronçon(s) en charge", orange if ind.nb_troncons_charge else ch.VERT),
         (f"{ch.nombre(ind.debit_pointe_m3s, 3)} m³/s", "débit de pointe à l'exutoire"),
         (f"{ch.nombre(ind.vol_deborde_m3, 0)} m³", "volume débordé en surface", rouge if ind.vol_deborde_m3 else None),
@@ -80,7 +83,7 @@ def constats(ind: Indicateurs) -> List[str]:
     """Constats chiffrés, uniquement à partir des données disponibles."""
     c: List[str] = []
     if ind.nb_debordements:
-        txt = (f"<b>{ind.nb_debordements} regard(s) débordent</b> pour la pluie de projet, pour un volume "
+        txt = (f"<b>{phrase_regards(ind)}</b> pour la pluie de projet, pour un volume "
                f"total de <b>{ch.nombre(ind.vol_deborde_m3, 0)} m³</b> déversé en surface")
         if ind.duree_submersion_max_h is not None:
             txt += f" ; la submersion la plus longue atteint {ch.nombre(ind.duree_submersion_max_h, 2)} h"

@@ -15,7 +15,7 @@ from typing import Any, Dict, List, Optional
 from reportlab.lib.units import cm
 from reportlab.platypus import Paragraph
 from src.domain import rapport_pdf_charte as ch
-from src.domain.rapport_pdf_indicateurs import Indicateurs
+from src.domain.rapport_pdf_indicateurs import Indicateurs, phrase_regards
 
 
 def _couleur_statut(statut: str) -> str:
@@ -91,7 +91,7 @@ def story_conclusion(ind: Indicateurs, titres: Any, st: ch.Styles) -> List[Any]:
     c = []
     if ind.nb_debordements:
         c.append(f"Le réseau du bassin {ch.echapper(ind.bassin)} est insuffisant pour la pluie de projet : "
-                 f"{ind.nb_debordements} regard(s) débordent ({ch.nombre(ind.vol_deborde_m3, 0)} m³) et "
+                 f"{phrase_regards(ind)} ({ch.nombre(ind.vol_deborde_m3, 0)} m³) et "
                  f"{ind.nb_troncons_charge} tronçon(s) fonctionnent en charge.")
     elif ind.nb_troncons_charge:
         c.append(f"Le réseau évacue la pluie de projet sans débordement mais {ind.nb_troncons_charge} tronçon(s) "
@@ -107,7 +107,7 @@ def story_conclusion(ind: Indicateurs, titres: Any, st: ch.Styles) -> List[Any]:
     s += titres.h2("Recommandations")
     s += ch.encadre("avis", "À court terme (0 à 3 mois)", [
         f"Engager l'avant-projet des {ind.nb_p1} action(s) P1 et sécuriser leur financement.",
-        "Mettre sous surveillance renforcée les regards en débordement lors des épisodes pluvieux.",
+        "Mettre sous surveillance renforcée, lors des épisodes pluvieux, les regards qui atteignent la surface.",
     ], st)
     s += ch.encadre("avis", "À moyen terme (3 à 12 mois)", [
         f"Programmer les {ind.nb_p2} action(s) P2 et les opérations d'entretien P3 (curage, inspection).",

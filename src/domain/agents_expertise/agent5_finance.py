@@ -5,6 +5,7 @@ Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
 Date de modification : 2026-12-11
 Objet : Agent Expert 5 : Chiffrage budgétaire DZD et priorisation financière
+        (P3-42 : variante recommandée calculée — meilleur score, puis moindre coût)
         P3-32 — toutes les QUANTITÉS sont dérivées du bassin simulé (métré
         GC, tronçons surchargés, volume GDO, surface) ; seuls les prix
         unitaires restent des hypothèses, issues de l'étude de calage
@@ -231,14 +232,6 @@ class AgentFinancierEtVariantes:
         dommages_annuels_evites_dzd = round(pop_protegee * DOMMAGES_EVITES_DZD_HAB_AN, 0)
 
         cout_par_ml = round(cout_gc / ml_recalibre, 0) if ml_recalibre > 0 else 0.0
-        cout_par_hab = round(cout_v3 / pop_protegee, 0) if pop_protegee > 0 else 0.0
-        cout_par_debordement = round(cout_v3 / max(nb_debordements, 1), 0)
-        cout_par_m3_regule = round(cout_v3 / volume_orage_m3, 1) if volume_orage_m3 > 0 else 0.0
-        payback_annees = (round(cout_v3 / dommages_annuels_evites_dzd, 1)
-                          if dommages_annuels_evites_dzd > 0 else None)
-        tri_pct = _tri(cout_v3, dommages_annuels_evites_dzd, HORIZON_ANNEES)
-        van_dzd = round(dommages_annuels_evites_dzd
-                        * _facteur_actualisation(TAUX_ACTUALISATION, HORIZON_ANNEES) - cout_v3, 0)
 
         q_pointe = _nombre(kpis.get("peak_outflow_m3s"))
         # Goulots détectés par l'agent 1 (et non les clés des prescriptions
@@ -282,7 +275,7 @@ class AgentFinancierEtVariantes:
                 "score_resilience": score_v1,
                 "criteres_score": criteres_v1,
                 "statut": "NON RETENU",
-                "avis_expert": ("Déconseillé : la pointe de crue est transférée sans régulation au milieu "
+                "avis_expert": ("La pointe de crue est transférée sans régulation au milieu "
                                 "récepteur aval."),
             },
             {
@@ -312,7 +305,7 @@ class AgentFinancierEtVariantes:
             },
             {
                 "id": "V3",
-                "nom": "Variante 3 : Mixte optimisée — recalibrage ciblé et rétention amont (scénario recommandé)",
+                "nom": "Variante 3 : Mixte optimisée — recalibrage ciblé et rétention amont",
                 "description": (f"Recalibrage ciblé des {nb_troncons_gc} tronçons à déficit capacitaire intrinsèque "
                                 f"({formater_nombre_fr(ml_recalibre, 1)} ml) couplé à un bassin d'écrêtement amont ({formater_nombre_fr(vol_lid, 0)} m³) "
                                 "et à des noues paysagères."),
@@ -330,11 +323,26 @@ class AgentFinancierEtVariantes:
                 "delai_mois": "10 à 14 mois",
                 "score_resilience": score_v3,
                 "criteres_score": criteres_v3,
-                "statut": "RECOMMANDÉ OFFICIELLEMENT",
-                "avis_expert": (f"Solution recommandée : traite le déficit capacitaire et écrête la pointe, pour "
+                "statut": "NON RETENU",
+                "avis_expert": (f"Traite le déficit capacitaire et écrête la pointe, pour "
                                 f"{comparaison_v1} par rapport au tout-réseau."),
             },
         ]
+
+        # P3-42 — aucun investissement recommandé sans tronçon en charge ni débordement mesuré
+        besoin = nb_troncons_v1 > 0 or vol_deb > 0
+        recommandee = _decider(variantes, nb_troncons_gc) if besoin else _aucune_variante(variantes)
+
+        # Ratios directeurs calculés sur la variante RETENUE (et non plus toujours sur V3)
+        cout_ref = _nombre(recommandee.get("cout_total_dzd")) if recommandee else 0.0
+        cout_par_hab = round(cout_ref / pop_protegee, 0) if pop_protegee > 0 else 0.0
+        cout_par_debordement = round(cout_ref / max(nb_debordements, 1), 0)
+        cout_par_m3_regule = round(cout_ref / volume_orage_m3, 1) if volume_orage_m3 > 0 else 0.0
+        payback_annees = (round(cout_ref / dommages_annuels_evites_dzd, 1)
+                          if dommages_annuels_evites_dzd > 0 and cout_ref > 0 else None)
+        tri_pct = _tri(cout_ref, dommages_annuels_evites_dzd, HORIZON_ANNEES) if cout_ref > 0 else None
+        van_dzd = round(dommages_annuels_evites_dzd
+                        * _facteur_actualisation(TAUX_ACTUALISATION, HORIZON_ANNEES) - cout_ref, 0)
 
         # Variante 0 : raccordement opportuniste vers des ouvrages existants proches
         variante_0, note_v0_prefix = _variante_0(meta.get("raccordements_orphelins") or [], cout_gc)
@@ -345,18 +353,23 @@ class AgentFinancierEtVariantes:
             f"un temps de retour (Payback) de {formater_nombre_fr(payback_annees, 1)} ans, "
             + (f"un Taux de Rentabilité Interne (TRI) de {tri_pct}%, " if tri_pct is not None
                else "sans taux de rentabilité interne positif sur 20 ans, ")
-            if payback_annees is not None else "aucun dommage évité chiffrable (surface inconnue), "
+            if payback_annees is not None else
+            ("aucun dommage évité chiffrable (surface inconnue), " if recommandee
+             else "un bilan sans objet (aucun investissement), ")
         )
         note_financiere = (
             note_v0_prefix
-            + f"L'analyse multi-critères retient la Variante 3 (Mixte Optimisée). En limitant le renouvellement "
+            + (_phrase_decision(variantes, recommandee) if recommandee else
+               "Aucun tronçon en charge ni débordement mesuré : aucun investissement n'est requis "
+               "pour cet événement. ")
+            + f"Pour la variante mixte, en limitant le renouvellement "
             f"de conduites aux {nb_troncons_gc} tronçons à déficit capacitaire avéré ({formater_nombre_fr(ml_recalibre, 1)} ml) et en "
             f"intégrant un bassin d'écrêtement amont de {formater_nombre_fr(vol_lid, 0)} m³, le coût global du projet s'établit à "
             f"{formater_cout_dzd(cout_v3)}, soit {comparaison_v1} par rapport au recalibrage de l'ensemble des "
             f"{nb_troncons_v1} tronçons surchargés ({formater_cout_dzd(cout_v1)}). "
             f"Sur le plan socio-économique, pour environ {formater_nombre_fr(pop_protegee, 0)} habitants protégés "
             f"({formater_nombre_fr(surface_ha, 1)} ha à {DENSITE_HAB_HA:.0f} hab/ha) et des dommages annuels moyens évités estimés à "
-            f"{formater_cout_dzd(dommages_annuels_evites_dzd)}/an, l'investissement présente {rentabilite}"
+            f"{formater_cout_dzd(dommages_annuels_evites_dzd)}/an, l'investissement de la variante retenue présente {rentabilite}"
             f"et une Valeur Actuelle Nette (VAN sur 20 ans @ 6%) de {'+' if van_dzd >= 0 else ''}"
             f"{formater_cout_dzd(van_dzd)}. Hypothèses de prix unitaires : étude de calage DrainPilot "
             f"(à actualiser selon le BPU du maître d'ouvrage)."
@@ -365,9 +378,12 @@ class AgentFinancierEtVariantes:
         return {
             "agent": "Agent 5 : Ingénierie Financière & Analyse des Variantes",
             "variantes": variantes,
-            "variante_recommandee": "V3",
+            "variante_recommandee": recommandee["id"] if recommandee else None,
             "methode_score": ("Score sur 10 = 60 % part des tronçons en charge traités + 40 % part du "
                               "volume débordé simulé stockée (à défaut : volume tampon de l'agent 3)."),
+            "regle_decision": ("Variante recommandée = meilleur score de couverture ; à score égal, "
+                               "la moins coûteuse. Une variante qui laisse des tronçons à déficit "
+                               "capacitaire sans traitement est jugée insuffisante."),
             "volume_deborde_m3": vol_deb,
             "economie_realisee_dzd": economie_vs_v1,
             "economie_pourcentage": economie_pct,
@@ -385,3 +401,43 @@ class AgentFinancierEtVariantes:
             },
             "note_technique": note_financiere
         }
+
+
+def _decider(variantes: List[Dict[str, Any]], nb_troncons_gc: int) -> Dict[str, Any]:
+    """P3-42 — variante recommandée CALCULÉE (et non plus écrite en dur) :
+    meilleur score de couverture, puis moindre coût. Met à jour les statuts."""
+    def cle(v: Dict[str, Any]):
+        score = v.get("score_resilience")
+        return (-(score if score is not None else -1.0), _nombre(v.get("cout_total_dzd")))
+
+    recommandee = sorted(variantes, key=cle)[0]
+    for v in variantes:
+        capacite = (v.get("criteres_score") or {}).get("capacite_pct")
+        if v is recommandee:
+            v["statut"] = "RECOMMANDÉ"
+        elif nb_troncons_gc and capacite is not None and capacite < 100.0:
+            v["statut"] = "INSUFFISANT"
+        else:
+            v["statut"] = "NON RETENU"
+    return recommandee
+
+
+def _aucune_variante(variantes: List[Dict[str, Any]]) -> None:
+    """Réseau suffisant : aucune variante n'est recommandée."""
+    for v in variantes:
+        v["statut"] = "NON REQUIS"
+    return None
+
+
+def _phrase_decision(variantes: List[Dict[str, Any]], recommandee: Dict[str, Any]) -> str:
+    """Arbitrage chiffré : ce que coûte la variante retenue de plus que la moins chère."""
+    nom = recommandee["nom"].split(" — ")[0]
+    moins_chere = min(variantes, key=lambda v: _nombre(v.get("cout_total_dzd")))
+    phrase = (f"La règle de décision (meilleur score de couverture, puis moindre coût) retient la {nom} "
+              f"({formater_nombre_fr(recommandee.get('score_resilience'), 1)}/10). ")
+    if moins_chere is not recommandee:
+        ecart = _nombre(recommandee.get("cout_total_dzd")) - _nombre(moins_chere.get("cout_total_dzd"))
+        phrase += (f"Elle coûte {formater_cout_dzd(ecart)} de plus que la {moins_chere['nom'].split(' — ')[0]} "
+                   f"({formater_nombre_fr(moins_chere.get('score_resilience'), 1)}/10), écart qui rémunère "
+                   "la meilleure couverture hydraulique. ")
+    return phrase

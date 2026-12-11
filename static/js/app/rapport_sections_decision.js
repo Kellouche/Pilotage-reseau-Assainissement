@@ -4,204 +4,169 @@
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-12-11
  * Date de modification : 2026-12-11
- * Objet : Rapport d'expertise imprimable (P3-41), partie 2 : génie civil,
- *         variantes et décision d'investissement, gestion durable, rayon
- *         tampon, conclusion, méthodes et limites ; feuille de style A4.
- *         Aucune valeur figée : tampon actif et recommandé lus dans la
- *         courbe de sensibilité, scores des variantes avec leurs critères.
+ * Objet : Note de décision imprimable, partie 2 (P3-42) : options et
+ *         recommandation argumentée, programme et budget phasé, décisions
+ *         attendues, fiabilité et limites ; feuille de style A4 paginée et
+ *         assemblage du document. La recommandation et son arbitrage sont
+ *         ceux calculés par l'agent 5 (meilleur score, puis moindre coût).
  * ================================================================================
  */
 
 (function () {
     const RI = window.RI;
-    const LIBELLES_STRUCTURE = {
-        regles_fascicule: 'Référentiel', charges_roulantes: 'Charges roulantes', pehd_sn8: 'PEHD SN8',
-        beton_135a: 'Béton armé 135A', couverture_minimale: 'Couverture minimale', blindage_tranchee: 'Blindage de tranchée',
-    };
-    const libelleCle = k => LIBELLES_STRUCTURE[k] || String(k).replace(/_/g, ' ').replace(/^./, m => m.toUpperCase());
-    // « Variante 3 : Mixte optimisée — recalibrage… (scénario recommandé) » → « Variante 3 : Mixte optimisée »
-    RI.nomCourt = v => RI.sobre(v.nom || v.id || '').split(/\s—\s|\s\(/)[0];
-    const nomCourt = RI.nomCourt;
+    const nombre = v => (RI.estNombre(v) ? Number(v) : 0);
+    const PARAMS = { horton_f0: 'infiltration f₀', horton_fc: 'infiltration f∞', horton_k: 'décroissance k', imperv_pct: 'imperméabilisation',
+        pente_sous_bassin_pct: 'pente des sous-bassins', largeur_m: 'largeur caractéristique', buffer_m: 'tampon de délimitation' };
 
-    RI.sectionGenieCivil = function (c) {
-        const { gc } = c;
-        const struct = gc.prescriptions_structurelles;
-        const blocStruct = struct && typeof struct === 'object' && !Array.isArray(struct) && Object.keys(struct).length
-            ? `<h3>Prescriptions structurelles de pose et justification des matériaux</h3>${RI.definitions(
-                Object.entries(struct).map(([k, v]) => [libelleCle(k), RI.esc(v)]))}` : '';
-        const recap = gc.recapitulatif_par_dn || [];
-        const total = `Total du programme : ${RI.nb(gc.nb_troncons_a_recalibrer || 0)} conduites (${RI.nb(gc.metres_lineaires_totaux || 0, 1)} ml)`;
-        const tRecap = RI.tableau(
-            [{ libelle: 'DN retenu' }, { libelle: 'Matériau' }, { libelle: 'Classe' }, { libelle: 'Tronçons', droite: 1 },
-             { libelle: 'Linéaire (ml)', droite: 1 }, { libelle: 'Part', droite: 1 }, { libelle: 'Prix (DA/ml)', droite: 1 },
-             { libelle: 'Montant (DA)', droite: 1 }, { libelle: 'Part', droite: 1 }],
-            recap.map(r => [`<b>${RI.esc(r.label || ('DN ' + r.dn))}</b>`, RI.esc(r.materiau), RI.esc(r.classe || '—'), RI.nb(r.nb_troncons),
-                RI.nb(r.lineaire_ml, 1), RI.pct(r.pct_lineaire), RI.nb(r.cout_unitaire_ml_dzd), RI.nb(r.cout_total_dzd, 2), RI.pct(r.pct_budget)]),
-            'Aucun recalibrage structurel requis.',
-            recap.length ? `<tr><td colspan="3"><b>Total</b></td><td class="d"><b>${RI.nb(gc.nb_troncons_a_recalibrer)}</b></td><td class="d"><b>${RI.nb(gc.metres_lineaires_totaux, 1)}</b></td><td class="d">100 %</td><td></td><td class="d"><b>${RI.nb(gc.cout_global_estime_dzd, 2)}</b></td><td class="d">100 %</td></tr>` : '');
-        const bpu = gc.decomposition_bpu || {};
-        const postes = [['Terrassement et blindage', 'terrassement_blindage_pct', 'montant_terrassement_dzd'],
-            ['Fourniture des tuyaux', 'fourniture_tuyaux_pct', 'montant_fourniture_dzd'],
-            ['Pose et remblai à 95 % OPM', 'pose_remblai_compacte_pct', 'montant_pose_remblai_dzd'],
-            ['Réfection de chaussée en béton bitumineux', 'refection_chaussee_enrobe_pct', 'montant_chaussee_dzd']];
-        const blocBpu = RI.estNombre(bpu.montant_terrassement_dzd) ? `<h3>Décomposition du coût des travaux</h3>${RI.indicateurs(
-            postes.map(([l, p, m]) => [`${l}${RI.estNombre(bpu[p]) ? ` (${RI.nb(bpu[p])} %)` : ''}`, RI.da(bpu[m])]))}` : '';
-        const remous = Number(gc.nb_troncons_suffisants_remous) > 0
-            ? `<p class="methode">${RI.nb(gc.nb_troncons_suffisants_remous)} tronçon(s) en charge écarté(s) du renouvellement : gabarit suffisant, mise en charge due au refoulement aval.</p>` : '';
-        const tDetail = RI.tableau(
-            [{ libelle: 'Tronçon' }, { libelle: 'Ø actuel (mm)', droite: 1 }, { libelle: 'Ø requis (mm)', droite: 1 }, { libelle: 'DN retenu', droite: 1 },
-             { libelle: 'Matériau' }, { libelle: 'Longueur (m)', droite: 1 }, { libelle: 'Gain de capacité', droite: 1 }, { libelle: 'Coût (DA)', droite: 1 }],
-            (gc.prescriptions || []).map(p => [`<b>${RI.esc(p.cid || p.conduit)}</b>`, RI.nb(RI.premier(p.diametre_actuel_mm, p.diam_actuel_mm)),
-                RI.nb(RI.premier(p.diametre_requis_mm, p.diam_theorique_mm)), RI.nb(RI.premier(p.dn_normalise_mm, p.diam_prescrit_mm)),
-                RI.esc(RI.premier(p.materiau_recommande, p.materiau, '—')), RI.nb(RI.premier(p.longueur_m, p.longueur), 1),
-                RI.pct(p.gain_capacite_pct, 0), RI.nb(p.cout_estime_dzd, 2)]),
-            'Aucun tronçon à recalibrer : capacité gravitaire suffisante.');
-        return RI.section(5, 'Prescriptions de génie civil et dimensionnement', `Métré : ${RI.unite(gc.metres_lineaires_totaux, 'ml', 1)} · ${RI.esc(RI.da(gc.cout_global_estime_dzd))}`, `
-            ${RI.note('Justification de l\'agent génie civil', gc.note_technique)}${blocStruct}
-            <h3 class="ligne"><span>Bordereau récapitulatif des métrés par diamètre et matériau</span><small>${total}</small></h3>
-            ${tRecap}${blocBpu}${remous}<h3>Tronçons à recalibrer</h3>${tDetail}`);
-    };
-
-    RI.sectionVariantes = function (c) {
-        const { finance, ratios, variantes } = c;
-        const reco = finance.variante_recommandee;
-        const ratiosHtml = RI.indicateurs([
-            ['Coût au mètre linéaire rénové', `${_ratio(ratios.cout_par_ml_renove_dzd, RI.da)} / ml`],
-            ['Coût par habitant protégé', `${_ratio(ratios.cout_par_habitant_protege_dzd, RI.da)} / hab`, RI.estNombre(ratios.population_protegee_hab) ? `${RI.nb(ratios.population_protegee_hab)} habitants (estimation)` : ''],
-            ['Dommages annuels évités', `${_ratio(ratios.dommages_annuels_evites_dzd, RI.da)} / an`],
-            ['Rentabilité', `Retour ${RI.unite(ratios.payback_annees, 'ans', 1)} · TRI ${RI.pct(ratios.tri_pourcentage)}`,
-                RI.estNombre(ratios.van_actualisee_20ans_dzd) ? `VAN 20 ans à ${RI.nb(ratios.taux_actualisation_pct)} % : ${RI.sobre(RI.da(ratios.van_actualisee_20ans_dzd))}` : ''],
-        ]);
-        const score = v => RI.estNombre(v.score_resilience)
-            ? `<b>${RI.nb(v.score_resilience, 1)} / 10</b>${v.criteres_score ? `<br><small>capacité ${RI.pct(v.criteres_score.capacite_pct, 0)} · écrêtement ${RI.pct(v.criteres_score.ecretement_pct, 0)}</small>` : ''}`
-            : '<small>à évaluer par simulation de la variante</small>';
-        const criteres = [
-            ['Description', v => RI.esc(v.description)],
-            ['Collecteurs recalibrés', v => `${RI.unite(v.recalibrage_ml, 'ml', 1)} · ${RI.nb(v.nb_troncons)} tronçon(s)`],
-            ['Volume de rétention', v => RI.unite(v.volume_retention_m3, 'm³')],
-            ['Coût réseau', v => RI.da(v.cout_reseau_dzd)],
-            ['Coût rétention', v => RI.da(v.cout_retention_dzd)],
-            ['Investissement total', v => `<b>${RI.da(v.cout_total_dzd)}</b>`],
-            ['Efficacité hydraulique', v => RI.esc(v.gain_hydraulique)],
+    RI.sectionOptions = function (c) {
+        const { variantes, rec, ratios } = c;
+        if (!variantes.length) return '';
+        const couverture = v => RI.estNombre(v.score_resilience)
+            ? `<b>${RI.nb(v.score_resilience, 1)} / 10</b><br><small>capacité ${RI.pct((v.criteres_score || {}).capacite_pct, 0)} · stockage ${RI.pct((v.criteres_score || {}).ecretement_pct, 0)}</small>` : RI.NC;
+        const lignes = [
+            ['Collecteurs recalibrés', v => nombre(v.recalibrage_ml) ? `${RI.unite(v.recalibrage_ml, 'm')} (${RI.nb(v.nb_troncons)} tronçons)` : 'aucun'],
+            ['Stockage créé', v => nombre(v.volume_retention_m3) ? RI.unite(v.volume_retention_m3, 'm³') : 'aucun'],
+            ['Investissement', v => `<b>${RI.mda(v.cout_total_dzd)}</b>`],
+            ['Couverture hydraulique', couverture],
             ['Emprise foncière', v => RI.esc(v.emprise_fonciere)],
-            ['Impact sur la voirie', v => RI.esc(v.impact_voirie)],
-            ['Risque aval', v => RI.esc(v.risque_aval)],
+            ['Risque aval', v => RI.esc(String(v.risque_aval || '').split(' (')[0])],
             ['Délai', v => RI.esc(v.delai_mois)],
-            ['Score de couverture', score],
-            ['Décision', v => `<b>${RI.esc(v.statut)}</b>`],
-            ['Avis de l\'expert', v => RI.esc(v.avis_expert)],
+            ['Décision', v => `<b class="${v.id === (rec || {}).id ? 'ok' : 'non'}">${RI.esc(v.statut)}</b>`],
         ];
-        const tete = `<th style="width:16%">Critère</th>${variantes.map(v => `<th class="${v.id === reco ? 'reco' : ''}">${RI.esc(v.nom)}</th>`).join(' ')}`;
-        const corps = criteres.map(([l, f]) => `<tr><td class="crit">${RI.esc(l)}</td> ${variantes.map(v =>
-            `<td class="${v.id === reco ? 'reco' : ''}">${f(v)}</td>`).join(' ')}</tr>`).join('\n');
-        const comparatif = variantes.length
-            ? `<table class="comparatif"><thead><tr>${tete}</tr></thead><tbody>${corps}</tbody></table>`
-            : '<p class="methode">Analyse des variantes indisponible pour cette simulation.</p>';
-        return RI.section(6, 'Analyse multicritère des variantes d\'aménagement et décision d\'investissement', _libelleEconomie(finance, RI.da), `
-            ${RI.note('Note de l\'agent financier', finance.note_technique)}${ratiosHtml}
-            <h3>Matrice comparative des variantes</h3>${comparatif}
-            ${finance.methode_score ? `<p class="methode">${RI.esc(finance.methode_score)}</p>` : ''}`);
+        const reco = v => (rec && v.id === rec.id ? ' class="reco"' : '');
+        const table = `<table class="comparatif"><thead><tr><th style="width:19%"></th>${variantes.map(v => `<th${reco(v)}>${RI.esc(RI.nomCourt(v))}</th>`).join('')}</tr></thead>
+            <tbody>${lignes.map(([l, f]) => `<tr><td class="crit">${RI.esc(l)}</td>${variantes.map(v => `<td${reco(v)}>${f(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+        let arbitrage = '';
+        if (rec) {
+            const moinsChere = variantes.reduce((m, v) => (nombre(v.cout_total_dzd) < nombre(m.cout_total_dzd) ? v : m), variantes[0]);
+            arbitrage = `La ${RI.nomCourt(rec)} obtient la meilleure couverture hydraulique (${RI.nb(rec.score_resilience, 1)}/10)`;
+            if (moinsChere.id !== rec.id) {
+                const ecart = nombre(rec.cout_total_dzd) - nombre(moinsChere.cout_total_dzd);
+                arbitrage += `. Elle coûte ${RI.mda(ecart)} de plus que la ${RI.nomCourt(moinsChere)} (${RI.nb(moinsChere.score_resilience, 1)}/10) : cet écart paie ${nombre(rec.volume_retention_m3) > nombre(moinsChere.volume_retention_m3) ? `${RI.unite(nombre(rec.volume_retention_m3) - nombre(moinsChere.volume_retention_m3), 'm³')} de stockage, destinés à écrêter la pointe transmise à l'aval (effet non simulé)` : 'sa meilleure couverture hydraulique'}.`;
+            } else {
+                arbitrage += ' et elle est aussi la moins coûteuse.';
+            }
+        }
+        const rentable = RI.estNombre(ratios.van_actualisee_20ans_dzd) ? (nombre(ratios.van_actualisee_20ans_dzd) >= 0
+            ? `Les dommages évités (${RI.mda(ratios.dommages_annuels_evites_dzd)} par an, estimation forfaitaire pour ${RI.nb(ratios.population_protegee_hab)} habitants) amortissent l'investissement en ${RI.unite(ratios.payback_annees, 'ans', 1)} ; VAN sur 20 ans à ${RI.nb(ratios.taux_actualisation_pct)} % : ${RI.mda(ratios.van_actualisee_20ans_dzd)}.`
+            : `Les dommages évités (${RI.mda(ratios.dommages_annuels_evites_dzd)} par an, estimation forfaitaire pour ${RI.nb(ratios.population_protegee_hab)} habitants) n'amortissent pas l'investissement sur 20 ans (temps de retour ${RI.unite(ratios.payback_annees, 'ans', 1)}, VAN à ${RI.nb(ratios.taux_actualisation_pct)} % : ${RI.mda(ratios.van_actualisee_20ans_dzd)}). La décision relève donc de la sécurité des biens et des personnes, non d'un critère financier.`) : '';
+        return RI.section(3, 'Options et recommandation', '', `${table}
+            ${arbitrage ? `<div class="decision"><div class="note-t">Arbitrage</div><p>${RI.esc(arbitrage)}</p>${rentable ? `<p>${RI.esc(rentable)}</p>` : ''}</div>` : ''}
+            <p class="methode">${RI.esc(c.finance.methode_score || '')} ${RI.esc(c.finance.regle_decision || '')}</p>`);
     };
 
-    RI.sectionGdo = function (c) {
-        const { lid } = c;
-        const t = RI.tableau(
-            [{ libelle: 'Solution' }, { libelle: 'Type' }, { libelle: 'Dimensionnement' }, { libelle: 'Abattement de pointe (ordre de grandeur)' }, { libelle: 'Intérêt' }],
-            (lid.solutions || []).map(s => [`<b>${RI.esc(s.designation || s.solution)}</b>`, RI.esc(s.type || '—'), RI.esc(s.dimensionnement || '—'),
-                RI.esc(s.reduction_debit_pointe_estimee || s.impact_attendu || '—'), RI.esc(s.avantage || '—')]),
-            'Aucune solution de gestion durable proposée.');
-        return RI.section(7, 'Gestion durable des ouvrages (GDO) et écrêtement', `Volume tampon : ${RI.unite(lid.volume_tampon_requis_m3, 'm³')}`,
-            `${RI.note('Stratégie de l\'agent GDO', lid.note_technique)}${t}`);
+    RI.sectionProgramme = function (c) {
+        const { plan, gc, rec } = c;
+        if (!nombre(plan.cout_total_dzd) && !rec) return '';
+        const gcCout = nombre(gc.cout_global_estime_dzd);
+        const ligne = (prio, lib, nb, cout, delai) => [`<span class="badge ${prio.toLowerCase()}">${prio}</span> ${RI.esc(lib)}`, RI.nb(nb), RI.esc(delai), RI.da(cout)];
+        const lignes = [
+            ligne('P1', 'Débordements et surcharges critiques', plan.nb_p1_critique, plan.cout_p1_dzd, '3 mois'),
+            ligne('P2', 'Mises en charge sans débordement', plan.nb_p2_majeur, plan.cout_p2_dzd, '12 mois'),
+            ligne('P3', 'Entretien (curage, inspection)', plan.nb_p3_maintenance, plan.cout_p3_dzd, 'courant'),
+        ];
+        const retention = rec && nombre(rec.cout_retention_dzd) ? nombre(rec.cout_retention_dzd) : 0;
+        const pied = `<tr><td><b>Plan de travaux sur le réseau</b></td><td class="d"><b>${RI.nb(nombre(plan.nb_p1_critique) + nombre(plan.nb_p2_majeur) + nombre(plan.nb_p3_maintenance))}</b></td><td></td><td class="d"><b>${RI.da(plan.cout_total_dzd)}</b></td></tr>`
+            + (retention ? `<tr><td>Stockage des eaux pluviales (${RI.unite(rec.volume_retention_m3, 'm³')}, ${RI.esc(RI.nomCourt(rec))} ; chiffré en combinaison bassin + noues)</td><td></td><td></td><td class="d">${RI.da(retention)}</td></tr>
+               <tr><td><b>Enveloppe globale</b></td><td></td><td></td><td class="d"><b>${RI.da(nombre(plan.cout_total_dzd) + retention)}</b></td></tr>` : '');
+        const t = RI.tableau([{ libelle: 'Priorité' }, { libelle: 'Actions', droite: 1 }, { libelle: 'Délai' }, { libelle: 'Montant', droite: 1 }], lignes, '', pied);
+        const autres = nombre(plan.cout_total_dzd) - gcCout;
+        const mat = Object.entries(gc.recapitulatif_par_materiau || {}).map(([m, r]) => `${RI.esc(m)} ${RI.pct(r.pct_lineaire, 0)}`).join(', ');
+        const lecture = [
+            gcCout ? `Le plan comprend ${RI.da(gcCout)} de recalibrage sur ${RI.unite(gc.metres_lineaires_totaux, 'm', 1)} (${RI.nb(gc.nb_troncons_a_recalibrer)} tronçons${mat ? ` ; ${mat} du linéaire` : ''})${autres > 0.5 ? ` et ${RI.da(autres)} d'avaloirs et d'entretien` : ''}.` : '',
+            retention && autres > 0.5 ? `L'investissement de la variante recommandée (${RI.mda(rec.cout_total_dzd)}) couvre le recalibrage et la rétention ; l'enveloppe globale y ajoute les avaloirs et l'entretien du plan.` : '',
+        ].filter(Boolean).join(' ');
+        return RI.section(4, 'Programme et budget', RI.esc(`Enveloppe : ${RI.mda(nombre(plan.cout_total_dzd) + retention)}`), `${t}<p class="methode">${RI.esc(lecture)} Prix unitaires de calage, à actualiser selon le bordereau du maître d'ouvrage.</p>`);
     };
 
-    RI.sectionTampon = function (c) {
-        const { bufferSens, meta } = c;
-        const courbe = bufferSens.curve || [];
-        if (!courbe.length) return RI.section(8, 'Sensibilité au rayon tampon', '', '<p class="methode">Analyse de sensibilité non disponible pour cette simulation.</p>');
-        const actif = Number(RI.premier(bufferSens.active_buffer_m, meta.buffer_m));
-        const recommande = Number(RI.premier(bufferSens.recommended_buffer_m, (courbe.find(p => p.is_recommended) || {}).buffer_m));
-        const t = RI.tableau(
-            [{ libelle: 'Rayon tampon' }, { libelle: 'Surface (ha)', droite: 1 }, { libelle: 'Écart de surface', droite: 1 },
-             { libelle: 'Débit de pointe (m³/s)', droite: 1 }, { libelle: 'Volume (m³)', droite: 1 }, { libelle: 'Statut' }],
-            courbe.map(p => {
-                const r = Number(p.buffer_m);
-                const statut = [r === actif ? 'Simulé' : '', (p.is_recommended || r === recommande) ? 'Recommandé' : ''].filter(Boolean).join(' · ');
-                return [`<b>${RI.nb(r)} m</b>`, RI.nb(p.surface_ha, 2), Number(p.gain_pct) ? `+${RI.pct(p.gain_pct)}` : 'référence',
-                    RI.nb(p.peak_flow_m3s, 3), RI.nb(p.volume_m3), RI.esc(statut || '—')];
-            }));
-        return RI.section(8, 'Sensibilité au rayon tampon', RI.estNombre(recommande) ? `Rayon recommandé : ${RI.nb(recommande)} m` : '',
-            `${t}${RI.note('Lecture de la courbe', bufferSens.conclusion_technique)}`);
-    };
-
-    RI.sectionConclusion = function (c) {
-        const { k, synth, finance } = c;
-        const rec = RI.varianteRecommandee(c);
-        const pointe = RI.unite(k.peak_outflow_m3s, 'm³/s', 3);
-        const c1 = c.nbDeb > 0
-            ? `Pour l'événement simulé, le réseau présente ${RI.nb(c.nbDeb)} regard(s) débordant(s) (${RI.unite(c.volDeb, 'm³')}) et ${RI.nb(c.nbCharge)} tronçon(s) en charge ; le débit de pointe à l'exutoire atteint ${pointe}.`
-            : (c.nbCharge > 0
-                ? `Aucun débordement n'est simulé, mais ${RI.nb(c.nbCharge)} tronçon(s) travaillent en charge : le réseau est à saturation pour cet événement (débit de pointe ${pointe}).`
-                : `Le réseau absorbe l'événement simulé à surface libre, sans mise en charge ni débordement (débit de pointe ${pointe}).`);
-        const c2 = rec
-            ? `La variante recommandée (${nomCourt(rec)}) représente un investissement de ${RI.da(rec.cout_total_dzd)} : ${RI.unite(rec.recalibrage_ml, 'ml', 1)} de collecteurs recalibrés et ${RI.unite(rec.volume_retention_m3, 'm³')} de rétention.`
-            : 'Aucun programme d\'investissement n\'est requis : entretien courant et surveillance des tronçons les plus sollicités.';
-        const c3 = 'Soumettre ce dossier à validation technique, engager les études d\'avant-projet des interventions P1, puis vérifier l\'effet de la variante retenue par une nouvelle simulation.';
-        const det = synth.detail_resilience || {};
-        const limites = [
-            'Prix unitaires : hypothèses de calage, à actualiser selon le bordereau des prix du maître d\'ouvrage.',
-            finance.methode_score || '',
-            det.ponderation ? `Résilience du réseau sur 100 : ${det.ponderation}.` : '',
-            'Abattements des solutions de gestion durable : ordres de grandeur issus de la littérature, non simulés.',
-            'Les variantes d\'aménagement ne sont pas simulées : leur efficacité est à confirmer par une simulation dédiée.',
+    RI.sectionDecisions = function (c) {
+        const { meta, plan, rec, risk } = c;
+        const defauts = Object.entries(meta.hydro_provenance || {}).filter(([, s]) => s === 'defaut').map(([p]) => PARAMS[p] || p);
+        const synthetique = /pente moyenne|synth/i.test(meta.source_altimetrique || '') || (c.gf.anomalies || []).some(a => a.code === 'ALTIMETRIE_SYNTHETIQUE');
+        const surveillance = risk.regards_sous_surveillance || [];
+        const items = [
+            synthetique ? `<b>Faire lever les cotes radier et tampon des regards</b> : le modèle repose sur une altimétrie synthétique — ${RI.esc((meta.source_altimetrique || 'pente uniforme').replace(/(\d)\.(\d)/g, '$1,$2'))} ; préalable à toute phase projet.` : '',
+            defauts.length ? `<b>Valider les paramètres hydrologiques</b> laissés à leur valeur par défaut : ${RI.esc(defauts.join(', '))}.` : '',
+            nombre(plan.nb_p1_critique) ? `<b>Engager l'avant-projet (APS/APD) des ${RI.nb(plan.nb_p1_critique)} action(s) P1</b> et inscrire ${RI.mda(plan.cout_p1_dzd)} au budget ; inspection télévisée préalable des tronçons concernés.` : '',
+            rec && nombre(rec.volume_retention_m3) ? `<b>Rechercher le foncier du stockage</b> (${RI.unite(rec.volume_retention_m3, 'm³')}${RI.estNombre(c.lid.surface_bassin_m2) ? ` ; emprise ≈ ${RI.unite(c.lid.surface_bassin_m2, 'm²')} si tout le volume est stocké en bassin` : ''}).` : '',
+            rec ? "<b>Faire simuler l'état projeté</b> de la variante retenue : les variantes ne sont pas simulées, leur effet sur les débordements reste à vérifier." : '',
+            surveillance.length ? `<b>Surveiller en épisode pluvieux</b> les ${RI.nb(surveillance.length)} regard(s) mis en pression sans déversement mesurable.` : '',
         ].filter(Boolean);
-        return RI.section(9, 'Conclusion et recommandations', '', `
-            <ol class="conclusion"><li>${RI.esc(c1)}</li><li>${RI.esc(c2)}</li><li>${RI.esc(c3)}</li></ol>
-            <h3>Méthodes et limites</h3><ul class="limites">${limites.map(l => `<li>${RI.esc(l)}</li>`).join('')}</ul>`);
+        return items.length ? RI.section(5, 'Décisions attendues et préalables', '', `<ol class="actions">${items.map(t => `<li>${t}</li>`).join('')}</ol>`) : '';
+    };
+
+    RI.sectionLimites = function (c) {
+        const { k, meta, gf, bufferSens } = c;
+        const err = Math.max(Math.abs(nombre(k.runoff_continuity_error_pct)), Math.abs(nombre(k.routing_continuity_error_pct)));
+        const courbe = bufferSens.curve || [];
+        const actif = courbe.find(p => Number(p.buffer_m) === Number(RI.premier(bufferSens.active_buffer_m, meta.buffer_m)));
+        const recom = courbe.find(p => p.is_recommended) || courbe.find(p => Number(p.buffer_m) === Number(bufferSens.recommended_buffer_m));
+        const p24 = RI.premier(k.pluvio_p24_mm, meta.pluvio_p24_mm);
+        const items = [
+            `Calcul numériquement ${err < 2 ? 'fiable' : 'à reprendre'} : erreur de continuité maximale ${RI.pct(err, 2)} (seuil d'alerte 2 %)${gf.fiabilite_modele ? ` ; contrôle du modèle : ${RI.esc(gf.fiabilite_modele)}` : ''}.`,
+            /manuel|personnalis/i.test(`${k.pluvio_periode_retour || ''} ${meta.pluvio_scenario_nom || ''}`) ? "Pluie saisie manuellement : pour une décision d'investissement, retenir une pluie de période de retour réglementaire." : '',
+            RI.estNombre(p24) && nombre(k.pluvio_hauteur_totale_mm) > nombre(p24) ? `Le cumul simulé (${RI.unite(k.pluvio_hauteur_totale_mm, 'mm', 1)}) dépasse la pluie journalière de référence de la station (P24 = ${RI.unite(p24, 'mm', 1)}) : événement très au-delà de la pluie de projet courante.` : '',
+            actif && recom && actif !== recom ? `Avec un tampon de délimitation de ${RI.nb(recom.buffer_m)} m au lieu de ${RI.nb(actif.buffer_m)} m, la surface drainée augmente de ${RI.pct(100 * (recom.surface_ha / actif.surface_ha - 1), 0)} et le débit de pointe de ${RI.pct(100 * (recom.peak_flow_m3s / actif.peak_flow_m3s - 1), 0)}.` : '',
+            "Modèle non calé sur des mesures : les volumes hiérarchisent les désordres, ils ne dimensionnent pas définitivement les ouvrages.",
+            "Abattements des techniques de gestion à la source : ordres de grandeur de la littérature, non simulés.",
+        ].filter(Boolean);
+        return RI.section(6, 'Fiabilité et limites', '', `<ul class="limites">${items.map(t => `<li>${t}</li>`).join('')}</ul>`);
     };
 
     RI.STYLE = `
-@page { size: A4; margin: 15mm 14mm 16mm; }
+@page { size: A4; margin: 16mm 15mm 18mm; @bottom-left { content: "DrainPilot 5.2 · Note de décision — à valider par un ingénieur hydraulicien"; font: 7pt 'Segoe UI', Arial, sans-serif; color: #6b7280; } @bottom-right { content: counter(page) " / " counter(pages); font: 7pt 'Segoe UI', Arial, sans-serif; color: #6b7280; } }
 * { box-sizing: border-box; }
-body { font-family: 'Segoe UI', Arial, sans-serif; color: #1f2937; font-size: 8.6pt; line-height: 1.45; margin: 0; padding: 0 2px; }
+body { font-family: 'Segoe UI', Arial, sans-serif; color: #1f2937; font-size: 9.2pt; line-height: 1.5; margin: 0; padding: 0 2px; }
 .barre { display: flex; justify-content: space-between; align-items: center; background: #1f3a5f; color: #fff; padding: 8px 12px; margin-bottom: 12px; border-radius: 4px; font-weight: 600; }
 .barre button { margin-left: 8px; padding: 5px 12px; border: 1px solid #fff; background: transparent; color: #fff; border-radius: 3px; cursor: pointer; }
 .barre button:first-child { background: #fff; color: #1f3a5f; }
-.entete { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #1f3a5f; padding-bottom: 8px; margin-bottom: 10px; }
-.marque { font-size: 9pt; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: #1f3a5f; }
-h1 { font-size: 16pt; margin: 2px 0; color: #111827; font-weight: 700; }
-.sous-titre, .date { color: #6b7280; font-size: 8pt; }
-section { margin-top: 14px; }
-h2 { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 11pt; color: #1f3a5f; border-bottom: 1px solid #1f3a5f; padding-bottom: 3px; margin: 0 0 8px; page-break-after: avoid; }
-h2 small, h3 small { font-size: 7.8pt; color: #4b5563; font-weight: 400; }
-h3 { font-size: 9pt; color: #111827; margin: 10px 0 4px; page-break-after: avoid; }
-h3.ligne { display: flex; justify-content: space-between; gap: 10px; }
+.entete { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; border-bottom: 2px solid #1f3a5f; padding-bottom: 8px; margin-bottom: 12px; }
+.marque { font-size: 8pt; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: #1f3a5f; }
+h1 { font-size: 17pt; margin: 3px 0 2px; color: #111827; font-weight: 700; line-height: 1.2; }
+.sous-titre { color: #4b5563; font-size: 8.4pt; } .date { color: #6b7280; font-size: 8pt; text-align: right; white-space: nowrap; }
+section { margin-top: 16px; }
+h2 { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 11.5pt; color: #1f3a5f; border-bottom: 1px solid #1f3a5f; padding-bottom: 3px; margin: 0 0 8px; break-after: avoid; }
+h2 small { font-size: 8pt; color: #4b5563; font-weight: 600; }
+h3 { font-size: 9.2pt; color: #111827; margin: 10px 0 4px; break-after: avoid; }
 p { margin: 0 0 5px; }
-.defs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px 12px; margin: 0 0 8px; padding: 7px 9px; background: #f6f8fb; border: 1px solid #e5e7eb; border-radius: 3px; }
-.defs div { min-width: 0; } dt { color: #6b7280; font-size: 7pt; text-transform: uppercase; letter-spacing: .3px; } dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
-.prov { display: block; font-weight: 400; color: #6b7280; font-size: 7pt; }
-.kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 6px 0 8px; }
-.kpi { border: 1px solid #e5e7eb; border-top: 2px solid #1f3a5f; padding: 5px 7px; page-break-inside: avoid; }
-.kpi span { display: block; color: #6b7280; font-size: 7pt; text-transform: uppercase; letter-spacing: .3px; }
-.kpi b { display: block; font-size: 10.5pt; color: #111827; } .kpi small { display: block; color: #6b7280; font-size: 7pt; }
-.kpi.crit { border-top-color: #b91c1c; } .kpi.vigil { border-top-color: #b45309; } .kpi.ok { border-top-color: #15803d; }
-.verdict { border: 1px solid #e5e7eb; border-left: 4px solid #1f3a5f; padding: 7px 10px; margin-bottom: 6px; page-break-inside: avoid; }
+.verdict { border: 1px solid #e5e7eb; border-left: 5px solid #1f3a5f; padding: 8px 12px; margin-bottom: 8px; break-inside: avoid; }
 .verdict.crit { border-left-color: #b91c1c; } .verdict.vigil { border-left-color: #b45309; } .verdict.ok { border-left-color: #15803d; }
-.verdict-t { font-weight: 700; font-size: 9.5pt; margin-bottom: 3px; } .orientation { color: #4b5563; font-style: italic; }
-.note { border-left: 2px solid #9ca3af; padding: 3px 0 3px 9px; margin: 6px 0 8px; color: #374151; }
-.note-t { font-size: 7pt; text-transform: uppercase; letter-spacing: .3px; color: #6b7280; font-weight: 700; margin-bottom: 2px; }
-.alerte { border: 1px solid #fca5a5; background: #fef2f2; padding: 5px 9px; margin: 6px 0; } .alerte ul { margin: 3px 0 0 16px; padding: 0; }
-.methode { color: #6b7280; font-size: 7.6pt; }
-table { width: 100%; border-collapse: collapse; margin: 0 0 8px; font-size: 7.6pt; }
-thead { display: table-header-group; } tr { page-break-inside: avoid; }
-th { text-align: left; color: #1f3a5f; font-weight: 700; border-bottom: 1.2px solid #1f3a5f; padding: 3px 5px; font-size: 7pt; text-transform: uppercase; letter-spacing: .2px; vertical-align: bottom; }
-td { padding: 3px 5px; border-bottom: .5px solid #e5e7eb; vertical-align: top; }
-tbody tr:nth-child(even) td { background: #f9fafb; } tfoot td { border-top: 1px solid #9ca3af; background: #f3f4f6; }
+.verdict-t { font-weight: 700; font-size: 10.5pt; margin-bottom: 3px; }
+.kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 6px 0 8px; }
+.kpi { border: 1px solid #e5e7eb; border-top: 3px solid #1f3a5f; padding: 6px 8px; break-inside: avoid; }
+.kpi span { display: block; color: #6b7280; font-size: 7.2pt; text-transform: uppercase; letter-spacing: .3px; }
+.kpi b { display: block; font-size: 13pt; color: #111827; line-height: 1.25; } .kpi small { display: block; color: #6b7280; font-size: 7.4pt; }
+.kpi.crit { border-top-color: #b91c1c; } .kpi.vigil { border-top-color: #b45309; } .kpi.ok { border-top-color: #15803d; }
+.decision { background: #f3f6fa; border-left: 3px solid #1f3a5f; padding: 7px 11px; margin: 8px 0; break-inside: avoid; }
+.note-t { font-size: 7.2pt; text-transform: uppercase; letter-spacing: .4px; color: #1f3a5f; font-weight: 700; margin-bottom: 2px; }
+ul.causes, ol.actions, ul.limites { margin: 4px 0 6px; padding-left: 18px; } ul.causes li, ol.actions li { margin-bottom: 4px; }
+ul.limites { color: #374151; font-size: 8.4pt; } ul.limites li { margin-bottom: 3px; }
+.methode { color: #6b7280; font-size: 7.8pt; }
+table { width: 100%; border-collapse: collapse; margin: 0 0 6px; font-size: 8.2pt; }
+thead { display: table-header-group; } tr { break-inside: avoid; }
+th { text-align: left; color: #1f3a5f; font-weight: 700; border-bottom: 1.2px solid #1f3a5f; padding: 3px 6px; font-size: 7.4pt; text-transform: uppercase; letter-spacing: .2px; vertical-align: bottom; }
+td { padding: 4px 6px; border-bottom: .5px solid #e5e7eb; vertical-align: top; }
+tfoot td { border-top: 1px solid #9ca3af; background: #f3f4f6; }
 .d { text-align: right; white-space: nowrap; } .vide { text-align: center; color: #6b7280; font-style: italic; }
 .comparatif { table-layout: fixed; } .comparatif td, .comparatif th { overflow-wrap: anywhere; }
-.comparatif td.crit { font-weight: 600; color: #4b5563; } .comparatif .reco { background: #eef4fb !important; } .comparatif th.reco { border-bottom-color: #15803d; }
-.badge { display: inline-block; padding: 0 5px; border: 1px solid #9ca3af; border-radius: 2px; font-weight: 700; font-size: 7pt; }
+.comparatif td.crit { font-weight: 600; color: #4b5563; } .comparatif .reco { background: #eef4fb; } .comparatif th.reco { border-bottom: 2.5px solid #15803d; }
+b.ok { color: #15803d; } b.non { color: #6b7280; }
+.badge { display: inline-block; padding: 0 4px; border: 1px solid #9ca3af; border-radius: 2px; font-weight: 700; font-size: 7pt; line-height: 1.4; }
 .badge.p1 { border-color: #b91c1c; color: #b91c1c; } .badge.p2 { border-color: #b45309; color: #b45309; } .badge.p3 { border-color: #15803d; color: #15803d; }
-.conclusion li, .limites li { margin-bottom: 4px; } .limites { color: #4b5563; font-size: 7.8pt; }
-footer { margin-top: 16px; border-top: 1px solid #d1d5db; padding-top: 5px; color: #6b7280; font-size: 7pt; }
+
+.bloc { break-inside: avoid; }
+footer { margin-top: 16px; border-top: 1px solid #d1d5db; padding-top: 5px; color: #6b7280; font-size: 7.6pt; }
 @media print { .no-print { display: none !important; } body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }`;
+
+    window._construireHtmlRapportDiagnostic = function (simData) {
+        const c = RI.contexte(simData || window._dernierResultatSimulation || {});
+        const corps = [RI.sectionEssentiel(c), RI.sectionCauses(c), RI.sectionOptions(c), RI.sectionProgramme(c),
+            RI.sectionDecisions(c), RI.sectionLimites(c)].join('');
+        return `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<title>Note de décision — ${RI.esc(c.bassin)}</title><style>${RI.STYLE}</style></head><body>
+<div class="barre no-print"><span>Aperçu avant impression</span><span><button onclick="window.print()">Imprimer / enregistrer en PDF</button><button onclick="window.close()">Fermer</button></span></div>
+${RI.entete(c)}${corps}
+<footer>Chiffres issus de la simulation EPA SWMM 5.2 (onde dynamique) et des règles d'expertise déterministes de DrainPilot.${c.reference ? ` Listes complètes, carte et contrôles de calcul : rapport de diagnostic ${RI.esc(c.reference)}.` : ''} Document d'aide à la décision, à valider par un ingénieur hydraulicien.</footer>
+</body></html>`;
+    };
 })();

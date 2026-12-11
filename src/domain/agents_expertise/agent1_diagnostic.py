@@ -5,6 +5,7 @@ Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
 Date de modification : 2026-12-11
 Objet : Agent Expert 1 : Diagnostic causal hydraulique et goulots d'étranglement
+        (P3-42 : volumes débordés tels que mesurés par SWMM, sans estimation)
 ================================================================================
 """
 
@@ -164,18 +165,21 @@ class AgentDiagnosticCausal:
         # 3. Analyse des débordements de regards
         for nid, n in node_results.items():
             if n.get("status") == "flooded":
-                h_flood = n.get("hours_flooded", 0.0)
-                vol_m3 = n.get("flood_volume_m3", 0.0)
-                pk_cms = n.get("peak_flood_flow_cms", 0.0)
-                if vol_m3 <= 0.0 and h_flood > 0 and pk_cms > 0:
-                    vol_m3 = max(round(0.5 * pk_cms * (h_flood * 3600.0), 3), 0.05)
-                vol_arrondi = round(vol_m3, 2) if vol_m3 < 10.0 else round(vol_m3, 1)
+                h_flood = n.get("hours_flooded", 0.0) or 0.0
+                # P3-42 — volume MESURÉ par SWMM (Node Flooding Summary), jamais
+                # reconstitué : l'ancienne estimation 0,5 × Qmax × durée (min.
+                # 0,05 m³) prêtait des déversements que SWMM ne mesure pas.
+                vol_m3 = float(n.get("flood_volume_m3", 0.0) or 0.0)
+                pk_cms = n.get("peak_flood_flow_cms", 0.0) or 0.0
+                mesure = vol_m3 > 0.0
                 flooded_nodes_detail.append({
                     "node_id": nid,
                     "hours_flooded": round(h_flood, 2),
-                    "flood_volume_m3": vol_arrondi,
+                    "flood_volume_m3": round(vol_m3, 2) if vol_m3 < 10.0 else round(vol_m3, 1),
                     "peak_flow_cms": round(pk_cms, 3),
-                    "diagnostic": "Débordement avec inondation superficielle de voirie"
+                    "deversement_mesure": mesure,
+                    "diagnostic": ("Débordement avec inondation superficielle de voirie" if mesure else
+                                   "Mise en pression jusqu'au tampon, déversement inférieur à la résolution du rapport SWMM (≈ 1 m³)"),
                 })
 
         nb_deb = len(flooded_nodes_detail)
@@ -189,8 +193,8 @@ class AgentDiagnosticCausal:
                 f"travaillent en charge (Q/Qcap ≥ 1 ou h/D ≥ 1). Cette mise en pression résulte d'un effet de remous hydraulique (backwater)"
                 + (f", amplifié par {nb_goul} goulot(s) d'étranglement géométrique où le diamètre diminue anormalement vers l'aval. "
                    if nb_goul else ", sans goulot d'étranglement géométrique (aucune réduction de diamètre vers l'aval). ")
-                + 
-                f"La ligne d'eau piézométrique dépasse la cote tampon du terrain naturel, provoquant des reflux et des stagnations d'eau sur les voiries urbaines."
+                +
+                "La ligne d'eau piézométrique dépasse la cote tampon du terrain naturel, provoquant des reflux et des stagnations d'eau sur les voiries urbaines."
             )
         else:
             note_technique = (
@@ -207,6 +211,7 @@ class AgentDiagnosticCausal:
             "nb_goulots": len(bottlenecks),
             "bottlenecks": bottlenecks,
             "nb_debordements": len(flooded_nodes_detail),
+            "nb_debordements_mesures": sum(1 for f in flooded_nodes_detail if f["deversement_mesure"]),
             "flooded_nodes": flooded_nodes_detail,
             "nb_autocurage_faible": len(low_velocity_links),
             "low_velocity_links": low_velocity_links[:6],

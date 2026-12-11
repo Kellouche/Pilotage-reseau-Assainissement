@@ -4,14 +4,14 @@
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-04-20
  * Date de modification : 2026-12-11
- * Objet : Impression de la synthèse d'expertise (A4) et téléchargement du
- *         rapport PDF. P3-41 — le document imprimable est construit par
- *         rapport_sections*.js à partir des seules données de la simulation.
+ * Objet : Impression de la note de décision (A4) et téléchargement du
+ *         rapport PDF. P3-42 — la note est construite par rapport_sections*.js
+ *         à partir des seules données de la simulation et des agents.
  * ================================================================================
  */
 
 // ==========================================
-        // IMPRESSION DE LA SYNTHÈSE D'EXPERTISE (« Imprimer la synthèse »)
+        // IMPRESSION DE LA NOTE DE DÉCISION
         // ==========================================
         window.imprimerDiagnosticTechniqueComplet = function() {
             const simData = window._dernierResultatSimulation;
@@ -23,13 +23,13 @@
             try {
                 docHtml = window._construireHtmlRapportDiagnostic(simData);
             } catch (err) {
-                console.error("Erreur génération rapport diagnostic:", err);
-                window.dialogueAlerte("Impossible de générer le rapport d'expertise :\n" + (err && err.message ? err.message : err), 'erreur');
+                console.error("Erreur génération de la note de décision :", err);
+                window.dialogueAlerte("Impossible de générer la note de décision :\n" + (err && err.message ? err.message : err), 'erreur');
                 return;
             }
             const printWin = window.open('', '_blank');
             if (!printWin) {
-                window.dialogueAlerte("Veuillez autoriser l'ouverture des fenêtres pop-up dans votre navigateur pour imprimer la synthèse.", 'info');
+                window.dialogueAlerte("Veuillez autoriser l'ouverture des fenêtres pop-up dans votre navigateur pour imprimer la note de décision.", 'info');
                 return;
             }
             printWin.document.open();

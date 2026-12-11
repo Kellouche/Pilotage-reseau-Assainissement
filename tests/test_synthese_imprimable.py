@@ -4,10 +4,11 @@ Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-12-11
 Date de modification : 2026-12-11
-Objet : Tests P3-41 — synthèse d'expertise imprimable (« Imprimer la
-        synthèse ») : aucune valeur figée, ordre de chargement, et génération
-        réelle du document par Node à partir d'un résultat « à plat »
-        (valeurs restituées, texte échappé, pas de « undefined »/« NaN »).
+Objet : Tests P3-41/P3-42 — note de décision imprimable : aucune valeur
+        figée, ordre de chargement, et génération réelle du document par
+        Node à partir d'un résultat « à plat » (valeurs restituées, texte
+        échappé, pas de « undefined »/« NaN »), structure courte de la note
+        (aucune liste exhaustive, arbitrage chiffré, budget réconcilié).
 ================================================================================
 """
 import html
@@ -47,37 +48,52 @@ def test_ordre_de_chargement_et_taille():
 def _resultat():
     variantes = [
         {"id": "V1", "nom": "Variante 1 : 100 % tout-réseau", "cout_total_dzd": 1_000_000, "score_resilience": 6.0,
-         "criteres_score": {"capacite_pct": 100.0, "ecretement_pct": 0.0}, "statut": "NON RETENU"},
-        {"id": "V3", "nom": "Variante 3 : Mixte optimisée", "cout_total_dzd": 800_000, "score_resilience": None,
-         "recalibrage_ml": 120.5, "volume_retention_m3": 900, "statut": "RECOMMANDÉ OFFICIELLEMENT"},
+         "recalibrage_ml": 140.0, "nb_troncons": 2, "volume_retention_m3": 0,
+         "criteres_score": {"capacite_pct": 100.0, "ecretement_pct": 0.0}, "statut": "NON RETENU",
+         "risque_aval": "ÉLEVÉ (report direct)", "emprise_fonciere": "Nulle", "delai_mois": "18 à 24 mois"},
+        {"id": "V3", "nom": "Variante 3 : Mixte optimisée — recalibrage ciblé", "cout_total_dzd": 1_450_000,
+         "cout_retention_dzd": 450_000, "score_resilience": 10.0, "recalibrage_ml": 120.5, "nb_troncons": 1,
+         "volume_retention_m3": 900, "criteres_score": {"capacite_pct": 100.0, "ecretement_pct": 100.0},
+         "statut": "RECOMMANDÉ", "risque_aval": "Minimal", "emprise_fonciere": "Modérée", "delai_mois": "10 à 14 mois"},
     ]
+    # 12 regards déversants : la note n'en montre que 5 (listes complètes au PDF)
+    deb = [{"node_id": f"N{i}", "flood_volume_m3": float(100 - i), "hours_flooded": 0.5} for i in range(12)]
+    deb.append({"node_id": "N99", "flood_volume_m3": 0.0, "hours_flooded": 0.01})
     return {
-        "peak_outflow_m3s": 5.028, "total_outflow_m3": 17_770.0, "flooded_nodes_count": 2,
-        "routing_continuity_error_pct": 0.12, "project_name": "Projet <script>alert(1)</script>",
-        "meta": {"bassin_nom": "Zone 03", "total_area_ha": 15.08, "buffer_m": 35,
-                 "pluvio_station": "Station témoin", "hydro_params": {"horton_f0": 75.0, "imperv_pct": 65.0},
-                 "hydro_provenance": {"horton_f0": "defaut"}},
-        "node_results": {"N1": {}, "N2": {}, "N3": {}},
-        "conduit_results": {"C_1": {}, "C_2": {}},
+        "simulation_id": "5f362b34-79a5-4ecc-bca3-eaa5ed8f0d54",
+        "peak_outflow_m3s": 5.028, "peak_time_str": "01:15", "total_outflow_m3": 17_770.0, "total_runoff_volume_m3": 23_820.0,
+        "flooded_nodes_count": 13, "runoff_continuity_error_pct": -0.36, "routing_continuity_error_pct": 0.12,
+        "pluvio_periode_retour": "T = 10 ans", "pluvio_intensite_max_mmh": 92.4, "pluvio_hauteur_totale_mm": 48.0,
+        "project_name": "Projet <script>alert(1)</script>",
+        "meta": {"bassin_nom": "Zone 03", "total_area_ha": 15.08, "buffer_m": 35, "duree_heures": 4,
+                 "source_altimetrique": "Pente moyenne utilisateur (1.0%)",
+                 "hydro_provenance": {"horton_f0": "defaut", "imperv_pct": "projet"}},
+        "node_results": {**{f"N{i}": {"type": "JUNCTION"} for i in range(20)}, "OUT_1": {"type": "OUTFALL"}},
+        "conduit_results": {"C_1": {}, "C_2": {}, "C_3": {}},
         "buffer_sensitivity": {"active_buffer_m": 35, "recommended_buffer_m": 45, "curve": [
-            {"buffer_m": 35, "surface_ha": 15.08, "peak_flow_m3s": 5.028, "volume_m3": 17770, "gain_pct": 0},
-            {"buffer_m": 45, "surface_ha": 17.52, "peak_flow_m3s": 5.712, "volume_m3": 20645, "gain_pct": 16.2,
-             "is_recommended": True}]},
+            {"buffer_m": 35, "surface_ha": 15.08, "peak_flow_m3s": 5.028},
+            {"buffer_m": 45, "surface_ha": 17.52, "peak_flow_m3s": 5.712, "is_recommended": True}]},
         "agents_expertise": {
-            "diagnostic_causal": {"nb_debordements": 2, "nb_surcharges": 1,
-                                  "flooded_nodes": [{"node_id": "N1", "flood_volume_m3": 386.0},
-                                                    {"node_id": "N2", "flood_volume_m3": 14.0}],
-                                  "surcharged_links": [{"cid": "C_1", "flow_ratio": 1.4, "depth_ratio": 1.0}]},
-            "synthese_executive": {"verdict": "VULNÉRABILITÉ ÉLEVÉE", "score_resilience_reseau": 38,
-                                   "detail_resilience": {"regards_sans_debordement_pct": 31.7, "troncons_hors_charge_pct": 10.2,
-                                                         "volume_contenu_pct": 74.4, "ponderation": "40/30/30"}},
-            "analyse_variantes_financiere": {"variantes": variantes, "variante_recommandee": "V3",
-                                             "economie_realisee_dzd": 200_000, "economie_pourcentage": 20.0},
-            "prescriptions_genie_civil": {"nb_troncons_a_recalibrer": 1, "metres_lineaires_totaux": 1613.8,
-                                          "decomposition_bpu": {"terrassement_blindage_pct": 30.0,
-                                                                "montant_terrassement_dzd": 27_488_100.0}},
-            "matrice_risques": {"synthese": {"nb_p1_critique": 1}, "actions_liste": [
-                {"priorite": "P1", "cible": "C_1", "action_requise": "Recalibrage", "estimation_cout_dzd": 10}]},
+            "diagnostic_causal": {"nb_debordements": 13, "nb_surcharges": 2, "nb_goulots": 0, "flooded_nodes": deb,
+                                  "surcharged_links": [{"cid": "C_1", "flow_ratio": 1.4, "upstream": "N1", "downstream": "N2"},
+                                                       {"cid": "C_2", "flow_ratio": 0.9}]},
+            "controle_modele_hydraulique": {"fiabilite_modele": "SAIN"},
+            "analyse_variantes_financiere": {
+                "variantes": variantes, "variante_recommandee": "V3", "methode_score": "Score sur 10 = 60/40.",
+                "regle_decision": "Meilleur score, puis moindre coût.",
+                "ratios_directeurs": {"van_actualisee_20ans_dzd": -300_000, "dommages_annuels_evites_dzd": 60_000,
+                                      "population_protegee_hab": 1915, "payback_annees": 24.2, "taux_actualisation_pct": 6.0}},
+            "prescriptions_genie_civil": {"nb_troncons_a_recalibrer": 1, "nb_troncons_suffisants_remous": 1,
+                                          "metres_lineaires_totaux": 120.5, "cout_global_estime_dzd": 1_000_000,
+                                          "prescriptions": [{"cid": "C_1", "diam_actuel_mm": 400, "diam_prescrit_mm": 600,
+                                                             "materiau": "PEHD", "longueur_m": 120.5}]},
+            "solutions_hydrologie_durable": {"surface_bassin_m2": 500},
+            "matrice_risques": {
+                "synthese": {"nb_p1_critique": 1, "nb_p2_majeur": 0, "nb_p3_maintenance": 0, "cout_p1_dzd": 1_000_000,
+                             "cout_p2_dzd": 0, "cout_p3_dzd": 0, "cout_total_dzd": 1_000_000},
+                "regards_sous_surveillance": ["N99"],
+                "actions_liste": [{"priorite": "P1", "cible": "C_1 (N1→N2)", "type_risque": "Submersion voirie au regard N1 (99 m³)",
+                                   "action_requise": "Recalibrage", "estimation_cout_dzd": 1_000_000}]},
         },
     }
 
@@ -105,11 +121,19 @@ def test_document_genere_depuis_un_resultat_a_plat(tmp_path):
     texte = html.unescape(re.sub(r"<[^>]+>", " ", corps))
     texte = re.sub(r"\s+", " ", texte.replace("\u202f", " ").replace("\xa0", " "))
     assert "<script>alert(1)" not in sortie and "&lt;script&gt;" in sortie
-    for attendu in ["5,028 m³/s", "17 770 m³", "2 / 3", "1 / 2", "38 / 100", "400 m³", "Station témoin",
-                    "75,0 mm/h", "valeur par défaut", "Terrassement et blindage (30 %) 27 488 100,00 DA",
-                    "Total du programme : 1 conduites (1 613,8 ml)", "à évaluer par simulation de la variante",
-                    "capacité 100 % · écrêtement 0 %", "Rayon recommandé : 45 m", "Simulé", "Recommandé",
-                    "Analyse multicritère des variantes d'aménagement et décision d'investissement"]:
+    for attendu in ["Note de décision", "Assainissement pluvial du bassin Zone 03", "Rapport détaillé : DP-5F362B34",
+                    "13 regard(s) sur 20 atteignent la surface, dont 12 déversent", "5,03 m³/s", "atteint à 01:15",
+                    "Décision proposée", "Retenir la Variante 3 : Mixte optimisée (1,5 M DA)",
+                    "Insuffisance de capacité : 1 tronçon(s)", "Mise en charge par remous : 1 tronçon(s)",
+                    "P1 C_1 : Recalibrage", "Ces 5 regards concentrent", "1 regard(s) atteignent le tampon sans déversement mesurable",
+                    "Ø 400 → DN 600", "10,0 / 10", "RECOMMANDÉ", "coûte 0,5 M DA de plus que la Variante 1",
+                    "900 m³ de stockage", "n'amortissent pas l'investissement", "Enveloppe globale",
+                    "Faire lever les cotes radier", "Valider les paramètres hydrologiques laissés à leur valeur par défaut : infiltration f₀.",
+                    "Surveiller en épisode pluvieux les 1 regard(s)", "la surface drainée augmente de 16 % et le débit de pointe de 14 %",
+                    "erreur de continuité maximale 0,36 %"]:
         assert attendu in texte, attendu
+    # Note courte : ni liste exhaustive des regards, ni bordereau, ni sections du rapport PDF
+    for absent in ["N11", "Bordereau", "Matrice comparative", "Sensibilité au rayon tampon", "Note exécutive"]:
+        assert absent not in texte, absent
     for interdit in ["undefined", "NaN", "null", "[object Object]"]:
         assert interdit not in texte, interdit
