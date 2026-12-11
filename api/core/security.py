@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-29
+Date de modification : 2026-12-11
 Objet : Utilitaires de chiffrement, tokens sécurisés et protection CSRF/XSS
 ================================================================================
 """
@@ -35,6 +35,19 @@ ROLE_HIERARCHY = {
     "owner": 40,
     "super_admin": 40,
 }
+
+# P0-21 — routes accessibles avec un mot de passe provisoire.
+ROUTES_MOT_DE_PASSE_PROVISOIRE = frozenset({
+    "/api/v1/auth/me",
+    "/api/v1/auth/change-password",
+    "/api/v1/auth/logout",
+})
+
+
+def adhesions_actives(user) -> list:
+    """Adhésions qui donnent accès (P0-21 : hors invitations en attente)."""
+    return [m for m in user.memberships if not m.invitation_en_attente]
+
 
 # ---------------------------------------------------------------------------
 # Allowlist publique officielle (Lot A1 — §4.4)
@@ -189,8 +202,18 @@ def get_tenant_context(
             detail="Compte non vérifié. Veuillez saisir le code d'activation reçu par e-mail.",
         )
 
-    # Résolution de l'organisation active et du rôle
-    memberships = user.memberships
+    # P0-21 : un mot de passe provisoire (attribué par un administrateur) doit
+    # être changé avant tout accès ; seules les routes du compte restent ouvertes.
+    if user.mot_de_passe_provisoire and request.url.path not in ROUTES_MOT_DE_PASSE_PROVISOIRE:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Mot de passe provisoire : changez-le avant de continuer.",
+            headers={"X-DrainPilot-Action": "changer-mot-de-passe"},
+        )
+
+    # Résolution de l'organisation active et du rôle — P0-21 : une invitation
+    # en attente ne donne aucun accès.
+    memberships = adhesions_actives(user)
     if not memberships:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,

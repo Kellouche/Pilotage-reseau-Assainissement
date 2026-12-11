@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-11-29 (P0-18 : export/suppression compte)
+Date de modification : 2026-12-11 (P0-18 : export/suppression compte)
 Objet : Profil utilisateur, changement de mot de passe, endpoint /me et gestion
         des cles API (extrait de routes/auth.py)
 ================================================================================
@@ -185,6 +185,7 @@ def delete_my_account(
                 Membership.org_id == m.org_id,
                 Membership.role == "owner",
                 Membership.user_id != user.id,
+                Membership.invitation_en_attente.is_(False),
             )
         ).scalars().all()
         if not autres_owners:
@@ -286,6 +287,8 @@ def change_user_password(
     user.password_hash = hash_password(payload.new_password)
     # P0-08 : révoque les refresh tokens émis avant ce changement
     user.password_changed_at = datetime.now(UTC)
+    # P0-21 : le mot de passe provisoire est remplacé, l'accès est rétabli
+    user.mot_de_passe_provisoire = False
     db.commit()
     return {"status": "ok", "message": "Votre mot de passe a été modifié avec succès."}
 
@@ -308,15 +311,17 @@ def get_current_user_profile(
 
     # Rafraîchir les adhésions
     user_memberships = []
+    invitations = []  # P0-21 : invitations en attente, sans accès
     for m in user.memberships:
         org_rel = db.execute(select(Organization).where(Organization.id == m.org_id)).scalar_one_or_none()
-        user_memberships.append({
+        entree = {
             "org_id": m.org_id,
             "org_name": org_rel.name if org_rel else "Inconnue",
             "org_slug": org_rel.slug if org_rel else "",
             "role": m.role,
             "billing_plan": org_rel.billing_plan if org_rel else "demo",
-        })
+        }
+        (invitations if m.invitation_en_attente else user_memberships).append(entree)
 
     features = get_organization_features(ctx.org)
     trial_status = get_trial_status(ctx.org)
@@ -328,6 +333,8 @@ def get_current_user_profile(
             full_name=user.full_name,
             is_active=user.is_active,
             is_superadmin=user.is_superadmin,
+            email_verified=user.email_verified,
+            mot_de_passe_provisoire=bool(user.mot_de_passe_provisoire),
         ),
         active_organization=OrgSummary(
             id=ctx.org.id,
@@ -339,6 +346,7 @@ def get_current_user_profile(
             role=ctx.role,
         ),
         memberships=user_memberships,
+        invitations_en_attente=invitations,
         features=features,
         trial_status=trial_status,
     )

@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-12-03
+Date de modification : 2026-12-11
 Objet : Resultats par bassin : simulation, historique, validation buffer, agents, cotes suspectes (extrait de api/routes/simulations.py)
 ================================================================================
 """
@@ -509,7 +509,11 @@ def lister_cotes_suspectes_endpoint(
     org_id = _org_id_requete(tenant)
     try:
         proj = _resoudre_projet_pour_simulation(db, org_id, None)
-    except (ProjetAmbigu, ContexteSimulationIntrouvable) as e:
+    except ContexteSimulationIntrouvable:
+        # Organisation sans réseau : aucune cote à valider (état vide, pas
+        # d'erreur — le badge du cockpit l'interroge à chaque ouverture).
+        return {"status": "success", "project_id": None, "total": 0, "items": []}
+    except ProjetAmbigu as e:
         raise HTTPException(status_code=404, detail=str(e))
 
     from api.services.cotes_suspectes_service import lister_cotes_suspectes_projet

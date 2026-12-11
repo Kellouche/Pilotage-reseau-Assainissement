@@ -43,7 +43,7 @@
 
 | Phase | Intitulé | Tâches | Fait | Statut | Porte de sortie |
 |---|---|---|---|---|---|
-| **P0** | Sécurité & vérité documentaire | 18 | 17 | Quasi bouclée — reste P0-04 | §2.4 |
+| **P0** | Sécurité & vérité documentaire | 19 | 18 | Quasi bouclée — reste P0-04 ; P0-21 (audit personas) livrée le 11/12 | §2.4 |
 | **P1** | Industrialisation (Docker, CI, calcul async, état partagé, observabilité) | 67 | 65 | **QUASI TERMINÉE** — reste P1-31/32 (CI) | §3.12 |
 | **P2** | Fiabilité métier & Contrôle Qualité V2 | 30 | 22 (+1~) | **En cours** — P2-01/02/03, P2-21, P2-24→26, P2-28 restantes | §4.7 |
 | **P3** | UX, accessibilité, i18n | 30 | 0 | Non démarrée (chantier `/qualite` y contribue) | §5.7 |
@@ -124,6 +124,11 @@
   - Réalisé : autorisation d'usage **et** de diffusion du réseau « Ville » (données démo, golden_dataset, benchmarks) **confirmée par écrit par le propriétaire** (décision consignée dans cette roadmap, §2.4). Réserve : le dépôt Git reste privé ; toute ouverture publique exige une nouvelle confirmation écrite. Conséquence pour P1-65 : la diffusion CI du GPKG « Ville » est autorisée (versioning/LFS/artefact restent à trancher).
 - [x] **P0-18 · P2 · M — Données personnelles** — livré 29/11
   - Réalisé : `GET /auth/me/export` (export JSON : profil, adhésions, métadonnées clés API, audits, fiches terrain) ; `DELETE /auth/me` (mot de passe requis, garde-fou dernier owner, anonymisation audits/fiches terrain, journal `user.account_deleted`) ; document `docs/06_CONFORMITE_DONNEES_PERSONNELLES.md` (registre des traitements, durées, droits, points ouverts loi 18-07). 7 tests `test_p0_18_donnees_personnelles.py` ; validation E2E API (export 200, 409 dernier owner, 400 mauvais mot de passe).
+
+- [x] **P0-21 · P1 · S — Collaborateurs : mot de passe provisoire et invitations** — livré 11/12
+  - Constat : audit d'usage du 11/12 (`docs/AUDIT_USAGE_PERSONAS.md`, F-03 et F-04) — tout collaborateur créé sans mot de passe recevait `SwmmPass2026!`, sans changement imposé ; l'e-mail d'un compte existant d'une autre organisation l'y rattachait sans son accord ; un rôle inconnu devenait `engineer` ; un `admin` pouvait attribuer `owner` et révoquer un propriétaire.
+  - Réalisé : colonnes `users.mot_de_passe_provisoire` et `memberships.invitation_en_attente` (booléens `false` par défaut : aucun accès existant modifié ; migration `m3n4o5p6q7r8` + migration douce). Nouveau compte : mot de passe aléatoire (`secrets`) renvoyé une seule fois, puis 403 sur toute route hors `/auth/me`, `/auth/change-password` et `/auth/logout` tant qu'il n'est pas changé (en-tête `X-DrainPilot-Action: changer-mot-de-passe`). Compte existant : invitation en attente sans aucun accès (contexte tenant, connexion et `/auth/me` l'ignorent), acceptée ou refusée par l'invité seul (`POST /organization/invitations/{org_id}/accepter|refuser`, 404 sinon). Rôle inconnu : 422 ; rôle attribué ou révoqué supérieur au sien : 403. Interface : changement imposé dès la page de connexion (`static/js/auth/mot_de_passe_provisoire.js`), fenêtre non fermable dans le cockpit si la session est déjà ouverte, bandeau Accepter/Refuser des invitations (`static/js/app/compte_acces.js`). Au passage : `/simulations/cotes-suspectes` renvoie un état vide au lieu de 404 pour une organisation sans réseau (erreur console à chaque ouverture du cockpit pour tout nouveau compte).
+  - CA : `tests/test_p0_21_collaborateurs.py` (12 tests) ; 10 en échec sur le code d'origine. `alembic upgrade/downgrade/upgrade/check` OK. Validation navigateur : agent créé par l'admin (changement imposé puis cockpit, 0 erreur console), invité existant (bandeau, acceptation, accès à l'organisation, 0 erreur console). Limite connue : le cockpit n'a pas encore de sélecteur d'organisation active — une invitation acceptée donne l'accès par l'API (`X-Organization-Id`) mais pas encore de bascule dans l'interface (backlog, à traiter avec l'écran d'équipe).
 
 **Porte de sortie P0** : `P0-01` à `P0-12` terminées, CI verte avec les tests de sécurité correspondants.
 
@@ -524,6 +529,7 @@ Test « 72 h hors-ligne » sans perte ; 0 jeton en clair ; conflits tous arbitra
 - Jumeau numérique, IoT/SCADA, RTC, qualité de l'eau (gel 2027 — `docs/04` §5.3).
 - Multi-région / haute disponibilité (à évaluer après les premiers clients).
 - Orchestrateur (Kubernetes) si le compose mono-hôte devient limitant.
+- 2026-12-11 (P0-21) — **Sélecteur d'organisation active** : un utilisateur membre de plusieurs organisations (invitation acceptée) n'a aucun moyen de basculer dans l'interface ; l'API le permet déjà (`X-Organization-Id`). À traiter avec l'écran d'équipe (plan de rattrapage, P3-47).
 - _(ajouter ici toute découverte, avec date et origine)_
 
 ---
@@ -547,6 +553,7 @@ Test « 72 h hors-ligne » sans perte ; 0 jeton en clair ; conflits tous arbitra
 | 2026-11-29 | P0-10 | Licences signées Ed25519 : `api/core/license_token.py` (SP-LIC2.<payload>.<sig>, vérif hors-ligne), table `license_revocations` + endpoint `/admin/licenses/revoke`, émission signée à l'approbation BC si `LICENSE_PRIVATE_KEY_B64` configurée — 12 tests `test_p0_10_license_signed.py` | commit dédié |
 | 2026-12-06 | — | **Reprise de pilotage** : tableau §1 resynchronisé avec l'état réel des cases (P0 17/18, P1 64/67, P2 18/30+1~). P1 quasi terminée — solde : P1-05 (protection `master`, action admin GitHub manuelle), P1-31 (Trivy, verdict au prochain run CI), P1-32 (smoke test compose CI). Chantier `/qualite` (perf `/scores-bassins` 24 s→1,6 s, filtres/bassins/N3, grille filtres) mené en session UX — alimente P2-12 et prépare P3-11 | ce fichier §1/§9 |
 | 2026-12-06 | P1-05 | **Protection `master` activée** (ruleset GitHub par le propriétaire) : push direct refusé, PR + checks CI obligatoires → bascule effective de la livraison sur branche + PR (AGENTS.md §1 mis à jour ; `gh` absent → PR via lien de comparaison) | ce fichier §1/§9 |
+| 2026-12-11 | P0-21 | Collaborateurs (constats F-03/F-04 de l'audit d'usage) : fin du mot de passe par défaut, mot de passe provisoire aléatoire à changer avant tout accès, compte existant invité sans accès avant acceptation, rôle inconnu 422, pas d'attribution ni de révocation au-dessus de son rang ; état vide des cotes suspectes sans réseau | `tests/test_p0_21_collaborateurs.py` |
 
 ### Mesures de référence à renseigner (`P1-02`)
 

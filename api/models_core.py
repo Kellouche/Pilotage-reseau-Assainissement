@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-11-29
+Date de modification : 2026-12-11
 Objet : Modele ORM — socle SaaS multi-tenant (orgs, users, jobs, audit) (extrait de api/models.py)
 ================================================================================
 """
@@ -84,6 +84,9 @@ class User(Base):
     verification_code_expires_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     verification_attempts: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     password_changed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    # P0-21 : mot de passe attribué par un administrateur — changement imposé
+    # avant tout accès aux données de l'organisation.
+    mot_de_passe_provisoire: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
     is_superadmin: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     locale: Mapped[str] = mapped_column(String(10), default="fr", nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utc_now, nullable=False)
@@ -105,6 +108,9 @@ class Membership(Base):
     user_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
     role: Mapped[str] = mapped_column(String(50), default="engineer", nullable=False)  # owner, admin, engineer, field_operator, viewer
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utc_now, nullable=False)
+    # P0-21 : un compte existant invité dans une autre organisation n'y a
+    # aucun accès tant qu'il n'a pas accepté l'invitation.
+    invitation_en_attente: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
 
     organization: Mapped["Organization"] = relationship("Organization", back_populates="memberships")
     user: Mapped["User"] = relationship("User", back_populates="memberships")
