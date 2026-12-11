@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-29
+Date de modification : 2026-12-11
 Objet : Endpoints d'authentification JWT, inscription, connexion et sessions
 ================================================================================
 """
@@ -59,11 +59,13 @@ router = APIRouter(prefix="/auth", tags=["Authentification & Multi-Tenant"])
 _RESEND_MIN_INTERVALLE_S = 60.0
 _RESEND_MAX_PAR_HEURE = 5
 _RESEND_FENETRE_S = 3600.0
+from api.core import anti_brute_force as abf  # noqa: E402
 from api.core.rate_limit import get_limiter as _get_limiter
 
 _RESEND_MIN = _get_limiter("resend_min", max_hits=1, window_s=_RESEND_MIN_INTERVALLE_S)
 _RESEND_HEURE = _get_limiter("resend_h", max_hits=_RESEND_MAX_PAR_HEURE, window_s=_RESEND_FENETRE_S)
 _LOGIN = _get_limiter("login", max_hits=10, window_s=300.0)
+_MSG_BLOCAGE = "Trop de tentatives de connexion. Veuillez patienter avant de réessayer."
 
 
 def _resend_autorise(email: str) -> Tuple[bool, int]:
@@ -372,6 +374,7 @@ def login(
     payload: LoginRequest,
     response: Response,
     db: Session = Depends(get_db),
+    request: Request = None,
 ):
     """
     Authentifie l'utilisateur par e-mail et mot de passe (vérification Argon2id).
@@ -388,8 +391,19 @@ def login(
             headers={"Retry-After": str(_retry_login)},
         )
 
+    # P0-04 — blocage progressif par couple (e-mail, IP) après 5 échecs,
+    # vérifié avant les identifiants (même un bon mot de passe est refusé).
+    _ip = request.client.host if request is not None and request.client else "inconnue"
+    _bloc = abf.secondes_de_blocage(_email_login, _ip)
+    if _bloc:
+        raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=_MSG_BLOCAGE,
+                            headers={"Retry-After": str(_bloc)})
+
     user, auth_status = check_user_credentials(db, payload.email, payload.password)
     if auth_status in ("not_found", "invalid_password"):
+        _duree = abf.enregistrer_echec(_email_login, _ip)
+        if _duree:
+            abf.journaliser_blocage(db, _email_login, _ip, _duree)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Identifiants incorrects. Veuillez vérifier vos accès ou créer un compte si ce n'est pas déjà fait.",
@@ -399,6 +413,7 @@ def login(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Ce compte utilisateur est inactif ou désactivé.",
         )
+    abf.reinitialiser(_email_login, _ip)  # identifiants valides
 
     # Récupération de l'adhésion par défaut
     memberships = user.memberships

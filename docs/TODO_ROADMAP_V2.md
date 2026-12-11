@@ -43,7 +43,7 @@
 
 | Phase | Intitulé | Tâches | Fait | Statut | Porte de sortie |
 |---|---|---|---|---|---|
-| **P0** | Sécurité & vérité documentaire | 18 | 17 | Quasi bouclée — reste P0-04 | §2.4 |
+| **P0** | Sécurité & vérité documentaire | 18 | 18 | **Bouclée** (P0-04 livrée le 11/12) | §2.4 |
 | **P1** | Industrialisation (Docker, CI, calcul async, état partagé, observabilité) | 67 | 65 | **QUASI TERMINÉE** — reste P1-31/32 (CI) | §3.12 |
 | **P2** | Fiabilité métier & Contrôle Qualité V2 | 30 | 22 (+1~) | **En cours** — P2-01/02/03, P2-21, P2-24→26, P2-28 restantes | §4.7 |
 | **P3** | UX, accessibilité, i18n | 30 | 0 | Non démarrée (chantier `/qualite` y contribue) | §5.7 |
@@ -70,7 +70,7 @@
   - Fichier : `api/main.py` (lignes ~102–112, présence de `"*"` avec `allow_credentials=True`).
   - Actions : lire les origines depuis `CORS_ALLOWED_ORIGINS` ; supprimer `"*"` ; restreindre `allow_methods` et `allow_headers` au nécessaire.
   - CA : requête avec `Origin` non listée → pas d'en-tête `Access-Control-Allow-Origin`. Test.
-- [ ] **P0-04 · P1 · M — Anti-brute-force login**
+- [x] **P0-04 · P1 · M — Anti-brute-force login** _(fait 2026-12-11 — `api/core/anti_brute_force.py` : échecs comptés par empreinte SHA-256 du couple (e-mail, IP) dans Redis (repli mémoire) ; 5 échecs → blocage 15 min, doublé à chaque récidive dans les 24 h (plafond 24 h) ; blocage vérifié avant les identifiants (bon mot de passe refusé pendant le blocage) ; succès → compteurs remis à zéro ; même réponse 401/429 pour un compte existant ou non ; trace `auth.login_bloque` dans l'audit chaîné de l'organisation ; limiteur P1-44 (10/5 min par e-mail) conservé contre la rotation d'IP — 9 tests `test_p0_04_anti_brute_force.py`)_
   - Actions : compteur d'échecs par (email, IP) dans Redis ; blocage progressif (5 échecs → 15 min) ; message neutre (pas d'énumération de comptes) ; journalisation dans l'audit.
   - CA : 6e tentative erronée → HTTP 429 avec `Retry-After`. Test.
 - [x] **P0-05 · P1 · S — Code de vérification email durci** _(fait 2026-11-29 — empreinte HMAC-SHA256, 5 tentatives puis invalidation, resend limité 1/min + 5/h)_
@@ -436,6 +436,7 @@
 - [ ] **P3-28 · P3 · S — Mode sombre / contraste élevé** (si retenu par le design système).
 - [ ] **P3-29 · P3 · S — Landing et pages publiques** : performances, SEO de base, page « Sécurité & données » (hébergement, sauvegardes).
 - [ ] **P3-30 · P2 · M — Tests e2e** couvrant les 4 parcours de `docs/01` §2.
+- [ ] **P3-42 · P1 · L — Synthèse imprimable au niveau d'un rapport d'expertise** : retour du propriétaire (11/12) — le « Rapport d'expertise hydraulique et prescriptions de travaux » du bouton « Imprimer la synthèse » reste en deçà des attentes sur le fond comme sur la forme, et reprend mal les résultats les plus pertinents de l'expertise, complémentaires du rapport PDF. Actions : cadrer avec le propriétaire le rôle de la synthèse face au PDF (P3-35) et la liste des résultats à porter ; refondre structure, hiérarchie et mise en page ; chiffres lus sur la simulation. CA : contenu validé par le propriétaire sur un bassin réel ; aucune valeur figée ; validation navigateur sans erreur console.
 
 ### 5.7 Porte de sortie P3
 Aucune dépendance CDN ; 0 violation axe-core `serious/critical` ; 0 `alert()` natif ; parcours d'onboarding validé avec 3 utilisateurs réels (temps mesuré) ; interface disponible en FR et AR (RTL).
@@ -524,6 +525,8 @@ Test « 72 h hors-ligne » sans perte ; 0 jeton en clair ; conflits tous arbitra
 - Jumeau numérique, IoT/SCADA, RTC, qualité de l'eau (gel 2027 — `docs/04` §5.3).
 - Multi-région / haute disponibilité (à évaluer après les premiers clients).
 - Orchestrateur (Kubernetes) si le compose mono-hôte devient limitant.
+- 2026-12-11 (P0-04) — **IP réelle derrière Caddy** : uvicorn ne fait confiance aux en-têtes `X-Forwarded-For` que depuis `127.0.0.1` ; dans la pile compose, l'IP vue par l'API est celle du conteneur Caddy, si bien que le couple (e-mail, IP) se réduit en pratique à l'e-mail. Configurer `FORWARDED_ALLOW_IPS` (réseau interne compose) une fois vérifié que l'API n'est joignable que via Caddy.
+- 2026-12-11 (P0-04) — **Énumération via le statut « inactif »** : `/auth/login` répond 403 « compte inactif » avant toute vérification du mot de passe, ce qui révèle l'existence d'un compte désactivé. Vérifier le mot de passe d'abord, ou répondre 401 neutre.
 - _(ajouter ici toute découverte, avec date et origine)_
 
 ---
@@ -547,6 +550,7 @@ Test « 72 h hors-ligne » sans perte ; 0 jeton en clair ; conflits tous arbitra
 | 2026-11-29 | P0-10 | Licences signées Ed25519 : `api/core/license_token.py` (SP-LIC2.<payload>.<sig>, vérif hors-ligne), table `license_revocations` + endpoint `/admin/licenses/revoke`, émission signée à l'approbation BC si `LICENSE_PRIVATE_KEY_B64` configurée — 12 tests `test_p0_10_license_signed.py` | commit dédié |
 | 2026-12-06 | — | **Reprise de pilotage** : tableau §1 resynchronisé avec l'état réel des cases (P0 17/18, P1 64/67, P2 18/30+1~). P1 quasi terminée — solde : P1-05 (protection `master`, action admin GitHub manuelle), P1-31 (Trivy, verdict au prochain run CI), P1-32 (smoke test compose CI). Chantier `/qualite` (perf `/scores-bassins` 24 s→1,6 s, filtres/bassins/N3, grille filtres) mené en session UX — alimente P2-12 et prépare P3-11 | ce fichier §1/§9 |
 | 2026-12-06 | P1-05 | **Protection `master` activée** (ruleset GitHub par le propriétaire) : push direct refusé, PR + checks CI obligatoires → bascule effective de la livraison sur branche + PR (AGENTS.md §1 mis à jour ; `gh` absent → PR via lien de comparaison) | ce fichier §1/§9 |
+| 2026-12-11 | P0-04 | Anti-force-brute de la connexion : 5 échecs par couple (e-mail, IP) → 6e tentative HTTP 429 + `Retry-After`, blocage progressif 15 min → 24 h, compteurs Redis partagés (empreintes, pas d'e-mail en clair), trace d'audit `auth.login_bloque`. Phase P0 bouclée. Ajouts : P3-42 (synthèse imprimable, retour du propriétaire) et 2 lignes de backlog (IP derrière Caddy, énumération par statut inactif) | branche `fix/P0-04-anti-brute-force-login` |
 
 ### Mesures de référence à renseigner (`P1-02`)
 
