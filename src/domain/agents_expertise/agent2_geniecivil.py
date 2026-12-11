@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-08
+Date de modification : 2026-12-11
 Objet : Agent Expert 2 : Dimensionnement génie civil et métré des conduites
 ================================================================================
 """
@@ -11,7 +11,7 @@ Objet : Agent Expert 2 : Dimensionnement génie civil et métré des conduites
 import math
 from typing import Any, Dict
 
-from .common import formater_cout_dzd
+from .common import formater_cout_dzd, formater_nombre_fr
 
 
 class AgentGenieCivil:
@@ -217,7 +217,7 @@ class AgentGenieCivil:
                 f"marge de sécurité de +25%, tirant d'eau maximal H/D <= 0.80). L'analyse de capacité résiduelle a permis d'écarter {nb_remous} "
                 f"tronçon(s) dont la section actuelle est suffisante et dont la mise en charge transitoire résulte exclusivement de remous "
                 f"aval (résolus sans ouverture de tranchée par le recalibrage des collecteurs récepteurs). "
-                f"L'ensemble du programme totalise {round(total_metres_a_remplacer, 1)} mètres linéaires pour un montant estimatif global de "
+                f"L'ensemble du programme totalise {formater_nombre_fr(total_metres_a_remplacer, 1)} mètres linéaires pour un montant estimatif global de "
                 f"{formater_cout_dzd(cout_total_estime_dzd)} (décomposé en terrassement/blindage 30%, fourniture 35%, pose/remblai 20%, et réfection chaussée 15%)."
             )
         else:

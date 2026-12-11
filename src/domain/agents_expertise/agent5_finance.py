@@ -23,7 +23,7 @@ from typing import Any, Dict, List, Optional
 
 from src.domain.ouvrages_orphelins import SEUIL_DEJA_EN_PLACE_M
 
-from .common import formater_cout_dzd
+from .common import formater_cout_dzd, formater_nombre_fr
 from .indicateurs_performance import part_pct, score_variante, volume_deborde_m3
 
 # Prix unitaires de calage (étude d'origine ramenée à l'unité)
@@ -274,7 +274,7 @@ class AgentFinancierEtVariantes:
                 "cout_total_dzd": cout_v1,
                 "gain_hydraulique": textes["V1"],
                 "emprise_fonciere": "Nulle (travaux intégralement sous voirie)",
-                "impact_voirie": f"ÉLEVÉ ({ml_v1:.0f} ml de tranchées sous voirie)",
+                "impact_voirie": f"ÉLEVÉ ({formater_nombre_fr(ml_v1, 0)} ml de tranchées sous voirie)",
                 "risque_aval": "ÉLEVÉ (report direct de la pointe de crue sans régulation vers le milieu récepteur)",
                 "delai_mois": "18 à 24 mois",
                 "score_resilience": score_v1,
@@ -312,8 +312,8 @@ class AgentFinancierEtVariantes:
                 "id": "V3",
                 "nom": "Variante 3 : Mixte optimisée — recalibrage ciblé et rétention amont (scénario recommandé)",
                 "description": (f"Recalibrage ciblé des {nb_troncons_gc} tronçons à déficit capacitaire intrinsèque "
-                                f"({ml_recalibre:.1f} ml) couplé à un bassin d'écrêtement amont ({vol_lid:,.0f} m³) "
-                                "et à des noues paysagères.").replace(",", " "),
+                                f"({formater_nombre_fr(ml_recalibre, 1)} ml) couplé à un bassin d'écrêtement amont ({formater_nombre_fr(vol_lid, 0)} m³) "
+                                "et à des noues paysagères."),
                 "recalibrage_ml": ml_recalibre,
                 "nb_troncons": nb_troncons_gc,
                 "volume_retention_m3": vol_lid,
@@ -321,8 +321,8 @@ class AgentFinancierEtVariantes:
                 "cout_retention_dzd": cout_gdo_mixte,
                 "cout_total_dzd": cout_v3,
                 "gain_hydraulique": textes["V3"],
-                "emprise_fonciere": f"Modérée (~{_nombre(lid.get('surface_bassin_m2')):.0f} m² de bassin en tête de réseau)",
-                "impact_voirie": (f"Modéré et phasable ({ml_recalibre:.0f} ml de collecteurs ciblés, "
+                "emprise_fonciere": f"Modérée (≈ {formater_nombre_fr(lid.get('surface_bassin_m2'), 0)} m² de bassin en tête de réseau)",
+                "impact_voirie": (f"Modéré et phasable ({formater_nombre_fr(ml_recalibre, 0)} ml de collecteurs ciblés, "
                                   "phasage P1 à 3 mois / P2 à 12 mois)"),
                 "risque_aval": textes["aval_V3"],
                 "delai_mois": "10 à 14 mois",
@@ -340,7 +340,7 @@ class AgentFinancierEtVariantes:
             variantes.insert(0, variante_0)
 
         rentabilite = (
-            f"un temps de retour (Payback) de {payback_annees} ans, "
+            f"un temps de retour (Payback) de {formater_nombre_fr(payback_annees, 1)} ans, "
             + (f"un Taux de Rentabilité Interne (TRI) de {tri_pct}%, " if tri_pct is not None
                else "sans taux de rentabilité interne positif sur 20 ans, ")
             if payback_annees is not None else "aucun dommage évité chiffrable (surface inconnue), "
@@ -348,12 +348,12 @@ class AgentFinancierEtVariantes:
         note_financiere = (
             note_v0_prefix
             + f"L'analyse multi-critères retient la Variante 3 (Mixte Optimisée). En limitant le renouvellement "
-            f"de conduites aux {nb_troncons_gc} tronçons à déficit capacitaire avéré ({ml_recalibre:.1f} ml) et en "
-            f"intégrant un bassin d'écrêtement amont de {vol_lid:.0f} m³, le coût global du projet s'établit à "
+            f"de conduites aux {nb_troncons_gc} tronçons à déficit capacitaire avéré ({formater_nombre_fr(ml_recalibre, 1)} ml) et en "
+            f"intégrant un bassin d'écrêtement amont de {formater_nombre_fr(vol_lid, 0)} m³, le coût global du projet s'établit à "
             f"{formater_cout_dzd(cout_v3)}, soit {comparaison_v1} par rapport au recalibrage de l'ensemble des "
             f"{nb_troncons_v1} tronçons surchargés ({formater_cout_dzd(cout_v1)}). "
-            f"Sur le plan socio-économique, pour environ {pop_protegee} habitants protégés "
-            f"({surface_ha:.1f} ha à {DENSITE_HAB_HA:.0f} hab/ha) et des dommages annuels moyens évités estimés à "
+            f"Sur le plan socio-économique, pour environ {formater_nombre_fr(pop_protegee, 0)} habitants protégés "
+            f"({formater_nombre_fr(surface_ha, 1)} ha à {DENSITE_HAB_HA:.0f} hab/ha) et des dommages annuels moyens évités estimés à "
             f"{formater_cout_dzd(dommages_annuels_evites_dzd)}/an, l'investissement présente {rentabilite}"
             f"et une Valeur Actuelle Nette (VAN sur 20 ans @ 6%) de {'+' if van_dzd >= 0 else ''}"
             f"{formater_cout_dzd(van_dzd)}. Hypothèses de prix unitaires : étude de calage DrainPilot "

@@ -13,6 +13,7 @@ Objet : Agent Expert 6 : Synthèse décisionnelle et génération de rapport d'e
 
 from typing import Any, Dict, Optional
 
+from .common import formater_nombre_fr
 from .indicateurs_performance import score_resilience_reseau
 
 
@@ -46,8 +47,8 @@ class AgentSyntheseExecutive:
             recommandation_cle = (
                 f"Le réseau présente {nb_debordements} point(s) de débordement en surface et {nb_troncons_charge} "
                 f"tronçon(s) en charge ; {p1_count} intervention(s) prioritaire(s) P1 sont programmées. "
-                f"La combinaison d'un bassin d'écrêtement de {lid.get('volume_tampon_requis_m3', 0)} m³ en amont et du "
-                f"recalibrage de {gc.get('metres_lineaires_totaux', 0)} m de collecteurs structurants vise la résorption théorique "
+                f"La combinaison d'un bassin d'écrêtement de {formater_nombre_fr(lid.get('volume_tampon_requis_m3', 0), 0)} m³ en amont et du "
+                f"recalibrage de {formater_nombre_fr(gc.get('metres_lineaires_totaux', 0), 1)} m de collecteurs structurants vise la résorption théorique "
                 f"intégrale des débordements pour l'événement pluviométrique de dimensionnement analysé (à confirmer par une "
                 f"simulation de vérification)."
             )

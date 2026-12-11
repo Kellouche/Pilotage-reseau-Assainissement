@@ -83,3 +83,22 @@ def test_variantes_chiffrees_sans_valeur_figee():
     assert "400 m³" in par_id["V2"]["gain_hydraulique"]
     assert re.search(r"\d+ tronçon\(s\) en charge", par_id["V1"]["gain_hydraulique"])
     assert "10 000 m³" in par_id["V3"]["risque_aval"]
+
+
+def test_plan_action_complet_et_textes_au_format_francais():
+    # 20 tronçons en charge, 20 regards débordants : plus que les anciennes troncatures (15 P1, 10 P2)
+    agents = orchestrer_equipe_agents(_resultat(20, [1.6] * 20))
+    risk = agents["matrice_risques"]
+    s = risk["synthese"]
+    total = s["nb_p1_critique"] + s["nb_p2_majeur"] + s["nb_p3_maintenance"]
+    assert total > 15
+    assert len(risk["actions_liste"]) == total
+    assert sum(len(v) for v in risk["actions_priorisees"].values()) == total
+    # Nombres des notes au format français (pas de « 1613.8 ml » ni « 7912.9 m³ »)
+    textes = " ".join([agents["synthese_executive"]["recommandation_cle"],
+                       agents["analyse_variantes_financiere"]["note_technique"],
+                       agents["solutions_hydrologie_durable"]["note_technique"],
+                       agents["prescriptions_genie_civil"]["note_technique"]])
+    assert not re.search(r"\d\.\d+ (m³|ml|m |mètres|ha|ans)", textes), textes
+    # Agent 1 : pas de « amplifié par 0 goulot(s) »
+    assert "0 goulot" not in agents["diagnostic_causal"]["note_technique"]

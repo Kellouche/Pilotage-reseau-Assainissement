@@ -3,12 +3,15 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-08
+Date de modification : 2026-12-11
 Objet : Agent Expert 3 : Gestion durable des ouvrages (GDO) et rétention
+        P3-40 — nombres au format français ; abattement présenté comme ordre de grandeur.
 ================================================================================
 """
 
 from typing import Any, Dict
+
+from .common import formater_nombre_fr
 
 
 class AgentHydrologieDurable:
@@ -45,7 +48,7 @@ class AgentHydrologieDurable:
                 "type": "Ouvrage de stockage centralisé en amont",
                 "volume_utile_m3": vol_retention_cible_m3,
                 "emprise_au_sol_m2": emprise_sol_bassin_m2,
-                "dimensionnement": f"Volume : {vol_retention_cible_m3} m³ (Emprise ~ {emprise_sol_bassin_m2} m²)",
+                "dimensionnement": f"Volume : {formater_nombre_fr(vol_retention_cible_m3, 0)} m³ (emprise ≈ {formater_nombre_fr(emprise_sol_bassin_m2, 0)} m²)",
                 "reduction_debit_pointe_estimee": "35 % à 45 %",
                 "impact_attendu": "Abattement pointe : 35 % à 45 %",
                 "avantage": "Évite le recalibrage lourd des collecteurs aval en milieu urbain dense"
@@ -55,7 +58,7 @@ class AgentHydrologieDurable:
                 "designation": "Noues végétalisées et tranchées d'infiltration",
                 "type": "Gestion linéaire le long des délaissés de voirie",
                 "lineaire_recommande_m": lineaire_noues_m,
-                "dimensionnement": f"Linéaire : {lineaire_noues_m} ml (Largeur 2.0 m)",
+                "dimensionnement": f"Linéaire : {formater_nombre_fr(lineaire_noues_m, 0)} ml (largeur 2,0 m)",
                 "reduction_debit_pointe_estimee": "20 % à 30 %",
                 "impact_attendu": "Abattement pointe : 20 % à 30 %",
                 "avantage": "Recharge de la nappe phréatique et îlots de fraîcheur urbains"
@@ -75,8 +78,8 @@ class AgentHydrologieDurable:
         note_technique = (
             f"La minéralisation et l'imperméabilisation des sols génèrent un volume de ruissellement direct qui sature rapidement les canalisations aval. "
             f"L'Agent GDO préconise d'intercepter et de temporiser les eaux pluviales à la source par une gestion durable des ouvrages (GDO). "
-            f"Un volume tampon de {vol_retention_cible_m3} m³ doit être mobilisé, combinant un bassin d'écrêtement paysager ({emprise_sol_bassin_m2} m² d'emprise) "
-            f"et {lineaire_noues_m} ml de noues végétalisées en délaissés de voirie. Cette approche permet de rabattre le pic de débit de 35% à 45% "
+            f"Un volume tampon de {formater_nombre_fr(vol_retention_cible_m3, 0)} m³ doit être mobilisé, combinant un bassin d'écrêtement paysager ({formater_nombre_fr(emprise_sol_bassin_m2, 0)} m² d'emprise) "
+            f"et {formater_nombre_fr(lineaire_noues_m, 0)} ml de noues végétalisées en délaissés de voirie. Cette approche vise un abattement du pic de débit de l'ordre de 35 à 45 % (ordre de grandeur de la littérature, non simulé) "
             f"et d'éviter le surdimensionnement onéreux des réseaux enterrés en zone urbaine dense."
         )
 
