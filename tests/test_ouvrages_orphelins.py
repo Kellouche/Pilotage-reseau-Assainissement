@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-08
+Date de modification : 2026-12-11
 Objet : Tests de détection et filtrage des tronçons déconnectés
 ================================================================================
 """
@@ -82,4 +82,4 @@ def test_variante_0_dans_agent_financier():
     v0 = res["variantes"][0]
     assert "Variante 0" in v0["nom"]
     assert v0["cout_total_dzd"] == 3600000.0
-    assert "OPPORTUNITÉ VALORISÉE (Variante 0)" in res["note_technique"]
+    assert "Variante 0 : raccordement de 2 ouvrage(s)" in res["note_technique"]

@@ -3,10 +3,25 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-04-20
- * Date de modification : 2026-12-04
+ * Date de modification : 2026-12-11 (P3-37 : ouvrage « déjà en place » au droit d'un regard)
  * Objet : Modale de simulation SWMM, sélection pluviométrique et raccordements orphelins
  * ================================================================================
  */
+
+// P3-37 — libellés d'un ouvrage proche : « déjà en place » s'il est implanté
+// au droit du regard (< 1 m, même seuil que la détection), sinon raccordement.
+window._libelleRaccordementOuvrage = function(o) {
+    const d = Number(o.distance_m);
+    const enPlace = o.deja_en_place === true || (o.deja_en_place === undefined && Number.isFinite(d) && d < 1.0);
+    const regard = o.regard_proche_id || '?';
+    return {
+        enPlace,
+        position: enPlace ? `Au droit du regard ${regard} (déjà en place)`
+            : `Distance : ${Number.isFinite(d) ? d.toLocaleString('fr-FR', { maximumFractionDigits: 1 }) : 'n.c.'} m du regard ${regard}`,
+        cout: enPlace ? 'Activation sans travaux' : `Coût estimé : ${window.formaterCoutDZD(o.cout_estime_dzd)}`,
+    };
+};
+
 
 window.dessinerRaccordementsOrphelinsSurCarte = function() {
             if (!window.carte) return;
@@ -36,13 +51,10 @@ window.dessinerRaccordementsOrphelinsSurCarte = function() {
                             opacity: 1.0,
                             pane: window.carte.getPane('swmmNodesPane') ? 'swmmNodesPane' : 'overlayPane'
                         });
-                        const coutFmt = window.formaterCoutDZD(o.cout_estime_dzd);
+                        const ro = window._libelleRaccordementOuvrage(o);
                         poly.bindTooltip(
-                            `⚡ <b>Variante 0 : Raccordement Opportuniste Immédiat</b><br>` +
-                            `<b>${o.nom}</b><br>` +
-                            `Distance : ${o.distance_m} m du Regard ${o.regard_proche_id}<br>` +
-                            `DN 600 mm &bull; Coût estimé : ${coutFmt}<br>` +
-                            `<span style="color:#4ade80; font-weight:700;">Gain économique : &gt; 90%</span>`,
+                            `<b>${ro.enPlace ? 'Ouvrage existant déjà en place' : 'Variante 0 : raccordement opportuniste'}</b><br>` +
+                            `<b>${o.nom}</b><br>${ro.position}<br>${ro.cout}`,
                             { sticky: true }
                         );
 
@@ -59,7 +71,7 @@ window.dessinerRaccordementsOrphelinsSurCarte = function() {
                             fillOpacity: 0.95,
                             className: 'orphan-zoom-marker'
                         });
-                        markerOuv.bindTooltip(`<b>${o.nom}</b><br>Ouvrage existant non raccordé dans le SIG (Distance : ${o.distance_m} m)`, { direction: 'top', offset: [0, -6] });
+                        markerOuv.bindTooltip(`<b>${o.nom}</b><br>${window._libelleRaccordementOuvrage(o).position}`, { direction: 'top', offset: [0, -6] });
 
                         window._coucheRaccordementsOrphelins.addLayer(poly);
                         window._coucheRaccordementsOrphelins.addLayer(markerOuv);
@@ -118,7 +130,7 @@ window.dessinerRaccordementsOrphelinsSurCarte = function() {
 
                 let html = '';
                 ouvrages.forEach((o, i) => {
-                    const coutFmt = window.formaterCoutDZD(o.cout_estime_dzd);
+                    const ro = window._libelleRaccordementOuvrage(o);
                     html += `
                     <div style="background: rgba(30, 41, 59, 0.7); border: 1px solid rgba(148, 163, 184, 0.25); border-radius: 8px; padding: 9px 12px; transition: all 0.2s;">
                         <label style="display: flex; align-items: flex-start; gap: 10px; cursor: pointer; margin-bottom: 0;">
@@ -127,11 +139,11 @@ window.dessinerRaccordementsOrphelinsSurCarte = function() {
                                 <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
                                     <span class="badge" style="background: ${o.badge_color}; color: #fff; font-size: 0.68rem; font-weight: 600;">${o.type_label}</span>
                                     <strong style="color: #f8fafc; font-size: 0.82rem;">${o.nom}</strong>
-                                    <span style="color: #38bdf8; font-size: 0.74rem; font-weight: 600;">— Distance : ${o.distance_m} m du Regard ${o.regard_proche_id}</span>
+                                    <span style="color: #38bdf8; font-size: 0.74rem; font-weight: 600;">— ${ro.position}</span>
                                 </div>
                                 <div style="font-size: 0.72rem; color: #94a3b8; margin-top: 3px; display: flex; gap: 12px; flex-wrap: wrap;">
-                                    <span><i class="fas fa-arrows-alt-h me-1 text-info"></i> DN 600 mm recommandé</span>
-                                    <span><i class="fas fa-coins me-1 text-warning"></i> Coût estimé : <b style="color: #fbbf24;">${coutFmt}</b></span>
+                                    ${ro.enPlace ? '' : '<span><i class="fas fa-arrows-alt-h me-1 text-info"></i> DN 600 mm recommandé</span>'}
+                                    <span><i class="fas fa-coins me-1 text-warning"></i> <b style="color: #fbbf24;">${ro.cout}</b></span>
                                     <span style="color: #4ade80; font-weight: 600;"><i class="fas fa-shield-alt me-1"></i> Soulagement immédiat</span>
                                 </div>
                             </div>

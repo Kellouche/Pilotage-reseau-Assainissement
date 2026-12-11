@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-27 (suppression du repli glob inter-réseaux : résolution du cache clusters restreinte au sidecar du gpkg et à sa version immuable SHA-256)
+Date de modification : 2026-12-11 (P3-37 : ouvrage implanté au droit d'un regard = « déjà en place », sans coût de raccordement)
 Objet : Détection, isolement et traitement des tronçons et ouvrages orphelins
 ================================================================================
 """
@@ -24,6 +24,11 @@ logger = logging.getLogger(__name__)
 
 # Prix unitaire estimé pour le raccordement en tranchée courte DN 600 mm (ONA / BTPH Algérie)
 PRIX_UNITAIRE_RACCORDEMENT_DZD_ML = 45000.0
+# Forfait minimal d'un raccordement réel (regard de branchement + tranchée)
+FORFAIT_RACCORDEMENT_DZD = 150000
+# P3-37 — en deçà, l'ouvrage est implanté au droit du regard (même point
+# levé) : il est déjà en place, son activation ne demande aucun travaux.
+SEUIL_DEJA_EN_PLACE_M = 1.0
 
 # Cache mémoire des artefacts coûteux de la détection : JSON clusters (~13 Mo)
 # + couches GPKG lues (regards ~10k lignes) + topo par cluster. Sans cache,
@@ -343,7 +348,9 @@ def detecter_ouvrages_orphelins_proches(
                 cat_resolved = "rejet"
                 type_label = "Exutoire / Rejet direct"
 
-            cout_estime = max(int(min_d * PRIX_UNITAIRE_RACCORDEMENT_DZD_ML), 150000)
+            deja_en_place = min_d < SEUIL_DEJA_EN_PLACE_M
+            cout_estime = 0 if deja_en_place else max(int(min_d * PRIX_UNITAIRE_RACCORDEMENT_DZD_ML),
+                                                      FORFAIT_RACCORDEMENT_DZD)
 
             base_id = f"orph_{cat_resolved}_{idx+1}"
             cand_id = base_id
@@ -367,7 +374,13 @@ def detecter_ouvrages_orphelins_proches(
                 "ouvrage_coord_wgs84": [round(ouv_lat, 6), round(ouv_lon, 6)],
                 "diametre_recommande_mm": 600,
                 "cout_estime_dzd": cout_estime,
-                "recommandation": f"Raccordement court ({round(min_d, 1)} m) recommandé vers {type_label} ({nom_str}) pour décharger immédiatement le réseau amont."
+                "deja_en_place": deja_en_place,
+                "recommandation": (
+                    f"{type_label} ({nom_str}) implanté au droit du regard {r_code} : activation comme "
+                    "point de décharge, sans travaux de raccordement."
+                    if deja_en_place else
+                    f"Raccordement court ({round(min_d, 1)} m) recommandé vers {type_label} ({nom_str}) "
+                    "pour décharger immédiatement le réseau amont.")
             })
 
     # Règle de génie civil universelle : Appariement Station de Relevage + Trop-plein de sécurité
