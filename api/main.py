@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-29
+Date de modification : 2026-12-11
 Objet : Application FastAPI principale, middlewares, CORS et montage des routeurs
 ================================================================================
 """
@@ -38,6 +38,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 
+from api.core.masquage_chemins import MasquageCheminsMiddleware
 from api.database import get_db, init_db
 from api.routes import (
     admin,
@@ -173,6 +174,10 @@ app.add_middleware(
     allow_headers=["Authorization", "Content-Type", "X-Requested-With", "X-CSRF-Token",
                    "X-Request-ID", "X-Organization-Id", "Accept"],
 )
+
+# P0-23 : aucune réponse JSON ne révèle un chemin absolu du serveur.
+app.add_middleware(MasquageCheminsMiddleware)
+
 
 @app.middleware("http")
 async def catch_cancelled_error_middleware(request: Request, call_next):
