@@ -549,6 +549,7 @@ Test « 72 h hors-ligne » sans perte ; 0 jeton en clair ; conflits tous arbitra
 | 2026-12-06 | — | **Reprise de pilotage** : tableau §1 resynchronisé avec l'état réel des cases (P0 17/18, P1 64/67, P2 18/30+1~). P1 quasi terminée — solde : P1-05 (protection `master`, action admin GitHub manuelle), P1-31 (Trivy, verdict au prochain run CI), P1-32 (smoke test compose CI). Chantier `/qualite` (perf `/scores-bassins` 24 s→1,6 s, filtres/bassins/N3, grille filtres) mené en session UX — alimente P2-12 et prépare P3-11 | ce fichier §1/§9 |
 | 2026-12-06 | P1-05 | **Protection `master` activée** (ruleset GitHub par le propriétaire) : push direct refusé, PR + checks CI obligatoires → bascule effective de la livraison sur branche + PR (AGENTS.md §1 mis à jour ; `gh` absent → PR via lien de comparaison) | ce fichier §1/§9 |
 | 2026-12-11 | P1-68 | Claude Code devient le seul agent IA du projet : `CLAUDE.md` remplace `AGENTS.md`/`GEMINI.md`, configuration, skills, sous-agents et synthèses projet sous `.claude/` ; références docs/CI/PR mises à jour | branche `chore/P1-68-config-claude-code` |
+| 2026-12-11 | P1-68 | Nettoyage : worktrees Kilo/OpenCode retirés (travail non commité sauvegardé en patch hors dépôt), prototype `prototypes/hydraulic_tree_poc` et `mobile/dartpad_test.dart` (non référencés) supprimés, fichiers temporaires et caches locaux purgés | branche `chore/P1-68-config-claude-code` |
 
 ### Mesures de référence à renseigner (`P1-02`)
 
