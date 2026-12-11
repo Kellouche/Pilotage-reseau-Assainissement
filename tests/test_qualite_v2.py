@@ -232,11 +232,16 @@ def test_v2_2_ancres_second_reseau_hay_gaz():
     rapport = analyser_qualite_gpkg(gpkg_hay_gaz, "Hay Gaz Hassania")
     a = rapport["anomalies"]
 
-    # Réseau propre : une seule anomalie attendue (pente certifiée NGF
-    # très faible) — toute dérive doit être instruite.
+    # Réseau propre : une seule anomalie attendue hors regards isolés
+    # (pente certifiée NGF très faible) — toute dérive doit être instruite.
     assert len(a["pentes_suspectes"]) == 1
     assert a["pentes_suspectes"][0].get("type") == "pente_certifiee"
-    assert sum(len(v) for v in a.values()) == 1
+    # P2-32 : ce réseau contient en réalité 25 regards sans aucune conduite
+    # raccordée (25/126 = 20 %, mesuré) : ils sont désormais détectés comme
+    # anomalies majeures (décision propriétaire) au lieu d'être invisibles.
+    assert len(a["regards_isoles"]) == 25
+    hors_isoles = {k: v for k, v in a.items() if k != "regards_isoles"}
+    assert sum(len(v) for v in hors_isoles.values()) == 1
     glob = (rapport.get("scores_qualite") or {}).get("global") or {}
     assert glob.get("total_elements") == 228
 

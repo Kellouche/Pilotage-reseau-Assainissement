@@ -4,7 +4,7 @@ Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
 Date de modification : 2026-12-11
-Objet : Endpoints scores/statistiques qualite, validation incrementale, export CSV et etat du cache (extraits de routes/qualite.py).
+Objet : Endpoints scores/statistiques qualite, validation incrementale, export CSV et etat du cache (extraits de routes/qualite.py ; P2-32 : verdict partage avec regards isolés).
 ================================================================================
 """
 
@@ -18,7 +18,11 @@ from typing import Any, Dict
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from sqlalchemy.orm import Session
-from src.analyse_qualite_gpkg import analyser_qualite_gpkg
+from src.domain.qualite_regards_isoles import (
+    DIMENSIONS_VERDICT,
+    calculer_verdict_qualite,
+    pire_score_dimensions,
+)
 
 from api.core.security import TenantContext, require_role
 from api.database import get_db
@@ -42,7 +46,6 @@ from api.services.qualite_config_service import (
 
 router = APIRouter(prefix="/qualite", tags=["Qualité réseau — Scores & exports"])
 
-
 logger = logging.getLogger(__name__)
 
 # Cache résultat /scores-bassins et /resume : le calcul parcourt les
@@ -50,6 +53,7 @@ logger = logging.getLogger(__name__)
 # on le sert tel quel tant que ni le réseau, ni les bassins, ni les
 # statuts d'anomalies n'ont changé.
 _CACHE_SCORES_BASSINS = {"cle": None, "data": None}
+
 
 @router.get("/scores", response_model=Dict[str, Any])
 async def get_scores_qualite(
@@ -72,8 +76,9 @@ async def get_scores_qualite(
     rapport = rapport_en_cache_pour(gpkg_target)
     if rapport is None:
         _proj_q, cfg_q = config_pour_contexte(db, ctx)
+        from api.routes.clusters import executer_audit_qualite
         rapport = await asyncio.to_thread(
-            analyser_qualite_gpkg, gpkg_target, project_name, None, cfg_q)
+            executer_audit_qualite, gpkg_target, project_name, None, cfg_q)
         _cache_qualite["rapport"] = rapport
         _cache_qualite["timestamp"] = datetime.now().timestamp()
         _cache_qualite["gpkg_path"] = str(gpkg_target)
@@ -102,8 +107,9 @@ async def get_statistiques_reseau(
     rapport = rapport_en_cache_pour(gpkg_target)
     if rapport is None:
         _proj_q, cfg_q = config_pour_contexte(db, ctx)
+        from api.routes.clusters import executer_audit_qualite
         rapport = await asyncio.to_thread(
-            analyser_qualite_gpkg, gpkg_target, project_name, None, cfg_q)
+            executer_audit_qualite, gpkg_target, project_name, None, cfg_q)
         _cache_qualite["rapport"] = rapport
         _cache_qualite["timestamp"] = datetime.now().timestamp()
         _cache_qualite["gpkg_path"] = str(gpkg_target)
@@ -521,24 +527,21 @@ def get_scores_qualite_par_bassin(
         )
 
 
-_DIMENSIONS_VERDICT = ("completude", "topologie", "geometrie",
-                       "hydraulique", "altimetrie")
-
-
 def _resume_global(scores_qualite: Dict[str, Any]) -> Dict[str, Any]:
     """Verdict réseau = plus faible score parmi les dimensions (règle
     d'affichage de la page /qualite), avec le détail par dimension."""
     dimensions = {}
-    for dim in _DIMENSIONS_VERDICT:
+    for dim in DIMENSIONS_VERDICT:
         d = scores_qualite.get(dim) or {}
         dimensions[dim] = {
             "score_qualite": d.get("score_qualite"),
             "total_anomalies": d.get("total_anomalies", 0),
         }
-    scores_valides = [v["score_qualite"] for v in dimensions.values()
-                      if v["score_qualite"] is not None]
+    pire = pire_score_dimensions(scores_qualite)
     return {
-        "score_qualite": round(min(scores_valides), 1) if scores_valides else None,
+        # Arrondi d'affichage au dixième ; la valeur brute reste utilisée
+        # telle quelle par calculer_verdict_qualite.
+        "score_qualite": round(pire, 1) if pire is not None else None,
         "dimensions": dimensions,
         "total_anomalies": (scores_qualite.get("global") or {}).get(
             "total_anomalies_hors_informatif"),
@@ -563,10 +566,13 @@ def resume_qualite_bassin(
     # Fraîcheur : l'audit est « obsolète » si le réseau ou la config a
     # changé depuis sa production (empreintes comparées au cache).
     gpkg_target, _ = get_active_project_and_gpkg(db, ctx)
+    seuils_q: Dict[str, Any] = {}
     try:
         empreinte_aux = _empreinte_couches_aux(db, ctx)
         _proj_q, cfg_q = config_pour_contexte(db, ctx)
-        emp_config = empreinte_config(config_qualite_effective(cfg_q))
+        config_q = config_qualite_effective(cfg_q)
+        seuils_q = config_q.get("seuils") or {}
+        emp_config = empreinte_config(config_q)
         obsolete = bool(
             gpkg_target is None
             or rapport.get("_empreinte_aux") != empreinte_aux
@@ -592,9 +598,19 @@ def resume_qualite_bassin(
             or str(b.get("nom_bassin") or "").lower() == cible
         ]
 
+    _verdict_reseau = calculer_verdict_qualite(
+        rapport.get("scores_qualite") or {},
+        rapport.get("anomalies") or {},
+        (rapport.get("statistiques_globales") or {}).get("nb_regards") or 0,
+        seuils_q,
+        rapport.get("controles"),
+    )
     return {
         "date_analyse": rapport.get("date_analyse"),
         "obsolete": obsolete,
+        "verdict": _verdict_reseau["verdict"],
+        "regards_isoles": _verdict_reseau["regards_isoles"],
+        "controle_regards_isoles": _verdict_reseau["controle"],
         "global": _resume_global(rapport.get("scores_qualite") or {}),
         "bassin_trouve": len(selection) > 0 if cible not in (
             "", "tous", "all", "null", "undefined") else None,

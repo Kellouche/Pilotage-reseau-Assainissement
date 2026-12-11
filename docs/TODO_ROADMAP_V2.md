@@ -45,7 +45,7 @@
 |---|---|---|---|---|---|
 | **P0** | Sécurité & vérité documentaire | 23 | 23 | **Bouclée** (P0-04, P0-19 à P0-23 livrées le 11/12) | §2.4 |
 | **P1** | Industrialisation (Docker, CI, calcul async, état partagé, observabilité) | 69 | 67 | **QUASI TERMINÉE** — reste P1-31/32 (CI) | §3.12 |
-| **P2** | Fiabilité métier & Contrôle Qualité V2 | 31 | 23 (+1~) | **En cours** — P2-01/02/03, P2-21, P2-24→26, P2-28 restantes | §4.7 |
+| **P2** | Fiabilité métier & Contrôle Qualité V2 | 32 | 24 (+1~) | **En cours** — P2-01/02/03, P2-21, P2-24→26, P2-28 restantes | §4.7 |
 | **P3** | UX, accessibilité, i18n | 30 | 0 | Non démarrée (chantier `/qualite` y contribue) | §5.7 |
 | **P4** | Mobile terrain offline-first | 20 | 0 | Non démarrée | §6.5 |
 | **P5** | Enrichissement produit & API publique | 22 | 0 | Non démarrée | §7.6 |
@@ -404,6 +404,7 @@
 - [ ] **P2-28 · P2 · M — Rapport PDF** : refléter les hypothèses par défaut et la qualité des données (score disjoint) ; filigrane du plan.
 - [x] **P2-29 · P3 · S — Clarifier le statut des « agents »** (règles déterministes vs modèle de langage) dans la doc produit et les rapports.
 - [x] **P2-30 · P2 · S — Mise à jour de `docs/03` et `docs/05`** : remesurer tous les chiffres cités (règle d'or documentaire).
+- [x] **P2-32 · P1 · M — Regards isolés dans le score et le verdict qualité** : catégorie `regards_isoles` (module central `src/domain/qualite_regards_isoles.py`, décompte unique moteur = graphe = carte) ; topologie = 100 × (1 − Σpén. conduites/nb conduites − Σpén. regards/nb regards) ; verdict plafonné au-delà de `verdict_regards_isoles_max_pct` (5 %) et à « à surveiller » si le contrôle n'a pu être fait ; deux populations affichées sur `/qualite`.
 - [x] **P2-37 · P1 · S — « Seuils du garde-fou » réellement effectifs** : verdict de l'Agent 0 recalculé (sans relancer SWMM) quand une simulation est restaurée depuis le cache ou dédupliquée avec un paramétrage différent ; ré-audit précédé de l'enregistrement de la saisie ; rôle lu dans `active_organization.role` (boutons grisés pour un observateur) ; tests des routes GET/PUT/reaudit (RBAC, stealth 404).
 
 **Porte de sortie P2** : précision/rappel mesurés et conformes aux seuils ; paramètres hydrologiques explicites ; bilan de continuité tracé ; aucun fichier nouveau > 600 lignes ; doc 03/05 remesurées.
@@ -612,6 +613,8 @@ Test « 72 h hors-ligne » sans perte ; 0 jeton en clair ; conflits tous arbitra
 | 2026-12-11 | P0-22 | Modules souscrits du plan exploitation (constat F-05 de l'audit d'usage) : sélection A/B/C enregistrée à l'inscription (B exige C), routes d'un module non souscrit en 404 strict, jalons d'autocurage réservés au module B, `/auth/me` expose les modules, cockpit adapté ; organisations existantes et autres plans inchangés | `tests/test_p0_22_modules_souscrits.py` |
 | 2026-12-11 | P1-69 | Port de développement par défaut 5004 (au lieu de 5002) et règle de démarrage silencieux du serveur dans `CLAUDE.md` ; e2e en chemins relatifs ; conteneurs sur 5002 interne inchangés | `tests/test_p0_auth_security.py` |
 | 2026-12-11 | P2-37 | Vérification de « Seuils du garde-fou » : config absente de l'empreinte de cache → ancien verdict servi après changement de seuil ; ré-audit ignorant la saisie non enregistrée ; rôle mal lu (observateur vu comme ingénieur). Corrigé : recalcul du verdict à la restauration (`api/services/garde_fou_restauration.py`, persisté), enregistrement avant ré-audit, rôle `active_organization.role`. Reste connu : la note de synthèse (Agent 6) garde l'alerte de modélisation d'origine | `tests/test_p2_37_garde_fou_seuils_effectifs.py` |
+| 2026-12-11 | P2-32 | Regards isolés comptés (essai de l'agent SubQ Savant, 4 itérations relues : `cafc159`, `4bc926e`, `1b1baed`, `524f9e5`). Topologie mesurée : Ville 99,4 → 97,8 % (conduites 105/10 295, regards 214/10 538) ; Hay Gaz 100,0 → 85,1 % (regards 25/126). Empreinte des caches d'audit passée en v3 (recalcul de tous les audits persistés) | `tests/test_p2_32_regards_isoles.py` |
+| 2026-12-11 | — | Backlog issu de P2-32 : modale de détail (`qualite_table_modals.js`) et KPI par bassin (`qualite_bassins.js`) encore mono-population pour la topologie ; `src/analyse_qualite_gpkg.py` porté de 715 à 800 lignes (à découper, P2-24) ; bug préexistant `/qualite/diagnostic` (`_get_graph(db, org_id=…)`) ; test de non-blocage dépendant du temps d'exécution | ce fichier |
 
 ### Mesures de référence à renseigner (`P1-02`)
 

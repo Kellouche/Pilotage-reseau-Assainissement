@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-29
+Date de modification : 2026-12-11
 Objet : Outil d'analyse qualité et de validation des couches GeoPackage
 ================================================================================
 """
@@ -13,9 +13,13 @@ import os
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 os.environ.setdefault("OMP_NUM_THREADS", "1")
 
+import logging
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional
+
+logger = logging.getLogger(__name__)
+
 
 import geopandas as gpd
 import pandas as pd
@@ -32,7 +36,16 @@ from src.analyse_qualite_helpers import (  # noqa: F401
     _vers_metres_gdf,
 )
 from src.analyse_qualite_preparation import _preparer_troncs  # noqa: F401
+from src.domain.graphe_reseau import construire_graphe
 from src.domain.profondeurs import PROF_FE_MIN_M, sanitiser_profondeur_m
+from src.domain.qualite_regards_isoles import (
+    CATEGORIE as CATEGORIE_REGARDS_ISOLES,
+)
+from src.domain.qualite_regards_isoles import (
+    convertisseur_wgs84,
+    detecter_regards_isoles,
+    noeuds_regards_depuis_graphe,
+)
 from src.domain.topologie.resolution_noeuds import (
     PROV_ALIAS,
     PROV_ALIAS_AUTO,
@@ -46,7 +59,8 @@ from src.domain.topologie.resolution_noeuds import (
 DIMENSIONS_SCORES = {
     "completude": ["champs_manquants"],
     "topologie": ["conduites_sans_regards", "troncons_orphelins",
-                  "deconnexions_spatiales", "identifiants_dupliques"],
+                  "deconnexions_spatiales", "identifiants_dupliques",
+                  "regards_isoles"],
     "geometrie": ["geometries_invalides"],
     "hydraulique": ["pentes_suspectes", "inversions_sens_ecoulement",
                     "incoherences_amont_aval", "capacite_debit",
@@ -56,7 +70,8 @@ DIMENSIONS_SCORES = {
 
 def analyser_qualite_gpkg(gpkg_path: Path, project_name: str = "Projet Actif",
                           contexte_terrain: Optional[Dict[str, Any]] = None,
-                          config_qualite: Optional[Dict[str, Any]] = None
+                          config_qualite: Optional[Dict[str, Any]] = None,
+                          graphe: Optional[Any] = None
                           ) -> Dict[str, Any]:
     """
     Exécute un audit de qualité géométrique, attributaire et topologique
@@ -66,6 +81,12 @@ def analyser_qualite_gpkg(gpkg_path: Path, project_name: str = "Projet Actif",
     seuils détecteurs + grille de poids sévérité ; None = défauts
     src/qualite_seuils.py. La config effective est renvoyée dans le
     rapport (`config_qualite`) pour traçabilité.
+
+    `graphe` : graphe topologique du domaine déjà construit (P2-32) —
+    fourni par l'API (cache partagé) pour un décompte unique des regards
+    isolés ; s'il est absent, il est construit ici depuis les couches
+    déjà chargées, avec la même chaîne que
+    src.domain.graphe_reseau.construire_graphe.
     """
     from src.qualite_seuils import config_effective as _cfg_eff
     cfg_qualite = _cfg_eff(config_qualite)
@@ -160,7 +181,8 @@ def analyser_qualite_gpkg(gpkg_path: Path, project_name: str = "Projet Actif",
         "donnees_manquantes": [],
         "discontinuites_pose": [],
         "capacite_debit": [],
-        "identifiants_dupliques": []
+        "identifiants_dupliques": [],
+        CATEGORIE_REGARDS_ISOLES: [],
     }
 
     # Contexte altimétrique V2.1 (optionnel) : suspects d'inversion de sens
@@ -528,6 +550,30 @@ def analyser_qualite_gpkg(gpkg_path: Path, project_name: str = "Projet Actif",
             "longitude": _lon,
         })
 
+    # ------------------------------------------------------------------
+    # H. Regards isolés (P2-32) : nœud regard sans aucune conduite
+    #    raccordée (degré 0 dans le graphe). Décompte UNIQUE : le graphe est
+    #    celui de /network/orphelins (fourni par l'API ou construit par la
+    #    même fonction du domaine), donc un regard physique est jugé par
+    #    point, même quand son code est partagé (les doublons restent
+    #    signalés par identifiants_dupliques). En cas d'échec, le rapport
+    #    le signale et le verdict ne peut pas être « conforme ».
+    # ------------------------------------------------------------------
+    controle_isoles: Dict[str, Any] = {"effectue": False, "motif": None}
+    try:
+        G = graphe if graphe is not None else construire_graphe(str(gpkg_path))
+        if G is None or len(G.nodes) == 0:
+            controle_isoles["motif"] = "graphe topologique vide ou indisponible"
+        else:
+            anomalies[CATEGORIE_REGARDS_ISOLES] = detecter_regards_isoles(
+                noeuds_regards_depuis_graphe(
+                    G, convertisseur_wgs84(G.graph.get("crs"))))
+            controle_isoles["effectue"] = True
+    except Exception as exc:
+        logger.warning("[audit] Contrôle des regards isolés non effectué : %s",
+                       exc)
+        controle_isoles["motif"] = f"construction du graphe impossible : {exc}"
+
     # Calcul des scores
     total_anomalies_brutes = sum(len(v) for v in anomalies.values())
     elements_touches = set()
@@ -582,6 +628,7 @@ def analyser_qualite_gpkg(gpkg_path: Path, project_name: str = "Projet Actif",
     _POIDS_SEV = POIDS_SEV
     _POIDS_MAX = max(1, max(POIDS_SEV.values()))
     _nb_elements_score = max(1, nb_pipes)
+    _nb_regards_score = max(1, nb_regards)
 
     # Catégories rattachées à chaque dimension (V2.1 n'en couvrait que 5 ;
     # les 4 orphelines sont désormais intégrées — discontinuites_pose est
@@ -593,9 +640,8 @@ def analyser_qualite_gpkg(gpkg_path: Path, project_name: str = "Projet Actif",
         return str(a.get("id_conduite") or a.get("id_regard")
                    or a.get("id") or "")
 
-    def _score_dimension(cats: List[str]):
-        """Score = 100 × (1 − Σ pénalités / nb_conduites), pénalité par
-        tronçon = poids_sévérité_max / POIDS_MAX (dédupliqué)."""
+    def _penalites(cats: List[str]):
+        """Pénalités dédupliquées par élément (poids max) + nb d'anomalies."""
         penalties: Dict[str, int] = {}
         nb_brutes = 0
         for cat in cats:
@@ -608,12 +654,49 @@ def analyser_qualite_gpkg(gpkg_path: Path, project_name: str = "Projet Actif",
                 p = _POIDS_SEV.get(a.get("severite", "mineure"), 1)
                 penalties[eid] = max(penalties.get(eid, 0), p)
                 nb_brutes += 1
+        return penalties, nb_brutes
+
+    def _score_dimension(cats: List[str]):
+        """Score = 100 × (1 − Σ pénalités / nb_conduites), pénalité par
+        élément = poids_sévérité_max / POIDS_MAX (dédupliqué)."""
+        penalties, nb_brutes = _penalites(cats)
         total_pen = sum(p / _POIDS_MAX for p in penalties.values())
         score = round(max(0.0, 100.0 * (1.0 - total_pen / _nb_elements_score)), 1)
         return {"score_qualite": score, "total_anomalies": nb_brutes,
                 "elements_penalises": len(penalties),
                 # P2-10 : dénominateur toujours visible (spec §5.3)
                 "elements_evalues": _nb_elements_score}
+
+    def _score_topologie():
+        """Topologie = 100 × (1 − Σ pénalités conduites / nb_conduites
+        − Σ pénalités regards isolés / nb_regards).
+
+        Les deux familles d'anomalies gardent leur population : les
+        pénalités de conduites (id_conduite) ne sont pas divisées par un
+        nombre de regards, et inversement. `elements_penalises` /
+        `elements_evalues` restent ceux de la population conduites
+        (rétrocompatible avec master) ; les regards ont leurs champs
+        dédiés (P2-10 : les deux dénominateurs sont visibles).
+        """
+        cats = _DIMENSIONS_SCORES["topologie"]
+        cats_conduites = [c for c in cats if c != CATEGORIE_REGARDS_ISOLES]
+        pen_c, nb_brutes_c = _penalites(cats_conduites)
+        pen_r, nb_brutes_r = _penalites([CATEGORIE_REGARDS_ISOLES])
+        total_pen = (
+            sum(p / _POIDS_MAX for p in pen_c.values()) / _nb_elements_score
+            + sum(p / _POIDS_MAX for p in pen_r.values()) / _nb_regards_score
+        )
+        score = round(max(0.0, 100.0 * (1.0 - total_pen)), 1)
+        return {
+            "score_qualite": score,
+            "total_anomalies": nb_brutes_c + nb_brutes_r,
+            "elements_penalises": len(pen_c),
+            "elements_evalues": _nb_elements_score,
+            "conduites_evaluees": _nb_elements_score,
+            "conduites_penalisees": len(pen_c),
+            "regards_evalues": int(nb_regards),
+            "regards_penalises": len(pen_r),
+        }
 
     # Criticité par tronçon : somme des poids des anomalies non
     # informatives + bonus de la pire sévérité — pilote le tri de la
@@ -649,7 +732,8 @@ def analyser_qualite_gpkg(gpkg_path: Path, project_name: str = "Projet Actif",
             "total_elements_uniques_affectes": nb_touches,
             "elements_evalues": total_elements
         },
-        **{dim: _score_dimension(cats)
+        **{dim: (_score_topologie() if dim == "topologie"
+                 else _score_dimension(cats))
            for dim, cats in _DIMENSIONS_SCORES.items()},
         "altimetrie": {
             # V2.2 : complétude déclarée, jamais un score flatteur —
@@ -710,6 +794,7 @@ def analyser_qualite_gpkg(gpkg_path: Path, project_name: str = "Projet Actif",
         "anomalies": anomalies,
         "scores_qualite": scores_qualite,
         "config_qualite": cfg_qualite,
+        "controles": {CATEGORIE_REGARDS_ISOLES: controle_isoles},
     }
 
     return rapport
