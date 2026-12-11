@@ -43,7 +43,7 @@
 
 | Phase | Intitulé | Tâches | Fait | Statut | Porte de sortie |
 |---|---|---|---|---|---|
-| **P0** | Sécurité & vérité documentaire | 18 | 18 | **Bouclée** (P0-04 livrée le 11/12) | §2.4 |
+| **P0** | Sécurité & vérité documentaire | 19 | 19 | **Bouclée** (P0-04 et P0-19 livrées le 11/12) | §2.4 |
 | **P1** | Industrialisation (Docker, CI, calcul async, état partagé, observabilité) | 68 | 66 | **QUASI TERMINÉE** — reste P1-31/32 (CI) | §3.12 |
 | **P2** | Fiabilité métier & Contrôle Qualité V2 | 30 | 22 (+1~) | **En cours** — P2-01/02/03, P2-21, P2-24→26, P2-28 restantes | §4.7 |
 | **P3** | UX, accessibilité, i18n | 30 | 0 | Non démarrée (chantier `/qualite` y contribue) | §5.7 |
@@ -124,6 +124,11 @@
   - Réalisé : autorisation d'usage **et** de diffusion du réseau « Ville » (données démo, golden_dataset, benchmarks) **confirmée par écrit par le propriétaire** (décision consignée dans cette roadmap, §2.4). Réserve : le dépôt Git reste privé ; toute ouverture publique exige une nouvelle confirmation écrite. Conséquence pour P1-65 : la diffusion CI du GPKG « Ville » est autorisée (versioning/LFS/artefact restent à trancher).
 - [x] **P0-18 · P2 · M — Données personnelles** — livré 29/11
   - Réalisé : `GET /auth/me/export` (export JSON : profil, adhésions, métadonnées clés API, audits, fiches terrain) ; `DELETE /auth/me` (mot de passe requis, garde-fou dernier owner, anonymisation audits/fiches terrain, journal `user.account_deleted`) ; document `docs/06_CONFORMITE_DONNEES_PERSONNELLES.md` (registre des traitements, durées, droits, points ouverts loi 18-07). 7 tests `test_p0_18_donnees_personnelles.py` ; validation E2E API (export 200, 409 dernier owner, 400 mauvais mot de passe).
+
+- [x] **P0-19 · P1 · S — Fuite inter-organisations du cache qualité** — livré 11/12
+  - Constat : audit d'usage du 11/12 (`docs/AUDIT_USAGE_PERSONAS.md`, F-01) — une organisation sans réseau actif recevait en 200 le rapport qualité en cache d'une autre organisation (`/qualite/synthese`, `/resume`, `/scores-bassins`, `/anomalies.geojson` avec coordonnées GPS, `/scores`, `/statistiques`, export CSV).
+  - Réalisé : règle unique `rapport_en_cache_pour(gpkg)` (`api/services/qualite_cache_service.py`) — le cache global n'est servi que si le GPKG actif de l'organisation appelante est celui du rapport ; plus de repli quand le réseau est absent (`_assurer_rapport`, `/scores`, `/statistiques`, `_resoudre_rapport_qualite`) ; export CSV sur le rapport de l'appelant résolu dans la requête ; `/cache/status` ne décrit que le cache du réseau de l'appelant ; clé du cache des scores par bassin préfixée par `org_id` ; `get_active_project_and_gpkg` sans organisation ne retombe plus sur le premier projet venu ni sur le réseau démo. Écran `/qualite` : une organisation sans réseau actif voit un état vide explicite (« Aucun réseau », lien vers le catalogue) au lieu d'un chargement bloqué en erreur (`static/js/qualite/qualite_etat_sans_reseau.js`).
+  - CA : `tests/test_p0_19_fuite_cache_qualite.py` (11 tests) — 404 et aucune donnée de l'autre organisation sur les 8 routes ; 11/11 en échec sur le code d'origine, 11/11 verts après correctif. Validation navigateur : état vide affiché, 0 erreur console.
 
 **Porte de sortie P0** : `P0-01` à `P0-12` terminées, CI verte avec les tests de sécurité correspondants.
 
@@ -580,6 +585,7 @@ Test « 72 h hors-ligne » sans perte ; 0 jeton en clair ; conflits tous arbitra
 | 2026-12-11 | P1-68 | Claude Code devient le seul agent IA du projet : `CLAUDE.md` remplace `AGENTS.md`/`GEMINI.md`, configuration, skills, sous-agents et synthèses projet sous `.claude/` ; références docs/CI/PR mises à jour | branche `chore/P1-68-config-claude-code` |
 | 2026-12-11 | P1-68 | Nettoyage : worktrees Kilo/OpenCode retirés (travail non commité sauvegardé en patch hors dépôt), prototype `prototypes/hydraulic_tree_poc` et `mobile/dartpad_test.dart` (non référencés) supprimés, fichiers temporaires et caches locaux purgés | branche `chore/P1-68-config-claude-code` |
 | 2026-12-11 | P0-04 | Anti-force-brute de la connexion : 5 échecs par couple (e-mail, IP) → 6e tentative HTTP 429 + `Retry-After`, blocage progressif 15 min → 24 h, compteurs Redis partagés (empreintes, pas d'e-mail en clair), trace d'audit `auth.login_bloque`. Phase P0 bouclée. Ajouts : P3-42 (synthèse imprimable, retour du propriétaire) et 2 lignes de backlog (IP derrière Caddy, énumération par statut inactif) | branche `fix/P0-04-anti-brute-force-login` |
+| 2026-12-11 | P0-19 | Fuite inter-organisations du cache qualité (constat F-01 de l'audit d'usage par personas) corrigée : cache servi uniquement pour le GPKG actif de l'appelant, 404 sinon ; 11 tests de non-régression ; état vide « Aucun réseau » sur `/qualite` | `tests/test_p0_19_fuite_cache_qualite.py` |
 
 ### Mesures de référence à renseigner (`P1-02`)
 

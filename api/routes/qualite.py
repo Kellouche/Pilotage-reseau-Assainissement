@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-30
+Date de modification : 2026-12-11
 Objet : Endpoints de contrôle qualité topologique et audit de connectivité
 ================================================================================
 """
@@ -306,8 +306,8 @@ async def _assurer_rapport(db: Session, ctx: TenantContext, force_refresh: bool 
 
     gpkg_target, project_name = get_active_project_and_gpkg(db, ctx)
     if not gpkg_target or not gpkg_target.exists():
-        if _cache_qualite.get("rapport") is not None:
-            return _appliquer_statuts_anomalies(_cache_qualite["rapport"], db, ctx)
+        # P0-19 : jamais de repli sur le cache global (rapport d'une autre
+        # organisation possible) — stealth 404.
         raise HTTPException(
             status_code=404,
             detail="Aucun fichier réseau GeoPackage actif trouvé pour l'organisation."

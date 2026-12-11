@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-11-24
- * Date de modification : 2026-12-05 (tri alpha + compteur bassins visibles/total)
+ * Date de modification : 2026-12-11 (P0-19 : état « aucun réseau » sans requêtes 404)
  * Objet : État global, initialisation carte Leaflet, chargement données et synthèse — extrait de templates/qualite.html (découpage 600 lignes)
  * ================================================================================
  */
@@ -191,6 +191,14 @@ async function chargerDonneesQualite(forceRefresh = false) {
     try {
         const token = localStorage.getItem('swmm_access_token');
         const headers = token ? { 'Authorization': `Bearer ${token}` } : {};
+
+        // P0-19 : une organisation sans réseau actif n'a pas d'audit qualité
+        // (le serveur répond 404, sans jamais servir celui d'une autre
+        // organisation) — état vide explicite au lieu de 3 requêtes en échec.
+        if (!(await organisationAReseauActif(headers))) {
+            afficherEtatSansReseau();
+            return;
+        }
 
         // Les 3 requêtes sont indépendantes : on les lance EN PARALLÈLE
         // (avant, elles étaient séquentielles → temps d'attente doublé

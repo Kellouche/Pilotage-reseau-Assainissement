@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-12-05
+Date de modification : 2026-12-11
 Objet : Endpoints scores/statistiques qualite, validation incrementale, export CSV et etat du cache (extraits de routes/qualite.py).
 ================================================================================
 """
@@ -29,6 +29,7 @@ from api.services.qualite_cache_service import (
     _empreinte_couches_aux,
     _projet_et_version,
     get_active_project_and_gpkg,
+    rapport_en_cache_pour,
     reinitialiser_cache_qualite,
 )
 from api.services.qualite_config_service import (
@@ -61,22 +62,23 @@ async def get_scores_qualite(
     global _cache_qualite
 
     gpkg_target, project_name = get_active_project_and_gpkg(db, ctx)
-    if (_cache_qualite["rapport"] is None or
-        (gpkg_target and _cache_qualite.get("gpkg_path") != str(gpkg_target))):
-        if gpkg_target and gpkg_target.exists():
-            _proj_q, cfg_q = config_pour_contexte(db, ctx)
-            rapport = await asyncio.to_thread(
-                analyser_qualite_gpkg, gpkg_target, project_name, None, cfg_q)
-            _cache_qualite["rapport"] = rapport
-            _cache_qualite["timestamp"] = datetime.now().timestamp()
-            _cache_qualite["gpkg_path"] = str(gpkg_target)
-        else:
-            raise HTTPException(
-                status_code=404,
-                detail="Aucun score de qualité disponible."
-            )
+    # P0-19 : sans réseau actif pour CETTE organisation, 404 — jamais le
+    # rapport en cache d'une autre organisation.
+    if not gpkg_target or not gpkg_target.exists():
+        raise HTTPException(
+            status_code=404,
+            detail="Aucun score de qualité disponible."
+        )
+    rapport = rapport_en_cache_pour(gpkg_target)
+    if rapport is None:
+        _proj_q, cfg_q = config_pour_contexte(db, ctx)
+        rapport = await asyncio.to_thread(
+            analyser_qualite_gpkg, gpkg_target, project_name, None, cfg_q)
+        _cache_qualite["rapport"] = rapport
+        _cache_qualite["timestamp"] = datetime.now().timestamp()
+        _cache_qualite["gpkg_path"] = str(gpkg_target)
 
-    return _cache_qualite["rapport"]["scores_qualite"]
+    return rapport["scores_qualite"]
 
 
 @router.get("/statistiques", response_model=Dict[str, Any])
@@ -90,22 +92,23 @@ async def get_statistiques_reseau(
     global _cache_qualite
 
     gpkg_target, project_name = get_active_project_and_gpkg(db, ctx)
-    if (_cache_qualite["rapport"] is None or
-        (gpkg_target and _cache_qualite.get("gpkg_path") != str(gpkg_target))):
-        if gpkg_target and gpkg_target.exists():
-            _proj_q, cfg_q = config_pour_contexte(db, ctx)
-            rapport = await asyncio.to_thread(
-                analyser_qualite_gpkg, gpkg_target, project_name, None, cfg_q)
-            _cache_qualite["rapport"] = rapport
-            _cache_qualite["timestamp"] = datetime.now().timestamp()
-            _cache_qualite["gpkg_path"] = str(gpkg_target)
-        else:
-            raise HTTPException(
-                status_code=404,
-                detail="Aucune statistique disponible."
-            )
+    # P0-19 : sans réseau actif pour CETTE organisation, 404 — jamais le
+    # rapport en cache d'une autre organisation.
+    if not gpkg_target or not gpkg_target.exists():
+        raise HTTPException(
+            status_code=404,
+            detail="Aucune statistique disponible."
+        )
+    rapport = rapport_en_cache_pour(gpkg_target)
+    if rapport is None:
+        _proj_q, cfg_q = config_pour_contexte(db, ctx)
+        rapport = await asyncio.to_thread(
+            analyser_qualite_gpkg, gpkg_target, project_name, None, cfg_q)
+        _cache_qualite["rapport"] = rapport
+        _cache_qualite["timestamp"] = datetime.now().timestamp()
+        _cache_qualite["gpkg_path"] = str(gpkg_target)
 
-    return _cache_qualite["rapport"]["statistiques_globales"]
+    return rapport["statistiques_globales"]
 
 
 @router.post("/valider-incremental", response_model=Dict[str, Any])
@@ -140,9 +143,11 @@ def _resoudre_rapport_qualite(db: Session, ctx: TenantContext) -> Dict[str, Any]
     global _cache_qualite
 
     gpkg_target, _project_name = get_active_project_and_gpkg(db, ctx)
-    if _cache_qualite["rapport"] is not None:
-        if gpkg_target is None or _cache_qualite.get("gpkg_path") == str(gpkg_target):
-            return _cache_qualite["rapport"]
+    # P0-19 : le cache n'est servi que s'il porte sur le réseau de
+    # l'organisation appelante (plus de repli quand gpkg_target est nul).
+    rapport_cache = rapport_en_cache_pour(gpkg_target)
+    if rapport_cache is not None:
+        return rapport_cache
 
     if gpkg_target is None or not gpkg_target.exists():
         raise HTTPException(
@@ -308,7 +313,7 @@ def _calculer_scores_bassins(db: Session, ctx: TenantContext,
     except Exception:
         empreinte_statuts = None
     cle_cache = (
-        str(gpkg_path), gpkg_mtime, version_id,
+        ctx.org_id, str(gpkg_path), gpkg_mtime, version_id,
         rapport.get("_empreinte_config"), clusters_mtime,
         empreinte_statuts,
     )
@@ -601,12 +606,16 @@ def resume_qualite_bassin(
 @router.post("/export-csv")
 def exporter_anomalies_csv(
     background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
     ctx: TenantContext = Depends(require_role("viewer"))
 ):
     """
     Exporte les anomalies détectées au format CSV.
     L'export se fait en arrière-plan.
     """
+    # P0-19 : rapport de l'organisation appelante, résolu dans la requête
+    # (404 si elle n'a pas d'audit) — la tâche ne lit plus le cache global.
+    rapport = _resoudre_rapport_qualite(db, ctx)
     try:
         # Créer le répertoire d'export s'il n'existe pas
         export_dir = "exports"
@@ -616,7 +625,7 @@ def exporter_anomalies_csv(
         fichier_export = f"{export_dir}/anomalies_qualite_{timestamp}.csv"
 
         # Lancer l'export en arrière-plan
-        background_tasks.add_task(_export_async, fichier_export)
+        background_tasks.add_task(_export_async, fichier_export, rapport)
 
         return {
             "message": "Export CSV lancé en arrière-plan",
@@ -633,6 +642,7 @@ def exporter_anomalies_csv(
 
 @router.get("/cache/status")
 def get_cache_status(
+    db: Session = Depends(get_db),
     ctx: TenantContext = Depends(require_role("viewer"))
 ):
     """
@@ -641,8 +651,12 @@ def get_cache_status(
     global _cache_qualite
 
     maintenant = datetime.now().timestamp()
+    # P0-19 : le cache est global ; on ne décrit que celui du réseau de
+    # l'organisation appelante (sinon « vide », sans date ni existence).
+    gpkg_target, _nom = get_active_project_and_gpkg(db, ctx)
+    cache_du_tenant = rapport_en_cache_pour(gpkg_target) is not None
 
-    if _cache_qualite["timestamp"] is None:
+    if not cache_du_tenant or _cache_qualite["timestamp"] is None:
         status_cache = "vide"
         age_secondes = None
     else:
@@ -656,8 +670,10 @@ def get_cache_status(
         "status_cache": status_cache,
         "age_cache_secondes": age_secondes,
         "duree_validite_secondes": _cache_qualite["duree_validite"],
-        "derniere_mise_a_jour": datetime.fromtimestamp(_cache_qualite["timestamp"]).isoformat() if _cache_qualite["timestamp"] else None,
-        "analyse_disponible": _cache_qualite["rapport"] is not None
+        "derniere_mise_a_jour": (
+            datetime.fromtimestamp(_cache_qualite["timestamp"]).isoformat()
+            if cache_du_tenant and _cache_qualite["timestamp"] else None),
+        "analyse_disponible": cache_du_tenant
     }
 
 
@@ -677,16 +693,10 @@ def clear_cache(
 # ---------------------------------------------------------------------------
 
 
-def _export_async(fichier_destination: str):
-    """Fonction d'export asynchrone au format CSV."""
+def _export_async(fichier_destination: str, rapport: Dict[str, Any]):
+    """Fonction d'export asynchrone au format CSV (rapport de l'organisation
+    appelante, transmis par l'endpoint — P0-19)."""
     try:
-        global _cache_qualite
-
-        if _cache_qualite["rapport"] is None:
-            logger.info("Aucun rapport disponible pour l'export")
-            return
-
-        rapport = _cache_qualite["rapport"]
         with open(fichier_destination, "w", newline="", encoding="utf-8") as f:
             writer = csv.writer(f)
             writer.writerow(["categorie", "id_conduite", "severite", "description", "latitude", "longitude"])
