@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-12-03
+Date de modification : 2026-12-11
 Objet : Endpoints de synchronisation bidirectionnelle mobile/terrain et bureau
 ================================================================================
 """
@@ -145,7 +145,7 @@ def _resoudre_conduite_push(db: Session, feature_id, changes: dict, org_id):
 def push_changes(
     push: schemas.SyncPush,
     background_tasks: BackgroundTasks,
-    ctx: TenantContext = Depends(require_role("engineer")),
+    ctx: TenantContext = Depends(require_role("field_operator")),
     db: Session = Depends(get_db)
 ):
     """

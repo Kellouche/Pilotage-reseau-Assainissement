@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-30
+Date de modification : 2026-12-11
 Objet : Endpoints de suivi des jobs asynchrones Celery et calculs de fond
 ================================================================================
 """
@@ -75,7 +75,7 @@ def get_job_status(
 @router.post("/{job_id}/cancel", response_model=dict)
 def cancel_job(
     job_id: str,
-    tenant: TenantContext = Depends(get_tenant_context),
+    tenant: TenantContext = Depends(require_role("engineer")),
     db: Session = Depends(get_db),
 ):
     """

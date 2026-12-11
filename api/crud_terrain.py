@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-19
+Date de modification : 2026-12-11
 Objet : Opérations CRUD pour les relevés terrain et photos géolocalisées (Multi-Tenant)
 ================================================================================
 """
@@ -55,10 +55,10 @@ def create_inspection(
     data = dict(inspection_data)
     if org_id and "org_id" not in data:
         data["org_id"] = org_id
-    inspection = Inspection(
-        **data,
-        inspecteur=user_id
-    )
+    # P0-20 : le schéma porte déjà un champ « inspecteur » (nom saisi) ; le
+    # repasser en argument levait « multiple values for keyword argument ».
+    data["inspecteur"] = data.get("inspecteur") or user_id
+    inspection = Inspection(**data)
     db.add(inspection)
     db.commit()
     db.refresh(inspection)

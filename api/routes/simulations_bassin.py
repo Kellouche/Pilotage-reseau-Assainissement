@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-12-03
+Date de modification : 2026-12-11
 Objet : Resultats par bassin : simulation, historique, validation buffer, agents, cotes suspectes (extrait de api/routes/simulations.py)
 ================================================================================
 """
@@ -406,7 +406,7 @@ def list_bassin_simulations_historique(
 def validate_simulation_buffer(
     payload: ValidateBufferRequest,
     db: Session = Depends(get_db),
-    tenant: TenantContext = Depends(get_tenant_context)
+    tenant: TenantContext = Depends(require_role("engineer"))
 ):
     """
     Valide et enregistre le choix du buffer Voronoï (ex. 35m, 45m ou 60m)

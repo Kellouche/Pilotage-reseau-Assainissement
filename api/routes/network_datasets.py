@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-11-29
+Date de modification : 2026-12-11
 Objet : Catalogue de jeux de donnees et chargement reseau (demo, master, benchmark) (extrait de routes/network.py)
 ================================================================================
 """
@@ -17,7 +17,6 @@ from sqlalchemy.orm import Session
 
 from api.core.security import (
     TenantContext,
-    get_tenant_context,
     get_tenant_context_optional,
     require_role,
 )
@@ -257,7 +256,7 @@ def load_benchmark_dataset(
 
 @router.post("/load-demo")
 def load_demo_network(
-    tenant_ctx: TenantContext = Depends(get_tenant_context),
+    tenant_ctx: TenantContext = Depends(require_role("engineer")),
     db: Session = Depends(get_db)
 ):
     """Charge le réseau d'exemple Démo (échantillon isolé et sécurisé) pour le projet actif."""
@@ -320,7 +319,7 @@ def load_demo_network(
 
 @router.post("/load-master")
 def load_master_network(
-    tenant_ctx: TenantContext = Depends(get_tenant_context),
+    tenant_ctx: TenantContext = Depends(require_role("engineer")),
     db: Session = Depends(get_db)
 ):
     """Charge le réseau complet réel (Réservé au SuperAdmin / Direction de projet)."""

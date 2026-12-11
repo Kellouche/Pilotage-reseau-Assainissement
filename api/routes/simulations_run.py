@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-12-03
+Date de modification : 2026-12-11
 Objet : Execution native SWMM (/simulations/run) et dernier resultat (/latest) (extrait de api/routes/simulations.py)
 ================================================================================
 """
@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 logger = logging.getLogger(__name__)
 
 
-from api.core.security import TenantContext, get_tenant_context
+from api.core.security import TenantContext, get_tenant_context, require_role
 from api.database import get_db
 
 router = APIRouter(prefix="/simulations")
@@ -78,7 +78,7 @@ from api.services.simulation_service import (
 def run_native_swmm_simulation(
     payload: SimulationRunRequest,
     db: Session = Depends(get_db),
-    tenant: TenantContext = Depends(get_tenant_context),
+    tenant: TenantContext = Depends(require_role("engineer")),
 ):
     """
     Exécute la simulation hydrodynamique EPA SWMM 5.2 native pour le réseau actif.

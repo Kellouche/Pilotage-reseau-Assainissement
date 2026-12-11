@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-12-04
+Date de modification : 2026-12-11
 Objet : Endpoints de gestion du réseau physique (nœuds, conduites, regards, exutoires)
 ================================================================================
 """
@@ -18,7 +18,6 @@ from sqlalchemy.orm import Session
 from api import crud, schemas
 from api.core.security import (
     TenantContext,
-    get_tenant_context,
     require_role,
 )
 from api.database import get_db
@@ -290,7 +289,7 @@ def create_rejet(
 
 @router.post("/reset")
 def reset_project_network(
-    tenant_ctx: TenantContext = Depends(get_tenant_context),
+    tenant_ctx: TenantContext = Depends(require_role("engineer")),
     db: Session = Depends(get_db)
 ):
     """Réinitialise le projet actif vers un espace vierge (Option B)."""
@@ -337,7 +336,7 @@ async def upload_network_gpkg(
     crs: Optional[str] = Form(None),
     crs_mode: Optional[str] = Form(None),
     unite: Optional[str] = Form(None),
-    tenant_ctx: TenantContext = Depends(get_tenant_context),
+    tenant_ctx: TenantContext = Depends(require_role("engineer")),
     db: Session = Depends(get_db)
 ):
     # P1-44 — anti-abus upload : 10 envois GPKG/INP / 10 min par organisation.

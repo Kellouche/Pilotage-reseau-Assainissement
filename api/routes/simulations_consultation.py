@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-11-30
+Date de modification : 2026-12-11
 Objet : Endpoints de consultation : time series, recherche d'élément réseau, résultats et statuts de simulation (extraits de simulations.py).
 ================================================================================
 """
@@ -15,7 +15,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from api import crud, schemas
-from api.core.security import TenantContext, get_tenant_context
+from api.core.security import TenantContext, get_tenant_context, require_role
 from api.database import get_db
 from api.models import Job
 from api.routes.simulations_contexte import (
@@ -486,7 +486,7 @@ def get_simulation_status(
 def cancel_simulation(
     simulation_id: str,
     db: Session = Depends(get_db),
-    tenant: TenantContext = Depends(get_tenant_context),
+    tenant: TenantContext = Depends(require_role("engineer")),
 ):
     """
     - pending/running : annule la simulation (statut 'cancelled') ;
