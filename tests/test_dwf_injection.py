@@ -1,6 +1,9 @@
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
+Auteur : Dr Abdelhakim KELLOUCHE
+Date de création : 2026-11-12
+Date de modification : 2026-12-11
 Objet : LOT P1.3 — Tests de l'injection des apports DWF dans le .inp SWMM
 
 Trois niveaux :
@@ -14,6 +17,8 @@ Trois niveaux :
 
 import contextlib
 import io
+import shutil
+import tempfile
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -240,7 +245,10 @@ def _run_swmm(tag, apports, duree_h=72, start=DEBUT):
         dwf="\n".join(inj["dwf_lines"]),
         inflows="\n".join(inj["inflow_lines"]),
     )
-    p = Path(f"_t_dwf_{tag}.inp")
+    # Dossier temporaire hors dépôt : sous Windows, SWMM peut garder le
+    # .inp/.rpt verrouillés et la suppression échouer en silence.
+    dossier = Path(tempfile.mkdtemp(prefix="dp_dwf_"))
+    p = dossier / f"_t_dwf_{tag}.inp"
     p.write_text(inp, encoding="utf-8")
     try:
         with contextlib.redirect_stdout(io.StringIO()):
@@ -252,11 +260,7 @@ def _run_swmm(tag, apports, duree_h=72, start=DEBUT):
             times = list(o.times)
         return ser, times, inj
     finally:
-        for x in (p, p.with_suffix(".out"), p.with_suffix(".rpt")):
-            try:
-                x.unlink()
-            except OSError:
-                pass
+        shutil.rmtree(dossier, ignore_errors=True)
 
 
 def _q_sim_heure(ser, times, heure_depuis_t0):

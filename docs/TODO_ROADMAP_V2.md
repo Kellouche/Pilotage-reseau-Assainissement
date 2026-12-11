@@ -575,6 +575,7 @@ Test « 72 h hors-ligne » sans perte ; 0 jeton en clair ; conflits tous arbitra
 | 2026-12-11 | P3-40 | Agents 5 et 6 : résilience du réseau et scores des variantes mesurés sur la simulation (fin des valeurs figées 92/100, ~62 %, 9,2/10) | branche `fix/P3-40-agents-indicateurs-reels` |
 | 2026-12-11 | P3-41 | « Imprimer la synthèse » : document imprimable refondu, alimenté par la simulation (fin des valeurs figées et de la lecture d'un « kpis » absent), données échappées | branche `feat/P3-41-synthese-imprimable` |
 | 2026-12-11 | P1-68 | Claude Code devient le seul agent IA du projet : `CLAUDE.md` remplace `AGENTS.md`/`GEMINI.md`, configuration, skills, sous-agents et synthèses projet sous `.claude/` ; références docs/CI/PR mises à jour | branche `chore/P1-68-config-claude-code` |
+| 2026-12-11 | P1-68 | Nettoyage : worktrees Kilo/OpenCode retirés (travail non commité sauvegardé en patch hors dépôt), prototype `prototypes/hydraulic_tree_poc` et `mobile/dartpad_test.dart` (non référencés) supprimés, fichiers temporaires et caches locaux purgés | branche `chore/P1-68-config-claude-code` |
 
 ### Mesures de référence à renseigner (`P1-02`)
 
