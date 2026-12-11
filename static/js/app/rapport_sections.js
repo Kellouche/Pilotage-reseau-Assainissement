@@ -64,7 +64,9 @@
             ['Pluie de projet', RI.esc(RI.premier(meta.pluvio_scenario_nom, k.pluvio_scenario_nom, meta.scenario, RI.NC))],
             ['Station pluviométrique', RI.esc(RI.premier(meta.pluvio_station, k.pluvio_station, RI.NC))],
             ['Surface drainée', `${RI.unite(surface, 'ha', 2)}${RI.estNombre(tampon) ? ` (tampon ${RI.nb(tampon)} m)` : ''}`],
-            ['Éléments modélisés', _elementsModele(c.simData, meta)],
+            // Effectifs du .inp si présent, sinon ceux des résultats simulés (cohérents avec les indicateurs)
+            ['Éléments modélisés', c.simData.inp_content || !RI.estNombre(c.nbTroncons) ? _elementsModele(c.simData, meta)
+                : `${RI.nb(c.nbTroncons)} tronçons &bull; ${RI.nb(c.nbRegards)} nœuds`],
         ]);
     };
 
@@ -142,7 +144,7 @@
         const tCharge = RI.tableau(
             [{ libelle: 'Tronçon' }, { libelle: 'Amont → aval' }, { libelle: 'Q/Qcap', droite: 1 }, { libelle: 'h/D', droite: 1 },
              { libelle: 'Vitesse (m/s)', droite: 1 }, { libelle: 'Débit max (m³/s)', droite: 1 }, { libelle: 'Longueur (m)', droite: 1 }],
-            charge.map(l => [`<b>${RI.esc(l.cid || l.conduit)}</b>`, `${RI.esc(l.upstream || '')} → ${RI.esc(l.downstream || '')}`,
+            charge.map(l => [`<b>${RI.esc(l.cid || l.conduit)}</b>`, (l.upstream || l.downstream) ? `${RI.esc(l.upstream || '?')} → ${RI.esc(l.downstream || '?')}` : '—',
                 RI.pct(100 * l.flow_ratio, 0), RI.pct(100 * l.depth_ratio, 0), RI.nb(RI.premier(l.vitesse, l.max_velocity_ms), 2),
                 RI.nb(RI.premier(l.q_max, l.max_flow_cms), 3), RI.nb(RI.premier(l.longueur_m, l.longueur), 1)]),
             'Aucun tronçon en charge pour cet événement.');
