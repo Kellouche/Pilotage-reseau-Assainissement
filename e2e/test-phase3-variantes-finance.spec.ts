@@ -11,7 +11,7 @@
  * ================================================================================
  */
 import { test, expect } from '@playwright/test';
-import { montantRapport, simulerEnSurcharge, texteRapport } from './helpers';
+import { nombreRapport, simulerEnSurcharge, texteRapport } from './helpers';
 
 interface Variante { id: string; nom: string; cout_total_dzd: number }
 
@@ -54,19 +54,14 @@ test('Phase 3 : variantes, économie du scénario mixte et ratios financiers', a
   }
 
   // Rapport : section multicritère, libellés des variantes et montants exacts.
+  // Note de décision (P3-42) : comparaison, statut calculé et arbitrage chiffré.
   const rapport = await texteRapport(page);
-  expect(rapport).toContain("Analyse multicritère des variantes d'aménagement et décision d'investissement");
-  for (const v of [v1, v2]) expect(rapport).toContain(v.nom);
-  expect(rapport).toContain('Variante 3 (Mixte Optimisée)');
-  expect(rapport).toContain(`${montantRapport(v1.cout_total_dzd)} DZD`);
-  expect(rapport).toContain(`${montantRapport(v3.cout_total_dzd)} DZD`);
-  const eco = fin.economie_realisee_dzd as number;
-  const pct = Math.abs(fin.economie_pourcentage as number);
-  expect(rapport).toContain(eco >= 0
-    ? `${montantRapport(eco)} DA (-${pct}%)`
-    : `${montantRapport(-eco)} DA (+${pct}%)`);
-  expect(rapport).toContain(ratios.tri_pourcentage === null
-    ? 'sans taux de rentabilité interne positif sur 20 ans'
-    : `(TRI) de ${ratios.tri_pourcentage}%`);
+  const mda = (dzd: number) => `${nombreRapport(dzd / 1e6, 1)} M DA`;
+  expect(rapport).toContain('Options et recommandation');
+  for (const v of [v1, v2, v3]) expect(rapport).toContain(mda(v.cout_total_dzd));
+  expect(rapport).toContain(`Retenir la ${v3.nom.split(' — ')[0]} (${mda(v3.cout_total_dzd)})`);
+  expect(rapport).toContain('RECOMMANDÉ');
+  expect(rapport).not.toContain('OFFICIELLEMENT');
+  expect(rapport).toContain(`VAN à ${nombreRapport(ratios.taux_actualisation_pct, 0)} %`);
   expect(erreursJs).toEqual([]);
 });
