@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-12-04
+Date de modification : 2026-12-11
 Objet : Endpoints de gestion du réseau physique (nœuds, conduites, regards, exutoires)
 ================================================================================
 """
@@ -23,6 +23,7 @@ from api.core.security import (
 )
 from api.database import get_db
 from api.models import Project
+from api.services.invalidation_graphe_service import chemins_gpkg_projet, invalider_caches_org
 
 logger = logging.getLogger(__name__)
 
@@ -298,6 +299,8 @@ def reset_project_network(
         Project.org_id == tenant_ctx.org_id,
         Project.is_archived.is_(False)
     ).first()
+    # P3-31 — chemins GPKG quittés : invalidation ciblée après modification
+    anciens_gpkg = chemins_gpkg_projet(db, project)
 
     if project:
         # P2-08 — purge des statuts qualité de la version déliée
@@ -322,11 +325,9 @@ def reset_project_network(
         reset_layers_cache()
     except Exception:
         pass
-    try:
-        from api.routes.clusters import _reset_graph_cache
-        _reset_graph_cache()
-    except Exception:
-        pass
+    # P3-31 — invalidation ciblée : seuls les GPKG de cette organisation ;
+    # l'ancien _reset_graph_cache() purgeait les graphes de toutes.
+    invalider_caches_org(db, tenant_ctx.org_id, anciens_gpkg)
 
     return {"status": "ok", "message": "Projet réinitialisé vers un espace vierge."}
 
@@ -534,6 +535,8 @@ async def upload_network_gpkg(
         Project.org_id == tenant_ctx.org_id,
         Project.is_archived.is_(False)
     ).first()
+    # P3-31 — chemins GPKG quittés : invalidation ciblée après modification
+    anciens_gpkg = chemins_gpkg_projet(db, project)
 
     if not project:
         project = Project(
@@ -664,11 +667,9 @@ async def upload_network_gpkg(
         reset_layers_cache()
     except Exception:
         pass
-    try:
-        from api.routes.clusters import _reset_graph_cache
-        _reset_graph_cache()
-    except Exception:
-        pass
+    # P3-31 — invalidation ciblée : seuls les GPKG de cette organisation ;
+    # l'ancien _reset_graph_cache() purgeait les graphes de toutes.
+    invalider_caches_org(db, tenant_ctx.org_id, anciens_gpkg)
 
     msg = conv_summary.get("message") if (conv_summary and "message" in conv_summary) else f"Fichier {file.filename} téléversé et associé à votre projet avec succès."
 

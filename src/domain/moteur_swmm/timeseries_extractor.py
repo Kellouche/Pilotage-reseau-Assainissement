@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-09
+Date de modification : 2026-12-10
 Objet : Extracteur de séries temporelles depuis le fichier binaire SWMM .out (Phase 6.B)
 ================================================================================
 """
@@ -11,6 +11,8 @@ Objet : Extracteur de séries temporelles depuis le fichier binaire SWMM .out (P
 import logging
 import os
 from typing import Any, Dict, List, Optional
+
+from src.domain.moteur_swmm.lecteur_out_vectorise import SeriesOutVectorisees
 
 logger = logging.getLogger("swmm_platform.moteur_swmm.timeseries_extractor")
 
@@ -382,6 +384,14 @@ def extraire_series_temporelles(out_path: str, max_steps: int = 200, inp_path: O
                 logger.warning("Aucun pas de temps dans le fichier .out: %s", out_path)
                 return {"status": "EMPTY", "steps": []}
 
+            # P3-31 — lecture vectorisée du .out en une passe (valeurs float32
+            # identiques au toolkit) ; repli sur pyswmm si format inattendu.
+            try:
+                lecteur = SeriesOutVectorisees(out, out_path)
+            except Exception as e_vec:
+                logger.warning("Lecture vectorisée du .out impossible (%s) — repli pyswmm", e_vec)
+                lecteur = out
+
             n_times = len(times)
             # Échantillonnage régulier pour ne pas dépasser max_steps
             step_skip = max(1, n_times // max_steps)
@@ -400,7 +410,7 @@ def extraire_series_temporelles(out_path: str, max_steps: int = 200, inp_path: O
             link_caps: Dict[str, Dict[Any, float]] = {}
             for lid in out.links.keys():
                 try:
-                    link_caps[lid] = out.link_series(lid, LinkAttribute.CAPACITY)
+                    link_caps[lid] = lecteur.link_series(lid, LinkAttribute.CAPACITY)
                 except Exception:
                     pass
 
@@ -417,7 +427,7 @@ def extraire_series_temporelles(out_path: str, max_steps: int = 200, inp_path: O
             node_floods: Dict[str, Dict[Any, float]] = {}
             for nid in out.nodes.keys():
                 try:
-                    node_floods[nid] = out.node_series(nid, NodeAttribute.FLOODING_LOSSES)
+                    node_floods[nid] = lecteur.node_series(nid, NodeAttribute.FLOODING_LOSSES)
                 except Exception:
                     pass
 
@@ -425,7 +435,7 @@ def extraire_series_temporelles(out_path: str, max_steps: int = 200, inp_path: O
             outfall_flows: Dict[str, Dict[Any, float]] = {}
             for nid in outfall_nodes:
                 try:
-                    outfall_flows[nid] = out.node_series(nid, NodeAttribute.TOTAL_INFLOW)
+                    outfall_flows[nid] = lecteur.node_series(nid, NodeAttribute.TOTAL_INFLOW)
                 except Exception:
                     pass
 
@@ -507,7 +517,7 @@ def extraire_series_temporelles(out_path: str, max_steps: int = 200, inp_path: O
             try:
                 inverts_inp = _extraire_inverts_noeuds_inp(inp_path)
                 node_hydraulics = _compiler_hydraulique_noeuds(
-                    out, sampled_indices, times, inverts_inp)
+                    lecteur, sampled_indices, times, inverts_inp)
             except Exception as e_h:
                 logger.warning("Extraction hydraulique nœuds impossible: %s", e_h)
                 node_hydraulics = {}
