@@ -3,6 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-15
+Date de modification : 2026-12-11
 Objet : Agent garde-fou hydraulicien — contrôle qualité du modèle .inp et
        détection des anomalies de modélisation susceptibles de fausser les
        résultats (réseau plat, nœuds sans exutoire, pentes nulles, bilan
@@ -328,6 +329,9 @@ class AgentHydraulicienGardeFou:
                 "profil_reseau": cfg.get("profil_reseau"),
                 "source": cfg.get("source"),
                 "seuils": cfg.get("seuils"),
+                # P2-37 : contrôles actifs tracés pour comparer le verdict
+                # stocké à la configuration courante lors d'une restauration.
+                "checks_actives": cfg.get("checks_actives"),
             }
         return {
             "agent": "Agent 0 : Garde-fou hydraulicien (contrôle qualité modèle)",

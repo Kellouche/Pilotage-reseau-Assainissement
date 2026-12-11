@@ -45,7 +45,7 @@
 |---|---|---|---|---|---|
 | **P0** | Sécurité & vérité documentaire | 18 | 17 | Quasi bouclée — reste P0-04 | §2.4 |
 | **P1** | Industrialisation (Docker, CI, calcul async, état partagé, observabilité) | 67 | 65 | **QUASI TERMINÉE** — reste P1-31/32 (CI) | §3.12 |
-| **P2** | Fiabilité métier & Contrôle Qualité V2 | 30 | 22 (+1~) | **En cours** — P2-01/02/03, P2-21, P2-24→26, P2-28 restantes | §4.7 |
+| **P2** | Fiabilité métier & Contrôle Qualité V2 | 31 | 23 (+1~) | **En cours** — P2-01/02/03, P2-21, P2-24→26, P2-28 restantes | §4.7 |
 | **P3** | UX, accessibilité, i18n | 30 | 0 | Non démarrée (chantier `/qualite` y contribue) | §5.7 |
 | **P4** | Mobile terrain offline-first | 20 | 0 | Non démarrée | §6.5 |
 | **P5** | Enrichissement produit & API publique | 22 | 0 | Non démarrée | §7.6 |
@@ -380,6 +380,7 @@
 - [ ] **P2-28 · P2 · M — Rapport PDF** : refléter les hypothèses par défaut et la qualité des données (score disjoint) ; filigrane du plan.
 - [x] **P2-29 · P3 · S — Clarifier le statut des « agents »** (règles déterministes vs modèle de langage) dans la doc produit et les rapports.
 - [x] **P2-30 · P2 · S — Mise à jour de `docs/03` et `docs/05`** : remesurer tous les chiffres cités (règle d'or documentaire).
+- [x] **P2-37 · P1 · S — « Seuils du garde-fou » réellement effectifs** : verdict de l'Agent 0 recalculé (sans relancer SWMM) quand une simulation est restaurée depuis le cache ou dédupliquée avec un paramétrage différent ; ré-audit précédé de l'enregistrement de la saisie ; rôle lu dans `active_organization.role` (boutons grisés pour un observateur) ; tests des routes GET/PUT/reaudit (RBAC, stealth 404).
 
 **Porte de sortie P2** : précision/rappel mesurés et conformes aux seuils ; paramètres hydrologiques explicites ; bilan de continuité tracé ; aucun fichier nouveau > 600 lignes ; doc 03/05 remesurées.
 
@@ -547,6 +548,7 @@ Test « 72 h hors-ligne » sans perte ; 0 jeton en clair ; conflits tous arbitra
 | 2026-11-29 | P0-10 | Licences signées Ed25519 : `api/core/license_token.py` (SP-LIC2.<payload>.<sig>, vérif hors-ligne), table `license_revocations` + endpoint `/admin/licenses/revoke`, émission signée à l'approbation BC si `LICENSE_PRIVATE_KEY_B64` configurée — 12 tests `test_p0_10_license_signed.py` | commit dédié |
 | 2026-12-06 | — | **Reprise de pilotage** : tableau §1 resynchronisé avec l'état réel des cases (P0 17/18, P1 64/67, P2 18/30+1~). P1 quasi terminée — solde : P1-05 (protection `master`, action admin GitHub manuelle), P1-31 (Trivy, verdict au prochain run CI), P1-32 (smoke test compose CI). Chantier `/qualite` (perf `/scores-bassins` 24 s→1,6 s, filtres/bassins/N3, grille filtres) mené en session UX — alimente P2-12 et prépare P3-11 | ce fichier §1/§9 |
 | 2026-12-06 | P1-05 | **Protection `master` activée** (ruleset GitHub par le propriétaire) : push direct refusé, PR + checks CI obligatoires → bascule effective de la livraison sur branche + PR (AGENTS.md §1 mis à jour ; `gh` absent → PR via lien de comparaison) | ce fichier §1/§9 |
+| 2026-12-11 | P2-37 | Vérification de « Seuils du garde-fou » : config absente de l'empreinte de cache → ancien verdict servi après changement de seuil ; ré-audit ignorant la saisie non enregistrée ; rôle mal lu (observateur vu comme ingénieur). Corrigé : recalcul du verdict à la restauration (`api/services/garde_fou_restauration.py`, persisté), enregistrement avant ré-audit, rôle `active_organization.role`. Reste connu : la note de synthèse (Agent 6) garde l'alerte de modélisation d'origine | `tests/test_p2_37_garde_fou_seuils_effectifs.py` |
 
 ### Mesures de référence à renseigner (`P1-02`)
 
