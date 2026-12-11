@@ -5,10 +5,15 @@ Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
 Date de modification : 2026-12-11
 Objet : Agent Expert 6 : Synthèse décisionnelle et génération de rapport d'expertise
+        P3-40 — score de résilience calculé sur la simulation (regards sans
+        débordement, tronçons hors charge, volume contenu) au lieu de
+        92/100 ou 98/100 selon la seule présence d'actions P1.
 ================================================================================
 """
 
 from typing import Any, Dict, Optional
+
+from .indicateurs_performance import score_resilience_reseau
 
 
 class AgentSyntheseExecutive:
@@ -128,6 +133,9 @@ class AgentSyntheseExecutive:
             "volume_tampon_lid_requis_m3": lid.get("volume_tampon_requis_m3", 0.0)
         }
 
+        score_resilience, detail_resilience = score_resilience_reseau(kpis, meta, diag)
+        indicateurs["score_resilience_reseau"] = score_resilience
+
         if finance:
             ratios = finance.get("ratios_directeurs", {})
             indicateurs["cout_par_habitant_dzd"] = ratios.get("cout_par_habitant_protege_dzd", 0.0)
@@ -144,7 +152,8 @@ class AgentSyntheseExecutive:
             "recommandation_cle": recommandation_cle,
             "note_technique": note_technique,
             "avis_direction_generale": avis_direction_generale,
-            "score_resilience_reseau": 92 if p1_count > 0 else 98,
+            "score_resilience_reseau": score_resilience,
+            "detail_resilience": detail_resilience,
             "indicateurs_marquants": indicateurs,
             "bilan_hydraulique": {
                 "bassin_nom": nom_bv,

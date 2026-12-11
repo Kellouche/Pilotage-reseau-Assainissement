@@ -8,6 +8,7 @@ Objet : Orchestrateur multi-agents d'expertise post-simulation SWMM.
         P3-39 — le moteur transmet un résultat « à plat » (indicateurs au
         niveau racine) : les agents lisaient un dictionnaire vide (débit de
         pointe 0, volume 0, rétention dimensionnée sur un repli de 1 000 m³).
+        P3-40 — l'agent 5 reçoit le diagnostic (volume débordé simulé).
 ================================================================================
 """
 
@@ -67,7 +68,7 @@ def orchestrer_equipe_agents(
 
     # 5. Agent Ingénierie Financière & Variantes
     agent_finance = AgentFinancierEtVariantes()
-    finance = agent_finance.analyser_variantes(kpis, gc, lid, meta)
+    finance = agent_finance.analyser_variantes(kpis, gc, lid, meta, diag)
 
     # 6. Agent Synthèse Exécutive
     agent_exec = AgentSyntheseExecutive()
@@ -123,7 +124,7 @@ def recalculer_volet_decisionnel(agents: Dict[str, Any], kpis: Dict[str, Any],
     risk = agents.get("matrice_risques")
     if not (diag and gc and lid and risk and risk.get("synthese")):
         return agents
-    finance = AgentFinancierEtVariantes().analyser_variantes(kpis, gc, lid, meta)
+    finance = AgentFinancierEtVariantes().analyser_variantes(kpis, gc, lid, meta, diag)
     synthese = AgentSyntheseExecutive().generer_note(kpis, meta, diag, gc, lid, risk, finance)
     _injecter_alertes_modelisation(synthese, agents.get("controle_modele_hydraulique") or {})
     # Les clés ajoutées en aval de l'orchestrateur sont conservées.

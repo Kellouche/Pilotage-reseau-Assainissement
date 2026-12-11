@@ -13,6 +13,9 @@ Objet : Agent Expert 5 : Chiffrage budgétaire DZD et priorisation financière
         d'un regard : mentionné, sans coût). L'ancienne version
         imprimait dans tous les rapports les chiffres de cette étude
         (7 591,9 ml, 97 tronçons, 6 595 m³, 15 000 hab., TRI 14,8 %…).
+        P3-40 — efficacité, risque aval et score de chaque variante
+        dérivés de la simulation (tronçons en charge traités, volume
+        débordé stocké) au lieu de valeurs figées (~62 %, 9,2/10…).
 ================================================================================
 """
 
@@ -21,6 +24,7 @@ from typing import Any, Dict, List, Optional
 from src.domain.ouvrages_orphelins import SEUIL_DEJA_EN_PLACE_M
 
 from .common import formater_cout_dzd
+from .indicateurs_performance import part_pct, score_variante, volume_deborde_m3
 
 # Prix unitaires de calage (étude d'origine ramenée à l'unité)
 PRIX_RESEAU_REPLI_DZD_ML = 44_000.0       # BPU moyen DN400-DN800 si aucun métré GC
@@ -121,7 +125,10 @@ def _variante_0(racc_orph: List[Dict[str, Any]], cout_gc: float):
         "impact_voirie": "Minime (tranchées locales ponctuelles)",
         "risque_aval": "Faible (valorisation des ouvrages de décharge existants)",
         "delai_mois": "15 à 30 jours",
-        "score_resilience": 9.6,
+        # Effet non simulé (ouvrages hors modèle) : pas de score inventé
+        "score_resilience": None,
+        "criteres_score": {"capacite_pct": None, "ecretement_pct": None,
+                           "ponderation": "à évaluer par une simulation de la variante"},
         "statut": "ACTION PRIORITAIRE IMMÉDIATE (PHASE 0)",
         "avis_expert": (f"Action d'urgence : pour {formater_cout_dzd(cout_v0)}{gain_txt}, le raccordement valorise "
                         "le patrimoine existant ; effet à confirmer par la simulation."),
@@ -129,6 +136,47 @@ def _variante_0(racc_orph: List[Dict[str, Any]], cout_gc: float):
     note += (f"Variante 0 : raccordement de {nb_v0} ouvrage(s) spécial(aux) situé(s) à {_fmt_m(d_max)} m au plus "
              f"du réseau ({_fmt_m(ml_v0)} ml, {formater_cout_dzd(cout_v0)}){gain_txt}. ")
     return variante, note
+
+
+def _m3(valeur: float) -> str:
+    return f"{valeur:,.0f}".replace(",", " ") + " m³"
+
+
+def _couverture(volume: float, reference: float, objet: str) -> str:
+    """« 34 % du volume … » ou « 1,3 fois le volume … » (part non plafonnée)."""
+    pct = part_pct(volume, reference)
+    if pct is None:
+        return f"n.c. du {objet}"
+    if pct >= 100.0:
+        return f"{volume / reference:.1f}".replace(".", ",") + f" fois le {objet}"
+    return f"{pct:.0f} % du {objet}"
+
+
+def _textes_efficacite(nb_charge: int, nb_gc: int, vol_v2: float, vol_lid: float,
+                       vol_deb: float, vol_ecoule: float, q_pointe: float) -> Dict[str, str]:
+    """Efficacité hydraulique et risque aval des variantes V1-V3, chiffrés
+    sur la simulation (tronçons en charge, volume débordé, volume écoulé)."""
+    q_txt = f"{q_pointe:.3f}".replace(".", ",")
+    if vol_deb > 0:
+        stock_v2 = (f"{_m3(vol_v2)} stockés, soit {_couverture(vol_v2, vol_deb, 'volume débordé simulé')} "
+                    f"({_m3(vol_deb)})")
+        stock_v3 = (f"un stockage de {_m3(vol_lid)}, soit "
+                    f"{_couverture(vol_lid, vol_deb, 'volume débordé simulé')} ({_m3(vol_deb)})")
+    else:
+        stock_v2 = f"écrêtement préventif ({_m3(vol_v2)}) : aucun débordement simulé"
+        stock_v3 = f"écrêtement préventif ({_m3(vol_lid)}) : aucun débordement simulé"
+    deficit = (f" ; déficit capacitaire des {nb_gc} tronçon(s) à recalibrer non traité" if nb_gc
+               else " ; aucun tronçon à déficit capacitaire intrinsèque")
+    return {
+        "V1": (f"Capacité rétablie sur les {nb_charge} tronçon(s) en charge (100 %), sans écrêtement "
+               f"de la pointe ({q_txt} m³/s transférés à l'aval)"),
+        "V2": f"Partiel : {stock_v2}{deficit}",
+        "V3": (f"Capacité rétablie sur les {nb_charge} tronçon(s) en charge et {stock_v3} "
+               "(à confirmer par simulation de la variante)"),
+        "aval_V2": f"Faible (stockage égal à {_couverture(vol_v2, vol_ecoule, 'volume écoulé à l’exutoire')})",
+        "aval_V3": (f"Minimal (écrêtement de la pointe de {q_txt} m³/s : stockage égal à "
+                    f"{_couverture(vol_lid, vol_ecoule, 'volume écoulé')} de {_m3(vol_ecoule)})"),
+    }
 
 
 class AgentFinancierEtVariantes:
@@ -146,6 +194,7 @@ class AgentFinancierEtVariantes:
         gc: Dict[str, Any],
         lid: Dict[str, Any],
         meta: Dict[str, Any],
+        diag: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         cout_gc = _nombre(gc.get("cout_global_estime_dzd"))
         ml_recalibre = _nombre(gc.get("metres_lineaires_totaux"))
@@ -193,6 +242,16 @@ class AgentFinancierEtVariantes:
 
         q_pointe = _nombre(kpis.get("peak_outflow_m3s"))
         nb_goulots = len(gc.get("prescriptions_structurelles") or [])
+
+        # P3-40 — efficacité et score de chaque variante mesurés sur la simulation :
+        # volume à stocker = volume débordé simulé (à défaut : volume tampon agent 3)
+        vol_deb = volume_deborde_m3(diag)
+        vol_cible = vol_deb if vol_deb > 0 else vol_lid
+        textes = _textes_efficacite(nb_troncons_v1, nb_troncons_gc, vol_v2, vol_lid,
+                                    vol_deb, volume_orage_m3, q_pointe)
+        score_v1, criteres_v1 = score_variante(nb_troncons_v1, nb_troncons_v1, 0.0, vol_cible)
+        score_v2, criteres_v2 = score_variante(0, nb_troncons_v1, vol_v2, vol_cible)
+        score_v3, criteres_v3 = score_variante(nb_troncons_v1, nb_troncons_v1, vol_lid, vol_cible)
         pct_txt = f" ({abs(economie_pct):.1f}%)" if economie_pct is not None else ""
         comparaison_v1 = (
             f"une économie nette de {formater_cout_dzd(economie_vs_v1)}{pct_txt}"
@@ -213,12 +272,13 @@ class AgentFinancierEtVariantes:
                 "cout_reseau_dzd": cout_v1,
                 "cout_retention_dzd": 0,
                 "cout_total_dzd": cout_v1,
-                "gain_hydraulique": "100 % théorique (sans écrêtement de pointe)",
+                "gain_hydraulique": textes["V1"],
                 "emprise_fonciere": "Nulle (travaux intégralement sous voirie)",
                 "impact_voirie": f"ÉLEVÉ ({ml_v1:.0f} ml de tranchées sous voirie)",
                 "risque_aval": "ÉLEVÉ (report direct de la pointe de crue sans régulation vers le milieu récepteur)",
                 "delai_mois": "18 à 24 mois",
-                "score_resilience": 5.5,
+                "score_resilience": score_v1,
+                "criteres_score": criteres_v1,
                 "statut": "NON RETENU",
                 "avis_expert": ("Déconseillé : la pointe de crue est transférée sans régulation au milieu "
                                 "récepteur aval."),
@@ -233,16 +293,20 @@ class AgentFinancierEtVariantes:
                 "cout_reseau_dzd": 0,
                 "cout_retention_dzd": cout_v2,
                 "cout_total_dzd": cout_v2,
-                "gain_hydraulique": "Partiel (~62 % de réduction des débordements)",
+                "gain_hydraulique": textes["V2"],
                 "emprise_fonciere": f"ÉLEVÉE (~{vol_v2 / 1.8 / 10000:.2f} ha à 1,8 m de profondeur utile)",
                 "impact_voirie": "Faible (travaux en dehors des voies circulées)",
-                "risque_aval": "Faible (bon abattement des débits de pointe)",
+                "risque_aval": textes["aval_V2"],
                 "delai_mois": "12 à 15 mois (si disponibilité foncière immédiate)",
-                "score_resilience": 6.0,
-                "statut": "INSUFFISANT",
-                "avis_expert": (f"Insuffisant isolément : ne résout pas le déficit capacitaire intrinsèque des "
-                                f"{nb_troncons_gc} tronçons à recalibrer"
-                                + (f" ni les {nb_goulots} goulots d'étranglement géométriques." if nb_goulots else ".")),
+                "score_resilience": score_v2,
+                "criteres_score": criteres_v2,
+                "statut": "INSUFFISANT" if nb_troncons_gc else "ENVISAGEABLE",
+                "avis_expert": ((f"Insuffisant isolément : ne résout pas le déficit capacitaire intrinsèque des "
+                                 f"{nb_troncons_gc} tronçons à recalibrer"
+                                 + (f" ni les {nb_goulots} goulots d'étranglement géométriques." if nb_goulots else "."))
+                                if nb_troncons_gc else
+                                "Envisageable : aucun tronçon ne présente de déficit capacitaire intrinsèque ; "
+                                "la rétention traite la mise en charge par remous."),
             },
             {
                 "id": "V3",
@@ -256,14 +320,14 @@ class AgentFinancierEtVariantes:
                 "cout_reseau_dzd": cout_gc,
                 "cout_retention_dzd": cout_gdo_mixte,
                 "cout_total_dzd": cout_v3,
-                "gain_hydraulique": "Résorption des débordements visée (à confirmer par simulation de la variante)",
+                "gain_hydraulique": textes["V3"],
                 "emprise_fonciere": f"Modérée (~{_nombre(lid.get('surface_bassin_m2')):.0f} m² de bassin en tête de réseau)",
                 "impact_voirie": (f"Modéré et phasable ({ml_recalibre:.0f} ml de collecteurs ciblés, "
                                   "phasage P1 à 3 mois / P2 à 12 mois)"),
-                "risque_aval": (f"MINIMAL (écrêtement de la pointe de {q_pointe:.2f} m³/s, abattement "
-                                "visé 35 à 45 % par la GDO)"),
+                "risque_aval": textes["aval_V3"],
                 "delai_mois": "10 à 14 mois",
-                "score_resilience": 9.2,
+                "score_resilience": score_v3,
+                "criteres_score": criteres_v3,
                 "statut": "RECOMMANDÉ OFFICIELLEMENT",
                 "avis_expert": (f"Solution recommandée : traite le déficit capacitaire et écrête la pointe, pour "
                                 f"{comparaison_v1} par rapport au tout-réseau."),
@@ -300,6 +364,9 @@ class AgentFinancierEtVariantes:
             "agent": "Agent 5 : Ingénierie Financière & Analyse des Variantes",
             "variantes": variantes,
             "variante_recommandee": "V3",
+            "methode_score": ("Score sur 10 = 60 % part des tronçons en charge traités + 40 % part du "
+                              "volume débordé simulé stockée (à défaut : volume tampon de l'agent 3)."),
+            "volume_deborde_m3": vol_deb,
             "economie_realisee_dzd": economie_vs_v1,
             "economie_pourcentage": economie_pct,
             "ratios_directeurs": {
