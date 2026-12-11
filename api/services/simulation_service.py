@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-11
-Date de modification : 2026-12-03
+Date de modification : 2026-12-11
 Objet : Service métier unique de simulation hydraulique SWMM.
 
 Orchestre la résolution du projet/GPKG, la préparation du scénario (BMS inclus),
@@ -408,6 +408,10 @@ def executer_en_async(
                 "Simulation async restaurée depuis le cache (cluster %s, hash %s)",
                 moteur_cluster_id, param_hash)
             resultat = dict(_cached)
+            # P2-37 : verdict garde-fou aligné sur le paramétrage courant
+            # (persisté avec le résultat de la nouvelle simulation).
+            from api.services.garde_fou_restauration import rafraichir_verdict_garde_fou
+            rafraichir_verdict_garde_fou(resultat, getattr(proj, "garde_fou_config", None))
             # Traçabilité : /resultat distingue un vrai cache-hit d'un
             # calcul frais (évite le bandeau « restauré » intempestif).
             resultat["cache_hit"] = True

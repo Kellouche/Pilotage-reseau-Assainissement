@@ -36,6 +36,8 @@ from api.routes.simulations_contexte import (
 # (limite 600 lignes) ; ré-exporté ici pour compatibilité des imports.
 from api.schemas_simulation import SimulationRunRequest  # noqa: F401
 from api.services.bassin_reference import resoudre_bassin
+from api.services.garde_fou_restauration import synchroniser_verdict_restaure as _maj_verdict_restaure
+from api.services.simulation_cache_service import get_cache_simulation_file as _fichier_cache_sim
 from api.services.simulation_service import (
     ContexteProjetIntrouvable,
     ContexteSimulationIntrouvable,
@@ -266,6 +268,9 @@ def run_native_swmm_simulation(
                     "Cache simulation ignoré : propriété différente (cluster %s)",
                     cluster_id_effectif)
                 cached_resultat = None
+        if cached_resultat and proj is not None:
+            _maj_verdict_restaure(db, proj, cached_resultat, cache_file=_fichier_cache_sim(
+                gpkg_path, cluster_id_effectif, param_hash, _sha_gpkg_connu))
         if cached_resultat:
             cached_resultat["source_gpkg"] = str(gpkg_path.resolve())
             cached_resultat["project_name"] = project_name or gpkg_path.stem
@@ -303,6 +308,7 @@ def run_native_swmm_simulation(
                     continue
                 _data = _charger_resultat_simulation(_s)
                 if _data and _est_simulation_valide(_data):
+                    _maj_verdict_restaure(db, proj, _data, sim=_s)
                     _data["source_gpkg"] = str(gpkg_path.resolve())
                     _data["project_name"] = project_name or gpkg_path.stem
                     logger.info(

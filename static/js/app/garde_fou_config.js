@@ -1,11 +1,16 @@
 /**
  * ================================================================================
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
+ * Auteur : Dr Abdelhakim KELLOUCHE
+ * Date de création : 2026-11-16
+ * Date de modification : 2026-12-11
  * Objet : Paramétrage du garde-fou hydraulicien (Agent 0) par projet.
+ *         P2-37 : rôle lu dans active_organization, enregistrement automatique
+ *         avant le ré-audit, suivi des modifications non enregistrées.
  *
  * Consomme les contrats réels :
  *   GET  /api/v1/network/datasets                 → active_project {id, name}
- *   GET  /api/v1/auth/me                          → rôle
+ *   GET  /api/v1/auth/me                          → active_organization.role
  *   GET  /api/v1/projets/{id}/garde-fou            → config + catalogue
  *   PUT  /api/v1/projets/{id}/garde-fou            → enregistre la config
  *   POST /api/v1/projets/{id}/garde-fou/reaudit    → ré-évalue l'historique
@@ -24,7 +29,16 @@ window.GF = {
     userSeuils: {},        // seuils modifiés manuellement {cle: valeur}
     checks: {},
     chargement: false,
+    modifie: false,        // P2-37 : saisie non enregistrée
 };
+
+// Rôles autorisés à écrire (miroir de require_role("engineer") côté API).
+const GF_ROLES_ECRITURE = ['engineer', 'admin', 'owner', 'super_admin'];
+
+function gfMarquerModifie() {
+    GF.modifie = true;
+    gfStatut('Modifications non enregistrées.', 'info');
+}
 
 // ---------------------------------------------------------------------------
 // Helpers HTTP (même convention que apports_dwf.js)
@@ -106,8 +120,9 @@ async function ouvrirModalGardeFou() {
         if (nomEl) nomEl.textContent = GF.projectName;
 
         const me = await gfFetch('/api/v1/auth/me').catch(() => null);
-        GF.role = (me && (me.role || (me.user && me.user.role))) || null;
-        GF.peutEcrire = !GF.role || ['owner', 'admin', 'engineer'].includes(GF.role);
+        GF.role = (me && me.active_organization && me.active_organization.role) || null;
+        GF.peutEcrire = !!GF.role && GF_ROLES_ECRITURE.includes(String(GF.role).toLowerCase());
+        GF.modifie = false;
 
         const res = await gfFetch(`/api/v1/projets/${encodeURIComponent(GF.projectId)}/garde-fou`);
         GF.catalogue = res.catalogue;
@@ -123,7 +138,7 @@ async function ouvrirModalGardeFou() {
         gfRendreChecks();
         gfRendreSeuils();
         gfAppliquerEtatEcriture();
-        gfStatut('Paramétrage chargé — les seuils s\'appliquent aux prochaines simulations et au ré-audit de l\'historique.', 'ok');
+        gfStatut('Paramétrage chargé — les seuils enregistrés s\'appliquent aux prochaines simulations (y compris restaurées) ; « Ré-appliquer » met à jour l\'historique.', 'ok');
     } catch (e) {
         gfStatut('Chargement impossible : ' + e.message, 'erreur');
     }
@@ -155,7 +170,7 @@ function gfRendrePresets() {
         btn.className = 'gf-choix' + (actif ? ' actif' : '');
         btn.innerHTML = `<div class="gf-choix-titre">${p.label || key}</div>
                          <div class="gf-choix-desc">${p.description || ''}</div>`;
-        btn.onclick = () => { GF.preset = key; GF.userSeuils = {}; gfRendrePresets(); gfRendreSeuils(); };
+        btn.onclick = () => { GF.preset = key; GF.userSeuils = {}; gfRendrePresets(); gfRendreSeuils(); gfMarquerModifie(); };
         cont.appendChild(btn);
     });
 }
@@ -169,7 +184,7 @@ function gfRendreProfils() {
     btnAucun.className = 'gf-choix' + (!GF.profil ? ' actif' : '');
     btnAucun.innerHTML = `<div class="gf-choix-titre">Non précisé</div>
                           <div class="gf-choix-desc">Seuils pilotés par le préréglage seul.</div>`;
-    btnAucun.onclick = () => { GF.profil = null; GF.userSeuils = {}; gfRendreProfils(); gfRendreSeuils(); };
+    btnAucun.onclick = () => { GF.profil = null; GF.userSeuils = {}; gfRendreProfils(); gfRendreSeuils(); gfMarquerModifie(); };
     cont.appendChild(btnAucun);
     Object.entries(GF.catalogue.profils_reseau || {}).forEach(([key, p]) => {
         const actif = GF.profil === key;
@@ -185,7 +200,7 @@ function gfRendreProfils() {
                 GF.preset = sugg;
                 gfRendrePresets();
             }
-            gfRendreProfils(); gfRendreSeuils();
+            gfRendreProfils(); gfRendreSeuils(); gfMarquerModifie();
         };
         cont.appendChild(btn);
     });
@@ -202,6 +217,7 @@ function gfRendreChecks() {
         div.className = 'gf-check';
         div.innerHTML = `<input type="checkbox" data-gf-check="${code}" ${actif ? 'checked' : ''}>
                          <span>${label}</span>`;
+        div.querySelector('input').addEventListener('change', gfMarquerModifie);
         cont.appendChild(div);
     });
 }
@@ -230,6 +246,7 @@ function gfRendreSeuils() {
             if (isNaN(v)) return;
             GF.userSeuils[cle] = v;
             input.value = v;
+            gfMarquerModifie();
         });
     });
 }
@@ -248,7 +265,12 @@ function gfAppliquerEtatEcriture() {
 // Sauvegarde & ré-audit
 // ---------------------------------------------------------------------------
 async function enregistrerConfigGardeFou() {
-    if (!GF.projectId || !GF.peutEcrire) return;
+    await gfEnregistrer({ notifier: true });
+}
+
+/** Enregistre la saisie courante (PUT). Retourne true si succès. */
+async function gfEnregistrer({ notifier }) {
+    if (!GF.projectId || !GF.peutEcrire) return false;
     gfStatut('Enregistrement…', 'info');
     try {
         const checks = {};
@@ -265,11 +287,14 @@ async function enregistrerConfigGardeFou() {
             `/api/v1/projets/${encodeURIComponent(GF.projectId)}/garde-fou`,
             { method: 'PUT', body: JSON.stringify(payload) });
         GF.configBrute = res.config_brute || {};
-        gfStatut('Paramétrage enregistré. Il s\'appliquera aux prochaines simulations.', 'ok');
-        gfNotif('Paramétrage du contrôle qualité enregistré.', 'succes');
+        GF.modifie = false;
+        gfStatut('Paramétrage enregistré. Il s\'applique aux prochaines simulations, y compris restaurées depuis le cache ; « Ré-appliquer » met à jour l\'historique.', 'ok');
+        if (notifier) gfNotif('Paramétrage du contrôle qualité enregistré.', 'succes');
+        return true;
     } catch (e) {
         gfStatut('Enregistrement impossible : ' + e.message, 'erreur');
         gfNotif('Échec de l\'enregistrement : ' + e.message, 'erreur');
+        return false;
     }
 }
 
@@ -277,12 +302,17 @@ async function reauditGardeFou() {
     if (!GF.projectId || !GF.peutEcrire) return;
     const ok = await (window.dialogueConfirmer ? window.dialogueConfirmer({
         titre: 'Ré-appliquer le contrôle qualité',
-        message: 'Ré-évaluer toutes les simulations terminées de ce projet avec les seuils actuels ? Les verdicts de fiabilité seront mis à jour (résultats et historique).',
+        message: (GF.modifie
+            ? 'Vos modifications seront d\'abord enregistrées. '
+            : '') + 'Ré-évaluer toutes les simulations terminées de ce projet avec les seuils affichés ? Les verdicts de fiabilité seront mis à jour (résultats et historique).',
         type: 'confirmation',
         libelleValider: 'Ré-appliquer',
         libelleIgnorer: 'Annuler',
     }) : Promise.resolve(true));
     if (!ok) return;
+    // P2-37 : le serveur ré-évalue avec la config ENREGISTRÉE — la saisie
+    // affichée est donc enregistrée d'abord, sinon le ré-audit l'ignorerait.
+    if (GF.modifie && !(await gfEnregistrer({ notifier: false }))) return;
     gfStatut('Ré-évaluation de l\'historique en cours…', 'info');
     try {
         const res = await gfFetch(
