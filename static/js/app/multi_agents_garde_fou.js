@@ -24,7 +24,7 @@ window._multiAgentsGardeFouBanner = function(agents) {
     const detail = (anomalies.length || recos.length) ? `
         <div class="pe-note-corps" style="padding: 8px 0 0; font-size: 0.76rem;">
             ${anomalies.map(a => `<div style="display:flex; gap:8px; margin-bottom:6px;">${PE.badge(niveau(a.severite), a.severite || 'info')}<span><b>${PE.esc(a.code || '')}</b> — ${PE.esc(a.message || '')}</span></div>`).join('')}
-            ${recos.map(r => `<div style="color: var(--pe-discret);"><i class="fas fa-lightbulb me-1"></i>${PE.esc(r)}</div>`).join('')}
+            ${recos.map(r => `<div style="color: var(--pe-discret);"><i class="fas fa-lightbulb pe-ico"></i>${PE.esc(r)}</div>`).join('')}
         </div>` : '';
     return `<details class="pe-fiabilite" data-fiabilite="${PE.esc(gf.fiabilite_modele)}"${etat[0] !== 'ok' ? ' open' : ''} style="max-width: 460px;">
         <summary style="cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; justify-content: flex-end;">

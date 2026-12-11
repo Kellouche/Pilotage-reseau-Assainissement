@@ -17,8 +17,11 @@
     PE._tables = {};
     PE.NC = 'n.c.';
 
+    // Texte d'agent présenté sobrement : flèches normalisées, pictogrammes retirés
+    PE.sobre = s => String(s).replace(/➔/g, '→')
+        .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B50}\u{FE0F}]/gu, '').replace(/[ \t]{2,}/g, ' ').trim();
     PE.esc = function (v) {
-        return String(v === null || v === undefined ? '' : v)
+        return PE.sobre(v === null || v === undefined ? '' : v)
             .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
             .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     };
@@ -53,7 +56,7 @@
     PE.note = function (titre, texte, ouverte) {
         if (!texte) return '';
         return `<details class="pe-note"${ouverte ? ' open' : ''}>
-            <summary><span><i class="fas fa-file-lines me-2" style="color: var(--pe-discret);"></i>${PE.esc(titre)}</span></summary>
+            <summary><span><i class="fas fa-file-lines pe-ico"></i>${PE.esc(titre)}</span></summary>
             <div class="pe-note-corps">${PE.paragraphes(texte)}</div>
         </details>`;
     };
@@ -103,7 +106,7 @@
             return PE.bloc(PE.esc(o.titre), `<div class="pe-vide">${PE.esc(o.vide || 'Aucun élément.')}</div>`);
         }
         PE._tables[o.id] = { colonnes: o.colonnes, lignes, tri: null, filtre: '', titre: o.titre, classe: o.classe || '' };
-        const compte = o.total && o.total > lignes.length ? `${lignes.length} affichés sur ${PE.nb(o.total)}` : `${lignes.length}`;
+        const compte = o.compte === false ? '' : (o.total && o.total > lignes.length ? `${lignes.length} affichés sur ${PE.nb(o.total)}` : `${lignes.length}`);
         const outils = [
             o.filtres ? `<span class="pe-filtres">${o.filtres.map(f => `<button type="button" class="pe-btn pe-btn--mini" data-filtre="${PE.esc(f)}" onclick="PE.filtrerRapide('${o.id}', this)">${PE.esc(f)}</button>`).join('')}</span>` : '',
             o.recherche === false ? '' : `<input type="search" class="pe-recherche" placeholder="Rechercher…" aria-label="Rechercher dans ${PE.esc(o.titre)}" oninput="PE.filtrer('${o.id}', this.value)">`,
