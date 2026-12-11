@@ -41,7 +41,9 @@
             ['Impact sur la voirie', v => v.impact_voirie],
             ['Risque aval', v => v.risque_aval],
             ['Délai', v => v.delai_mois],
-            ['Résilience', v => v.score_resilience, v => PE.estNombre(v.score_resilience) ? `${PE.nb(v.score_resilience, 1)} / 10` : PE.NC, true],
+            ['Score de couverture', v => v.score_resilience, v => PE.estNombre(v.score_resilience)
+                ? `<b>${PE.nb(v.score_resilience, 1)} / 10</b>${v.criteres_score ? `<div class="pe-kpi-detail">capacité ${PE.pct(v.criteres_score.capacite_pct, 0)} · écrêtement ${PE.pct(v.criteres_score.ecretement_pct, 0)}</div>` : ''}`
+                : '<span class="pe-kpi-detail">À évaluer par simulation de la variante</span>', true],
             ['Avis de l\'expert', v => v.avis_expert],
         ];
         const lignes = criteres.map(([libelle, val, rendu, num]) => {
@@ -70,6 +72,7 @@
                 `<div id="ma-ecart-v1" style="margin-bottom: 12px;">${ecart}</div>`,
                 PE.tableau({ id: 'variantes', titre: `Comparatif multicritère des ${vs.length} variantes`, lignes, colonnes, tri: false, recherche: false, compte: false, classe: 'pe-comparatif' }),
                 `<div id="ma-ratios-directeurs">${PE.bloc(`Ratios directeurs — variante ${PE.esc(idReco || 'recommandée')}`, tuiles)}</div>`,
+                f.methode_score ? `<div class="pe-kpi-detail" style="margin-bottom: 8px;">${PE.esc(f.methode_score)}</div>` : '',
                 PE.note('Note de l\'agent 5 — ingénierie financière', f.note_technique),
                 '<div class="pe-kpi-detail">Prix unitaires : étude de calage DrainPilot, à actualiser selon le bordereau des prix du maître d\'ouvrage.</div>',
             ].join('');
@@ -82,13 +85,20 @@
         debit_total_genere_m3s: 'Débit total généré', debit_maintenu_reseau_principal_m3s: 'Débit maintenu dans le réseau principal',
         taux_exutoire_pct: 'Part vers l\'exutoire principal', debit_devie_ouvrages_speciaux_m3s: 'Débit dévié par les ouvrages spéciaux',
         taux_soulagement_reseau_pct: 'Soulagement du réseau', taux_reduction_charge_pct: 'Réduction de la charge',
-        nb_ouvrages_speciaux_actifs: 'Ouvrages spéciaux actifs', points_critiques_p1: 'Points critiques (P1)',
-        troncons_en_charge_p2: 'Tronçons en charge (P2)', cout_travaux_gc_estime_dzd: 'Enveloppe travaux génie civil',
+        nb_ouvrages_speciaux_actifs: 'Ouvrages spéciaux actifs', points_critiques_p1: 'Actions critiques (P1)',
+        troncons_en_charge_p2: 'Actions majeures (P2)', score_resilience_reseau: 'Résilience du réseau (sur 100)', cout_travaux_gc_estime_dzd: 'Enveloppe travaux génie civil',
         volume_tampon_lid_requis_m3: 'Volume tampon requis', cout_par_habitant_dzd: 'Coût par habitant',
         q_genere_m3s: 'Débit total généré', q_exutoire_m3s: 'Débit résiduel vers l\'exutoire', q_derive_m3s: 'Débit capté par les ouvrages',
         taux_derive_pct: 'Part captée par les ouvrages', nb_ouvrages_actifs: 'Ouvrages mobilisés',
         soulagement_reseau_pct: 'Soulagement du collecteur principal', reduction_charge_pct: 'Réduction de la charge',
     };
+    // P3-40 — composantes mesurées du score de résilience (publiées avec leur pondération)
+    function detailResilience(d) {
+        if (!d || !PE.estNombre(d.regards_sans_debordement_pct)) return '';
+        return `<div class="pe-kpi-detail" style="margin-bottom: 8px;">Regards sans débordement ${PE.pct(d.regards_sans_debordement_pct, 0)}
+            (${PE.nb(d.nb_regards - d.nb_regards_debordants)} / ${PE.nb(d.nb_regards)}) · tronçons hors charge ${PE.pct(d.troncons_hors_charge_pct, 0)}
+            (${PE.nb(d.nb_troncons - d.nb_troncons_en_charge)} / ${PE.nb(d.nb_troncons)}) · volume contenu ${PE.pct(d.volume_contenu_pct, 0)} — ${PE.esc(d.ponderation || '')}</div>`;
+    }
     function valeurIndicateur(cle, v) {
         if (/_m3s$/.test(cle)) return `${PE.nb(v, 3)} m³/s`;
         if (/_m3$/.test(cle)) return `${PE.nb(v, 0)} m³`;
@@ -115,6 +125,7 @@
             PE.bloc('Orientation stratégique', `
                 <div class="pe-verdict" style="margin-bottom: 8px;">${PE.point(ctx.niveau)} ${PE.esc(synth.verdict || ctx.verdict || '')}
                     ${PE.estNombre(synth.score_resilience_reseau) ? PE.badge('', `Résilience ${PE.nb(synth.score_resilience_reseau)} / 100`) : ''}</div>
+                ${detailResilience(synth.detail_resilience)}
                 <div class="pe-note-corps" style="padding: 0;">${PE.paragraphes(synth.recommandation_cle)}
                 ${synth.avis_direction_generale ? `<p><b>Avis à la direction : </b>${PE.esc(synth.avis_direction_generale)}</p>` : ''}</div>`,
                 `<button type="button" class="pe-btn pe-btn--mini" onclick="PE.copier(PE._texteNote, this)"><i class="fas fa-copy"></i> Copier la note</button>`),
