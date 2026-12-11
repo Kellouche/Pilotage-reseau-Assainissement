@@ -8,13 +8,17 @@ Objet : Agent Expert 5 : Chiffrage budgétaire DZD et priorisation financière
         P3-32 — toutes les QUANTITÉS sont dérivées du bassin simulé (métré
         GC, tronçons surchargés, volume GDO, surface) ; seuls les prix
         unitaires restent des hypothèses, issues de l'étude de calage
-        d'origine (Cité 80 Logts) ramenées à l'unité. L'ancienne version
+        d'origine (Cité 80 Logts) ramenées à l'unité. P3-37 — variante 0
+        limitée aux raccordements réels (ouvrage « déjà en place » au droit
+        d'un regard : mentionné, sans coût). L'ancienne version
         imprimait dans tous les rapports les chiffres de cette étude
         (7 591,9 ml, 97 tronçons, 6 595 m³, 15 000 hab., TRI 14,8 %…).
 ================================================================================
 """
 
 from typing import Any, Dict, List, Optional
+
+from src.domain.ouvrages_orphelins import SEUIL_DEJA_EN_PLACE_M
 
 from .common import formater_cout_dzd
 
@@ -60,6 +64,71 @@ def _tri(investissement: float, flux_annuel: float, annees: int) -> Optional[flo
 
 def _longueur(troncons: List[Dict[str, Any]]) -> float:
     return sum(_nombre(t.get("longueur_m", t.get("longueur"))) for t in troncons or [])
+
+
+def _deja_en_place(ro: Dict[str, Any]) -> bool:
+    """Ouvrage implanté au droit du regard (P3-37) — rétro-compatible sans le drapeau."""
+    if "deja_en_place" in ro:
+        return bool(ro["deja_en_place"])
+    return _nombre(ro.get("distance_m"), SEUIL_DEJA_EN_PLACE_M) < SEUIL_DEJA_EN_PLACE_M
+
+
+def _fmt_m(valeur: float) -> str:
+    return f"{valeur:.1f}".replace(".", ",")
+
+
+def _variante_0(racc_orph: List[Dict[str, Any]], cout_gc: float):
+    """Variante 0 et préambule de la note financière.
+
+    Un ouvrage « déjà en place » (au droit d'un regard) est activé dans la
+    simulation sans travaux : il ne constitue pas une variante d'aménagement
+    et n'est que mentionné. La variante 0 ne chiffre que les raccordements
+    réels (longueur > 1 m), au prix du métré.
+    """
+    en_place = [ro for ro in racc_orph if _deja_en_place(ro)]
+    a_creer = [ro for ro in racc_orph if not _deja_en_place(ro)]
+    note = ""
+    if en_place:
+        noms = ", ".join(ro.get("nom", "Ouvrage spécial") for ro in en_place)
+        note = (f"Ouvrage(s) existant(s) déjà implanté(s) au droit du réseau et activé(s) comme points de "
+                f"décharge dans la simulation, sans travaux : {noms}. ")
+    if not a_creer:
+        return None, note
+
+    ml_v0 = round(sum(_nombre(ro.get("distance_m"), 15.0) for ro in a_creer), 1)
+    cout_v0 = round(sum(_nombre(ro.get("cout_estime_dzd"), 150000.0) for ro in a_creer), 0)
+    noms_v0 = ", ".join(ro.get("nom", "Ouvrage spécial") for ro in a_creer)
+    nb_v0 = len(a_creer)
+    d_max = max(_nombre(ro.get("distance_m"), 15.0) for ro in a_creer)
+    gain_txt = ""
+    if cout_gc > 0:
+        gain_v0_pct = round((1.0 - cout_v0 / cout_gc) * 100.0, 1)
+        gain_txt = (f" ({_fmt_m(gain_v0_pct)} % de moins que le recalibrage lourd de "
+                    f"{formater_cout_dzd(cout_gc)})")
+    variante = {
+        "id": "V0",
+        "nom": "Variante 0 : raccordement opportuniste immédiat (ouvrages spéciaux proches)",
+        "description": (f"Raccordement par collecteur court ({_fmt_m(ml_v0)} ml au total) de {nb_v0} ouvrage(s) "
+                        f"spécial(aux) existant(s) : {noms_v0}."),
+        "recalibrage_ml": ml_v0,
+        "nb_troncons": nb_v0,
+        "volume_retention_m3": 0,
+        "cout_reseau_dzd": cout_v0,
+        "cout_retention_dzd": 0,
+        "cout_total_dzd": cout_v0,
+        "gain_hydraulique": "Soulagement local du réseau amont par décharge vers l'ouvrage existant",
+        "emprise_fonciere": f"Quasi nulle (liaisons de {_fmt_m(d_max)} m au plus sur domaine public)",
+        "impact_voirie": "Minime (tranchées locales ponctuelles)",
+        "risque_aval": "Faible (valorisation des ouvrages de décharge existants)",
+        "delai_mois": "15 à 30 jours",
+        "score_resilience": 9.6,
+        "statut": "ACTION PRIORITAIRE IMMÉDIATE (PHASE 0)",
+        "avis_expert": (f"Action d'urgence : pour {formater_cout_dzd(cout_v0)}{gain_txt}, le raccordement valorise "
+                        "le patrimoine existant ; effet à confirmer par la simulation."),
+    }
+    note += (f"Variante 0 : raccordement de {nb_v0} ouvrage(s) spécial(aux) situé(s) à {_fmt_m(d_max)} m au plus "
+             f"du réseau ({_fmt_m(ml_v0)} ml, {formater_cout_dzd(cout_v0)}){gain_txt}. ")
+    return variante, note
 
 
 class AgentFinancierEtVariantes:
@@ -201,46 +270,10 @@ class AgentFinancierEtVariantes:
             },
         ]
 
-        # Variante 0 : Raccordement opportuniste immédiat vers ouvrages orphelins (si applicable)
-        racc_orph = meta.get("raccordements_orphelins") or []
-        note_v0_prefix = ""
-        if racc_orph:
-            ml_v0 = round(sum(float(ro.get("distance_m", 15.0)) for ro in racc_orph), 1)
-            cout_v0 = round(sum(float(ro.get("cout_estime_dzd", 150000.0)) for ro in racc_orph), 0)
-            noms_v0 = ", ".join(ro.get("nom", "Ouvrage spécial") for ro in racc_orph)
-            nb_v0 = len(racc_orph)
-            gain_v0_pct = round((1.0 - (cout_v0 / max(cout_gc, 1.0))) * 100.0, 1)
-
-            variante_0 = {
-                "id": "V0",
-                "nom": "Variante 0 : Raccordement Opportuniste Immédiat (Ouvrages Spéciaux Proches)",
-                "description": f"Raccordement direct par collecteur court ({ml_v0} ml au total) vers les {nb_v0} ouvrages spéciaux existants ({noms_v0}).",
-                "recalibrage_ml": ml_v0,
-                "nb_troncons": nb_v0,
-                "volume_retention_m3": 0,
-                "cout_reseau_dzd": cout_v0,
-                "cout_retention_dzd": 0,
-                "cout_total_dzd": cout_v0,
-                "gain_hydraulique": "Soulagement hydraulique immédiat et suppression des mises en charge continues",
-                "emprise_fonciere": "Quasi-nulle (liaisons courtes de 15 à 45m sur domaine public)",
-                "impact_voirie": "MINIME (tranchées locales ponctuelles sans perturbation du trafic majeur)",
-                "risque_aval": "Faible (valorisation du réseau de décharge et de pompage existant ONA)",
-                "delai_mois": "15 à 30 jours (Urgence immédiate)",
-                "score_resilience": 9.6,
-                "statut": "ACTION PRIORITAIRE IMMÉDIATE (PHASE 0)",
-                "avis_expert": (
-                    f"Solution d'urgence hautement rentable : pour seulement {formater_cout_dzd(cout_v0)} "
-                    f"({gain_v0_pct}% d'économie par rapport au recalibrage lourd de {formater_cout_dzd(cout_gc)}), "
-                    f"ce raccordement opportuniste valorise le patrimoine existant et soulage le bassin en moins d'un mois."
-                )
-            }
+        # Variante 0 : raccordement opportuniste vers des ouvrages existants proches
+        variante_0, note_v0_prefix = _variante_0(meta.get("raccordements_orphelins") or [], cout_gc)
+        if variante_0:
             variantes.insert(0, variante_0)
-            note_v0_prefix = (
-                f"⚡ OPPORTUNITÉ VALORISÉE (Variante 0) : Le raccordement opportuniste de {nb_v0} ouvrage(s) spécial(aux) "
-                f"situé(s) à moins de {max(float(ro.get('distance_m', 0)) for ro in racc_orph):.1f} m du réseau a été validé. "
-                f"Ce raccordement court ({ml_v0} ml pour {formater_cout_dzd(cout_v0)}) dégage une économie de {gain_v0_pct}% "
-                f"par rapport aux travaux lourds de renouvellement de voirie ({formater_cout_dzd(cout_gc)}). "
-            )
 
         rentabilite = (
             f"un temps de retour (Payback) de {payback_annees} ans, "
