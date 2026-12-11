@@ -436,7 +436,7 @@
 - [ ] **P3-28 · P3 · S — Mode sombre / contraste élevé** (si retenu par le design système).
 - [ ] **P3-29 · P3 · S — Landing et pages publiques** : performances, SEO de base, page « Sécurité & données » (hébergement, sauvegardes).
 - [ ] **P3-30 · P2 · M — Tests e2e** couvrant les 4 parcours de `docs/01` §2.
-- [x] **P3-36 · P2 · S — Accès au panneau d'expertise multi-agents** : la modale à 7 onglets (diagnostic causal, génie civil, GDO, risques, variantes et finances, note exécutive, sensibilité du tampon) n'était plus accessible depuis l'interface depuis la modularisation de `index.html` (entrée de menu supprimée, fonction `ouvrirModalInterpretation` orpheline). Rétablie : entrée « Panneau d'expertise multi-agents » du menu Actions (activée avec les résultats) et bouton « Ouvrir le panneau » en tête de l'onglet « Diagnostic IA » de la fenêtre de résultats ; l'ouverture ferme la fenêtre de résultats.
+- [x] **P3-36 · P2 · S — Accès au panneau d'expertise multi-agents** : la modale à 7 onglets (diagnostic causal, génie civil, GDO, risques, variantes et finances, note exécutive, sensibilité du tampon) n'était plus accessible depuis l'interface depuis la modularisation de `index.html` (entrée de menu supprimée, fonction `ouvrirModalInterpretation` orpheline). Rétablie : entrée « Expertise multi-agents » du menu Actions (activée avec les résultats) et bouton « Ouvrir le panneau » en tête de l'onglet « Diagnostic IA » de la fenêtre de résultats ; l'ouverture ferme la fenêtre de résultats.
 
 ### 5.7 Porte de sortie P3
 Aucune dépendance CDN ; 0 violation axe-core `serious/critical` ; 0 `alert()` natif ; parcours d'onboarding validé avec 3 utilisateurs réels (temps mesuré) ; interface disponible en FR et AR (RTL).
