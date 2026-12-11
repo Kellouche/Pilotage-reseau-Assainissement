@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-12-03
+Date de modification : 2026-12-11
 Objet : Sous-bassins, detection des orphelins et export INP du reseau (extrait de routes/network.py)
 ================================================================================
 """
@@ -17,6 +17,11 @@ from typing import Optional
 import geopandas as gpd
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
+from src.domain.qualite_regards_isoles import (
+    analyser_regards_isoles,
+    noeuds_regards_depuis_graphe,
+)
+from src.qualite_seuils import config_effective as config_qualite_effective
 
 from api.core.security import (
     TenantContext,
@@ -382,9 +387,21 @@ def get_network_orphelins(
 
     troncons_orphelins.sort(key=lambda t: (t["motif"], str(t["id"])))
 
+    # --- 3. Regards isolés & verdict (source unique P2-32) --------------
+    # Même fonction que le moteur d'audit et les synthèses : un regard est
+    # isolé s'il n'a aucune conduite raccordée (degré 0), le taux se calcule
+    # sur le nombre de regards et le verdict est plafonné au-delà du seuil.
+    _seuils_q = (config_qualite_effective(
+        getattr(project, "qualite_config", None)).get("seuils") or {})
+    _analyse_isoles = analyser_regards_isoles(
+        noeuds_regards_depuis_graphe(G, _vers_wgs), _seuils_q)
+    _eval_isoles = _analyse_isoles["evaluation"]
+
     return {
         "noeuds_orphelins": noeuds_orphelins,
         "troncons_orphelins": troncons_orphelins,
+        "regards_isoles": _analyse_isoles["anomalies"],
+        "verdict_regards_isoles": _eval_isoles,
         "stats": {
             "noeuds_total": int(G.number_of_nodes()),
             "aretes_total": int(G.number_of_edges()),
@@ -393,6 +410,9 @@ def get_network_orphelins(
             "troncons_orphelins": len(troncons_orphelins),
             "aretes_orphelines_composante": nb_aretes_orphelines,
             "composantes_sans_exutoire": nb_composantes,
+            "regards_total": _eval_isoles["nb_regards"],
+            "regards_isoles": _eval_isoles["nb_isoles"],
+            "regards_isoles_pct": _eval_isoles["pct"],
         },
     }
 

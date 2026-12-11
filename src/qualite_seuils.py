@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-29
-Date de modification : 2026-11-29
+Date de modification : 2026-12-11
 Objet : Seuils et grille de poids de l'audit qualité réseau — valeurs par
         défaut (justifiées) et fusion avec la configuration par projet.
 
@@ -38,6 +38,10 @@ SEUILS_QUALITE_DEFAUT: Dict[str, float] = {
     # Verdict du cockpit (synthèse) — % du pire score déterministe.
     "verdict_conforme_min": 95.0,
     "verdict_surveillance_min": 80.0,
+    # Regards isolés (P2-32) : % maximal du nombre de regards toléré sans
+    # basculer le verdict en « action requise » ; au-delà, le verdict est
+    # plafonné (a_surveiller dès le premier regard isolé).
+    "verdict_regards_isoles_max_pct": 5.0,
     # Déconnexion spatiale : distance max entre l'extrémité résolue par ID
     # et le tronçon avant de déclarer l'identifiant suspect.
     "deconnexion_seuil_m": 50.0,

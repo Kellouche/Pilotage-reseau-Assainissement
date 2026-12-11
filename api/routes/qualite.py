@@ -3,8 +3,9 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-30
+Date de modification : 2026-12-11
 Objet : Endpoints de contrôle qualité topologique et audit de connectivité
+        (P2-32 : verdict réseau centralisé avec les regards isolés).
 ================================================================================
 """
 
@@ -28,6 +29,8 @@ router = APIRouter(prefix="/qualite", tags=["Qualité réseau"])
 # api/services/qualite_cache_service.py et endpoints dans
 # qualite_scores.py / qualite_conduites.py (règle modularité ≤600 lignes).
 # ---------------------------------------------------------------------------
+from src.domain.qualite_regards_isoles import calculer_verdict_qualite
+
 from api.services.qualite_cache_service import (  # noqa: F401
     STATUTS_ANOMALIE_VALIDES,
     _appliquer_statuts_anomalies,
@@ -540,20 +543,6 @@ async def get_synthese_qualite(
     # Verdict : le pire score déterministe de TOUTES les dimensions
     # disponibles pilote le verdict (altimétrie incluse quand le contexte
     # terrain existe — score_qualite est alors un vrai pourcentage).
-    scores_durs = [s for s in (topologie, hydraulique, completude, geometrie, score_alti)
-                   if s is not None]
-    score_pire = min(scores_durs) if scores_durs else None
-    seuil_conforme = seuils_q.get("verdict_conforme_min", 95.0)
-    seuil_surveillance = seuils_q.get("verdict_surveillance_min", 80.0)
-    if score_pire is None:
-        verdict = "indetermine"
-    elif score_pire >= seuil_conforme:
-        verdict = "conforme"
-    elif score_pire >= seuil_surveillance:
-        verdict = "a_surveiller"
-    else:
-        verdict = "action_requise"
-
     # Fraîcheur : l'audit est « obsolète » si le réseau ou la config a
     # changé depuis sa production (empreintes comparées au cache) —
     # même règle que /qualite/resume.
@@ -570,14 +559,14 @@ async def get_synthese_qualite(
     except Exception:
         obsolete = None
 
-    # Verrou « conforme » : anomalies critiques ou déconnexions spatiales
-    # (identifiants d'extrémités suspects → modèle non fiable) interdisent
-    # le verdict favorable même si les scores agrégés restent bons.
-    if verdict == "conforme" and (
-        par_severite.get("critique", 0) > 0
-        or par_categorie.get("deconnexions_spatiales", 0) > 0
-    ):
-        verdict = "a_surveiller"
+    # Verdict réseau unique (P2-32, src/domain/qualite_regards_isoles.py) :
+    # pire score des dimensions, verrou « conforme » (critique ou
+    # déconnexions spatiales) et plafond regards isolés (seuil en % des
+    # regards, configurable). Même fonction que la synthèse légère.
+    _verdict_resultat = calculer_verdict_qualite(
+        scores, anomalies, stats.get("nb_regards") or 0, seuils_q)
+    verdict = _verdict_resultat["verdict"]
+    evaluation_regards_isoles = _verdict_resultat["regards_isoles"]
 
     # Top 3 actions : catégories actives triées par impact (sévérité pondérée)
     poids_sev = cfg_qualite.get("poids_severite") or {"critique": 4, "majeure": 3, "mineure": 1, "informatif": 0}
@@ -604,6 +593,7 @@ async def get_synthese_qualite(
         "capacite_debit": "Contrôler la capacité de débit des tronçons",
         "donnees_manquantes": "Compléter l'altimétrie (campagne topo / récolement)",
         "identifiants_dupliques": "Dédupliquer les codes d'identification des nœuds",
+        "regards_isoles": "Raccorder les regards isolés (aucune conduite connectée)",
     }
     top_actions = [
         {
@@ -659,6 +649,7 @@ async def get_synthese_qualite(
             "par_categorie": par_categorie,
         },
         "connectivite": stats.get("connectivite"),
+        "regards_isoles": evaluation_regards_isoles,
         "top_actions": top_actions,
         # Traçabilité : seuils et grille de poids effectivement appliqués
         # (défauts ou surcharges du projet — voir GET /qualite/config).

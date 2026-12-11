@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-29
-Date de modification : 2026-11-29
+Date de modification : 2026-12-11
 Objet : Panneau de paramétrage de l'audit qualité (seuils verdict, grille de
         poids, seuils détecteurs avancés) — GET/PUT /api/v1/qualite/config.
         Remplace la modale : panneau déroulant sous le badge d'en-tête,
@@ -20,6 +20,7 @@ const QCFG_SECTIONS = [
         champs: [
             ["verdict_conforme_min", "Score pour « Conforme »", "%"],
             ["verdict_surveillance_min", "Score pour « À surveiller »", "%"],
+            ["verdict_regards_isoles_max_pct", "Regards isolés tolérés (au-delà : action requise)", "%"],
         ],
     },
     {

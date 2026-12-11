@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-11-24
- * Date de modification : 2026-12-05 (tri alpha + compteur bassins visibles/total)
+ * Date de modification : 2026-12-11 (libellé regards isolés P2-32)
  * Objet : État global, initialisation carte Leaflet, chargement données et synthèse — extrait de templates/qualite.html (découpage 600 lignes)
  * ================================================================================
  */
@@ -38,6 +38,7 @@ function libelleCategorie(cat) {
         'orphelins_troncons': 'Tronçon isolé (hors réseau / sans exutoire)',
         'donnees_manquantes': 'Altimétrie incomplète (cotes/points topo)',
         'identifiants_dupliques': 'Identifiants dupliqués (pollution de données)',
+        'regards_isoles': 'Regard isolé (aucune conduite raccordée)',
         'discontinuites_pose': 'Discontinuité de pose (PROF_FE)',
         'incoherences_amont_aval': 'Incohérence radier NGF amont/aval',
         'geometries_invalides': 'Géométrie invalide',
@@ -63,7 +64,8 @@ const ACTION_PAR_CATEGORIE = {
     'discontinuites_pose': 'Vérifier la continuité de pose (profondeurs PROF_FE)',
     'capacite_debit': 'Contrôler la capacité de débit des tronçons',
     'donnees_manquantes': 'Compléter l\'altimétrie (campagne topo / récolement)',
-    'identifiants_dupliques': 'Dédupliquer les codes d\'identification des nœuds'
+    'identifiants_dupliques': 'Dédupliquer les codes d\'identification des nœuds',
+    'regards_isoles': 'Raccorder les regards isolés (aucune conduite connectée)'
 };
 let _topActionGlobalHtml = null;
 
