@@ -17,7 +17,6 @@ from sqlalchemy.orm import Session
 
 from api.core.security import (
     TenantContext,
-    get_tenant_context,
     get_tenant_context_optional,
     require_role,
 )
@@ -258,7 +257,7 @@ def load_benchmark_dataset(
 
 @router.post("/load-demo")
 def load_demo_network(
-    tenant_ctx: TenantContext = Depends(get_tenant_context),
+    tenant_ctx: TenantContext = Depends(require_role("engineer")),
     db: Session = Depends(get_db)
 ):
     """Charge le réseau d'exemple Démo (échantillon isolé et sécurisé) pour le projet actif."""
@@ -321,7 +320,7 @@ def load_demo_network(
 
 @router.post("/load-master")
 def load_master_network(
-    tenant_ctx: TenantContext = Depends(get_tenant_context),
+    tenant_ctx: TenantContext = Depends(require_role("engineer")),
     db: Session = Depends(get_db)
 ):
     """Charge le réseau complet réel (Réservé au SuperAdmin / Direction de projet)."""

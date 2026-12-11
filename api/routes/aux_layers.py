@@ -1,6 +1,11 @@
 """
 ================================================================================
-Couches SIG « satellite » — endpoints (docs/SHP.md)
+Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
+Auteur : Dr Abdelhakim KELLOUCHE
+Date de création : 2026-11-16
+Date de modification : 2026-12-11
+Objet : Couches SIG « satellite » — endpoints (docs/SHP.md) ; écriture
+        réservée au rôle engineer et plus (P0-20)
 ================================================================================
 Indépendance totale : aucune de ces routes ne touche le GPKG projet, les
 tables réseau ou le pipeline SWMM/.inp. Isolation org_id stricte + stealth 404.
@@ -19,7 +24,7 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
 from sqlalchemy.orm import Session
 
-from api.core.security import TenantContext, get_tenant_context
+from api.core.security import TenantContext, get_tenant_context, require_role
 from api.database import get_db
 from api.models import Project, ProjectAuxLayer
 from api.services import aux_layers_service as svc
@@ -109,7 +114,7 @@ async def upload_aux_layer(
     nom: Optional[str] = Form(None),
     colonne_z: Optional[str] = Form(None),
     crs: Optional[str] = Form(None),
-    tenant_ctx: TenantContext = Depends(get_tenant_context),
+    tenant_ctx: TenantContext = Depends(require_role("engineer")),
     db: Session = Depends(get_db),
 ):
     # P1-44 — anti-abus upload : 30 imports / 10 min par organisation,
@@ -272,7 +277,7 @@ def get_aux_layer(
 def delete_aux_layer(
     project_id: str,
     layer_id: str,
-    tenant_ctx: TenantContext = Depends(get_tenant_context),
+    tenant_ctx: TenantContext = Depends(require_role("engineer")),
     db: Session = Depends(get_db),
 ):
     """
@@ -417,7 +422,7 @@ def get_regards_terrain(
 def recalculer_regards_terrain(
     project_id: str,
     layer_id: str,
-    tenant_ctx: TenantContext = Depends(get_tenant_context),
+    tenant_ctx: TenantContext = Depends(require_role("engineer")),
     db: Session = Depends(get_db),
 ):
     """Recalcule l'artefact à la demande (action explicite — jamais automatique)."""

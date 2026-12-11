@@ -15,7 +15,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from api import crud, schemas
-from api.core.security import TenantContext, get_tenant_context
+from api.core.security import TenantContext, get_tenant_context, require_role
 from api.database import get_db
 from api.models import Job
 from api.routes.simulations_contexte import (
@@ -486,7 +486,7 @@ def get_simulation_status(
 def cancel_simulation(
     simulation_id: str,
     db: Session = Depends(get_db),
-    tenant: TenantContext = Depends(get_tenant_context),
+    tenant: TenantContext = Depends(require_role("engineer")),
 ):
     """
     - pending/running : annule la simulation (statut 'cancelled') ;
