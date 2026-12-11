@@ -199,7 +199,7 @@
             .concat(lignes.map(l => t.colonnes.map(c => champ(valeurCsv(c, l))).join(';'))).join('\r\n');
         const bassin = (PE.contexte && PE.contexte.bassin) ? String(PE.contexte.bassin).replace(/[^\w-]+/g, '_') : 'bassin';
         const lien = document.createElement('a');
-        lien.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }));
+        lien.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }));
         lien.download = `drainpilot_${id}_${bassin}.csv`;
         document.body.appendChild(lien);
         lien.click();
