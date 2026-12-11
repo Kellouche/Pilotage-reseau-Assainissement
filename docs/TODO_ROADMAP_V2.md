@@ -43,7 +43,7 @@
 
 | Phase | Intitulé | Tâches | Fait | Statut | Porte de sortie |
 |---|---|---|---|---|---|
-| **P0** | Sécurité & vérité documentaire | 22 | 22 | **Bouclée** (P0-04, P0-19, P0-20, P0-21 et P0-23 livrées le 11/12 ; P0-22 en attente de décision) | §2.4 |
+| **P0** | Sécurité & vérité documentaire | 23 | 23 | **Bouclée** (P0-04, P0-19 à P0-23 livrées le 11/12) | §2.4 |
 | **P1** | Industrialisation (Docker, CI, calcul async, état partagé, observabilité) | 68 | 66 | **QUASI TERMINÉE** — reste P1-31/32 (CI) | §3.12 |
 | **P2** | Fiabilité métier & Contrôle Qualité V2 | 30 | 22 (+1~) | **En cours** — P2-01/02/03, P2-21, P2-24→26, P2-28 restantes | §4.7 |
 | **P3** | UX, accessibilité, i18n | 30 | 0 | Non démarrée (chantier `/qualite` y contribue) | §5.7 |
@@ -141,6 +141,11 @@
   - Constat : audit d'usage du 11/12 (`docs/AUDIT_USAGE_PERSONAS.md`, F-06) — `/api/v1/network/datasets` renvoyait le chemin absolu des GeoPackages du serveur (`D:\IA Water Data Analysis\...`) et le plaçait dans un message d'erreur 500 ; les résultats de simulation embarquent un `source_gpkg` absolu stocké.
   - Réalisé : catalogue des réseaux sans `gpkg_path` (chemins des jeux de démonstration dans une table interne `CHEMINS_DATASETS`), message d'erreur sans chemin ; filet unique en sortie `api/core/masquage_chemins.py` (middleware ASGI) — dans toute réponse JSON, un chemin absolu (lecteur Windows ou racine Unix système) est remplacé par le seul nom de fichier, y compris au milieu d'un message ; les chemins restent intacts en interne. Pré-filtre par sous-chaînes : 76 ms pour 10 Mo de JSON sans chemin, coût nul pour les réponses courantes.
   - CA : `tests/test_p0_23_chemins_masques.py` (14 tests : cas de masquage et faux amis — URL, chemins d'API, « 1:2 » —, réponses d'erreur, non-JSON intact, GeoJSON de 3,9 Mo, catalogue réel) ; le test du catalogue échoue sur le code d'origine. Validation : cockpit, synthèse qualité, liste et détail des simulations analysés après une simulation réelle — aucun chemin, 0 erreur console.
+
+- [x] **P0-22 · P1 · S — Modules souscrits du plan exploitation appliqués** — livré 11/12
+  - Constat : audit d'usage du 11/12 (`docs/AUDIT_USAGE_PERSONAS.md`, F-05) — les modules cochés à l'inscription au plan exploitation (A mobile terrain, B diagnostic autocurage & capacitaire, C modélisation SWMM & MNT) n'étaient ni transmis, ni enregistrés, ni appliqués : une régie payant le seul module A accédait à tout.
+  - Réalisé : colonne `organizations.modules_souscrits` (JSON, NULL = tous les modules : organisations existantes et autres plans inchangés ; migration `n4o5p6q7r8s9` + migration douce). `api/core/modules_souscrits.py` : `modules_actifs`, `require_module` (404 strict, comme `require_feature`) et validation de l'inscription (au moins un module, B exige C car il s'appuie sur les résultats de simulation : 422 explicite). Verrous : A sur `/sync/delta|push|session` ; B sur `/simulations/agents/interpretation` et `/simulations/rapport-diagnostic-pdf`, et jalons `vitesse_autocurage`/`autocurage_insuffisant` retirés du profil en long (géométrie et hydraulique conservés) ; C sur `POST /simulations`, `/simulations/run`, `/simulations/validate-buffer`, `/mnt/analyser-bassins`, `/simulations/pluviometrie/bms-preview`, `PUT /simulations/hydro-config` (consultation des résultats existants ouverte). `/auth/me` expose `features.modules_souscrits` ; `has_mobile_access`/`has_mnt_analysis` suivent les modules A/C. Interface : l'inscription envoie la sélection (contrôle B sans C côté client), le cockpit masque le rapport de diagnostic sans B et désactive le lancement de simulation et les paramètres hydrologiques sans C (`static/js/app/modules_souscrits.js`).
+  - CA : `tests/test_p0_22_modules_souscrits.py` (51 tests). `alembic upgrade/downgrade/upgrade/check` OK. PR empilée sur P0-21 (chaîne Alembic `m3n4o5p6q7r8` → `n4o5p6q7r8s9`). Hors périmètre : P4-10 (accès mobile selon le plan, côté application Flutter).
 
 **Porte de sortie P0** : `P0-01` à `P0-12` terminées, CI verte avec les tests de sécurité correspondants.
 
@@ -602,6 +607,7 @@ Test « 72 h hors-ligne » sans perte ; 0 jeton en clair ; conflits tous arbitra
 | 2026-12-11 | P0-20 | Matrice rôle × action (constat F-02 de l'audit d'usage) : écritures réseau, simulations, calculs et couches auxiliaires réservées à `engineer` ; incidents, inspections et synchronisation ouverts à `field_operator` ; création d'inspection réparée ; cockpit : actions interdites grisées avec explication | `tests/test_p0_20_matrice_roles.py` |
 | 2026-12-11 | P0-21 | Collaborateurs (constats F-03/F-04 de l'audit d'usage) : fin du mot de passe par défaut, mot de passe provisoire aléatoire à changer avant tout accès, compte existant invité sans accès avant acceptation, rôle inconnu 422, pas d'attribution ni de révocation au-dessus de son rang ; état vide des cotes suspectes sans réseau | `tests/test_p0_21_collaborateurs.py` |
 | 2026-12-11 | P0-23 | Chemins du serveur masqués (constat F-06 de l'audit d'usage) : catalogue des réseaux sans chemin, middleware de sortie qui réduit tout chemin absolu d'une réponse JSON au nom de fichier | `tests/test_p0_23_chemins_masques.py` |
+| 2026-12-11 | P0-22 | Modules souscrits du plan exploitation (constat F-05 de l'audit d'usage) : sélection A/B/C enregistrée à l'inscription (B exige C), routes d'un module non souscrit en 404 strict, jalons d'autocurage réservés au module B, `/auth/me` expose les modules, cockpit adapté ; organisations existantes et autres plans inchangés | `tests/test_p0_22_modules_souscrits.py` |
 
 ### Mesures de référence à renseigner (`P1-02`)
 

@@ -55,6 +55,9 @@ class Organization(Base):
     license_valid_until: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     org_type: Mapped[str] = mapped_column(String(50), default="bet", nullable=False)  # bet, exploitation, education
     billing_email: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    # P0-22 : modules souscrits du plan « exploitation » (ex. ["A", "C"]) ;
+    # NULL = tous les modules (organisations existantes et autres plans).
+    modules_souscrits: Mapped[Optional[list]] = mapped_column(JSON, nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utc_now, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utc_now, onupdate=_utc_now, nullable=False)

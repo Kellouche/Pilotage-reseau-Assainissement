@@ -240,6 +240,8 @@ def init_db():
             # P0-21 — mot de passe provisoire et invitations en attente
             "ALTER TABLE users ADD COLUMN mot_de_passe_provisoire BOOLEAN NOT NULL DEFAULT false",
             "ALTER TABLE memberships ADD COLUMN invitation_en_attente BOOLEAN NOT NULL DEFAULT false",
+            # P0-22 — modules souscrits (plan exploitation), NULL = tous
+            "ALTER TABLE organizations ADD COLUMN modules_souscrits JSON",
             "ALTER TABLE audit_logs ADD COLUMN chain_seq INTEGER",
             "ALTER TABLE audit_logs ADD COLUMN prev_hash VARCHAR(64)",
             "ALTER TABLE audit_logs ADD COLUMN entry_hash VARCHAR(64)",

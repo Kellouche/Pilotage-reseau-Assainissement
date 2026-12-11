@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-11-27
- * Date de modification : 2026-11-27
+ * Date de modification : 2026-12-11
  * Objet : Logique d'inscription / vérification email de la page de souscription
  * ================================================================================
  */
@@ -209,6 +209,15 @@
         }
     }
 
+    // P0-22 : modules cochés du plan exploitation (null = plan non modulaire)
+    function modulesChoisis(plan) {
+        if (plan !== 'exploitation') return null;
+        return ['A', 'B', 'C'].filter((m) => {
+            const el = document.getElementById('mod' + m);
+            return el && el.checked;
+        });
+    }
+
     window.addEventListener('DOMContentLoaded', () => {
         const urlParams = new URLSearchParams(window.location.search);
         const planParam = urlParams.get('plan');
@@ -277,6 +286,19 @@
             }
         }
 
+        // P0-22 : même règle que le serveur (au moins un module ; B exige C)
+        const modules = modulesChoisis(plan);
+        if (modules && modules.length === 0) {
+            alertMsg.textContent = 'Sélectionnez au moins un module (A, B ou C).';
+            alertBox.classList.remove('d-none');
+            return;
+        }
+        if (modules && modules.includes('B') && !modules.includes('C')) {
+            alertMsg.textContent = "Le module B (diagnostic autocurage & capacitaire) s'appuie sur les résultats de simulation du module C : ajoutez le module C ou retirez le module B.";
+            alertBox.classList.remove('d-none');
+            return;
+        }
+
         btnSubmit.disabled = true;
         const originalBtnText = btnSubmit.innerHTML;
         btnSubmit.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Traitement...';
@@ -292,7 +314,8 @@
                     full_name: document.getElementById('fullName').value.trim(),
                     org_name: document.getElementById('orgName').value.trim(),
                     billing_plan: plan,
-                    org_type: orgType
+                    org_type: orgType,
+                    modules: modulesChoisis(plan)
                 })
             });
 

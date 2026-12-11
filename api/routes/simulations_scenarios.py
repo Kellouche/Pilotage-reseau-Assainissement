@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-11-27
+Date de modification : 2026-12-11
 Objet : Endpoints scénarios de pluie, référentiels pluviométriques, BMS et ouvrages proches (extraits de simulations.py).
 ================================================================================
 """
@@ -16,6 +16,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from src.domain.moteur_swmm import SCENARIOS_PLUIE
 
+from api.core.modules_souscrits import require_module
 from api.core.security import TenantContext, get_tenant_context, require_role
 from api.database import get_db
 from api.routes.simulations_contexte import _gpkg_demo_autorise, _org_id_requete
@@ -132,7 +133,7 @@ class BMSPreviewRequest(BaseModel):
     station_id: str = "chlef_anrh_siege"
 
 
-@router.post("/pluviometrie/bms-preview")
+@router.post("/pluviometrie/bms-preview", dependencies=[Depends(require_module("C"))])
 def preview_bms_scenario(
     payload: BMSPreviewRequest,
     ctx: Optional[TenantContext] = Depends(require_role("viewer"))

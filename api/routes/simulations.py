@@ -20,6 +20,7 @@ from src.domain.moteur_swmm import SCENARIOS_PLUIE, MoteurSWMM  # noqa: F401
 
 from api import crud, schemas
 from api.core.jobs import create_job, update_job
+from api.core.modules_souscrits import require_module
 from api.core.security import TenantContext, get_tenant_context, require_role
 from api.database import get_db
 from api.models import Project
@@ -42,7 +43,7 @@ def list_simulations(
     sims = crud.get_simulations(db=db, skip=skip, limit=limit, status=status, org_id=_org_id_requete(tenant))
     return [s.to_dict() for s in sims]
 
-@router.post("", response_model=schemas.SimulationResponse, status_code=status.HTTP_202_ACCEPTED)
+@router.post("", response_model=schemas.SimulationResponse, status_code=status.HTTP_202_ACCEPTED, dependencies=[Depends(require_module("C"))])
 def launch_simulation(
     simulation: schemas.SimulationCreate,
     user_id: str = "system",

@@ -22,6 +22,10 @@ class RegisterRequest(BaseModel):
     org_name: Optional[str] = Field(default=None, max_length=150, description="Nom de l'organisation ou du bureau d'études")
     billing_plan: str = Field(default="demo", description="Plan initial (demo, education, bet, exploitation)")
     org_type: str = Field(default="bet", description="Type d'entité (bet, regie, academie, commune)")
+    modules: Optional[List[str]] = Field(
+        default=None,
+        description="P0-22 — modules souscrits du plan exploitation (A, B, C) ; absent = tous",
+    )
 
     @field_validator("email")
     @classmethod

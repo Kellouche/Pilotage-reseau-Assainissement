@@ -169,7 +169,7 @@ Avant exploitation (simulation ou analyse) : identifiants présents, géométrie
 
 | Méthode | Endpoint | Description |
 |---|---|---|
-| `POST` | `/api/v1/auth/register` | Création organisation + compte admin (201) |
+| `POST` | `/api/v1/auth/register` | Création organisation + compte admin (201) ; plan exploitation : `modules` (A mobile, B diagnostics, C SWMM & MNT ; B exige C, 422 sinon) — les routes d'un module non souscrit répondent 404 (P0-22) |
 | `POST` | `/api/v1/auth/verify-email` | Vérification email / activation |
 | `POST` | `/api/v1/auth/resend-code` | Renvoi du code de vérification |
 | `GET` | `/api/v1/auth/check-email` | Disponibilité d'un email |

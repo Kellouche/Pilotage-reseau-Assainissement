@@ -20,6 +20,7 @@ logger = logging.getLogger(__name__)
 from pydantic import BaseModel
 
 from api import crud
+from api.core.modules_souscrits import require_module
 from api.core.security import TenantContext, get_tenant_context, require_role
 from api.database import get_db
 
@@ -402,7 +403,7 @@ def list_bassin_simulations_historique(
     }
 
 
-@router.post("/validate-buffer")
+@router.post("/validate-buffer", dependencies=[Depends(require_module("C"))])
 def validate_simulation_buffer(
     payload: ValidateBufferRequest,
     db: Session = Depends(get_db),
@@ -443,7 +444,7 @@ def validate_simulation_buffer(
     }
 
 
-@router.get("/agents/interpretation")
+@router.get("/agents/interpretation", dependencies=[Depends(require_module("B"))])
 def get_agents_interpretation(
     db: Session = Depends(get_db),
     tenant: TenantContext = Depends(get_tenant_context),

@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 logger = logging.getLogger(__name__)
 
 
+from api.core.modules_souscrits import require_module
 from api.core.security import TenantContext, get_tenant_context, require_role
 from api.database import get_db
 
@@ -74,7 +75,7 @@ from api.services.simulation_service import (
 )
 
 
-@router.post("/run")
+@router.post("/run", dependencies=[Depends(require_module("C"))])
 def run_native_swmm_simulation(
     payload: SimulationRunRequest,
     db: Session = Depends(get_db),

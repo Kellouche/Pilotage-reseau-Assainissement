@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-30
+Date de modification : 2026-12-11
 Objet : Vérification et respect des quotas de calculs et stockage multi-tenant
 ================================================================================
 """
@@ -128,10 +128,14 @@ def get_organization_features(org: Optional[Organization]) -> Dict[str, Any]:
     """Retourne l'ensemble des indicateurs de fonctionnalités pour l'organisation."""
     plan_name = getattr(org, "billing_plan", None) if org else "education"
     plan = get_plan_limits(plan_name)
+    # P0-22 : le plan exploitation est modulaire (A mobile, B diagnostics, C SWMM & MNT)
+    from api.core.modules_souscrits import modules_actifs  # import local : évite le cycle
+    modules = modules_actifs(org)
     return {
-        "has_mnt_analysis": bool(plan.get("has_mnt_analysis", False)),
-        "has_mobile_access": bool(plan.get("has_mobile_access", False)),
+        "has_mnt_analysis": bool(plan.get("has_mnt_analysis", False)) and "C" in modules,
+        "has_mobile_access": bool(plan.get("has_mobile_access", False)) and "A" in modules,
         "has_custom_reports": bool(plan.get("has_custom_reports", False)),
+        "modules_souscrits": modules,
         "plan_code": plan.get("code", "demo"),
         "plan_name": plan.get("name", "Version Démo (14 jours)"),
     }
