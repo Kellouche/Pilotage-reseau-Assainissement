@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-12-03
+Date de modification : 2026-12-11
 Objet : Fixtures Pytest globales, base de données de test et client HTTP
 ================================================================================
 """
@@ -145,6 +145,10 @@ def setup_test_database():
             "CREATE INDEX IF NOT EXISTS ix_apports_dwf_hist_org_proj ON apports_dwf_history (org_id, project_id)",
             "CREATE INDEX IF NOT EXISTS ix_apports_dwf_hist_apport_created ON apports_dwf_history (apport_id, created_at)",
             "CREATE INDEX IF NOT EXISTS ix_apports_dwf_hist_org_created ON apports_dwf_history (org_id, created_at)",
+            # P0-21 — la base de test SQLite (./test_swmm_platform.db) persiste
+            # d'une session à l'autre : colonnes ajoutées par la migration m3n4o5p6q7r8
+            "ALTER TABLE users ADD COLUMN mot_de_passe_provisoire BOOLEAN NOT NULL DEFAULT 0",
+            "ALTER TABLE memberships ADD COLUMN invitation_en_attente BOOLEAN NOT NULL DEFAULT 0",
         ):
             try:
                 conn.execute(text(ddl))
