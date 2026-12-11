@@ -7,7 +7,7 @@ Date de modification : 2026-12-11
 Objet : Tests P3-35 — rapport PDF refondu : indicateurs à source unique
         (aucune valeur inventée), formats français, verdicts, sommaire et
         signets, structure des chapitres, tronçons suspects signalés,
-        montants des agents harmonisés.
+        montants des agents harmonisés, marque DrainPilot en page de garde.
 ================================================================================
 """
 
@@ -101,6 +101,8 @@ def test_pdf_structure_sommaire_signets():
     texte = _texte(pdf)
     assert "Org X" in texte and "DP-ABCD1234" in texte
     assert re.search(r"\d+ / \d+", texte)  # pagination « X / Y »
+    garde = " ".join(doc[0].get_text().split())
+    assert "DrainPilot 5.2" in garde and "Établi avec la plateforme DrainPilot 5.2" in garde
 
 
 def test_troncon_suspect_signale_et_remous_explique():

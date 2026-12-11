@@ -560,6 +560,7 @@ Test « 72 h hors-ligne » sans perte ; 0 jeton en clair ; conflits tous arbitra
 | 2026-12-11 | P3-40 | Agents 5 et 6 : résilience du réseau et scores des variantes mesurés sur la simulation (fin des valeurs figées 92/100, ~62 %, 9,2/10) | branche `fix/P3-40-agents-indicateurs-reels` |
 | 2026-12-11 | P3-41 | « Imprimer la synthèse » : document imprimable refondu, alimenté par la simulation (fin des valeurs figées et de la lecture d'un « kpis » absent), données échappées | branche `feat/P3-41-synthese-imprimable` |
 | 2026-12-11 | P3-35 | Rapport PDF refondu (14 pages sur le bassin 64_ouvrages_speciaux, 25 sur le bassin 348883 dont 10 d'annexe C, 11 sur la démo) : incohérences relevées à la relecture et corrigées — définition « en charge » contredite par 5 tronçons en remous, taux 1 148 % d'un tronçon à pente nulle présenté sans réserve, « 45 m (retenu) » alors que 35 m était simulé, pluie 41,9/42,8 mm non qualifiée (appliquée/prescrite), « En charge : 19 » (regards) voisin de « 15 tronçons » ; montants des agents harmonisés en DA | branche `feat/P3-35-rapport-pdf-expert` |
+| 2026-12-11 | P3-35 | Page de garde : logotype « DrainPilot 5.2 » et signature de la plateforme en tête du bandeau, mention « Établi avec la plateforme DrainPilot 5.2 » au cartouche (SWMM reste cité comme moteur de calcul) | branche `feat/P3-35-rapport-pdf-expert` |
 
 ### Mesures de référence à renseigner (`P1-02`)
 

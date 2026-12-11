@@ -72,6 +72,24 @@ def _filigrane(canvas: pdf_canvas.Canvas, doc: Any) -> None:
         dessiner_filigrane(canvas, doc.watermark)
 
 
+def _marque_drainpilot(canvas: pdf_canvas.Canvas, w: float, h: float) -> None:
+    """Logotype « DrainPilot 5.2 » et signature de la plateforme en tête de garde."""
+    y = h - 1.55 * cm
+    canvas.setFillColor(colors.white)
+    canvas.setFont(ch.POLICE_GRAS, 17)
+    canvas.drawString(MARGE, y, "DrainPilot")
+    largeur = canvas.stringWidth("DrainPilot", ch.POLICE_GRAS, 17)
+    canvas.setFillColor(colors.HexColor("#5cc8d0"))
+    canvas.drawString(MARGE + largeur + 0.15 * cm, y, "5.2")
+    canvas.setFillColor(colors.HexColor("#8fb8de"))
+    canvas.setFont(ch.POLICE, 7.5)
+    canvas.drawRightString(w - MARGE, y + 0.2 * cm, "Plateforme de pilotage des réseaux d'assainissement")
+    canvas.drawRightString(w - MARGE, y - 0.2 * cm, "Modélisation hydrodynamique EPA SWMM 5.2")
+    canvas.setStrokeColor(colors.HexColor("#2c4f75"))
+    canvas.setLineWidth(0.6)
+    canvas.line(MARGE, y - 0.55 * cm, w - MARGE, y - 0.55 * cm)
+
+
 def _dessiner_garde(entete: dict) -> Callable:
     """Bandeau marine de la page de garde (dessiné sous les flowables)."""
     def _dessin(canvas: pdf_canvas.Canvas, doc: Any) -> None:
@@ -81,9 +99,10 @@ def _dessiner_garde(entete: dict) -> Callable:
         canvas.rect(0, h - 9.6 * cm, w, 9.6 * cm, stroke=0, fill=1)
         canvas.setFillColor(colors.HexColor(ch.TURQUOISE))
         canvas.rect(0, h - 9.85 * cm, w, 0.25 * cm, stroke=0, fill=1)
+        _marque_drainpilot(canvas, w, h)
         canvas.setFillColor(colors.HexColor("#8fb8de"))
         canvas.setFont(ch.POLICE_GRAS, 8.5)
-        canvas.drawString(MARGE, h - 2.2 * cm, "RAPPORT D'EXPERTISE HYDRAULIQUE  ·  MODÉLISATION EPA SWMM 5.2")
+        canvas.drawString(MARGE, h - 2.75 * cm, "RAPPORT D'EXPERTISE HYDRAULIQUE  ·  DIAGNOSTIC DE CAPACITÉ")
         canvas.setFillColor(colors.white)
         canvas.setFont(ch.POLICE_GRAS, 25)
         canvas.drawString(MARGE, h - 4.0 * cm, "Diagnostic hydraulique")
@@ -95,7 +114,8 @@ def _dessiner_garde(entete: dict) -> Callable:
         canvas.setFont(ch.POLICE, 8.5)
         canvas.setFillColor(colors.HexColor("#8fb8de"))
         canvas.drawString(MARGE, h - 8.6 * cm,
-                          f"Référence {entete.get('reference', '')}   ·   Indice A   ·   {entete.get('date', '')}")
+                          f"Référence {entete.get('reference', '')}   ·   Indice A   ·   {entete.get('date', '')}"
+                          "   ·   Établi avec la plateforme DrainPilot 5.2")
         canvas.restoreState()
         _filigrane(canvas, doc)
     return _dessin
