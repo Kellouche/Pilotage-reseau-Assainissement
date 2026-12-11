@@ -11,7 +11,7 @@
       "Bash(../swmm-platform-poc/.venv/Scripts/python -m ruff check:*)",
       "Bash(node --check:*)",
       "Bash(npx playwright test:*)",
-      "Bash(curl -s http://127.0.0.1:5002/:*)",
+      "Bash(curl -s http://127.0.0.1:5004/:*)",
       "Bash(curl -s -o /dev/null -w:*)",
       "Bash(git status:*)",
       "Bash(git diff:*)",

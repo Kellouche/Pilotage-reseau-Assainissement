@@ -164,8 +164,8 @@ origins = [o.strip() for o in _cors_origines_env.split(",") if o.strip()] or [
     "http://localhost:5000",
     "http://localhost:3000",
     "http://localhost:19006",
-    "http://localhost:5002",
-    "http://127.0.0.1:5002",
+    "http://localhost:5004",
+    "http://127.0.0.1:5004",
 ]
 
 app.add_middleware(

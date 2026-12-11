@@ -9,7 +9,7 @@ tu reproduis et tu rapportes avec précision.
 
 ## Préalables
 
-1. `curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:5002/health` doit renvoyer 200. Sinon, démarrer le
+1. `curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:5004/health` doit renvoyer 200. Sinon, démarrer le
    serveur en silencieux depuis le dépôt principal :
    `API_RELOAD=false .venv/Scripts/python run_api.py > logs/api_server.log 2>&1 &` puis revérifier.
 2. Utiliser les outils `mcp__playwright__*` (serveur déclaré dans `.mcp.json`).
@@ -17,7 +17,7 @@ tu reproduis et tu rapportes avec précision.
 
 ## Déroulé
 
-1. Ouvrir `http://127.0.0.1:5002/`, se connecter, ouvrir le projet indiqué (par défaut le réseau témoin `demo_temoin`).
+1. Ouvrir `http://127.0.0.1:5004/`, se connecter, ouvrir le projet indiqué (par défaut le réseau témoin `demo_temoin`).
 2. Exécuter le scénario demandé pas à pas (instantané d'accessibilité avant chaque clic plutôt que des sélecteurs devinés).
 3. Après chaque étape significative : lire la console (erreurs) et les requêtes réseau (4xx/5xx).
 4. Vérifier la **cohérence** : les chiffres affichés (débits, débordements, montants, scores) correspondent-ils

@@ -44,7 +44,7 @@
 | Phase | Intitulé | Tâches | Fait | Statut | Porte de sortie |
 |---|---|---|---|---|---|
 | **P0** | Sécurité & vérité documentaire | 23 | 23 | **Bouclée** (P0-04, P0-19 à P0-23 livrées le 11/12) | §2.4 |
-| **P1** | Industrialisation (Docker, CI, calcul async, état partagé, observabilité) | 68 | 66 | **QUASI TERMINÉE** — reste P1-31/32 (CI) | §3.12 |
+| **P1** | Industrialisation (Docker, CI, calcul async, état partagé, observabilité) | 69 | 67 | **QUASI TERMINÉE** — reste P1-31/32 (CI) | §3.12 |
 | **P2** | Fiabilité métier & Contrôle Qualité V2 | 30 | 22 (+1~) | **En cours** — P2-01/02/03, P2-21, P2-24→26, P2-28 restantes | §4.7 |
 | **P3** | UX, accessibilité, i18n | 30 | 0 | Non démarrée (chantier `/qualite` y contribue) | §5.7 |
 | **P4** | Mobile terrain offline-first | 20 | 0 | Non démarrée | §6.5 |
@@ -339,6 +339,7 @@
   - **Reste à faire (hors code)** : **faire pivoter le mot de passe** s'il a servi en dehors de la machine de dev (il figurait dans `.env` local et dans l'historique git — rotation recommandée quelle que soit l'exposition réelle) ; `gitleaks` en CI (`P1-21`).
 - [x] **P1-67 · P1 · M — Retirer la détection de test du code de production** _(fait 2026-12-01 — plus aucune introspection `pytest`/`PYTEST_CURRENT_TEST`/`TESTING` dans `api/` et `src/` (CA grep : 0 résultat hors commentaire) ; `is_test_runtime()` (`config/settings.py`) centralise la décision via `Settings.app_env` ; `conftest.py` fixe `APP_ENV=test` + neutralise `REDIS_URL` ; appelants migrés : `api/database.py`, `api/main.py`, `api/core/auth.py`, `api/core/mailer.py`, `src/qualite_reseau.py` ; suite verte)_
 - [x] **P1-68 · P2 · S — Outillage agent unique : Claude Code** _(fait 2026-12-11 — `AGENTS.md`, `GEMINI.md` et la config Kilo suivie retirés ; règles opérationnelles reprises dans `CLAUDE.md` ; `.claude/` : `settings.json` (permissions, hook `node --check` + rappel 600 lignes), skills `demarrer-api`/`livrer`/`tache-roadmap`/`valider-ui`, sous-agents `relecteur-hydraulique`/`auditeur-multitenant`/`validateur-navigateur`/`gardien-conventions`, synthèses `projet/` (vision business, roadmap, carte du code) ; `.mcp.json` Playwright ; job docs-links étendu à `CLAUDE.md` et `.claude`)_
+- [x] **P1-69 · P3 · S — Port de développement 5004 et serveur silencieux** _(fait 2026-12-11 — `API_PORT` vaut 5004 par défaut (`config/settings.py`, `.env.example`, CORS de développement, Playwright, application mobile en dev, README) ; specs e2e en chemins relatifs (`baseURL` unique) ; règle `CLAUDE.md` et skill `/demarrer-api` : vérifier `/health` en début de session et (re)démarrer le serveur en mode silencieux sans demander. Conteneurs inchangés : port interne 5002 explicite (Dockerfile, entrypoint, compose, Caddy, Prometheus))_
 
 **Porte de sortie P1 (toutes obligatoires)** :
 0. Tests hermétiques : 0 échec, 0 skip « donnée absente », dépôt inchangé après la suite (`P1-65`).
@@ -608,6 +609,7 @@ Test « 72 h hors-ligne » sans perte ; 0 jeton en clair ; conflits tous arbitra
 | 2026-12-11 | P0-21 | Collaborateurs (constats F-03/F-04 de l'audit d'usage) : fin du mot de passe par défaut, mot de passe provisoire aléatoire à changer avant tout accès, compte existant invité sans accès avant acceptation, rôle inconnu 422, pas d'attribution ni de révocation au-dessus de son rang ; état vide des cotes suspectes sans réseau | `tests/test_p0_21_collaborateurs.py` |
 | 2026-12-11 | P0-23 | Chemins du serveur masqués (constat F-06 de l'audit d'usage) : catalogue des réseaux sans chemin, middleware de sortie qui réduit tout chemin absolu d'une réponse JSON au nom de fichier | `tests/test_p0_23_chemins_masques.py` |
 | 2026-12-11 | P0-22 | Modules souscrits du plan exploitation (constat F-05 de l'audit d'usage) : sélection A/B/C enregistrée à l'inscription (B exige C), routes d'un module non souscrit en 404 strict, jalons d'autocurage réservés au module B, `/auth/me` expose les modules, cockpit adapté ; organisations existantes et autres plans inchangés | `tests/test_p0_22_modules_souscrits.py` |
+| 2026-12-11 | P1-69 | Port de développement par défaut 5004 (au lieu de 5002) et règle de démarrage silencieux du serveur dans `CLAUDE.md` ; e2e en chemins relatifs ; conteneurs sur 5002 interne inchangés | `tests/test_p0_auth_security.py` |
 
 ### Mesures de référence à renseigner (`P1-02`)
 

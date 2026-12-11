@@ -6,14 +6,14 @@ export default defineConfig({
   testDir: './e2e',
   timeout: 30000,
   use: {
-    baseURL: process.env.E2E_BASE_URL || 'http://127.0.0.1:5002',
+    baseURL: process.env.E2E_BASE_URL || 'http://127.0.0.1:5004',
     viewport: { width: 1280, height: 720 },
   },
   webServer: {
     command: isWindows
       ? '.venv\\Scripts\\python.exe run_server.py'
       : 'python run_server.py',
-    port: 5002,
+    port: 5004,
     timeout: 120000,
     reuseExistingServer: !process.env.CI,
     env: {

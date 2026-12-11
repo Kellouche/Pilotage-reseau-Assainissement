@@ -61,7 +61,7 @@ class Settings(BaseSettings):
     )
     app_canonical_host: str = "127.0.0.1"
     api_host: str = "127.0.0.1"
-    api_port: int = 5002
+    api_port: int = 5004  # P1-69 : port de développement par défaut
     api_reload: bool = True
     cors_allowed_origins: str = ""
     cookie_samesite: Literal["lax", "strict", "none"] = "lax"
