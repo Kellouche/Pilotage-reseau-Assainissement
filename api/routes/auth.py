@@ -34,6 +34,7 @@ from api.core.mailer import send_activation_email
 from api.core.quotas import (
     normalize_plan_name,
 )
+from api.core.security import adhesions_actives
 from api.database import get_db
 from api.models import Organization, User
 from api.schemas_auth import (
@@ -224,6 +225,7 @@ def register(
             full_name=user.full_name,
             is_active=user.is_active,
             is_superadmin=user.is_superadmin,
+            mot_de_passe_provisoire=bool(user.mot_de_passe_provisoire),
             email_verified=user.email_verified,
         ),
         organization=OrgSummary(
@@ -296,7 +298,7 @@ def verify_email_code(
         db.commit()
 
     # Récupération de l'organisation
-    memberships = user.memberships
+    memberships = adhesions_actives(user)  # P0-21 : hors invitations en attente
     if not memberships:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Aucune organisation active rattachée.")
     primary_membership = memberships[0]
@@ -317,6 +319,7 @@ def verify_email_code(
             full_name=user.full_name,
             is_active=user.is_active,
             is_superadmin=user.is_superadmin,
+            mot_de_passe_provisoire=bool(user.mot_de_passe_provisoire),
             email_verified=user.email_verified,
         ),
         organization=OrgSummary(
@@ -416,7 +419,7 @@ def login(
     abf.reinitialiser(_email_login, _ip)  # identifiants valides
 
     # Récupération de l'adhésion par défaut
-    memberships = user.memberships
+    memberships = adhesions_actives(user)  # P0-21 : hors invitations en attente
     if not memberships:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -454,6 +457,7 @@ def login(
                 full_name=user.full_name,
                 is_active=user.is_active,
                 is_superadmin=user.is_superadmin,
+                mot_de_passe_provisoire=bool(user.mot_de_passe_provisoire),
                 email_verified=False,
             ),
             organization=OrgSummary(
@@ -486,6 +490,7 @@ def login(
             full_name=user.full_name,
             is_active=user.is_active,
             is_superadmin=user.is_superadmin,
+            mot_de_passe_provisoire=bool(user.mot_de_passe_provisoire),
             email_verified=True,
         ),
         organization=OrgSummary(
