@@ -500,10 +500,10 @@ window._multiAgentsHtmlFinance = function(agents, variantes, ratios) {
         const t = teinte(v);
         const statut = t.reco ? 'RECOMMANDÉ' : (v.statut || '');
         return `
-            <div data-variante="${esc(v.id)}" style="background: ${t.fond}; border: ${t.reco ? '2px' : '1.5px'} solid ${t.bord}; border-radius: 10px; padding: 12px;${t.reco ? ' box-shadow: 0 0 15px rgba(16,185,129,0.2);' : ''}">
-                <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; margin-bottom: 6px;">
-                    <span style="font-weight: 800; font-size: 0.82rem; color: ${t.c};">${esc(v.nom || v.id)}</span>
-                    <span style="font-size: 0.66rem; background: ${t.reco ? '#10b981' : 'rgba(255,255,255,0.08)'}; color: ${t.reco ? 'white' : t.c}; padding: 1px 6px; border-radius: 3px; font-weight: 800; white-space: nowrap;">${esc(statut)}</span>
+            <div data-variante="${esc(v.id)}" style="min-width: 0; background: ${t.fond}; border: ${t.reco ? '2px' : '1.5px'} solid ${t.bord}; border-radius: 10px; padding: 12px;${t.reco ? ' box-shadow: 0 0 15px rgba(16,185,129,0.2);' : ''}">
+                <div style="margin-bottom: 6px;">
+                    <span style="display: inline-block; font-size: 0.64rem; background: ${t.reco ? '#10b981' : 'rgba(255,255,255,0.08)'}; color: ${t.reco ? 'white' : t.c}; padding: 1px 6px; border-radius: 3px; font-weight: 800; margin-bottom: 4px;">${esc(statut)}</span>
+                    <div style="font-weight: 800; font-size: 0.82rem; color: ${t.c}; line-height: 1.3;">${esc(v.nom || v.id)}</div>
                 </div>
                 <div style="font-size: 1.15rem; font-weight: 900; color: ${t.reco ? '#34d399' : '#f8fafc'}; margin-bottom: 4px;">${cout(v.cout_total_dzd)}</div>
                 <div style="font-size: 0.72rem; color: #94a3b8; margin-bottom: 6px;">
@@ -534,11 +534,11 @@ window._multiAgentsHtmlFinance = function(agents, variantes, ratios) {
     const corps = liste.length === 0
         ? '<div style="color: #94a3b8; font-size: 0.82rem;"><i class="fas fa-info-circle me-1"></i> Aucune variante chiffrée pour cette simulation.</div>'
         : `
-            <div style="display: grid; grid-template-columns: repeat(${Math.min(liste.length, 4)}, 1fr); gap: 12px; margin-bottom: 16px;">${cartes}</div>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 16px;">${cartes}</div>
             <div style="font-weight: 700; font-size: 0.88rem; color: #38bdf8; margin-bottom: 8px;">
                 <i class="fas fa-chart-pie me-1"></i> Ratios directeurs et indicateurs décisionnels (variante ${esc(idReco || 'recommandée')})
             </div>
-            <div id="ma-ratios-directeurs" style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; font-size: 0.78rem;">
+            <div id="ma-ratios-directeurs" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; font-size: 0.78rem;">
                 ${tuile('Coût par ml rénové', estNombre(r.cout_par_ml_renove_dzd) && Number(r.cout_par_ml_renove_dzd) > 0 ? cout(r.cout_par_ml_renove_dzd) + ' / ml' : 'n.c.', `Base ${nb(reco.recalibrage_ml, 1)} ml recalibrés`)}
                 ${tuile('Coût par habitant protégé', estNombre(r.cout_par_habitant_protege_dzd) && Number(r.cout_par_habitant_protege_dzd) > 0 ? cout(r.cout_par_habitant_protege_dzd) + ' / hab' : 'n.c.', `${nb(r.population_protegee_hab)} hab. estimés`)}
                 ${tuile('Dommages annuels évités', estNombre(r.dommages_annuels_evites_dzd) && Number(r.dommages_annuels_evites_dzd) > 0 ? cout(r.dommages_annuels_evites_dzd) + ' / an' : 'n.c.', 'Estimation forfaitaire par habitant', true)}
