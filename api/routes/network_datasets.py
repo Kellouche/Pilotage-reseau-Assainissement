@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-11-29
+Date de modification : 2026-12-11
 Objet : Catalogue de jeux de donnees et chargement reseau (demo, master, benchmark) (extrait de routes/network.py)
 ================================================================================
 """
@@ -23,6 +23,7 @@ from api.core.security import (
 )
 from api.database import get_db
 from api.models import Organization, Project
+from api.services.invalidation_graphe_service import chemins_gpkg_projet, invalider_caches_org
 
 logger = logging.getLogger(__name__)
 
@@ -207,6 +208,8 @@ def load_benchmark_dataset(
         Project.org_id == org_id,
         Project.is_archived.is_(False)
     ).first()
+    # P3-31 — chemins GPKG quittés : invalidation ciblée après modification
+    anciens_gpkg = chemins_gpkg_projet(db, project)
 
     if not project:
         project = Project(
@@ -236,11 +239,9 @@ def load_benchmark_dataset(
         reset_layers_cache()
     except Exception:
         pass
-    try:
-        from api.routes.clusters import _reset_graph_cache
-        _reset_graph_cache()
-    except Exception:
-        pass
+    # P3-31 — invalidation ciblée : seuls les GPKG de cette organisation ;
+    # l'ancien _reset_graph_cache() purgeait les graphes de toutes.
+    invalider_caches_org(db, org_id, anciens_gpkg)
 
     return {
         "status": "ok",
@@ -271,6 +272,8 @@ def load_demo_network(
         Project.org_id == tenant_ctx.org_id,
         Project.is_archived.is_(False)
     ).first()
+    # P3-31 — chemins GPKG quittés : invalidation ciblée après modification
+    anciens_gpkg = chemins_gpkg_projet(db, project)
 
     if not project:
         project = Project(
@@ -300,11 +303,9 @@ def load_demo_network(
         reset_layers_cache()
     except Exception:
         pass
-    try:
-        from api.routes.clusters import _reset_graph_cache
-        _reset_graph_cache()
-    except Exception:
-        pass
+    # P3-31 — invalidation ciblée : seuls les GPKG de cette organisation ;
+    # l'ancien _reset_graph_cache() purgeait les graphes de toutes.
+    invalider_caches_org(db, tenant_ctx.org_id, anciens_gpkg)
 
     return {
         "status": "ok",
@@ -341,6 +342,8 @@ def load_master_network(
         Project.org_id == tenant_ctx.org_id,
         Project.is_archived.is_(False)
     ).first()
+    # P3-31 — chemins GPKG quittés : invalidation ciblée après modification
+    anciens_gpkg = chemins_gpkg_projet(db, project)
 
     if not project:
         project = Project(
@@ -369,11 +372,9 @@ def load_master_network(
         reset_layers_cache()
     except Exception:
         pass
-    try:
-        from api.routes.clusters import _reset_graph_cache
-        _reset_graph_cache()
-    except Exception:
-        pass
+    # P3-31 — invalidation ciblée : seuls les GPKG de cette organisation ;
+    # l'ancien _reset_graph_cache() purgeait les graphes de toutes.
+    invalider_caches_org(db, tenant_ctx.org_id, anciens_gpkg)
 
     return {
         "status": "ok",

@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-30
-Date de modification : 2026-11-30
+Date de modification : 2026-12-11
 Objet : Cache de second niveau partagé (disque pickle) pour les gros objets
         — LOT P1-45 / ADR 0010. Les workers uvicorn d'un même conteneur
         partagent le système de fichiers : un objet sérialisé par l'un est
@@ -32,7 +32,7 @@ class SharedCache:
 
     - `get(cle)` : désérialise ou None (absent/périmé/illisible).
     - `put(cle, obj)` : sérialise de façon atomique (.tmp → rename).
-    - `invalidate(prefixe)` : supprime les entrées d'un préfixe.
+    - `invalidate(cle)` : supprime l'entrée d'une clé exacte.
     - Borne `max_items` par namespace (éviction des plus vieux fichiers).
     """
 
@@ -113,6 +113,18 @@ class SharedCache:
                     tmp.unlink(missing_ok=True)
                 except Exception:
                     pass
+
+    def invalidate(self, cle: str) -> int:
+        """Supprime l'entrée d'une clé exacte (P3-31). Retourne 1 si supprimée."""
+        try:
+            with self._verrou:
+                p = self._chemin(cle)
+                if p.exists():
+                    p.unlink()
+                    return 1
+        except Exception as exc:
+            logger.debug("SharedCache invalidate %s/%s : %s", self.namespace, cle, exc)
+        return 0
 
     def invalidate_all(self) -> int:
         n = 0

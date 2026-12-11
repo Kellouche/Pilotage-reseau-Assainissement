@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-12-10
+Date de modification : 2026-12-11
 Objet : Configuration centralisée (pydantic-settings) — P1-10 / P1-13.
         Toutes les variables d'environnement applicatives sont déclarées ici ;
         les secrets acceptent la lecture via `<NOM>_FILE` (fichiers Docker
@@ -123,6 +123,9 @@ class Settings(BaseSettings):
     # P3-31 — nombre de projets (les plus récemment simulés) dont le graphe
     # réseau est préchauffé au démarrage ; 0 désactive le préchauffage.
     graph_prewarm_projects: int = 3
+    # P3-31 piste 3 — graphes réseau gardés en mémoire (LRU) ; au-delà, le
+    # plus ancien est évincé et resservi depuis le cache disque partagé.
+    graph_cache_max_memoire: int = 6
 
     # ---------------------------------------------------------------- divers
     target_crs: str = "EPSG:32631"  # UTM Zone 31N

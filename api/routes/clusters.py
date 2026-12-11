@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-12-10
+Date de modification : 2026-12-11
 Objet : Endpoints de sectorisation, détection de bassins et sous-bassins
 ================================================================================
 """
@@ -108,6 +108,7 @@ def _get_graph(chemin_gpkg: Optional[str] = None):
         cache_key = "default"
     G_memoire = _GRAPH_CACHES.get(cache_key)
     if G_memoire is not None:
+        _marquer_recent(cache_key)
         return G_memoire
     with _verrou_construction(cache_key):
         # Double vérification : un autre thread a pu construire le graphe
@@ -116,6 +117,29 @@ def _get_graph(chemin_gpkg: Optional[str] = None):
         if G_memoire is not None:
             return G_memoire
         return _charger_ou_construire_graphe(cache_key, chemin_gpkg)
+
+
+def _marquer_recent(cache_key: str) -> None:
+    """LRU : replace la clé en fin d'ordre d'insertion (dict ordonné)."""
+    try:
+        _GRAPH_CACHES[cache_key] = _GRAPH_CACHES.pop(cache_key)
+    except KeyError:
+        pass
+
+
+def _memoriser_graphe(cache_key: str, G) -> None:
+    """Range un graphe en mémoire, borné en LRU (P3-31 piste 3).
+
+    Le vidage global à chaque import ayant disparu, la mémoire est bornée
+    par `GRAPH_CACHE_MAX_MEMOIRE` : un graphe évincé reste sur le cache
+    disque partagé (relecture ≈ 0,3 s pour 11 000 nœuds).
+    """
+    from config.settings import settings
+    _GRAPH_CACHES.pop(cache_key, None)
+    _GRAPH_CACHES[cache_key] = G
+    maximum = max(1, int(settings.graph_cache_max_memoire))
+    while len(_GRAPH_CACHES) > maximum:
+        _GRAPH_CACHES.pop(next(iter(_GRAPH_CACHES)), None)
 
 
 def _charger_ou_construire_graphe(cache_key: str, chemin_gpkg: Optional[str]):
@@ -128,7 +152,7 @@ def _charger_ou_construire_graphe(cache_key: str, chemin_gpkg: Optional[str]):
     _partage = get_shared_cache("graphe_reseau", max_items=16)
     G_partage = _partage.get(cache_key)
     if G_partage is not None:
-        _GRAPH_CACHES[cache_key] = G_partage
+        _memoriser_graphe(cache_key, G_partage)
         _GRAPH_STATUS = "ready"
         _log_cluster(f"[clusters] Graph served from shared disk cache for {cache_key}.", flush=True)
         return G_partage
@@ -137,7 +161,7 @@ def _charger_ou_construire_graphe(cache_key: str, chemin_gpkg: Optional[str]):
         from src.domain.graphe_reseau import construire_graphe
         _log_cluster(f"[clusters] Building graph for {cache_key}...", flush=True)
         G = construire_graphe(chemin_gpkg)
-        _GRAPH_CACHES[cache_key] = G
+        _memoriser_graphe(cache_key, G)
         _partage.put(cache_key, G)
         _GRAPH_STATUS = "ready"
         _log_cluster(f"[clusters] Graph built and cached for {cache_key}.", flush=True)
@@ -145,7 +169,7 @@ def _charger_ou_construire_graphe(cache_key: str, chemin_gpkg: Optional[str]):
         _GRAPH_STATUS = "error"
         _log_cluster(f"[clusters] ERROR building graph: {e}", flush=True)
         raise
-    return _GRAPH_CACHES[cache_key]
+    return G
 
 _CLUSTERS_CACHE = {}
 _CLUSTERS_LOCK = threading.Lock()
@@ -166,7 +190,11 @@ def _set_graph_status(value: str) -> None:
 
 
 def _reset_graph_cache():
-    """Reset the graph cache and clusters cache."""
+    """Vide TOUS les caches graphe/clusters, toutes organisations confondues.
+
+    Réservé aux tests et à la maintenance. Les routes métier utilisent
+    l'invalidation ciblée (`api.services.invalidation_graphe_service`).
+    """
     global _GRAPH_STATUS
     _GRAPH_CACHES.clear()
     _CLUSTERS_CACHE.clear()
@@ -205,12 +233,28 @@ def get_cluster_status(ctx: TenantContext = Depends(require_role("viewer"))):
 @router.post("/graph/rebuild")
 def rebuild_graph_cache(
     background_tasks: BackgroundTasks,
-    ctx: TenantContext = Depends(require_role("admin"))
+    ctx: TenantContext = Depends(require_role("admin")),
+    db: Session = Depends(get_db),
 ):
-    """Reconstruit le cache du graphe (utile après modification des données)."""
-    _reset_graph_cache()
-    # Pré-chauffer le graphe en arrière-plan pour ne pas bloquer le client
-    background_tasks.add_task(_warm_graph_cache)
+    """Reconstruit le graphe des réseaux de l'organisation (et d'elle seule).
+
+    P3-31 piste 3 — l'ancien vidage global faisait perdre leur graphe à
+    toutes les organisations ; seuls les GPKG des projets actifs de
+    l'organisation appelante sont désormais évincés puis préchauffés.
+    """
+    from api.services.invalidation_graphe_service import (
+        chemins_gpkg_org,
+        invalider_caches_gpkg,
+    )
+    from api.services.simulation_cache_service import resoudre_gpkg_effectif_pour_projet
+    invalider_caches_gpkg(chemins_gpkg_org(db, ctx.org_id), force=True)
+    # Pré-chauffer en arrière-plan (sans bloquer le client) le seul GPKG
+    # effectif de chaque projet — celui qu'utilisent les lecteurs.
+    projets = db.query(Project).filter(
+        Project.org_id == ctx.org_id, Project.is_archived.is_(False)).all()
+    effectifs = {str(p) for p in (resoudre_gpkg_effectif_pour_projet(db, pr) for pr in projets) if p}
+    for chemin in sorted(effectifs):
+        background_tasks.add_task(_warm_graph_cache, chemin)
     return {"status": "scheduled", "message": "Reconstruction du graphe programmée"}
 
 
