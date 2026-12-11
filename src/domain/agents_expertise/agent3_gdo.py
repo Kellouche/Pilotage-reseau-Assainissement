@@ -68,7 +68,7 @@ class AgentHydrologieDurable:
                 "designation": "Chaussées réservoirs et pavés drainants",
                 "type": "Infiltration directe dans les parkings et voies secondaires",
                 "surface_recommandee_m2": round(emprise_sol_bassin_m2 * 2.5, 1),
-                "dimensionnement": f"Surface perméable : {round(emprise_sol_bassin_m2 * 2.5, 1)} m²",
+                "dimensionnement": f"Surface perméable : {formater_nombre_fr(emprise_sol_bassin_m2 * 2.5, 0)} m²",
                 "reduction_debit_pointe_estimee": "15 % à 25 %",
                 "impact_attendu": "Abattement pointe : 15 % à 25 %",
                 "avantage": "Zéro emprise foncière supplémentaire"

@@ -241,7 +241,9 @@ class AgentFinancierEtVariantes:
                         * _facteur_actualisation(TAUX_ACTUALISATION, HORIZON_ANNEES) - cout_v3, 0)
 
         q_pointe = _nombre(kpis.get("peak_outflow_m3s"))
-        nb_goulots = len(gc.get("prescriptions_structurelles") or [])
+        # Goulots détectés par l'agent 1 (et non les clés des prescriptions
+        # structurelles de pose, qui en donnaient toujours 7)
+        nb_goulots = int(_nombre((diag or {}).get("nb_goulots"), len((diag or {}).get("bottlenecks") or [])))
 
         # P3-40 — efficacité et score de chaque variante mesurés sur la simulation :
         # volume à stocker = volume débordé simulé (à défaut : volume tampon agent 3)
@@ -294,7 +296,7 @@ class AgentFinancierEtVariantes:
                 "cout_retention_dzd": cout_v2,
                 "cout_total_dzd": cout_v2,
                 "gain_hydraulique": textes["V2"],
-                "emprise_fonciere": f"ÉLEVÉE (~{vol_v2 / 1.8 / 10000:.2f} ha à 1,8 m de profondeur utile)",
+                "emprise_fonciere": f"ÉLEVÉE (≈ {formater_nombre_fr(vol_v2 / 1.8 / 10000, 2)} ha à 1,8 m de profondeur utile)",
                 "impact_voirie": "Faible (travaux en dehors des voies circulées)",
                 "risque_aval": textes["aval_V2"],
                 "delai_mois": "12 à 15 mois (si disponibilité foncière immédiate)",
