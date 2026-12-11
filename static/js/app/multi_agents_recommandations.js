@@ -3,561 +3,114 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-04-20
- * Date de modification : 2026-12-11
- * Objet : Modèle HTML des onglets experts du collège multi-agents (Diagnostic, GDO, Risques, Finances)
+ * Date de modification : 2026-12-11 (P3-38 : refonte globale du panneau)
+ * Objet : Assemblage du panneau « Expertise multi-agents » : bandeau de
+ *         synthèse (verdict, contexte, indicateurs clés, fiabilité du
+ *         modèle, hypothèses), navigation latérale et sept sections (outils
+ *         et sections dans panneau_expertise_*.js). Aucune valeur par
+ *         défaut inventée : les grandeurs sont lues dans le résultat de
+ *         simulation (niveau racine, kpis ou meta), « n.c. » sinon.
  * ================================================================================
  */
 
 window._construireHtmlCorpsInterpretation = function(simData, k, cRes, nRes, meta, agents, bufferSens, diag, gc, lid, risk, finance, synth, variantes, ratios, contError, surchargedNodes, floodedNodes, peakOutflow, nbConduites, nbNormal, nbVigilance, nbSurcharge, verdict, verdictCouleur) {
-    const gfBanner = window._multiAgentsGardeFouBanner(agents);
-    let html = `
-                ${gfBanner}
-                <!-- Barre supérieure synthétique -->
-                <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid ${verdictCouleur}55; border-left: 6px solid ${verdictCouleur}; border-radius: 12px; padding: 14px 18px; margin-bottom: 12px;">
-                    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
-                        <span style="font-size: 1.05rem; font-weight: 800; color: ${verdictCouleur}; display: flex; align-items: center; gap: 8px;">
-                            <i class="fas fa-brain"></i> ${verdict}
-                        </span>
-                        <span style="font-size: 0.75rem; background: ${verdictCouleur}22; color: ${verdictCouleur}; border: 1px solid ${verdictCouleur}55; padding: 3px 10px; border-radius: 20px; font-weight: 700;">
-                            ${meta.cluster_nom ? meta.cluster_nom : 'Réseau Complet'} &bull; ${meta.scenario ? meta.scenario : 'SWMM 5.2'}
-                        </span>
-                    </div>
-                    <p style="margin: 0; color: #cbd5e1; font-size: 0.86rem; line-height: 1.45;">
-                        ${synth.recommandation_cle || "Analyse automatisée par l'équipe d'agents d'expertise (garde-fou hydraulicien + 6 experts) : contrôle qualité du modèle, identification des causes racines, calculs de dimensionnement génie civil et solutions alternatives."}
-                    </p>
-                </div>
+    const PE = window.PE;
+    const val = cle => PE.premier(simData && simData[cle], k && k[cle], meta && meta[cle]);
+    const nbDeb = PE.premier(val('flooded_nodes_count'), floodedNodes);
+    const niveau = Number(nbDeb) > 0 ? 'crit' : (Number(nbSurcharge) > 0 || Number(surchargedNodes) > 0 ? 'vigil' : 'ok');
+    const bassin = PE.premier(meta.bassin_nom, meta.cluster_nom, synth.perimetre, meta.cluster_id !== undefined ? `Bassin ${meta.cluster_id}` : null, 'Bassin versant');
+    const ctx = { bassin, niveau, verdict, nbDebordements: nbDeb, nbSurcharges: nbSurcharge };
+    PE.contexte = ctx;
+    const sousTitre = document.getElementById('pe-sous-titre');
+    if (sousTitre) sousTitre.textContent = `${bassin} · ${PE.premier(val('pluvio_scenario_nom'), meta.scenario, 'scénario de simulation')}`;
 
-                <!-- Cadre Hydro-Météorologique de Dimensionnement (Référentiel ANRH / UHBC Chlef) -->
-                <div style="background: rgba(14, 165, 233, 0.08); border: 1px solid rgba(56, 189, 248, 0.35); border-left: 5px solid #38bdf8; border-radius: 10px; padding: 10px 16px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; font-size: 0.82rem;">
-                    <div>
-                        <span style="color: #94a3b8;"><i class="fas fa-cloud-showers-heavy me-1" style="color: #38bdf8;"></i> Station Hydro-Météo :</span>
-                        <b style="color: #f8fafc; margin-left: 6px;">${meta.pluvio_station || k.pluvio_station || 'Station ANRH Chlef Siège (010501)'}</b>
-                        <span style="color: #94a3b8; margin-left: 10px;">&bull; Formule Montana :</span>
-                        <code style="color: #fbbf24; margin-left: 4px; font-size: 0.78rem;">${meta.pluvio_montana || k.pluvio_montana || 'I(t) = 9.334 · t^(-0.745)'}</code>
-                    </div>
-                    <div>
-                        <span style="color: #94a3b8;">Intensité Pointe Imax :</span>
-                        <span style="color: #38bdf8; font-weight: 900; font-size: 1.05rem; margin-left: 6px;">${k.pluvio_intensite_max_mmh || meta.pluvio_intensite_max_mmh || 74.9} mm/h</span>
-                        <span style="font-size: 0.72rem; color: #7dd3fc; background: rgba(56,189,248,0.18); border: 1px solid rgba(56,189,248,0.4); padding: 2px 7px; border-radius: 4px; margin-left: 6px; font-weight: 700;">${meta.pluvio_periode_retour || k.pluvio_periode_retour || 'T = 10 ans'}</span>
+    // Variante recommandée : son coût est le « programme » du bandeau
+    const vReco = (variantes || []).find(v => v.id === finance.variante_recommandee) || {};
+    const continuite = Math.abs(Number(PE.premier(val('routing_continuity_error_pct'), contError, NaN)));
+    const imax = val('pluvio_intensite_max_mmh');
+
+    const bandeau = `
+        <section class="pe-bandeau">
+            <div class="pe-bandeau-tete">
+                <div>
+                    <div class="pe-verdict">${PE.point(niveau)} ${PE.esc(verdict)}</div>
+                    <div class="pe-contexte">
+                        <span>Bassin <b>${PE.esc(bassin)}</b></span>
+                        <span>Pluie <b>${PE.estNombre(imax) ? PE.nb(imax, 1) + ' mm/h' : PE.NC}</b>${val('pluvio_periode_retour') ? ` · ${PE.esc(val('pluvio_periode_retour'))}` : ''}${PE.estNombre(val('pluvio_hauteur_totale_mm')) ? ` · ${PE.nb(val('pluvio_hauteur_totale_mm'), 1)} mm` : ''}</span>
+                        <span>Station <b>${PE.esc(PE.premier(val('pluvio_station'), PE.NC))}</b></span>
+                        <span>Modèle <b>${PE.nb(PE.premier(meta.conduits_count, nbConduites))} conduites · ${PE.nb(meta.junctions_count)} regards</b></span>
                     </div>
                 </div>
+                ${window._multiAgentsGardeFouBanner(agents)}
+            </div>
+            ${PE.kpis([
+                PE.kpi('Regards débordants', PE.nb(nbDeb), '', 'Inondation de surface', Number(nbDeb) > 0 ? 'crit' : 'ok'),
+                PE.kpi('Tronçons en charge', PE.nb(nbSurcharge), `/ ${PE.nb(nbConduites)}`, 'Q/Qcap > 1', Number(nbSurcharge) > 0 ? 'vigil' : 'ok'),
+                PE.kpi('Débit de pointe exutoire', PE.nb(PE.premier(val('peak_outflow_m3s'), peakOutflow), 3), 'm³/s'),
+                PE.kpi('Erreur de continuité', isFinite(continuite) ? PE.nb(continuite, 2) : PE.NC, '%', 'Routage SWMM', isFinite(continuite) ? (continuite <= 2 ? 'ok' : (continuite <= 5 ? 'vigil' : 'crit')) : ''),
+                PE.kpi('Programme recommandé', PE.da(vReco.cout_total_dzd), '', vReco.id ? `Variante ${vReco.id}` : 'Variante n.c.', 'accent'),
+                PE.kpi('Volume tampon requis', PE.nb(lid.volume_tampon_requis_m3, 0), 'm³', 'Gestion durable des ouvrages'),
+            ])}
+            ${synth.recommandation_cle ? `<p class="pe-recommandation">${PE.esc(synth.recommandation_cle)}</p>` : ''}
+            ${window._panneauHypotheses(simData, k, meta)}
+        </section>`;
 
-                <!-- Cadre de Validation Hydrologique (Horton / Voronoï / SWMM) -->
-                <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 10px 16px; margin-bottom: 16px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; font-size: 0.78rem;">
-                    <div>
-                        <span style="color: #94a3b8; display: block; font-size: 0.7rem; text-transform: uppercase;">Discrétisation spatiale</span>
-                        <b style="color: #f8fafc;">${meta.subcatchments_count || 703} Sous-bassins</b>
-                        <span style="color: #64748b; display: block; font-size: 0.68rem;">Voronoï (${meta.buffer_m || 35}m) &bull; ${meta.total_area_ha || 117.83} ha</span>
-                    </div>
-                    <div>
-                        <span style="color: #94a3b8; display: block; font-size: 0.7rem; text-transform: uppercase;">Imperméabilisation</span>
-                        <b style="color: #38bdf8;">C_imp = ${meta.imperv_pct || 65}%</b>
-                        <span style="color: #64748b; display: block; font-size: 0.68rem;">${meta.typologie_nom || 'Habitat mixte urbain'}</span>
-                    </div>
-                    <div>
-                        <span style="color: #94a3b8; display: block; font-size: 0.7rem; text-transform: uppercase;">Infiltration des sols</span>
-                        <b style="color: #f8fafc;">Loi d'Horton</b>
-                        <span style="color: #64748b; display: block; font-size: 0.68rem;">f₀=76.2 &bull; f∞=13.2 &bull; k=4.14 h⁻¹</span>
-                    </div>
-                    <div>
-                        <span style="color: #94a3b8; display: block; font-size: 0.7rem; text-transform: uppercase;">Temps de concentration</span>
-                        <b style="color: #f8fafc;">tc ≈ 15.0 min</b>
-                        <span style="color: #64748b; display: block; font-size: 0.68rem;">Kirpich / Passini (Pente ${meta.pente_moyenne_pct || 1.0}%)</span>
-                    </div>
-                </div>
+    const n = (v) => PE.estNombre(v) ? PE.nb(v) : '';
+    const onglets = [
+        ['diag', 'Diagnostic causal', 'fa-magnifying-glass-chart', n(PE.premier(diag.nb_debordements, nbDeb))],
+        ['gc', 'Génie civil', 'fa-ruler-combined', n(PE.premier(gc.nb_troncons_a_recalibrer, (gc.prescriptions || []).length))],
+        ['lid', 'Gestion durable (GDO)', 'fa-leaf', PE.estNombre(lid.volume_tampon_requis_m3) ? `${PE.nb(lid.volume_tampon_requis_m3)} m³` : ''],
+        ['risk', 'Priorisation des risques', 'fa-triangle-exclamation', n((risk.synthese || {}).nb_p1_critique)],
+        ['finance', 'Variantes et finances', 'fa-scale-balanced', n((variantes || []).length)],
+        ['synth', 'Note exécutive', 'fa-file-signature', ''],
+        ['buffer', 'Rayon tampon', 'fa-draw-polygon', n((bufferSens.curve || []).length)],
+    ];
+    const nav = `<nav class="pe-nav" aria-label="Sections de l'expertise">
+        <div class="pe-nav-titre">Collège d'agents</div>
+        ${onglets.map(([id, libelle, icone, compte], i) => `
+            <button type="button" id="btn-tab-agent-${id}" class="agent-tab-btn pe-nav-item" onclick="changerOngletAgent('agent-${id}')">
+                <span class="pe-nav-num">${i + 1}</span>
+                <span><i class="fas ${icone} me-2" style="opacity:.7"></i>${PE.esc(libelle)}</span>
+                ${compte ? `<span class="pe-nav-compte">${PE.esc(compte)}</span>` : '<span></span>'}
+            </button>`).join('')}
+    </nav>`;
 
-                <!-- Barre de navigation des 7 onglets Agents IA -->
-                <div style="display: flex; gap: 6px; overflow-x: auto; margin-bottom: 16px; padding-bottom: 4px; border-bottom: 1px solid rgba(255,255,255,0.08);">
-                    <button id="btn-tab-agent-diag" onclick="changerOngletAgent('agent-diag')" class="agent-tab-btn" style="padding: 7px 12px; font-size: 0.78rem; font-weight: 700; border-radius: 8px; cursor: pointer; border: 1px solid #a855f7; background: rgba(168, 85, 247, 0.2); color: #f8fafc; white-space: nowrap; display: flex; align-items: center; gap: 6px;">
-                        <i class="fas fa-search-plus"></i> 1. Diagnostic causal
-                    </button>
-                    <button id="btn-tab-agent-gc" onclick="changerOngletAgent('agent-gc')" class="agent-tab-btn" style="padding: 7px 12px; font-size: 0.78rem; font-weight: 700; border-radius: 8px; cursor: pointer; border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.05); color: #94a3b8; white-space: nowrap; display: flex; align-items: center; gap: 6px;">
-                        <i class="fas fa-drafting-compass"></i> 2. Génie civil et dimensionnement
-                    </button>
-                    <button id="btn-tab-agent-lid" onclick="changerOngletAgent('agent-lid')" class="agent-tab-btn" style="padding: 7px 12px; font-size: 0.78rem; font-weight: 700; border-radius: 8px; cursor: pointer; border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.05); color: #94a3b8; white-space: nowrap; display: flex; align-items: center; gap: 6px;">
-                        <i class="fas fa-leaf"></i> 3. Rétention et gestion durable des ouvrages (GDO)
-                    </button>
-                    <button id="btn-tab-agent-risk" onclick="changerOngletAgent('agent-risk')" class="agent-tab-btn" style="padding: 7px 12px; font-size: 0.78rem; font-weight: 700; border-radius: 8px; cursor: pointer; border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.05); color: #94a3b8; white-space: nowrap; display: flex; align-items: center; gap: 6px;">
-                        <i class="fas fa-exclamation-triangle"></i> 4. Priorisation des risques
-                    </button>
-                    <button id="btn-tab-agent-finance" onclick="changerOngletAgent('agent-finance')" class="agent-tab-btn" style="padding: 7px 12px; font-size: 0.78rem; font-weight: 700; border-radius: 8px; cursor: pointer; border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.05); color: #94a3b8; white-space: nowrap; display: flex; align-items: center; gap: 6px;">
-                        <i class="fas fa-coins"></i> 5. Variantes et ingénierie financière
-                    </button>
-                    <button id="btn-tab-agent-synth" onclick="changerOngletAgent('agent-synth')" class="agent-tab-btn" style="padding: 7px 12px; font-size: 0.78rem; font-weight: 700; border-radius: 8px; cursor: pointer; border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.05); color: #94a3b8; white-space: nowrap; display: flex; align-items: center; gap: 6px;">
-                        <i class="fas fa-file-contract"></i> 6. Note exécutive stratégique
-                    </button>
-                    <button id="btn-tab-agent-buffer" onclick="changerOngletAgent('agent-buffer')" class="agent-tab-btn" style="padding: 7px 12px; font-size: 0.78rem; font-weight: 700; border-radius: 8px; cursor: pointer; border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.05); color: #94a3b8; white-space: nowrap; display: flex; align-items: center; gap: 6px;">
-                        <i class="fas fa-chart-line"></i> 7. Courbe buffer
-                    </button>
-                </div>
+    const sections = [
+        PE.sectionDiagnostic(diag, ctx),
+        PE.sectionGenieCivil(gc),
+        PE.sectionGdo(lid),
+        PE.sectionRisques(risk),
+        PE.sectionFinance(finance, variantes, ratios),
+        PE.sectionSynthese(synth, ctx),
+        PE.sectionTampon(bufferSens, meta),
+    ].join('');
 
-                <!-- CONTENU DE L'ONGLET 1 : DIAGNOSTIC CAUSAL -->
-                <div id="pane-agent-diag" class="agent-tab-pane" style="display: block;">
-                    <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 16px; margin-bottom: 14px;">
-                        <div style="background: rgba(56, 189, 248, 0.08); border-left: 4px solid #38bdf8; border-radius: 6px; padding: 10px 14px; margin-bottom: 14px; font-size: 0.82rem; color: #e2e8f0; line-height: 1.5;">
-                            <strong style="color: #38bdf8; display: block; margin-bottom: 4px;"><i class="fas fa-microscope me-1"></i> Mémoire Technique du Diagnosticien Saint-Venant (Agent 1) :</strong>
-                            ${diag.note_technique || "L'analyse hydrodynamique 1D Saint-Venant (Dynamic Wave) met en évidence un régime d'écoulement sous forte tension lors du pic d'intensité pluviométrique."}
-                        </div>
-                        <div style="font-weight: 700; font-size: 0.88rem; color: #38bdf8; margin-bottom: 10px; display: flex; align-items: center; gap: 6px;">
-                            <i class="fas fa-microscope"></i> Identification des causes racines et anomalies hydrauliques
-                        </div>
-                        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 12px;">
-                            <div style="background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.25); border-radius: 8px; padding: 10px; text-align: center;">
-                                <div style="font-size: 0.72rem; color: #f87171;">Regards submergés</div>
-                                <div style="font-size: 1.25rem; font-weight: 800; color: #f87171;">${floodedNodes}</div>
-                            </div>
-                            <div style="background: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.25); border-radius: 8px; padding: 10px; text-align: center;">
-                                <div style="font-size: 0.72rem; color: #fbbf24;">Conduites en charge</div>
-                                <div style="font-size: 1.25rem; font-weight: 800; color: #fbbf24;">${nbSurcharge}</div>
-                            </div>
-                            <div style="background: rgba(2, 132, 199, 0.1); border: 1px solid rgba(2, 132, 199, 0.25); border-radius: 8px; padding: 10px; text-align: center;">
-                                <div style="font-size: 0.72rem; color: #38bdf8;">Étranglements détectés</div>
-                                <div style="font-size: 1.25rem; font-weight: 800; color: #38bdf8;">${diag.nb_goulots || 0}</div>
-                            </div>
-                        </div>
-
-                        ${(diag.bottlenecks && diag.bottlenecks.length > 0) ? `
-                            <div style="font-size: 0.8rem; font-weight: 700; color: #facc15; margin-bottom: 6px;">
-                                <i class="fas fa-exclamation-circle me-1"></i> Goulots d'étranglement géométriques détectés :
-                            </div>
-                            <div style="display: grid; gap: 6px; margin-bottom: 12px;">
-                                ${diag.bottlenecks.map(b => `
-                                    <div style="background: rgba(250, 204, 21, 0.08); border: 1px solid rgba(250, 204, 21, 0.25); border-radius: 6px; padding: 8px 12px; font-size: 0.8rem; color: #f8fafc;">
-                                        ${b.description}
-                                    </div>
-                                `).join('')}
-                            </div>
-                        ` : ''}
-
-                        ${(diag.flooded_nodes && diag.flooded_nodes.length > 0) ? `
-                            <div style="font-size: 0.8rem; font-weight: 700; color: #f87171; margin-bottom: 6px;">
-                                <i class="fas fa-water me-1"></i> Regards de visite en débordement critique :
-                            </div>
-                            <div style="display: grid; gap: 6px;">
-                                ${diag.flooded_nodes.map(fn => `
-                                    <div style="background: rgba(239, 68, 68, 0.08); border: 1px solid rgba(239, 68, 68, 0.25); border-radius: 6px; padding: 8px 12px; display: flex; justify-content: space-between; align-items: center; font-size: 0.8rem;">
-                                        <div>
-                                            <strong style="color: #ef4444;">Regard ${fn.node_id}</strong>
-                                            <span style="color: #94a3b8; font-size: 0.72rem; margin-left: 6px;">Inondation chaussée</span>
-                                        </div>
-                                        <div style="display: flex; gap: 12px; color: #cbd5e1;">
-                                            <span>Durée : <b>${fn.hours_flooded} h</b></span>
-                                            <span>Volume : <b style="color: #ef4444;">${(fn.flood_volume_m3 !== undefined && fn.flood_volume_m3 > 0) ? (fn.flood_volume_m3 < 1.0 ? `${Number(fn.flood_volume_m3).toFixed(2)} m³ (${Math.round(fn.flood_volume_m3 * 1000)} L)` : `${Number(fn.flood_volume_m3).toFixed(1)} m³`) : '< 0.05 m³'}</b></span>
-                                            <span>Pointe : <b>${fn.peak_flow_cms} m³/s</b></span>
-                                        </div>
-                                    </div>
-                                `).join('')}
-                            </div>
-                        ` : '<div style="color: #34d399; font-size: 0.82rem;"><i class="fas fa-check-circle me-1"></i> Aucun débordement en surface constaté sur les regards.</div>'}
-                    </div>
-                </div>
-
-                <!-- CONTENU DE L'ONGLET 2 : GÉNIE CIVIL & DIMENSIONNEMENT -->
-                <div id="pane-agent-gc" class="agent-tab-pane" style="display: none;">
-                    <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 16px; margin-bottom: 14px;">
-                        <div style="background: rgba(52, 211, 153, 0.08); border-left: 4px solid #34d399; border-radius: 6px; padding: 10px 14px; margin-bottom: 14px; font-size: 0.82rem; color: #e2e8f0; line-height: 1.5;">
-                            <strong style="color: #34d399; display: block; margin-bottom: 4px;"><i class="fas fa-ruler-combined me-1"></i> Mémoire technique de dimensionnement Manning et recalibrage (Agent 2) :</strong>
-                            ${gc.note_technique || "Prescriptions de recalibrage selon la formule de Manning-Strickler avec marge de sécurité de +25% afin de maintenir un tirant d'eau maximal H/D <= 0.80."}
-                        </div>
-                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-                            <div style="font-weight: 700; font-size: 0.88rem; color: #34d399; display: flex; align-items: center; gap: 6px;">
-                                <i class="fas fa-ruler-combined"></i> Prescriptions de recalibrage (formule de Manning-Strickler)
-                            </div>
-                            <span style="font-size: 0.74rem; color: #94a3b8;">
-                                Linéaire : <b style="color: #38bdf8;">${(gc.metres_lineaires_totaux || 0).toFixed(1)} ml</b> &bull; Budget : <b style="color: #34d399;">${window.formaterCoutDZD(gc.cout_global_estime_dzd)}</b>
-                            </span>
-                        </div>
-
-                        ${(gc.recapitulatif_par_dn && gc.recapitulatif_par_dn.length > 0) ? `
-                            <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 10px; margin-bottom: 12px;">
-                                <div style="font-size: 0.78rem; font-weight: 700; color: #38bdf8; margin-bottom: 6px;">
-                                    <i class="fas fa-layer-group me-1"></i> Répartition des métrés par diamètre et matériau :
-                                </div>
-                                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 6px;">
-                                    ${gc.recapitulatif_par_dn.map(r => `
-                                        <div style="background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(255,255,255,0.06); border-radius: 6px; padding: 6px 8px; font-size: 0.72rem;">
-                                            <div style="font-weight: 800; color: #34d399;">${r.label} <span style="font-weight: 400; color: #94a3b8; font-size: 0.68rem;">(${r.materiau.includes('PEHD') ? 'PEHD' : 'Béton'})</span></div>
-                                            <div style="color: #f8fafc; font-weight: 700; margin: 2px 0;">${r.lineaire_ml} ml <span style="color:#64748b; font-weight: 400;">(${r.pct_lineaire}%)</span></div>
-                                            <div style="color: #38bdf8; font-weight: 600;">${window.formaterCoutDZD(r.cout_total_dzd)}</div>
-                                        </div>
-                                    `).join('')}
-                                </div>
-                            </div>
-                        ` : ''}
-
-                        ${gc.nb_troncons_suffisants_remous > 0 ? `
-                            <div style="background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 6px; padding: 7px 10px; margin-bottom: 12px; font-size: 0.74rem; color: #a7f3d0;">
-                                <i class="fas fa-shield-alt me-1" style="color: #34d399;"></i>
-                                <b>Optimisation de la capacité résiduelle :</b> <b>${gc.nb_troncons_suffisants_remous} tronçon(s)</b> ont été préservés de travaux lourds car leur section actuelle est hydrauliquement suffisante (surcharge due au remous aval résolue par décongestionnement aval).
-                            </div>
-                        ` : ''}
-                        <p style="font-size: 0.78rem; color: #94a3b8; margin: 0 0 12px 0; line-height: 1.4;">
-                            Diamètres cibles calculés pour garantir un taux de remplissage maximal de 80% (Q/Q<sub>cap</sub> ≤ 0.8) lors de l'événement pluvial de pointe :
-                        </p>
-
-                        ${(gc.prescriptions && gc.prescriptions.length > 0) ? `
-                            <table style="width: 100%; border-collapse: collapse; font-size: 0.78rem; color: #cbd5e1;">
-                                <thead>
-                                    <tr style="border-bottom: 1px solid rgba(255,255,255,0.12); color: #94a3b8; text-align: left;">
-                                        <th style="padding: 6px 4px;">Tronçon</th>
-                                        <th style="padding: 6px 4px;">Actuel</th>
-                                        <th style="padding: 6px 4px;">Prescrit</th>
-                                        <th style="padding: 6px 4px;">Gain de capacité</th>
-                                        <th style="padding: 6px 4px;">Matériau</th>
-                                        <th style="padding: 6px 4px; text-align: right;">Coût estimé</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    ${gc.prescriptions.map(p => `
-                                        <tr style="border-bottom: 1px solid rgba(255,255,255,0.05);">
-                                            <td style="padding: 6px 4px; font-weight: 700; color: #38bdf8;">${p.cid}</td>
-                                            <td style="padding: 6px 4px; color: #f87171;">Ø${p.diam_actuel_mm} mm</td>
-                                            <td style="padding: 6px 4px; font-weight: 800; color: #34d399;">Ø${p.diam_prescrit_mm} mm</td>
-                                            <td style="padding: 6px 4px; color: #34d399;">+${p.gain_capacite_pct}%</td>
-                                            <td style="padding: 6px 4px; color: #cbd5e1;">${p.materiau}</td>
-                                            <td style="padding: 6px 4px; text-align: right; font-weight: 700;">${window.formaterCoutDZD(p.cout_estime_dzd)}</td>
-                                        </tr>
-                                    `).join('')}
-                                </tbody>
-                            </table>
-                        ` : '<div style="color: #34d399; font-size: 0.82rem;"><i class="fas fa-check me-1"></i> Aucune conduite ne requiert de recalibrage de diamètre pour cet événement.</div>'}
-                    </div>
-                </div>
-
-                <!-- CONTENU DE L'ONGLET 3 : HYDROLOGIE DURABLE & RÉTENTION -->
-                <div id="pane-agent-lid" class="agent-tab-pane" style="display: none;">
-                    <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 16px; margin-bottom: 14px;">
-                        <div style="background: rgba(16, 185, 129, 0.08); border-left: 4px solid #10b981; border-radius: 6px; padding: 10px 14px; margin-bottom: 14px; font-size: 0.82rem; color: #e2e8f0; line-height: 1.5;">
-                            <strong style="color: #10b981; display: block; margin-bottom: 4px;"><i class="fas fa-leaf me-1"></i> Mémoire technique de gestion pluviale à la source &bull; Solutions de gestion durable des ouvrages (GDO) (Agent 3) :</strong>
-                            ${lid.note_technique || "Stratégie d'interception et de temporisation à la source par des solutions de gestion durable des ouvrages (GDO) pour rabattre la pointe de débit."}
-                        </div>
-                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-                            <div style="font-weight: 700; font-size: 0.88rem; color: #10b981; display: flex; align-items: center; gap: 6px;">
-                                <i class="fas fa-tint"></i> Solutions de gestion durable des ouvrages (GDO) et écrêtement de crue
-                            </div>
-                            <span style="font-size: 0.74rem; background: rgba(16, 185, 129, 0.15); color: #34d399; padding: 2px 8px; border-radius: 4px; font-weight: 700;">
-                                Tampon requis : ${lid.volume_tampon_requis_m3 || 500} m³
-                            </span>
-                        </div>
-                        <p style="font-size: 0.78rem; color: #94a3b8; margin: 0 0 12px 0; line-height: 1.4;">
-                            Alternatives écologiques et durables évitant le « tout-tuyau » et la surcharge des collecteurs avals :
-                        </p>
-
-                        <div style="display: grid; gap: 10px;">
-                            ${(lid.solutions || []).map(s => `
-                                <div style="background: rgba(16, 185, 129, 0.06); border: 1px solid rgba(16, 185, 129, 0.2); border-radius: 8px; padding: 10px 14px;">
-                                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
-                                        <span style="font-weight: 800; font-size: 0.85rem; color: #34d399;">${s.solution}</span>
-                                        <span style="font-size: 0.72rem; color: #38bdf8; font-weight: 700;">Abattement : ${s.reduction_debit_pointe_estimee}</span>
-                                    </div>
-                                    <div style="font-size: 0.78rem; color: #cbd5e1; margin-bottom: 4px;">${s.type}</div>
-                                    <div style="font-size: 0.72rem; color: #94a3b8;">
-                                        💡 <b>Bénéfice :</b> ${s.avantage}
-                                    </div>
-                                </div>
-                            `).join('')}
-                        </div>
-                    </div>
-                </div>
-
-                <!-- CONTENU DE L'ONGLET 4 : PRIORISATION DES RISQUES (P1, P2, P3) -->
-                <div id="pane-agent-risk" class="agent-tab-pane" style="display: none;">
-                    <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 16px; margin-bottom: 14px;">
-                        <div style="background: rgba(245, 158, 11, 0.08); border-left: 4px solid #f59e0b; border-radius: 6px; padding: 10px 14px; margin-bottom: 14px; font-size: 0.82rem; color: #e2e8f0; line-height: 1.5;">
-                            <strong style="color: #f59e0b; display: block; margin-bottom: 4px;"><i class="fas fa-shield-alt me-1"></i> Mémoire technique de priorisation multicritère des risques (Agent 4) :</strong>
-                            ${risk.note_technique || "Hiérarchisation multicritère des interventions (P1 Critique sous 3 mois, P2 Majeur sous 12 mois, P3 Maintenance préventive) pour optimiser les investissements."}
-                        </div>
-                        <div style="font-weight: 700; font-size: 0.88rem; color: #f59e0b; margin-bottom: 10px; display: flex; align-items: center; gap: 6px;">
-                            <i class="fas fa-layer-group"></i> Matrice de hiérarchisation des travaux et investissements
-                        </div>
-
-                        <!-- Priorité 1 : Critique -->
-                        <div style="margin-bottom: 12px;">
-                            <div style="font-size: 0.78rem; font-weight: 800; color: #ef4444; margin-bottom: 6px; display: flex; align-items: center; justify-content: space-between;">
-                                <div style="display: flex; align-items: center; gap: 6px;">
-                                    <span style="background: #ef4444; color: white; padding: 1px 6px; border-radius: 4px; font-size: 0.68rem;">P1</span>
-                                    Priorité 1 — Urgence critique (submersion de voirie et habitations)
-                                </div>
-                                <span style="font-size: 0.72rem; color: #f87171; font-weight: 700;">${window.formaterCoutDZD((risk.synthese && risk.synthese.cout_p1_dzd) || 0)}</span>
-                            </div>
-                            ${(risk.actions_priorisees && risk.actions_priorisees.P1 && risk.actions_priorisees.P1.length > 0) ? `
-                                <div style="display: grid; gap: 6px;">
-                                    ${risk.actions_priorisees.P1.map(a => `
-                                        <div style="background: rgba(239, 68, 68, 0.08); border-left: 3px solid #ef4444; padding: 8px 12px; font-size: 0.78rem; color: #cbd5e1; border-radius: 4px;">
-                                            <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 2px;">
-                                                <strong style="color: #f87171;">${a.conduite || a.cible}</strong>
-                                                <span style="font-weight: 800; color: #38bdf8; font-size: 0.78rem;">${window.formaterCoutDZD(a.estimation_cout_dzd)}</span>
-                                            </div>
-                                            <div style="font-size: 0.75rem; color: #94a3b8;">${a.type_risque || a.probleme} ➔ <i style="color: #f8fafc;">${a.action_requise || a.action}</i></div>
-                                        </div>
-                                    `).join('')}
-                                </div>
-                            ` : '<div style="font-size: 0.75rem; color: #34d399; padding: 4px 0;"><i class="fas fa-check-circle me-1"></i> Aucune action P1 requise.</div>'}
-                        </div>
-
-                        <!-- Priorité 2 : Majeur -->
-                        <div style="margin-bottom: 12px;">
-                            <div style="font-size: 0.78rem; font-weight: 800; color: #f59e0b; margin-bottom: 6px; display: flex; align-items: center; justify-content: space-between;">
-                                <div style="display: flex; align-items: center; gap: 6px;">
-                                    <span style="background: #f59e0b; color: white; padding: 1px 6px; border-radius: 4px; font-size: 0.68rem;">P2</span>
-                                    Priorité 2 — Alerte majeure (mise en charge continue sans inondation)
-                                </div>
-                                <span style="font-size: 0.72rem; color: #fbbf24; font-weight: 700;">${window.formaterCoutDZD((risk.synthese && risk.synthese.cout_p2_dzd) || 0)}</span>
-                            </div>
-                            ${(risk.actions_priorisees && risk.actions_priorisees.P2 && risk.actions_priorisees.P2.length > 0) ? `
-                                <div style="display: grid; gap: 6px;">
-                                    ${risk.actions_priorisees.P2.map(a => `
-                                        <div style="background: rgba(245, 158, 11, 0.08); border-left: 3px solid #f59e0b; padding: 8px 12px; font-size: 0.78rem; color: #cbd5e1; border-radius: 4px;">
-                                            <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 2px;">
-                                                <strong style="color: #fbbf24;">${a.conduite || a.cible}</strong>
-                                                <span style="font-weight: 800; color: #38bdf8; font-size: 0.78rem;">${window.formaterCoutDZD(a.estimation_cout_dzd)}</span>
-                                            </div>
-                                            <div style="font-size: 0.75rem; color: #94a3b8;">${a.type_risque || a.probleme} ➔ <i style="color: #f8fafc;">${a.action_requise || a.action}</i></div>
-                                        </div>
-                                    `).join('')}
-                                </div>
-                            ` : '<div style="font-size: 0.75rem; color: #34d399; padding: 4px 0;"><i class="fas fa-check-circle me-1"></i> Aucune action P2 requise.</div>'}
-                        </div>
-
-                        <!-- Priorité 3 : Maintenance -->
-                        <div>
-                            <div style="font-size: 0.78rem; font-weight: 800; color: #38bdf8; margin-bottom: 6px; display: flex; align-items: center; justify-content: space-between;">
-                                <div style="display: flex; align-items: center; gap: 6px;">
-                                    <span style="background: #0284c7; color: white; padding: 1px 6px; border-radius: 4px; font-size: 0.68rem;">P3</span>
-                                    Priorité 3 — Maintenance préventive (autocurage et pentes)
-                                </div>
-                                <span style="font-size: 0.72rem; color: #38bdf8; font-weight: 700;">${window.formaterCoutDZD((risk.synthese && risk.synthese.cout_p3_dzd) || 0)}</span>
-                            </div>
-                            ${(risk.actions_priorisees && risk.actions_priorisees.P3 && risk.actions_priorisees.P3.length > 0) ? `
-                                <div style="display: grid; gap: 6px;">
-                                    ${risk.actions_priorisees.P3.map(a => `
-                                        <div style="background: rgba(2, 132, 199, 0.08); border-left: 3px solid #0284c7; padding: 8px 12px; font-size: 0.78rem; color: #cbd5e1; border-radius: 4px;">
-                                            <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 2px;">
-                                                <strong style="color: #38bdf8;">${a.conduite || a.cible}</strong>
-                                                <span style="font-weight: 800; color: #38bdf8; font-size: 0.78rem;">${window.formaterCoutDZD(a.estimation_cout_dzd)}</span>
-                                            </div>
-                                            <div style="font-size: 0.75rem; color: #94a3b8;">${a.type_risque || a.probleme} ➔ <i style="color: #f8fafc;">${a.action_requise || a.action}</i></div>
-                                        </div>
-                                    `).join('')}
-                                </div>
-                            ` : '<div style="font-size: 0.75rem; color: #34d399; padding: 4px 0;"><i class="fas fa-check-circle me-1"></i> Auto-curage satisfaisant sur l\'ensemble du linéaire.</div>'}
-                        </div>
-                    </div>
-                </div>
-
-                ${window._multiAgentsHtmlFinance(agents, variantes, ratios)}
-
-                <!-- CONTENU DE L'ONGLET 6 : NOTE EXÉCUTIVE STRATÉGIQUE -->
-                <div id="pane-agent-synth" class="agent-tab-pane" style="display: none;">
-                    <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 16px; margin-bottom: 14px;">
-                        <div style="background: rgba(192, 132, 252, 0.08); border-left: 4px solid #c084fc; border-radius: 6px; padding: 10px 14px; margin-bottom: 14px; font-size: 0.82rem; color: #e2e8f0; line-height: 1.5;">
-                            <strong style="color: #c084fc; display: block; margin-bottom: 4px;"><i class="fas fa-user-tie me-1"></i> Mémoire Exécutif d'Aide à la Décision Ministérielle &amp; Direction (Agent 5) :</strong>
-                            ${synth.note_technique || "Synthèse stratégique d'aide à la décision pour la Direction Générale (ONA, DRE, Wilaya)."}
-                        </div>
-                        <div style="font-weight: 700; font-size: 0.92rem; color: #c084fc; margin-bottom: 8px;">
-                            <i class="fas fa-file-alt me-1"></i> Note d'Orientation Stratégique pour la Direction
-                        </div>
-                        <div style="font-size: 0.8rem; color: #94a3b8; margin-bottom: 14px;">
-                            Périmètre : <b>${synth.perimetre || 'Réseau Complet'}</b> &bull; Événement : <b>${synth.scenario || 'Pluie Décennale'}</b>
-                        </div>
-
-                        <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 12px 14px; margin-bottom: 14px; font-size: 0.82rem; color: #cbd5e1; line-height: 1.55;">
-                            ${synth.recommandation_cle || "Analyse globale satisfaisante."}
-                        </div>
-
-                        <!-- Bilan Hydraulique Décisionnel (Option 3) -->
-                        <div style="background: rgba(14, 165, 233, 0.08); border: 1.5px solid rgba(56, 189, 248, 0.35); border-left: 5px solid #38bdf8; border-radius: 8px; padding: 12px 16px; margin-bottom: 14px; font-size: 0.82rem;">
-                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                                <span style="font-weight: 800; color: #38bdf8; text-transform: uppercase; font-size: 0.8rem; letter-spacing: 0.5px;">
-                                    <i class="fas fa-balance-scale me-1"></i> Bilan Hydraulique Décisionnel du Bassin (Option 3)
-                                </span>
-                                <span style="background: rgba(56,189,248,0.2); color: #38bdf8; padding: 2px 8px; border-radius: 4px; font-weight: 700; font-size: 0.72rem;">
-                                    Répartition des Débits
-                                </span>
-                            </div>
-                            <div style="display: grid; gap: 4px; color: #cbd5e1; line-height: 1.5;">
-                                <div><b>Bassin versant :</b> <span style="color: #f8fafc;">${meta.cluster_nom || ('Bassin ' + meta.cluster_id) || 'Réseau Principal'}</span></div>
-                                <div>&bull; <b>Débit total généré par le bassin :</b> <span style="color: #38bdf8; font-weight: 800;">${(k.q_genere_m3s || ((k.peak_outflow_m3s || 0) + (k.q_derive_m3s || k.q_deleste_m3s || 0))).toFixed(3)} m³/s</span></div>
-                                <div style="color: #34d399; font-weight: 700;">&bull; <b>Soulagement du collecteur principal :</b> ${(k.soulagement_reseau_pct !== undefined ? k.soulagement_reseau_pct : (k.taux_derive_pct || 0)).toFixed(1)}%</div>
-                                <div>&bull; <b>Débit résiduel vers l'exutoire principal :</b> <span style="color: #f8fafc;">${(k.q_exutoire_m3s || k.peak_outflow_m3s || 0).toFixed(3)} m³/s</span> <span style="color: #94a3b8;">(${(k.taux_exutoire_pct !== undefined ? k.taux_exutoire_pct : 100.0).toFixed(1)}%)</span></div>
-                                <div>&bull; <b>Débit capté par ${(k.nb_ouvrages_raccordes || 0)} ouvrages spéciaux mobilisés :</b> <span style="color: #22d3ee; font-weight: 700;">${(k.q_derive_m3s || k.q_deleste_m3s || 0).toFixed(3)} m³/s</span> <span style="color: #94a3b8;">(${(k.taux_derive_pct || 0).toFixed(1)}%)</span></div>
-                            </div>
-                        </div>
-
-                        <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; font-size: 0.78rem;">
-                            <div style="background: rgba(255,255,255,0.02); padding: 8px 10px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.06);">
-                                <span style="color: #94a3b8;">Débit de crête exutoire :</span>
-                                <b style="color: #38bdf8; float: right;">${peakOutflow} m³/s</b>
-                            </div>
-                            <div style="background: rgba(255,255,255,0.02); padding: 8px 10px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.06);">
-                                <span style="color: #94a3b8;">Volume total ruisselé :</span>
-                                <b style="color: #f8fafc; float: right;">${(k.total_outflow_m3 || 0).toLocaleString()} m³</b>
-                            </div>
-                            <div style="background: rgba(255,255,255,0.02); padding: 8px 10px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.06);">
-                                <span style="color: #94a3b8;">Enveloppe Travaux GC :</span>
-                                <b style="color: #34d399; float: right;">${window.formaterCoutDZD(gc.cout_global_estime_dzd)}</b>
-                            </div>
-                            <div style="background: rgba(255,255,255,0.02); padding: 8px 10px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.06);">
-                                <span style="color: #94a3b8;">Rétention Alternative Cible :</span>
-                                <b style="color: #a855f7; float: right;">${lid.volume_tampon_requis_m3 || 0} m³</b>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- CONTENU DE L'ONGLET 7 : SENSIBILITÉ DU BUFFER (35, 45, 60M) -->
-                <div id="pane-agent-buffer" class="agent-tab-pane" style="display: none;">
-                    <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 16px;">
-                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-                            <div style="font-weight: 700; font-size: 0.88rem; color: #38bdf8;">
-                                <i class="fas fa-chart-line me-1"></i> Évaluation de la Représentativité de la Surface Drainée
-                            </div>
-                            <span style="font-size: 0.72rem; color: #34d399; background: rgba(16, 185, 129, 0.15); padding: 2px 8px; border-radius: 4px; font-weight: 700;">
-                                ⭐ Choix Optimal : 45 m
-                            </span>
-                        </div>
-                        <p style="font-size: 0.78rem; color: #94a3b8; margin: 0 0 14px 0; line-height: 1.45;">
-                            ${bufferSens.conclusion_technique || "Le rayon de 45 mètres constitue le coude d'inflexion optimal : il capture l'intégralité des toitures et cours d'îlots urbains sans surévaluer les surfaces naturelles."}
-                        </p>
-
-                        ${(bufferSens.curve && bufferSens.curve.length > 0) ? `
-                            <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px;">
-                                ${bufferSens.curve.map(c => {
-                                    const isRec = c.is_recommended || (Math.round(c.buffer_m) === 45);
-                                    const isSel = (Math.round(c.buffer_m) === Math.round(window._activeBufferM || meta.buffer_m || bufferSens.active_buffer_m || 35));
-                                    const dispArea = (isSel && meta.total_area_ha) ? meta.total_area_ha : c.surface_ha;
-                                    return `
-                                        <div style="background: ${isSel ? 'rgba(16, 185, 129, 0.12)' : (isRec ? 'rgba(56, 189, 248, 0.08)' : 'rgba(255,255,255,0.03)')}; border: 1.5px solid ${isSel ? '#10b981' : (isRec ? '#0284c7' : 'rgba(255,255,255,0.1)')}; border-radius: 8px; padding: 10px; text-align: center;">
-                                            <div style="font-weight: 800; font-size: 0.84rem; color: ${isSel ? '#34d399' : (isRec ? '#38bdf8' : '#e2e8f0')};">
-                                                Buffer ${Math.round(c.buffer_m)} m ${isSel ? '✅' : ''}
-                                            </div>
-                                            <div style="font-size: 1.1rem; font-weight: 800; color: #f8fafc; margin: 4px 0;">
-                                                ${dispArea} ha
-                                            </div>
-                                            <div style="font-size: 0.72rem; color: #94a3b8; margin-bottom: 8px;">
-                                                Débit : <b>${c.peak_flow_m3s} m³/s</b>
-                                            </div>
-                                            <button onclick="validerChoixBuffer(${c.buffer_m})" style="width: 100%; padding: 5px; font-size: 0.72rem; font-weight: 700; border-radius: 4px; border: none; cursor: pointer; background: ${isSel ? '#10b981' : (isRec ? '#0284c7' : 'rgba(255,255,255,0.1)')}; color: white;">
-                                                ${isSel ? '✅ Actif' : (isRec ? '⭐ Valider 45m' : `Valider ${Math.round(c.buffer_m)}m`)}
-                                            </button>
-                                        </div>
-                                    `;
-                                }).join('')}
-                            </div>
-                        ` : ''}
-                    </div>
-                </div>
-            `;
-    return html;
+    return `${bandeau}<div class="pe-mise-en-page">${nav}<div class="pe-contenu">${sections}</div></div>`;
 };
 
-// ── Onglet 5 : variantes et ingénierie financière (P3-34) ────────────────────
-// Rendu piloté exclusivement par agents_expertise.analyse_variantes_financiere
-// (agent 5) : aucune valeur codée en dur, « n.c. » pour toute donnée absente.
-window._multiAgentsEchapper = function(valeur) {
-    return String(valeur === null || valeur === undefined ? '' : valeur)
-        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-};
-
-window._multiAgentsHtmlFinance = function(agents, variantes, ratios) {
-    const esc = window._multiAgentsEchapper;
-    const f = (agents && agents.analyse_variantes_financiere) || {};
-    const liste = Array.isArray(variantes) ? variantes : [];
-    const r = ratios || {};
-    const estNombre = v => v !== null && v !== undefined && v !== '' && !isNaN(Number(v));
-    const cout = v => estNombre(v) ? window.formaterCoutDZD(v, false) : 'n.c.';
-    const nb = (v, d = 0) => estNombre(v)
-        ? Number(v).toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d }) : 'n.c.';
-    const idReco = f.variante_recommandee || '';
-
-    const note = f.note_technique
-        ? esc(f.note_technique)
-        : '<i style="color:#94a3b8;">Note financière non produite pour cette simulation.</i>';
-
-    // Économie (ou surcoût) de la variante recommandée par rapport au tout-réseau
-    let badge = '<span style="color:#94a3b8;">Écart vs V1 : n.c.</span>';
-    if (estNombre(f.economie_realisee_dzd)) {
-        const eco = Number(f.economie_realisee_dzd);
-        const pct = estNombre(f.economie_pourcentage)
-            ? ` (${eco >= 0 ? '−' : '+'}${nb(Math.abs(f.economie_pourcentage), 1)} %)` : '';
-        badge = eco >= 0
-            ? `Économie vs V1 : ${cout(eco)}${pct}`
-            : `Surcoût vs V1 : ${cout(-eco)}${pct}`;
-    }
-
-    const teinte = v => {
-        const statut = String(v.statut || '').toUpperCase();
-        if (v.id === idReco) return { c: '#34d399', fond: 'rgba(16,185,129,0.10)', bord: '#10b981', reco: true };
-        if (v.id === 'V0') return { c: '#22d3ee', fond: 'rgba(34,211,238,0.07)', bord: 'rgba(34,211,238,0.35)' };
-        if (statut.includes('INSUFFISANT')) return { c: '#fbbf24', fond: 'rgba(245,158,11,0.06)', bord: 'rgba(245,158,11,0.3)' };
-        return { c: '#f87171', fond: 'rgba(239,68,68,0.06)', bord: 'rgba(239,68,68,0.3)' };
-    };
-    const ligne = (libelle, valeur) => (valeur === null || valeur === undefined || valeur === '') ? ''
-        : `<div><b>${libelle} :</b> ${esc(valeur)}</div>`;
-
-    const cartes = liste.map(v => {
-        const t = teinte(v);
-        const statut = t.reco ? 'RECOMMANDÉ' : (v.statut || '');
-        return `
-            <div data-variante="${esc(v.id)}" style="min-width: 0; background: ${t.fond}; border: ${t.reco ? '2px' : '1.5px'} solid ${t.bord}; border-radius: 10px; padding: 12px;${t.reco ? ' box-shadow: 0 0 15px rgba(16,185,129,0.2);' : ''}">
-                <div style="margin-bottom: 6px;">
-                    <span style="display: inline-block; font-size: 0.64rem; background: ${t.reco ? '#10b981' : 'rgba(255,255,255,0.08)'}; color: ${t.reco ? 'white' : t.c}; padding: 1px 6px; border-radius: 3px; font-weight: 800; margin-bottom: 4px;">${esc(statut)}</span>
-                    <div style="font-weight: 800; font-size: 0.82rem; color: ${t.c}; line-height: 1.3;">${esc(v.nom || v.id)}</div>
-                </div>
-                <div style="font-size: 1.15rem; font-weight: 900; color: ${t.reco ? '#34d399' : '#f8fafc'}; margin-bottom: 4px;">${cout(v.cout_total_dzd)}</div>
-                <div style="font-size: 0.72rem; color: #94a3b8; margin-bottom: 6px;">
-                    Réseau : ${cout(v.cout_reseau_dzd)} &bull; Rétention : ${cout(v.cout_retention_dzd)}<br>
-                    ${nb(v.recalibrage_ml, 1)} ml recalibrés &bull; ${nb(v.volume_retention_m3)} m³ de rétention
-                </div>
-                <div style="font-size: 0.74rem; color: #cbd5e1; line-height: 1.4; margin-bottom: 8px;">${esc(v.description || '')}</div>
-                <div style="font-size: 0.72rem; color: #cbd5e1; border-top: 1px solid rgba(255,255,255,0.08); padding-top: 6px; line-height: 1.45;">
-                    ${ligne('Efficacité', v.gain_hydraulique)}
-                    ${ligne('Impact voirie', v.impact_voirie)}
-                    ${ligne('Risque aval', v.risque_aval)}
-                    ${ligne('Délai', v.delai_mois)}
-                    <div><b>Résilience :</b> ${estNombre(v.score_resilience) ? nb(v.score_resilience, 1) + ' / 10' : 'n.c.'}</div>
-                </div>
-                ${v.avis_expert ? `<div style="font-size: 0.7rem; color: #94a3b8; margin-top: 6px; font-style: italic;">${esc(v.avis_expert)}</div>` : ''}
-            </div>`;
-    }).join('');
-
-    const reco = liste.find(v => v.id === idReco) || {};
-    const signe = estNombre(r.van_actualisee_20ans_dzd) && Number(r.van_actualisee_20ans_dzd) >= 0 ? '+' : '';
-    const tuile = (titre, valeur, detail, vert) => `
-        <div style="background: ${vert ? 'rgba(16,185,129,0.08)' : 'rgba(255,255,255,0.03)'}; padding: 8px 10px; border-radius: 6px; border: 1px solid ${vert ? 'rgba(16,185,129,0.25)' : 'rgba(255,255,255,0.08)'};">
-            <span style="color: ${vert ? '#34d399' : '#94a3b8'}; display: block; font-size: 0.7rem; font-weight: 700;">${titre}</span>
-            <b style="color: ${vert ? '#34d399' : '#38bdf8'}; font-size: 0.95rem;">${valeur}</b>
-            <small style="color: ${vert ? '#6ee7b7' : '#64748b'}; display: block; font-size: 0.68rem;">${detail}</small>
-        </div>`;
-
-    const corps = liste.length === 0
-        ? '<div style="color: #94a3b8; font-size: 0.82rem;"><i class="fas fa-info-circle me-1"></i> Aucune variante chiffrée pour cette simulation.</div>'
-        : `
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 16px;">${cartes}</div>
-            <div style="font-weight: 700; font-size: 0.88rem; color: #38bdf8; margin-bottom: 8px;">
-                <i class="fas fa-chart-pie me-1"></i> Ratios directeurs et indicateurs décisionnels (variante ${esc(idReco || 'recommandée')})
-            </div>
-            <div id="ma-ratios-directeurs" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; font-size: 0.78rem;">
-                ${tuile('Coût par ml rénové', estNombre(r.cout_par_ml_renove_dzd) && Number(r.cout_par_ml_renove_dzd) > 0 ? cout(r.cout_par_ml_renove_dzd) + ' / ml' : 'n.c.', `Base ${nb(reco.recalibrage_ml, 1)} ml recalibrés`)}
-                ${tuile('Coût par habitant protégé', estNombre(r.cout_par_habitant_protege_dzd) && Number(r.cout_par_habitant_protege_dzd) > 0 ? cout(r.cout_par_habitant_protege_dzd) + ' / hab' : 'n.c.', `${nb(r.population_protegee_hab)} hab. estimés`)}
-                ${tuile('Dommages annuels évités', estNombre(r.dommages_annuels_evites_dzd) && Number(r.dommages_annuels_evites_dzd) > 0 ? cout(r.dommages_annuels_evites_dzd) + ' / an' : 'n.c.', 'Estimation forfaitaire par habitant', true)}
-                ${tuile('Rentabilité socio-économique', `Payback ${estNombre(r.payback_annees) ? nb(r.payback_annees, 1) + ' ans' : 'n.c.'} &bull; TRI ${estNombre(r.tri_pourcentage) ? nb(r.tri_pourcentage, 1) + ' %' : 'n.c.'}`, `VAN 20 ans @ ${estNombre(r.taux_actualisation_pct) ? nb(r.taux_actualisation_pct, 0) : 'n.c.'} % : ${estNombre(r.van_actualisee_20ans_dzd) ? signe + cout(r.van_actualisee_20ans_dzd) : 'n.c.'}`, true)}
-            </div>
-            <div style="font-size: 0.7rem; color: #64748b; margin-top: 8px;">Prix unitaires : étude de calage DrainPilot, à actualiser selon le BPU du maître d'ouvrage.</div>`;
-
-    return `
-                <div id="pane-agent-finance" class="agent-tab-pane" style="display: none;">
-                    <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 16px; margin-bottom: 14px;">
-                        <div style="background: rgba(16, 185, 129, 0.08); border-left: 4px solid #10b981; border-radius: 6px; padding: 10px 14px; margin-bottom: 14px; font-size: 0.82rem; color: #e2e8f0; line-height: 1.5;">
-                            <strong style="color: #34d399; display: block; margin-bottom: 4px;"><i class="fas fa-coins me-1"></i> Mémoire de l'expert financier et marchés publics (Agent 5) :</strong>
-                            ${note}
-                        </div>
-                        <div style="font-weight: 700; font-size: 0.92rem; color: #34d399; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px;">
-                            <span><i class="fas fa-balance-scale me-1"></i> Comparatif multicritère des ${liste.length} variantes d'aménagement</span>
-                            <span id="ma-ecart-v1" style="font-size: 0.76rem; background: rgba(16,185,129,0.18); color: #34d399; border: 1px solid rgba(16,185,129,0.4); padding: 2px 8px; border-radius: 4px; font-weight: 700;">${badge}</span>
-                        </div>
-                        ${corps}
-                    </div>
-                </div>`;
+// Hypothèses de modélisation (repliées) : valeurs et provenance réelles
+window._panneauHypotheses = function(simData, k, meta) {
+    const PE = window.PE;
+    const hp = meta.hydro_params || {};
+    const prov = meta.hydro_provenance || {};
+    const lib = p => ({ defaut: 'défaut', saisie: 'saisie', calage: 'calage', gpkg: 'SIG' }[p] || p);
+    const val = cle => PE.premier(simData && simData[cle], k && k[cle], meta[cle]);
+    const paires = [
+        ['Sous-bassins (Voronoï)', PE.nb(meta.subcatchments_count)],
+        ['Surface drainée', PE.estNombre(PE.premier(meta.total_area_ha, meta.surface_totale_ha)) ? `${PE.nb(PE.premier(meta.total_area_ha, meta.surface_totale_ha), 2)} ha` : PE.NC],
+        ['Rayon tampon', PE.estNombre(PE.premier(hp.buffer_m, meta.buffer_m)) ? `${PE.nb(PE.premier(hp.buffer_m, meta.buffer_m))} m` : PE.NC, lib(prov.buffer_m)],
+        ['Imperméabilisation', PE.pct(PE.premier(hp.imperv_pct, val('imperv_pct')), 0), lib(prov.imperv_pct)],
+        ['Typologie du sol', PE.premier(val('typologie_nom'), PE.NC)],
+        ['Horton f₀', PE.estNombre(hp.horton_f0) ? `${PE.nb(hp.horton_f0, 1)} mm/h` : PE.NC, lib(prov.horton_f0)],
+        ['Horton f∞', PE.estNombre(hp.horton_fc) ? `${PE.nb(hp.horton_fc, 1)} mm/h` : PE.NC, lib(prov.horton_fc)],
+        ['Horton k', PE.estNombre(hp.horton_k) ? `${PE.nb(hp.horton_k, 2)} h⁻¹` : PE.NC, lib(prov.horton_k)],
+        ['Pente des sous-bassins', PE.pct(PE.premier(hp.pente_sous_bassin_pct, meta.pente_moyenne_pct), 1), lib(prov.pente_sous_bassin_pct)],
+        ['Source altimétrique', PE.premier(meta.source_altimetrique, PE.NC)],
+        ['Loi pluie (Montana)', PE.premier(val('pluvio_montana'), PE.NC)],
+        ['Coefficient de ruissellement', PE.estNombre(val('effective_runoff_coeff')) ? PE.nb(val('effective_runoff_coeff'), 2) : PE.NC],
+    ];
+    return `<details class="pe-note" style="margin: 12px 0 0; background: transparent;">
+        <summary><span><i class="fas fa-sliders me-2" style="color: var(--pe-discret);"></i>Hypothèses de modélisation</span></summary>
+        <div class="pe-note-corps">${PE.definitions(paires)}</div>
+    </details>`;
 };
