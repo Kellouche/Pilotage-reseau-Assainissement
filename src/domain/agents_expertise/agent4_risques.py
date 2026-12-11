@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-08
+Date de modification : 2026-12-11
 Objet : Agent Expert 4 : Cartographie et évaluation multidimensionnelle des risques
 ================================================================================
 """
@@ -154,9 +154,11 @@ class AgentGestionRisques:
             f"Cette priorisation optimise l'allocation budgétaire et assure la cohérence avec le programme de travaux de génie civil."
         )
 
-        # Pour la liste récapitulative (rapport d'expertise et tableau de bord) :
-        # Présentation équilibrée des 3 horizons d'urgence (P1, P2, P3)
-        actions_liste = actions_p1[:15] + actions_p2[:10] + actions_p3[:6]
+        # P3-40 — plan d'action COMPLET : la liste était tronquée (15 P1, 10 P2,
+        # 6 P3) alors que la synthèse et les coûts portaient sur toutes les
+        # actions (ex. 47 P1 décomptées, 15 affichées). Panneau, PDF et
+        # synthèse imprimable filtrent et paginent eux-mêmes.
+        actions_liste = actions_p1 + actions_p2 + actions_p3
 
         return {
             "agent": "Agent 4 : Priorisation des Risques",
@@ -172,9 +174,9 @@ class AgentGestionRisques:
                 "cout_total_dzd": cout_p1 + cout_p2 + cout_p3
             },
             "actions_priorisees": {
-                "P1": actions_p1[:10],
-                "P2": actions_p2[:10],
-                "P3": actions_p3[:10]
+                "P1": actions_p1,
+                "P2": actions_p2,
+                "P3": actions_p3
             },
             "actions_liste": actions_liste
         }

@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-08
+Date de modification : 2026-12-11
 Objet : Agent Expert 1 : Diagnostic causal hydraulique et goulots d'étranglement
 ================================================================================
 """
@@ -186,8 +186,10 @@ class AgentDiagnosticCausal:
             note_technique = (
                 f"L'analyse hydrodynamique 1D Saint-Venant (Dynamic Wave) met en évidence un régime d'écoulement sous forte tension. "
                 f"Lors du pic d'intensité pluviométrique, {nb_deb} regard(s) subissent un débordement direct en surface et {nb_sur} tronçon(s) "
-                f"travaillent en charge sévère (Q/Qmax > 100% ou H/D = 100%). Cette mise en pression résulte d'un effet de remous hydraulique (backwater) "
-                f"amplifié par {nb_goul} goulot(s) d'étranglement géométrique où le diamètre diminue anormalement vers l'aval. "
+                f"travaillent en charge (Q/Qcap ≥ 1 ou h/D ≥ 1). Cette mise en pression résulte d'un effet de remous hydraulique (backwater)"
+                + (f", amplifié par {nb_goul} goulot(s) d'étranglement géométrique où le diamètre diminue anormalement vers l'aval. "
+                   if nb_goul else ", sans goulot d'étranglement géométrique (aucune réduction de diamètre vers l'aval). ")
+                + 
                 f"La ligne d'eau piézométrique dépasse la cote tampon du terrain naturel, provoquant des reflux et des stagnations d'eau sur les voiries urbaines."
             )
         else:
