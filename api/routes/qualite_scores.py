@@ -532,8 +532,11 @@ def _resume_global(scores_qualite: Dict[str, Any]) -> Dict[str, Any]:
             "score_qualite": d.get("score_qualite"),
             "total_anomalies": d.get("total_anomalies", 0),
         }
+    pire = pire_score_dimensions(scores_qualite)
     return {
-        "score_qualite": pire_score_dimensions(scores_qualite),
+        # Arrondi d'affichage au dixième ; la valeur brute reste utilisée
+        # telle quelle par calculer_verdict_qualite.
+        "score_qualite": round(pire, 1) if pire is not None else None,
         "dimensions": dimensions,
         "total_anomalies": (scores_qualite.get("global") or {}).get(
             "total_anomalies_hors_informatif"),

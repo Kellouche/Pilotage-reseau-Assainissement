@@ -280,9 +280,12 @@ async function chargerEtFusionnerOrphelins(headers, orpFournie) {
         // Compteur topologique : orphelins visibles dans le KPI dédié
         const topoEl = document.getElementById('kpi-topo-detail');
         if (topoEl && _orphelinsStats) {
+            const dTopo = ((currentSynthese || {}).scores_detail || {}).topologie || {};
             const resolu = currentSynthese && currentSynthese.connectivite
                 ? `Résolu: ${currentSynthese.connectivite.taux_resolution_pct ?? 0}% · ` : '';
-            topoEl.textContent = `${resolu}Orphelins: ${_orphelinsStats.noeuds_orphelins ?? 0} nœuds / ${_orphelinsStats.troncons_orphelins ?? 0} tronçons`;
+            // Deux populations, deux dénominateurs (P2-32).
+            topoEl.textContent = `${resolu}Conduites : ${dTopo.conduites_penalisees ?? 0}/${dTopo.conduites_evaluees ?? '--'}`
+                + ` · Regards isolés : ${_orphelinsStats.regards_isoles ?? 0}/${_orphelinsStats.regards_total ?? 0}`;
         }
         if (!currentAnomaliesGeoJSON || !Array.isArray(currentAnomaliesGeoJSON.features)) return;
 
@@ -390,12 +393,20 @@ function afficherSynthese(syn) {
         if (d.elements_penalises == null || d.elements_evalues == null) return '';
         return ` — ${_fmt(d.elements_penalises)} pénalisés / ${_fmt(d.elements_evalues)} évalués`;
     };
+    // Topologie : deux populations distinctes (conduites et regards isolés),
+    // chacune rapportée à son propre dénominateur (P2-32).
+    const _fmtTopo = () => {
+        const d = detail.topologie || {};
+        if (d.conduites_evaluees == null && d.regards_evalues == null) return '';
+        return ` · Conduites : ${_fmt(d.conduites_penalisees ?? 0)}/${_fmt(d.conduites_evaluees ?? 0)}`
+            + ` · Regards isolés : ${_fmt(d.regards_penalises ?? 0)}/${_fmt(d.regards_evalues ?? 0)}`;
+    };
     document.getElementById('kpi-score-topo').textContent = `${scores.topologie ?? '--'}%`;
     const topoDetail = document.getElementById('kpi-topo-detail');
     if (syn.connectivite) {
-        topoDetail.textContent = `Résolu: ${syn.connectivite.taux_resolution_pct ?? 0}%` + _fmtDenom('topologie');
+        topoDetail.textContent = `Résolu: ${syn.connectivite.taux_resolution_pct ?? 0}%` + _fmtTopo();
     } else {
-        topoDetail.textContent = _fmtDenom('topologie').trim();
+        topoDetail.textContent = _fmtTopo().replace(/^ · /, '');
     }
 
     const alti = syn.altimetrie || {};

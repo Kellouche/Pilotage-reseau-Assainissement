@@ -639,6 +639,11 @@ async def get_synthese_qualite(
                 "elements_penalises": (scores.get(dim) or {}).get("elements_penalises"),
                 "elements_evalues": (scores.get(dim) or {}).get("elements_evalues"),
                 "total_anomalies": (scores.get(dim) or {}).get("total_anomalies"),
+                # P2-32 : deux populations pour la topologie (P2-10).
+                "conduites_evaluees": (scores.get(dim) or {}).get("conduites_evaluees"),
+                "conduites_penalisees": (scores.get(dim) or {}).get("conduites_penalisees"),
+                "regards_evalues": (scores.get(dim) or {}).get("regards_evalues"),
+                "regards_penalises": (scores.get(dim) or {}).get("regards_penalises"),
             }
             for dim in ("topologie", "hydraulique", "completude", "geometrie", "altimetrie")
         },

@@ -35,6 +35,8 @@ from src.qualite_seuils import SEUILS_QUALITE_DEFAUT
 
 CRS_TEST = "EPSG:32631"
 GPKG_HAY_GAZ = Path(__file__).parent / "data" / "network_HAY_GAZ_HASSANIA.gpkg"
+POIDS_DEFAUT = {"critique": 4, "majeure": 3, "mineure": 1, "informatif": 0}
+POIDS_MAX = max(POIDS_DEFAUT.values())
 
 
 def _creer_gpkg(chemin: Path, nb_regards: int = 10, nb_isoles: int = 0) -> Path:
@@ -144,9 +146,13 @@ def test_moteur_regards_isoles_dans_score_et_anomalies(tmp_path):
         assert a["latitude"] is not None and a["longitude"] is not None
 
     topo = rapport["scores_qualite"]["topologie"]
-    # Dénominateur = nombre de regards (décision P2-32)
-    assert topo["elements_evalues"] == 10
-    assert topo["elements_penalises"] >= 2
+    # P2-32 tâche 2 : chaque population a son dénominateur visible ;
+    # elements_penalises/elements_evalues restent ceux des conduites
+    # (rétrocompatible avec origin/master).
+    assert topo["elements_evalues"] == rapport["statistiques_globales"]["nb_conduites"]
+    assert topo["conduites_evaluees"] == rapport["statistiques_globales"]["nb_conduites"]
+    assert topo["regards_evalues"] == 10
+    assert topo["regards_penalises"] == 2
     assert topo["score_qualite"] < 100.0
 
 
@@ -259,9 +265,145 @@ def test_code_duplique_un_seul_regard_isole(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# Graphe intégré sûrement (P2-32 tâche 1 bis) : hors boucle, une seule
-# construction, échec signalé
+# Score de topologie par population (P2-32 tâche 2) : conduites vs regards
 # ---------------------------------------------------------------------------
+
+def _penalites_par_element(anomalies, categories):
+    """Pénalité max par élément (dédupliquée), calcul indépendant du score."""
+    pen = {}
+    for cat in categories:
+        for a in anomalies.get(cat, []):
+            if a.get("statut", "a_traiter") != "a_traiter":
+                continue
+            eid = str(a.get("id_conduite") or a.get("id_regard")
+                      or a.get("id") or "")
+            if not eid:
+                continue
+            p = POIDS_DEFAUT.get(a.get("severite", "mineure"), 1)
+            pen[eid] = max(pen.get(eid, 0), p)
+    return pen
+
+
+def _cats_conduites():
+    from src.analyse_qualite_gpkg import DIMENSIONS_SCORES
+    return [c for c in DIMENSIONS_SCORES["topologie"] if c != CATEGORIE]
+
+
+def _score_topo_master(rapport):
+    """Formule de origin/master : toutes les pénalités / nb_conduites."""
+    pen = _penalites_par_element(rapport["anomalies"], _cats_conduites() + [CATEGORIE])
+    nb_c = rapport["statistiques_globales"]["nb_conduites"]
+    return round(max(0.0, 100.0 * (1.0 - sum(p / POIDS_MAX for p in pen.values())
+                                  / max(1, nb_c))), 1)
+
+
+def _score_topo_par_population(rapport):
+    """Formule attendue : pénalités conduites / nb_conduites
+    + pénalités regards / nb_regards."""
+    a = rapport["anomalies"]
+    pen_c = _penalites_par_element(a, _cats_conduites())
+    pen_r = _penalites_par_element(a, [CATEGORIE])
+    nb_c = rapport["statistiques_globales"]["nb_conduites"]
+    nb_r = rapport["statistiques_globales"]["nb_regards"]
+    total = (sum(p / POIDS_MAX for p in pen_c.values()) / max(1, nb_c)
+             + sum(p / POIDS_MAX for p in pen_r.values()) / max(1, nb_r))
+    return round(max(0.0, 100.0 * (1.0 - total)), 1), pen_c, pen_r
+
+
+def _gpkg_avec_anomalie_conduite(chemin: Path) -> Path:
+    """10 regards, 10 conduites, aucun regard isolé : la dernière conduite a
+    une extrémité non résolue SANS point (géométrie absente) → anomalie de
+    conduite majeure."""
+    regards = gpd.GeoDataFrame(
+        {"Code": [f"R{i + 1}" for i in range(10)]},
+        geometry=[Point(1000.0 + 40.0 * i, 2000.0) for i in range(10)],
+        crs=CRS_TEST)
+    conduites = [
+        {"ID": f"C{i + 1}", "ID_AMONT": f"R{i + 1}", "ID_AVAL": f"R{i + 2}",
+         "DIAMETRE": 300, "LONGUEUR": 40.0, "MATERIAU": "BETON",
+         "PROF_FE_AM": 1.0, "PROF_FE_AV": 1.0,
+         "geometry": LineString([(1000.0 + 40.0 * i, 2000.0),
+                                (1040.0 + 40.0 * i, 2000.0)])}
+        for i in range(9)
+    ]
+    conduites.append({
+        "ID": "C10", "ID_AMONT": "R10", "ID_AVAL": "INCONNU",
+        "DIAMETRE": 300, "LONGUEUR": 40.0, "MATERIAU": "BETON",
+        "PROF_FE_AM": 1.0, "PROF_FE_AV": 1.0, "geometry": None})
+    regards.to_file(chemin, layer="Regard", driver="GPKG")
+    gpd.GeoDataFrame(conduites, geometry="geometry",
+                     crs=CRS_TEST).to_file(chemin, layer="Canalisation", driver="GPKG")
+    return chemin
+
+
+def test_invariant_topologie_sans_regard_isole(tmp_path):
+    """Sans regard isolé, le score de topologie et ses champs conduites sont
+    strictement ceux de master (formule recalculée indépendamment)."""
+    gpkg = _gpkg_avec_anomalie_conduite(tmp_path / "invariant.gpkg")
+    rapport = analyser_qualite_gpkg(gpkg)
+    topo = rapport["scores_qualite"]["topologie"]
+
+    assert len(rapport["anomalies"][CATEGORIE]) == 0
+    assert topo["score_qualite"] == _score_topo_master(rapport)
+    assert topo["elements_penalises"] == len(
+        _penalites_par_element(rapport["anomalies"], _cats_conduites()))
+    assert topo["elements_evalues"] == rapport["statistiques_globales"]["nb_conduites"]
+    assert topo["elements_evalues"] == topo["conduites_evaluees"]
+    assert topo["regards_penalises"] == 0
+    assert topo["elements_penalises"] > 0  # l'anomalie de conduite est bien comptée
+
+
+def test_formule_topologie_par_population(tmp_path):
+    """10 conduites dont 1 pénalisée et 10 regards dont 2 isolés : le score
+    vaut la formule calculée à la main dans le test."""
+    chemin = tmp_path / "populations.gpkg"
+    regards = gpd.GeoDataFrame(
+        {"Code": [f"R{i + 1}" for i in range(10)]},
+        geometry=[Point(1000.0 + 40.0 * i, 2000.0) for i in range(10)],
+        crs=CRS_TEST)
+    paires = [(1, 2), (2, 3), (3, 4), (4, 5), (5, 6), (6, 7), (7, 8),
+              (1, 3), (3, 5)]
+    conduites = []
+    for i, (u, v) in enumerate(paires):
+        conduites.append({
+            "ID": f"C{i + 1}", "ID_AMONT": f"R{u}", "ID_AVAL": f"R{v}",
+            "DIAMETRE": 300, "LONGUEUR": 40.0, "MATERIAU": "BETON",
+            "PROF_FE_AM": 1.0, "PROF_FE_AV": 1.0,
+            "geometry": LineString([(1000.0 + 40.0 * (u - 1), 2000.0),
+                                    (1000.0 + 40.0 * (v - 1), 2000.0)])})
+    # 10e conduite pénalisée (extrémité sans point) ; R9 et R10 restent isolés.
+    conduites.append({
+        "ID": "C10", "ID_AMONT": "R5", "ID_AVAL": "INCONNU",
+        "DIAMETRE": 300, "LONGUEUR": 40.0, "MATERIAU": "BETON",
+        "PROF_FE_AM": 1.0, "PROF_FE_AV": 1.0, "geometry": None})
+    regards.to_file(chemin, layer="Regard", driver="GPKG")
+    gpd.GeoDataFrame(conduites, geometry="geometry",
+                     crs=CRS_TEST).to_file(chemin, layer="Canalisation", driver="GPKG")
+
+    rapport = analyser_qualite_gpkg(chemin)
+    topo = rapport["scores_qualite"]["topologie"]
+    attendu, pen_c, pen_r = _score_topo_par_population(rapport)
+
+    assert len(pen_c) == 1, pen_c
+    assert len(pen_r) == 2, pen_r
+    assert topo["score_qualite"] == attendu
+    assert topo["conduites_penalisees"] == 1
+    assert topo["conduites_evaluees"] == 10
+    assert topo["regards_penalises"] == 2
+    assert topo["regards_evalues"] == 10
+    # À la main avec des pénalités majeures (3) partout :
+    # 100 × (1 − 3/4/10 − 2×3/4/10) = 77,5
+    if all(p == 3 for p in pen_c.values()) and all(p == 3 for p in pen_r.values()):
+        assert attendu == 77.5
+
+
+def test_resume_global_arrondi_au_dixieme():
+    """`/qualite/resume` affiche le pire score arrondi au dixième."""
+    from api.routes.qualite_scores import _resume_global
+    resume = _resume_global({"topologie": {"score_qualite": 97.9123}})
+    assert resume["score_qualite"] == 97.9
+
+
 
 def test_recherche_graphe_hors_boucle_evenements(contexte_endpoints, monkeypatch):
     """Un graphe lent ne fige pas la boucle : le battement asyncio continue

@@ -628,12 +628,7 @@ def analyser_qualite_gpkg(gpkg_path: Path, project_name: str = "Projet Actif",
     _POIDS_SEV = POIDS_SEV
     _POIDS_MAX = max(1, max(POIDS_SEV.values()))
     _nb_elements_score = max(1, nb_pipes)
-    # P2-32 : la dimension topologie est rapportée au nombre de regards
-    # (dénominateur décidé par la mission) ; repli sur les conduites si le
-    # réseau ne déclare aucun regard.
-    _DENOMINATEURS_SCORE = {
-        "topologie": max(1, nb_regards) if nb_regards else _nb_elements_score,
-    }
+    _nb_regards_score = max(1, nb_regards)
 
     # Catégories rattachées à chaque dimension (V2.1 n'en couvrait que 5 ;
     # les 4 orphelines sont désormais intégrées — discontinuites_pose est
@@ -645,11 +640,8 @@ def analyser_qualite_gpkg(gpkg_path: Path, project_name: str = "Projet Actif",
         return str(a.get("id_conduite") or a.get("id_regard")
                    or a.get("id") or "")
 
-    def _score_dimension(cats: List[str], denominateur: Optional[int] = None):
-        """Score = 100 × (1 − Σ pénalités / dénominateur), pénalité par
-        élément = poids_sévérité_max / POIDS_MAX (dédupliqué).
-        Dénominateur par défaut : nb_conduites ; topologie : nb_regards."""
-        denom = max(1, denominateur or _nb_elements_score)
+    def _penalites(cats: List[str]):
+        """Pénalités dédupliquées par élément (poids max) + nb d'anomalies."""
         penalties: Dict[str, int] = {}
         nb_brutes = 0
         for cat in cats:
@@ -662,12 +654,49 @@ def analyser_qualite_gpkg(gpkg_path: Path, project_name: str = "Projet Actif",
                 p = _POIDS_SEV.get(a.get("severite", "mineure"), 1)
                 penalties[eid] = max(penalties.get(eid, 0), p)
                 nb_brutes += 1
+        return penalties, nb_brutes
+
+    def _score_dimension(cats: List[str]):
+        """Score = 100 × (1 − Σ pénalités / nb_conduites), pénalité par
+        élément = poids_sévérité_max / POIDS_MAX (dédupliqué)."""
+        penalties, nb_brutes = _penalites(cats)
         total_pen = sum(p / _POIDS_MAX for p in penalties.values())
-        score = round(max(0.0, 100.0 * (1.0 - total_pen / denom)), 1)
+        score = round(max(0.0, 100.0 * (1.0 - total_pen / _nb_elements_score)), 1)
         return {"score_qualite": score, "total_anomalies": nb_brutes,
                 "elements_penalises": len(penalties),
                 # P2-10 : dénominateur toujours visible (spec §5.3)
-                "elements_evalues": denom}
+                "elements_evalues": _nb_elements_score}
+
+    def _score_topologie():
+        """Topologie = 100 × (1 − Σ pénalités conduites / nb_conduites
+        − Σ pénalités regards isolés / nb_regards).
+
+        Les deux familles d'anomalies gardent leur population : les
+        pénalités de conduites (id_conduite) ne sont pas divisées par un
+        nombre de regards, et inversement. `elements_penalises` /
+        `elements_evalues` restent ceux de la population conduites
+        (rétrocompatible avec master) ; les regards ont leurs champs
+        dédiés (P2-10 : les deux dénominateurs sont visibles).
+        """
+        cats = _DIMENSIONS_SCORES["topologie"]
+        cats_conduites = [c for c in cats if c != CATEGORIE_REGARDS_ISOLES]
+        pen_c, nb_brutes_c = _penalites(cats_conduites)
+        pen_r, nb_brutes_r = _penalites([CATEGORIE_REGARDS_ISOLES])
+        total_pen = (
+            sum(p / _POIDS_MAX for p in pen_c.values()) / _nb_elements_score
+            + sum(p / _POIDS_MAX for p in pen_r.values()) / _nb_regards_score
+        )
+        score = round(max(0.0, 100.0 * (1.0 - total_pen)), 1)
+        return {
+            "score_qualite": score,
+            "total_anomalies": nb_brutes_c + nb_brutes_r,
+            "elements_penalises": len(pen_c),
+            "elements_evalues": _nb_elements_score,
+            "conduites_evaluees": _nb_elements_score,
+            "conduites_penalisees": len(pen_c),
+            "regards_evalues": int(nb_regards),
+            "regards_penalises": len(pen_r),
+        }
 
     # Criticité par tronçon : somme des poids des anomalies non
     # informatives + bonus de la pire sévérité — pilote le tri de la
@@ -703,7 +732,8 @@ def analyser_qualite_gpkg(gpkg_path: Path, project_name: str = "Projet Actif",
             "total_elements_uniques_affectes": nb_touches,
             "elements_evalues": total_elements
         },
-        **{dim: _score_dimension(cats, _DENOMINATEURS_SCORE.get(dim))
+        **{dim: (_score_topologie() if dim == "topologie"
+                 else _score_dimension(cats))
            for dim, cats in _DIMENSIONS_SCORES.items()},
         "altimetrie": {
             # V2.2 : complétude déclarée, jamais un score flatteur —
