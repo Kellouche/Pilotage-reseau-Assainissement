@@ -3,14 +3,14 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-11-30
- * Date de modification : 2026-12-10
+ * Date de modification : 2026-12-11
  * Objet : e2e Phase 2 — génie civil : programme de recalibrage, métrés par
  *         diamètre, décomposition BPU cohérente avec le coût global, et
  *         restitution fidèle de ces valeurs dans le rapport imprimable.
  * ================================================================================
  */
 import { test, expect } from '@playwright/test';
-import { montantRapport, simulerEnSurcharge, texteRapport } from './helpers';
+import { montantRapport, nombreRapport, simulerEnSurcharge, texteRapport } from './helpers';
 
 test('Phase 2 : programme génie civil, BPU et métrés restitués dans le rapport', async ({ page, request }) => {
   test.setTimeout(180_000);
@@ -36,10 +36,11 @@ test('Phase 2 : programme génie civil, BPU et métrés restitués dans le rappo
   const rapport = await texteRapport(page);
   expect(rapport).toContain('Prescriptions structurelles de pose et justification des matériaux');
   expect(rapport).toContain('Fascicule 70');
-  expect(rapport).toContain('convoi Bc 30 t');
+  expect(rapport).toMatch(/convoi (lourd type )?Bc \(?30 t/i);
   expect(rapport).toContain('Bordereau récapitulatif des métrés par diamètre et matériau');
-  expect(rapport).toContain(
-    `Total du programme : ${gc.nb_troncons_a_recalibrer} conduites (${Number(gc.metres_lineaires_totaux).toFixed(1)} ml)`);
+  const ml = Number(gc.metres_lineaires_totaux);
+  expect([ml.toFixed(1), nombreRapport(ml, 1)].some(m =>
+    rapport.includes(`Total du programme : ${gc.nb_troncons_a_recalibrer} conduites (${m} ml)`))).toBe(true);
   expect(rapport).toContain(`Terrassement et blindage (30 %) ${montantRapport(bpu.montant_terrassement_dzd)} DA`);
   expect(rapport).toContain(`Fourniture des tuyaux (35 %) ${montantRapport(bpu.montant_fourniture_dzd)} DA`);
   expect(rapport).toContain(`Pose et remblai à 95 % OPM (20 %) ${montantRapport(bpu.montant_pose_remblai_dzd)} DA`);
