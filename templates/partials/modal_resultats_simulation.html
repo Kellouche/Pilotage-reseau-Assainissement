@@ -2,6 +2,8 @@
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
+Date de création : 2026-11-21
+Date de modification : 2026-12-11 (accès au panneau multi-agents)
 Objet : Fenêtre dédiée Haute Définition de restitution des résultats de simulation
         SWMM 5.2 (Tableau de bord, KPIs, Détails par ouvrage, Diagnostic IA & Travaux)
 ================================================================================
@@ -383,6 +385,17 @@ Objet : Fenêtre dédiée Haute Définition de restitution des résultats de sim
             <!-- ONGLET 3 : DIAGNOSTIC IA & PRESCRIPTIONS DE TRAVAUX           -->
             <!-- ============================================================ -->
             <div id="onglet-res-ia" style="display: none;">
+
+                <!-- P3-36 — Accès au panneau d'expertise multi-agents (7 onglets) -->
+                <div style="background: rgba(168, 85, 247, 0.08); border: 1px solid rgba(168, 85, 247, 0.35); border-radius: 12px; padding: 12px 18px; margin-bottom: 16px; display: flex; align-items: center; justify-content: space-between; gap: 14px;">
+                    <div>
+                        <div style="font-weight: 800; font-size: 0.86rem; color: #c084fc;"><i class="fas fa-brain me-1"></i> Panneau d'expertise multi-agents</div>
+                        <div style="font-size: 0.74rem; color: #94a3b8;">Diagnostic causal, génie civil, GDO, risques, variantes et finances, note exécutive, sensibilité du tampon</div>
+                    </div>
+                    <button id="btn-ouvrir-panneau-agents" onclick="ouvrirModalInterpretation()" style="padding: 8px 16px; background: linear-gradient(135deg, #a855f7, #7c3aed); border: none; color: white; border-radius: 8px; font-size: 0.8rem; font-weight: 700; cursor: pointer; white-space: nowrap; display: flex; align-items: center; gap: 6px;">
+                        <i class="fas fa-up-right-from-square"></i> Ouvrir le panneau
+                    </button>
+                </div>
 
                 <!-- Synthèse rédigée multi-agents -->
                 <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(168, 85, 247, 0.3); border-radius: 12px; padding: 16px 20px; margin-bottom: 16px;">
