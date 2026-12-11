@@ -16,7 +16,6 @@ from typing import Any, Dict, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
-from src.analyse_qualite_gpkg import analyser_qualite_gpkg
 
 from api.core.security import TenantContext, require_role
 from api.database import get_db
@@ -241,19 +240,13 @@ async def analyser_qualite_reseau(
 
     try:
         contexte_terrain = _construire_contexte_terrain_qualite(db, ctx)
-        # P2-32 : graphe du domaine déjà en cache (même instance que
-        # /network/orphelins) pour un décompte unique des regards isolés,
-        # sans reconstruire le graphe à chaque audit.
-        graphe = None
-        try:
-            from api.routes.clusters import _get_graph
-            graphe = _get_graph(str(gpkg_target))
-        except Exception as exc:
-            logger.warning("[qualite] Graphe indisponible, reconstruit par "
-                           "l'audit : %s", exc)
+        # P2-32 : graphe + audit exécutés dans le thread de travail (la
+        # construction du graphe est bloquante) ; graphe en cache partagé,
+        # même instance que /network/orphelins.
+        from api.routes.clusters import executer_audit_qualite
         rapport = await asyncio.to_thread(
-            analyser_qualite_gpkg, gpkg_target, project_name, contexte_terrain,
-            cfg_qualite, graphe)
+            executer_audit_qualite, gpkg_target, project_name,
+            contexte_terrain, cfg_qualite)
         rapport["_empreinte_aux"] = empreinte_aux
         rapport["_empreinte_config"] = emp_config
 
@@ -375,17 +368,12 @@ async def _assurer_rapport(db: Session, ctx: TenantContext, force_refresh: bool 
 
     # 3. Recalcul complet via moteur V2.1
     contexte_terrain = _construire_contexte_terrain_qualite(db, ctx)
-    # P2-32 : graphe déjà construit (cache partagé) si disponible.
-    graphe = None
-    try:
-        from api.routes.clusters import _get_graph
-        graphe = _get_graph(str(gpkg_target))
-    except Exception as exc:
-        logger.warning("[qualite] Graphe indisponible, reconstruit par "
-                       "l'audit : %s", exc)
+    # P2-32 : graphe + audit dans le thread de travail (construction du
+    # graphe bloquante), graphe servi par le cache partagé.
+    from api.routes.clusters import executer_audit_qualite
     rapport = await asyncio.to_thread(
-        analyser_qualite_gpkg, gpkg_target, project_name, contexte_terrain,
-        cfg_qualite, graphe)
+        executer_audit_qualite, gpkg_target, project_name,
+        contexte_terrain, cfg_qualite)
     rapport["_empreinte_aux"] = empreinte_aux
     rapport["_empreinte_config"] = emp_config
     _sauvegarder_cache_disque(gpkg_target, rapport)
@@ -582,7 +570,8 @@ async def get_synthese_qualite(
     # déconnexions spatiales) et plafond regards isolés (seuil en % des
     # regards, configurable). Même fonction que la synthèse légère.
     _verdict_resultat = calculer_verdict_qualite(
-        scores, anomalies, stats.get("nb_regards") or 0, seuils_q)
+        scores, anomalies, stats.get("nb_regards") or 0, seuils_q,
+        rapport.get("controles"))
     verdict = _verdict_resultat["verdict"]
     evaluation_regards_isoles = _verdict_resultat["regards_isoles"]
 
@@ -668,6 +657,7 @@ async def get_synthese_qualite(
         },
         "connectivite": stats.get("connectivite"),
         "regards_isoles": evaluation_regards_isoles,
+        "controle_regards_isoles": _verdict_resultat["controle"],
         "top_actions": top_actions,
         # Traçabilité : seuils et grille de poids effectivement appliqués
         # (défauts ou surcharges du projet — voir GET /qualite/config).

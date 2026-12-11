@@ -17,11 +17,6 @@ from typing import Optional
 import geopandas as gpd
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
-from src.domain.qualite_regards_isoles import (
-    analyser_regards_isoles,
-    noeuds_regards_depuis_graphe,
-)
-from src.qualite_seuils import config_effective as config_qualite_effective
 
 from api.core.security import (
     TenantContext,
@@ -223,8 +218,13 @@ def get_network_orphelins(
     import math
 
     import networkx as nx
-    import pyproj
     from src.domain.detecteur_clusters import trouver_exutoires_physiques
+    from src.domain.qualite_regards_isoles import (
+        analyser_regards_isoles,
+        convertisseur_wgs84,
+        noeuds_regards_depuis_graphe,
+    )
+    from src.qualite_seuils import config_effective as config_qualite_effective
 
     from api.routes.clusters import _get_graph
     from api.services.simulation_service import resoudre_gpkg_effectif_pour_projet
@@ -244,22 +244,12 @@ def get_network_orphelins(
                 "stats": {"noeuds_total": 0, "aretes_total": 0}}
 
     # --- Projection graphe (métrique) -> WGS84 ---
-    crs_src = G.graph.get('crs') or "EPSG:32631"
-    try:
-        transformer = pyproj.Transformer.from_crs(crs_src, "EPSG:4326", always_xy=True)
-    except Exception:
-        transformer = None
+    # Conversion unique du domaine (même que l'audit) ; sans CRS sur le
+    # graphe, coordonnées None (jamais de CRS de repli).
+    _conv = convertisseur_wgs84(G.graph.get('crs'))
 
     def _vers_wgs(x, y):
-        if x is None or y is None or transformer is None:
-            return None, None
-        try:
-            lon, lat = transformer.transform(float(x), float(y))
-            if not (math.isfinite(lon) and math.isfinite(lat)):
-                return None, None
-            return round(lat, 6), round(lon, 6)
-        except Exception:
-            return None, None
+        return _conv(x, y) if _conv is not None else (None, None)
 
     def _txt(v):
         """Chaîne sûre JSON : None pour NaN/None/vide."""

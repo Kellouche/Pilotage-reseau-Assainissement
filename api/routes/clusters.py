@@ -117,6 +117,29 @@ def _get_graph(chemin_gpkg: Optional[str] = None):
             raise
     return _GRAPH_CACHES[cache_key]
 
+
+def executer_audit_qualite(gpkg_path, project_name, contexte_terrain=None,
+                           config_qualite=None):
+    """
+    Synchrone (P2-32) : récupère le graphe du domaine (cache partagé ou
+    construction) puis lance l'audit qualité avec ce graphe, pour un
+    décompte unique des regards isolés.
+
+    À exécuter via `asyncio.to_thread` depuis les routes `async def` : la
+    construction du graphe (et l'empreinte SHA-256 du GPKG) est bloquante
+    et ne doit jamais s'exécuter dans la boucle d'événements.
+    """
+    from src.analyse_qualite_gpkg import analyser_qualite_gpkg
+
+    graphe = None
+    try:
+        graphe = _get_graph(str(gpkg_path))
+    except Exception as exc:
+        logger.warning("[qualite] Graphe indisponible, l'audit le "
+                       "reconstruira et signalera l'échec : %s", exc)
+    return analyser_qualite_gpkg(gpkg_path, project_name, contexte_terrain,
+                                config_qualite, graphe)
+
 _CLUSTERS_CACHE = {}
 _CLUSTERS_LOCK = threading.Lock()
 

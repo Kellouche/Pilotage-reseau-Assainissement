@@ -36,11 +36,13 @@ from src.analyse_qualite_helpers import (  # noqa: F401
     _vers_metres_gdf,
 )
 from src.analyse_qualite_preparation import _preparer_troncs  # noqa: F401
+from src.domain.graphe_reseau import construire_graphe
 from src.domain.profondeurs import PROF_FE_MIN_M, sanitiser_profondeur_m
 from src.domain.qualite_regards_isoles import (
     CATEGORIE as CATEGORIE_REGARDS_ISOLES,
 )
 from src.domain.qualite_regards_isoles import (
+    convertisseur_wgs84,
     detecter_regards_isoles,
     noeuds_regards_depuis_graphe,
 )
@@ -551,18 +553,26 @@ def analyser_qualite_gpkg(gpkg_path: Path, project_name: str = "Projet Actif",
     # ------------------------------------------------------------------
     # H. Regards isolés (P2-32) : nœud regard sans aucune conduite
     #    raccordée (degré 0 dans le graphe). Décompte UNIQUE : le graphe est
-    #    celui de /network/orphelins (fourni par l'API ou construit ici
-    #    depuis les couches déjà chargées), donc un regard physique est jugé
-    #    par point, même quand son code est partagé (les doublons restent
-    #    signalés par identifiants_dupliques). Ils entrent dans la dimension
-    #    topologie.
+    #    celui de /network/orphelins (fourni par l'API ou construit par la
+    #    même fonction du domaine), donc un regard physique est jugé par
+    #    point, même quand son code est partagé (les doublons restent
+    #    signalés par identifiants_dupliques). En cas d'échec, le rapport
+    #    le signale et le verdict ne peut pas être « conforme ».
     # ------------------------------------------------------------------
-    if graphe is None:
-        graphe = _construire_graphe_audit(
-            gpkg_path, regard_layer, rejet_layer, pipes, conventions_gpkg)
-    if graphe is not None:
-        anomalies[CATEGORIE_REGARDS_ISOLES] = detecter_regards_isoles(
-            noeuds_regards_depuis_graphe(graphe, _convertisseur_wgs84(graphe)))
+    controle_isoles: Dict[str, Any] = {"effectue": False, "motif": None}
+    try:
+        G = graphe if graphe is not None else construire_graphe(str(gpkg_path))
+        if G is None or len(G.nodes) == 0:
+            controle_isoles["motif"] = "graphe topologique vide ou indisponible"
+        else:
+            anomalies[CATEGORIE_REGARDS_ISOLES] = detecter_regards_isoles(
+                noeuds_regards_depuis_graphe(
+                    G, convertisseur_wgs84(G.graph.get("crs"))))
+            controle_isoles["effectue"] = True
+    except Exception as exc:
+        logger.warning("[audit] Contrôle des regards isolés non effectué : %s",
+                       exc)
+        controle_isoles["motif"] = f"construction du graphe impossible : {exc}"
 
     # Calcul des scores
     total_anomalies_brutes = sum(len(v) for v in anomalies.values())
@@ -754,89 +764,7 @@ def analyser_qualite_gpkg(gpkg_path: Path, project_name: str = "Projet Actif",
         "anomalies": anomalies,
         "scores_qualite": scores_qualite,
         "config_qualite": cfg_qualite,
+        "controles": {CATEGORIE_REGARDS_ISOLES: controle_isoles},
     }
 
     return rapport
-
-
-def _construire_graphe_audit(gpkg_path: Path, regard_layer: Optional[str],
-                             rejet_layer: Optional[str], pipes: Any,
-                             conventions: Optional[Dict[str, Any]]):
-    """
-    Graphe topologique du domaine pour l'audit (P2-32), identique à
-    src.domain.graphe_reseau.construire_graphe(chemin) mais sans relire les
-    couches déjà chargées par l'audit (regards, rejets, canalisations) ni
-    redécouvrir les conventions. Retourne None en cas d'échec.
-    """
-    try:
-        from src.domain.graphe_reseau import ConstructeurGrapheReseau
-        from src.domain.processeur_noeuds import ProcesseurNoeuds
-
-        couches = gpd.list_layers(str(gpkg_path))["name"].tolist()
-
-        def _trouver(mots_cles, exclusions=()):
-            for nom in couches:
-                nom_bas = nom.lower()
-                if any(e in nom_bas for e in exclusions):
-                    continue
-                if any(m in nom_bas for m in mots_cles):
-                    return nom
-            return None
-
-        def _lire(couche):
-            if not couche:
-                return gpd.GeoDataFrame()
-            try:
-                return gpd.read_file(str(gpkg_path), layer=couche)
-            except Exception:
-                return gpd.GeoDataFrame()
-
-        regards = _lire(regard_layer)
-        rejets = _lire(rejet_layer)
-        ouvrages = _lire(_trouver(['ouvrage']))
-        stations = _lire(_trouver(['station', 'pompage', 'relevage']))
-        step = _lire(_trouver(['step', 'epuration']))
-
-        noeuds_gdf, _ = ProcesseurNoeuds().traiter(
-            regards, rejets, ouvrages, stations, step)
-        if noeuds_gdf.empty and not regards.empty:
-            noeuds_gdf = regards
-
-        G = ConstructeurGrapheReseau().construire_graphe(
-            noeuds_gdf, pipes, conventions=conventions)
-        if not regards.empty and regards.crs:
-            G.graph['crs'] = regards.crs
-        elif not pipes.empty and pipes.crs:
-            G.graph['crs'] = pipes.crs
-        return G
-    except Exception as exc:
-        logger.warning("[audit] Graphe indisponible pour les regards isolés : %s",
-                       exc)
-        return None
-
-
-def _convertisseur_wgs84(graphe: Any):
-    """Callable (x, y) -> (lat, lon) WGS84 selon le CRS du graphe, ou None."""
-    import math
-
-    try:
-        import pyproj
-
-        crs_src = graphe.graph.get('crs') or "EPSG:32631"
-        transformer = pyproj.Transformer.from_crs(
-            crs_src, "EPSG:4326", always_xy=True)
-    except Exception:
-        return None
-
-    def _convertir(x, y):
-        if x is None or y is None:
-            return None, None
-        try:
-            lon, lat = transformer.transform(float(x), float(y))
-        except Exception:
-            return None, None
-        if not (math.isfinite(lon) and math.isfinite(lat)):
-            return None, None
-        return round(lat, 6), round(lon, 6)
-
-    return _convertir

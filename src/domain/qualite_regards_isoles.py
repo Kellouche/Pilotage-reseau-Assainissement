@@ -92,6 +92,41 @@ def noeuds_regards_depuis_graphe(
     return noeuds
 
 
+def convertisseur_wgs84(crs_source: Any):
+    """
+    Fabrique un callable (x, y) -> (lat, lon) arrondis en WGS84, ou None.
+
+    Conversion unique partagée par /network/orphelins et l'audit. Sans CRS
+    source (ou si la transformation est impossible), retourne None : les
+    appelants laissent alors les coordonnées à None — jamais de CRS de
+    repli inventé.
+    """
+    if not crs_source:
+        return None
+    import math
+
+    try:
+        import pyproj
+
+        transformer = pyproj.Transformer.from_crs(
+            str(crs_source), "EPSG:4326", always_xy=True)
+    except Exception:
+        return None
+
+    def _convertir(x, y):
+        if x is None or y is None:
+            return None, None
+        try:
+            lon, lat = transformer.transform(float(x), float(y))
+        except Exception:
+            return None, None
+        if not (math.isfinite(lon) and math.isfinite(lat)):
+            return None, None
+        return round(lat, 6), round(lon, 6)
+
+    return _convertir
+
+
 def detecter_regards_isoles(
     noeuds: Optional[Iterable[Mapping[str, Any]]],
 ) -> List[Dict[str, Any]]:
@@ -232,6 +267,7 @@ def calculer_verdict_qualite(
     anomalies: Optional[Mapping[str, Iterable[Mapping[str, Any]]]],
     nb_regards: int,
     seuils: Optional[Mapping[str, Any]] = None,
+    controles: Optional[Mapping[str, Any]] = None,
 ) -> Dict[str, Any]:
     """
     Verdict réseau unique (P2-32), partagé par la synthèse, la synthèse légère
@@ -240,9 +276,11 @@ def calculer_verdict_qualite(
       1. pire score des dimensions ;
       2. verrou « conforme » : une anomalie critique ou une déconnexion
          spatiale interdit le verdict favorable ;
-      3. plafond regards isolés (seuil en % du nombre de regards).
+      3. contrôle des regards isolés non effectué (graphe indisponible) :
+         plafond à « a_surveiller », comme une dimension indéterminée ;
+      4. plafond regards isolés (seuil en % du nombre de regards).
 
-    Retourne {"verdict", "score_pire", "regards_isoles"}.
+    Retourne {"verdict", "score_pire", "regards_isoles", "controle"}.
     """
     score_pire = pire_score_dimensions(scores_qualite)
     verdict = verdict_depuis_score(score_pire, seuils)
@@ -256,8 +294,15 @@ def calculer_verdict_qualite(
         if a_critique or a_deconnexion:
             verdict = _NIVEAU_SURVEILLER
 
+    controle = dict((controles or {}).get(CATEGORIE) or {})
+    controle_effectue = controle.get("effectue", True)
+    if not controle_effectue and verdict in ("conforme", "indetermine"):
+        verdict = _NIVEAU_SURVEILLER
+
     evaluation = evaluer_regards_isoles(
         len(list(anomalies.get(CATEGORIE) or ())), nb_regards, seuils)
     verdict = plafonner_verdict(verdict, evaluation)
     return {"verdict": verdict, "score_pire": score_pire,
-            "regards_isoles": evaluation}
+            "regards_isoles": evaluation,
+            "controle": {"effectue": controle_effectue,
+                         "motif": controle.get("motif")}}

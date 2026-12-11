@@ -258,6 +258,108 @@ def test_code_duplique_un_seul_regard_isole(tmp_path):
                for a in doublons), doublons
 
 
+# ---------------------------------------------------------------------------
+# Graphe intégré sûrement (P2-32 tâche 1 bis) : hors boucle, une seule
+# construction, échec signalé
+# ---------------------------------------------------------------------------
+
+def test_recherche_graphe_hors_boucle_evenements(contexte_endpoints, monkeypatch):
+    """Un graphe lent ne fige pas la boucle : le battement asyncio continue
+    pendant la requête (la récupération du graphe est dans le thread)."""
+    import asyncio
+    import time
+
+    import httpx
+    from api.routes import clusters
+
+    original = clusters._get_graph
+
+    def _lent(chemin=None):
+        time.sleep(1.5)
+        return original(chemin)
+
+    monkeypatch.setattr(clusters, "_get_graph", _lent)
+    headers = contexte_endpoints["a"]
+    # Déduplication anti-rafale du cache (< 120 s) : sans vidage, le graphe
+    # ne serait pas rappelé même avec force_refresh.
+    reinitialiser_cache_qualite()
+
+    async def scenario():
+        ticks = 0
+
+        async def battement():
+            nonlocal ticks
+            while True:
+                await asyncio.sleep(0.1)
+                ticks += 1
+
+        tache_hb = asyncio.create_task(battement())
+        transport = httpx.ASGITransport(app=app)
+        try:
+            async with httpx.AsyncClient(
+                    transport=transport, base_url="http://test") as client:
+                t0 = time.perf_counter()
+                # Route async def : c'est elle qui bloquait la boucle avant
+                # la correction (force_refresh pour passer par le graphe).
+                reponse = await client.get(
+                    "/api/v1/qualite/synthese?force_refresh=true",
+                    headers=headers)
+                duree = time.perf_counter() - t0
+        finally:
+            tache_hb.cancel()
+        return ticks, duree, reponse.status_code
+
+    ticks, duree, statut = asyncio.run(scenario())
+    assert statut == 200
+    assert duree >= 1.5  # le graphe lent a bien été attendu
+    # Boucle bloquée 1,5 s => 1 ou 2 battements ; libre => ~15.
+    assert ticks >= 5, f"boucle bloquée : {ticks} battements en {duree:.2f}s"
+
+
+def test_construction_unique_du_graphe(monkeypatch, tmp_path):
+    """Sans graphe fourni, l'audit appelle construire_graphe une seule fois
+    (plus de copie locale de la construction)."""
+    import src.analyse_qualite_gpkg as moteur
+
+    appels = {"n": 0}
+    original = moteur.construire_graphe
+
+    def _compte(chemin):
+        appels["n"] += 1
+        return original(chemin)
+
+    monkeypatch.setattr(moteur, "construire_graphe", _compte)
+    gpkg = _creer_gpkg(tmp_path / "reseau.gpkg", nb_regards=10, nb_isoles=2)
+    moteur.analyser_qualite_gpkg(gpkg)
+    assert appels["n"] == 1
+    assert not hasattr(moteur, "_construire_graphe_audit")
+
+
+def test_echec_graphe_signale_et_verdict_non_conforme(monkeypatch, tmp_path):
+    """Si le graphe ne peut pas être construit, le rapport le signale et le
+    verdict ne peut pas être conforme."""
+    import src.analyse_qualite_gpkg as moteur
+
+    def _echec(chemin):
+        raise RuntimeError("graphe indisponible")
+
+    monkeypatch.setattr(moteur, "construire_graphe", _echec)
+    gpkg = _creer_gpkg(tmp_path / "reseau.gpkg", nb_regards=10, nb_isoles=0)
+    rapport = moteur.analyser_qualite_gpkg(gpkg)
+
+    controle = rapport["controles"][CATEGORIE]
+    assert controle["effectue"] is False
+    assert controle["motif"]
+
+    res = calculer_verdict_qualite(
+        rapport["scores_qualite"], rapport["anomalies"],
+        rapport["statistiques_globales"]["nb_regards"],
+        rapport["config_qualite"]["seuils"], rapport["controles"])
+    assert res["verdict"] != "conforme"
+    assert res["verdict"] == "a_surveiller"
+    assert res["controle"]["effectue"] is False
+
+
 
 @pytest.fixture(scope="module")
 def contexte_endpoints(tmp_path_factory):

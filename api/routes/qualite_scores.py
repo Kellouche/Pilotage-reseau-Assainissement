@@ -18,7 +18,6 @@ from typing import Any, Dict
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from sqlalchemy.orm import Session
-from src.analyse_qualite_gpkg import analyser_qualite_gpkg
 from src.domain.qualite_regards_isoles import (
     DIMENSIONS_VERDICT,
     calculer_verdict_qualite,
@@ -44,23 +43,7 @@ from api.services.qualite_config_service import (
     empreinte_config,
 )
 
-router = APIRouter(prefix="/qualite", tags=["Qualité réseau - Scores & exports"])
-
-
-def _graphe_en_cache(gpkg_target):
-    """P2-32 : graphe du domaine déjà construit (cache partagé) pour que
-    l'audit et /network/orphelins comptent les regards isolés sur la MÊME
-    construction. None si le graphe n'est pas disponible."""
-    if gpkg_target is None:
-        return None
-    try:
-        from api.routes.clusters import _get_graph
-        return _get_graph(str(gpkg_target))
-    except Exception as exc:
-        logger.warning("[qualite] Graphe indisponible, reconstruit par "
-                       "l'audit : %s", exc)
-        return None
-
+router = APIRouter(prefix="/qualite", tags=["Qualité réseau — Scores & exports"])
 
 logger = logging.getLogger(__name__)
 
@@ -69,6 +52,7 @@ logger = logging.getLogger(__name__)
 # on le sert tel quel tant que ni le réseau, ni les bassins, ni les
 # statuts d'anomalies n'ont changé.
 _CACHE_SCORES_BASSINS = {"cle": None, "data": None}
+
 
 @router.get("/scores", response_model=Dict[str, Any])
 async def get_scores_qualite(
@@ -85,9 +69,9 @@ async def get_scores_qualite(
         (gpkg_target and _cache_qualite.get("gpkg_path") != str(gpkg_target))):
         if gpkg_target and gpkg_target.exists():
             _proj_q, cfg_q = config_pour_contexte(db, ctx)
+            from api.routes.clusters import executer_audit_qualite
             rapport = await asyncio.to_thread(
-                analyser_qualite_gpkg, gpkg_target, project_name, None, cfg_q,
-                _graphe_en_cache(gpkg_target))
+                executer_audit_qualite, gpkg_target, project_name, None, cfg_q)
             _cache_qualite["rapport"] = rapport
             _cache_qualite["timestamp"] = datetime.now().timestamp()
             _cache_qualite["gpkg_path"] = str(gpkg_target)
@@ -115,9 +99,9 @@ async def get_statistiques_reseau(
         (gpkg_target and _cache_qualite.get("gpkg_path") != str(gpkg_target))):
         if gpkg_target and gpkg_target.exists():
             _proj_q, cfg_q = config_pour_contexte(db, ctx)
+            from api.routes.clusters import executer_audit_qualite
             rapport = await asyncio.to_thread(
-                analyser_qualite_gpkg, gpkg_target, project_name, None, cfg_q,
-                _graphe_en_cache(gpkg_target))
+                executer_audit_qualite, gpkg_target, project_name, None, cfg_q)
             _cache_qualite["rapport"] = rapport
             _cache_qualite["timestamp"] = datetime.now().timestamp()
             _cache_qualite["gpkg_path"] = str(gpkg_target)
@@ -611,12 +595,14 @@ def resume_qualite_bassin(
         rapport.get("anomalies") or {},
         (rapport.get("statistiques_globales") or {}).get("nb_regards") or 0,
         seuils_q,
+        rapport.get("controles"),
     )
     return {
         "date_analyse": rapport.get("date_analyse"),
         "obsolete": obsolete,
         "verdict": _verdict_reseau["verdict"],
         "regards_isoles": _verdict_reseau["regards_isoles"],
+        "controle_regards_isoles": _verdict_reseau["controle"],
         "global": _resume_global(rapport.get("scores_qualite") or {}),
         "bassin_trouve": len(selection) > 0 if cible not in (
             "", "tous", "all", "null", "undefined") else None,
