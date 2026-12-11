@@ -16,7 +16,7 @@ test('Verify clean contiguous basin without disconnected orphan islands', async 
   ]);
 
   // Navigate to cockpit
-  await page.goto('http://localhost:5002/cockpit', { waitUntil: 'domcontentloaded' });
+  await page.goto('/cockpit', { waitUntil: 'domcontentloaded' });
 
   // Set session and local storage
   await page.evaluate((tok) => {
@@ -25,7 +25,7 @@ test('Verify clean contiguous basin without disconnected orphan islands', async 
   }, token);
 
   // Reload with storage set
-  await page.goto('http://localhost:5002/cockpit', { waitUntil: 'networkidle' });
+  await page.goto('/cockpit', { waitUntil: 'networkidle' });
   await page.waitForTimeout(3000);
 
   // Dismiss modal if present

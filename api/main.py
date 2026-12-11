@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-29
+Date de modification : 2026-12-11
 Objet : Application FastAPI principale, middlewares, CORS et montage des routeurs
 ================================================================================
 """
@@ -161,8 +161,8 @@ origins = [o.strip() for o in _cors_origines_env.split(",") if o.strip()] or [
     "http://localhost:5000",
     "http://localhost:3000",
     "http://localhost:19006",
-    "http://localhost:5002",
-    "http://127.0.0.1:5002",
+    "http://localhost:5004",
+    "http://127.0.0.1:5004",
 ]
 
 app.add_middleware(

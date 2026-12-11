@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-29
-Date de modification : 2026-11-29
+Date de modification : 2026-12-11
 Objet : Tests P0-01/P0-02/P0-03 — secret JWT sans défaut codé en dur,
         cookies Secure/SameSite pilotés par APP_ENV, CORS en liste blanche.
 ================================================================================
@@ -125,5 +125,5 @@ def test_cors_origine_whitelist_avec_acoes():
     from api.main import app
     from fastapi.testclient import TestClient
     client = TestClient(app)
-    resp = client.get("/health", headers={"Origin": "http://localhost:5002"})
-    assert resp.headers.get("access-control-allow-origin") == "http://localhost:5002"
+    resp = client.get("/health", headers={"Origin": "http://localhost:5004"})
+    assert resp.headers.get("access-control-allow-origin") == "http://localhost:5004"

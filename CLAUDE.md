@@ -25,12 +25,19 @@ Stack : FastAPI · SQLAlchemy/Alembic · PostgreSQL+PostGIS (repli SQLite en dev
 | Lint | `.venv/Scripts/python -m ruff check api src workers tests scripts` |
 | Taille des fichiers | `.venv/Scripts/python scripts/check_file_size.py` |
 | Liens Markdown | `.venv/Scripts/python scripts/check_docs_links.py docs README.md CLAUDE.md .claude TODO.md TODO_Qualite.md` |
-| API silencieuse | `API_RELOAD=false .venv/Scripts/python run_api.py > logs/api_server.log 2>&1 &` |
-| Santé API | `curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:5002/health` → `200` |
+| API silencieuse | `API_PORT=5004 API_RELOAD=false .venv/Scripts/python run_api.py > logs/api_server.log 2>&1 &` |
+| Santé API | `curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:5004/health` → `200` |
 | e2e Playwright | `npx playwright test` (serveur lancé) |
 
 Le Python système n'a pas les dépendances : ne jamais lancer `python …` hors `.venv`.
-Port : `API_PORT` dans `config/settings.py` (5002 par défaut).
+Port : `API_PORT` dans `config/settings.py` (**5004 par défaut**).
+
+**Règle serveur (sans demander)** : en début de session et avant tout appel API ou test navigateur, vérifier
+`/health` sur le port 5004. Si le serveur ne répond pas, ou s'il tourne autrement qu'en mode silencieux
+(reload actif, sortie dans une console), le (re)démarrer **en mode silencieux** avec la commande « API silencieuse »
+ci-dessus (en arrière-plan, sans reload, logs dans `logs/api_server.log`), puis attendre `/health` → 200.
+Skill dédiée : `/demarrer-api`. Les serveurs de validation lancés dans un worktree utilisent un autre port libre
+(`API_PORT=50xx`) et sont arrêtés par leur PID à la fin.
 
 Skills disponibles : `/demarrer-api`, `/livrer`, `/tache-roadmap`, `/valider-ui`.
 Sous-agents : `relecteur-hydraulique`, `auditeur-multitenant`, `validateur-navigateur`, `gardien-conventions`.
@@ -61,7 +68,7 @@ Sous-agents : `relecteur-hydraulique`, `auditeur-multitenant`, `validateur-navig
 
 1. Serveur actif : `/health` → 200 ; sinon le démarrer en silencieux (§1) **sans demander**. Après toute modification
    backend : **redémarrer** le serveur avant de valider. Jamais de `--reload` en validation.
-2. Ouvrir `http://127.0.0.1:5002/` avec le MCP Playwright (`.mcp.json`), dérouler le scénario de la zone touchée.
+2. Ouvrir `http://127.0.0.1:5004/` avec le MCP Playwright (`.mcp.json`), dérouler le scénario de la zone touchée.
 3. **0 erreur console**. Toute erreur est corrigée ; si impossible dans le périmètre : compte rendu exhaustif
    (erreur, trace, cause, contournement, nouvelle ligne au backlog §8 de la roadmap) — jamais un silence.
 

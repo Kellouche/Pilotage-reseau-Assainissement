@@ -15,14 +15,14 @@ test('Test E2E DrainPilot : Vérification Brand SaaS et Cohérence Conduites (70
     }
   ]);
 
-  await page.goto('http://localhost:5002/cockpit', { waitUntil: 'domcontentloaded' });
+  await page.goto('/cockpit', { waitUntil: 'domcontentloaded' });
 
   await page.evaluate((tok) => {
     sessionStorage.setItem('projet_charge', 'true');
     localStorage.setItem('swmm_access_token', tok);
   }, token);
 
-  await page.goto('http://localhost:5002/cockpit', { waitUntil: 'networkidle' });
+  await page.goto('/cockpit', { waitUntil: 'networkidle' });
   await page.waitForTimeout(2000);
 
   // 1. VÉRIFICATION DU NOM SAAS DRAINPILOT

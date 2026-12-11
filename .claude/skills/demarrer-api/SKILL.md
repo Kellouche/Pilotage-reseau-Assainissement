@@ -10,14 +10,15 @@ Ne jamais demander la permission : le serveur doit tourner pendant toute la sess
 ## 1. Vérifier
 
 ```bash
-curl -s -o /dev/null -w "%{http_code}" --max-time 5 http://127.0.0.1:5002/health
+curl -s -o /dev/null -w "%{http_code}" --max-time 5 http://127.0.0.1:5004/health
 ```
 
-- `200` → serveur actif. Si du code backend (`api/`, `src/`, `config/`, `workers/`) a changé depuis son
+- `200` → serveur actif. S'il a été lancé autrement qu'en mode silencieux (reload actif, console ouverte),
+  passer à l'étape 3 pour le relancer en silencieux. Si du code backend (`api/`, `src/`, `config/`, `workers/`) a changé depuis son
   lancement, passer à l'étape 3 (redémarrage), sinon terminé.
 - Autre réponse ou délai dépassé → étape 2.
 
-Le port vient de `API_PORT` (`config/settings.py`, 5002 par défaut). En cas de doute :
+Le port vient de `API_PORT` (`config/settings.py`, 5004 par défaut). En cas de doute :
 `grep -n "api_port" config/settings.py`.
 
 ## 2. Démarrer
@@ -27,7 +28,7 @@ n'ont pas de venv : utiliser `../swmm-platform-poc/.venv/Scripts/python`).
 
 ```bash
 mkdir -p logs
-API_RELOAD=false .venv/Scripts/python run_api.py > logs/api_server.log 2>&1 &
+API_PORT=5004 API_RELOAD=false .venv/Scripts/python run_api.py > logs/api_server.log 2>&1 &
 ```
 
 Lancer la commande avec `run_in_background`, puis attendre que `/health` réponde (boucle de vérification

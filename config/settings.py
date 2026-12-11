@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-30
+Date de modification : 2026-12-11
 Objet : Configuration centralisée (pydantic-settings) — P1-10 / P1-13.
         Toutes les variables d'environnement applicatives sont déclarées ici ;
         les secrets acceptent la lecture via `<NOM>_FILE` (fichiers Docker
@@ -61,7 +61,7 @@ class Settings(BaseSettings):
     )
     app_canonical_host: str = "127.0.0.1"
     api_host: str = "127.0.0.1"
-    api_port: int = 5002
+    api_port: int = 5004  # P1-69 : port de développement par défaut
     api_reload: bool = True
     cors_allowed_origins: str = ""
     cookie_samesite: Literal["lax", "strict", "none"] = "lax"

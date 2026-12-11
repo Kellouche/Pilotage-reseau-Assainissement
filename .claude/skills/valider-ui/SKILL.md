@@ -16,7 +16,7 @@ Une modification visible non validée dans le navigateur n'est pas validée.
 
 ## 2. Se connecter et charger le cockpit
 
-- Ouvrir `http://127.0.0.1:5002/` ; se connecter avec un compte de dev (demander les identifiants à l'utilisateur
+- Ouvrir `http://127.0.0.1:5004/` ; se connecter avec un compte de dev (demander les identifiants à l'utilisateur
   s'ils ne sont pas connus, ne jamais les écrire dans le dépôt).
 - Ouvrir le projet / réseau concerné ; pour un test reproductible, le réseau témoin `demo_temoin`.
 
