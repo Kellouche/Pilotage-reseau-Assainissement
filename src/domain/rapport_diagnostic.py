@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-10
-Date de modification : 2026-11-29
+Date de modification : 2026-12-11
 Objet : Générateur PDF du Rapport d'Expertise Hydraulique Complet (ReportLab)
 ================================================================================
 """
@@ -290,12 +290,16 @@ def generer_pdf_rapport_diagnostic(
         spaceAfter=2
     )
 
+    # P3-32 — carte calculée une seule fois pour CE rapport, partagée par
+    # les deux passes (mesure du sommaire + rendu final).
+    carte_png = _generer_carte_reseau_png(simulation_data)
+
     def _construire_story():
         from src.domain.rapport_diagnostic_story import _construire_story_rapport
         return _construire_story_rapport(
             simulation_data, project_name, styles,
             style_section, style_corps, style_tableau, style_tableau_bold,
-            style_agent_memo, style_agent_title,
+            style_agent_memo, style_agent_title, carte_png=carte_png,
         )
 
     story_mesure, sections_marquees, idx_apres_garde = _construire_story()

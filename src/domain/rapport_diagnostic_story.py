@@ -3,30 +3,28 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-12-03
+Date de modification : 2026-12-11
 Objet : Construction du story ReportLab du rapport d'expertise hydraulique
          (extrait de src/domain/rapport_diagnostic.py)
 ================================================================================
 """
 
-import io
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
 
 from reportlab.lib import colors
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import cm
-from reportlab.lib.utils import ImageReader
 from reportlab.platypus import (
     HRFlowable,
-    Image,
-    NextPageTemplate,
     PageBreak,
     Paragraph,
     Spacer,
     Table,
     TableStyle,
 )
+from src.domain.rapport_carte_geometrie import libelle_elements_modele
+from src.domain.rapport_diagnostic_story_carte import ajouter_section_carte
 from src.domain.rapport_diagnostic_story_decisionnel import _story_decisionnel
 
 
@@ -40,6 +38,7 @@ def _construire_story_rapport(
     style_tableau_bold: ParagraphStyle,
     style_agent_memo: ParagraphStyle,
     style_agent_title: ParagraphStyle,
+    carte_png: Optional[bytes] = None,
 ) -> Tuple[List[Any], List[Dict[str, Any]], int]:
     """Construit le story ReportLab complet (ex-closure _construire_story).
 
@@ -57,7 +56,6 @@ def _construire_story_rapport(
         _COULEUR_GRIS,
         _COULEUR_NAVY,
         _COULEUR_NOIR,
-        _generer_carte_reseau_png,
         _MarqueurSection,
         formater_nombre_fr,
     )
@@ -111,6 +109,13 @@ def _construire_story_rapport(
     kpis = simulation_data.get("kpis", simulation_data)
     # agents_expertise peut être dans kpis ou dans simulation_data
     agents = kpis.get("agents_expertise", simulation_data.get("agents_expertise", {}))
+    # P3-32 — finance et synthèse recalculées depuis les sorties stockées des
+    # agents 1-4 : une simulation ancienne ne réimprime pas de chiffres figés.
+    try:
+        from src.domain.agents_expertise.orchestrateur import recalculer_volet_decisionnel
+        agents = recalculer_volet_decisionnel(agents or {}, kpis, meta)
+    except Exception:
+        pass
     buffer_sens = kpis.get("buffer_sensitivity", simulation_data.get("buffer_sensitivity", {}))
 
     diag = agents.get("diagnostic_causal", {})
@@ -208,7 +213,7 @@ def _construire_story_rapport(
         ],
         [
             Paragraph(f"<b>Surface drainée :</b> {meta.get('total_area_ha', 0)} ha (tampon {meta.get('buffer_m', 35)} m)", style_corps),
-            Paragraph(f"<b>Éléments modélisés :</b> {meta.get('conduits_count', 0)} conduites - {meta.get('junctions_count', 0)} regards", style_corps)
+            Paragraph(f"<b>Éléments modélisés :</b> {libelle_elements_modele(simulation_data) or str(meta.get('conduits_count', 0)) + ' conduites - ' + str(meta.get('junctions_count', 0)) + ' regards'}", style_corps)
         ],
         [
             Paragraph(f"<b>Débit de pointe :</b> {kpis.get('peak_outflow_m3s', 0):.3f} m³/s", style_corps),
@@ -539,37 +544,8 @@ def _construire_story_rapport(
         story.append(Paragraph("Aucune donnée de débordement disponible pour cette simulation.", style_corps))
         story.append(Spacer(1, 0.3 * cm))
 
-    # 6.C Cartographie du réseau (image PNG générée depuis le GeoPackage source)
-    # Le PNG est mis en cache entre les deux passes de build (mesure + finale)
-    if not hasattr(_construire_story_rapport, "_carte_png"):
-        _construire_story_rapport._carte_png = _generer_carte_reseau_png(simulation_data)
-    if _construire_story_rapport._carte_png:
-        # Page paysage dédiée à la cartographie pour maximiser le fond de carte
-        story.append(NextPageTemplate('Paysage'))
-        story.append(PageBreak())
-        story.extend(_section("CARTOGRAPHIE DU RÉSEAU"))
-        try:
-            w_px, h_px = ImageReader(io.BytesIO(_construire_story_rapport._carte_png)).getSize()
-        except Exception:
-            w_px, h_px = 2200, 1400
-        largeur = 25.5 * cm
-        hauteur = largeur * (h_px / max(w_px, 1))
-        hauteur_max = 14.6 * cm
-        if hauteur > hauteur_max:
-            hauteur = hauteur_max
-            largeur = hauteur * (w_px / max(h_px, 1))
-        img_carte = Image(io.BytesIO(_construire_story_rapport._carte_png), width=largeur, height=hauteur)
-        img_carte.hAlign = "CENTER"
-        story.append(img_carte)
-        story.append(Spacer(1, 0.2 * cm))
-        style_legende_fig = ParagraphStyle(
-            'LegendeFigure', parent=style_corps, alignment=1, fontSize=9.5)
-        story.append(Paragraph(
-            "<i>Réseau d'assainissement après simulation</i>",
-            style_legende_fig))
-        story.append(Spacer(1, 0.4 * cm))
-        # Le gabarit Paysage revient automatiquement au Portrait en fin de page
-        story.append(PageBreak())
+    # 6.C Cartographie du bassin simulé (page paysage dédiée)
+    ajouter_section_carte(story, _section, carte_png, style_corps)
 
     # 7. Synthèse Exécutive
     ctx = {

@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-11-27
+Date de modification : 2026-12-11
 Objet : Sections finales du story decisionnel (GDO, sensibilite, conclusion)
 ================================================================================
 """
@@ -31,7 +31,7 @@ def _story_decisionnel_fin(story, _section, _encadre_memo, ctx):
     )
     kpis = ctx["kpis"]
     buffer_sens = ctx["buffer_sens"]
-    ctx["diag"]
+    diag = ctx["diag"]
     gc = ctx["gc"]
     lid = ctx["lid"]
     ctx["risk"]
@@ -163,7 +163,9 @@ def _story_decisionnel_fin(story, _section, _encadre_memo, ctx):
     story.extend(_section("CONCLUSION ET RECOMMANDATIONS"))
 
     nb_floodes = int(kpis.get('flooded_nodes_count', 0) or 0)
-    nb_surcharges = int(kpis.get('surcharged_nodes_count', 0) or 0)
+    # P3-32 — tronçons en surcharge = conduites (diagnostic), et non
+    # surcharged_nodes_count qui compte des REGARDS (débordements inclus).
+    nb_surcharges = int((diag or {}).get('nb_surcharges') or 0)
     cout_global = float(gc.get('cout_global_estime_dzd', 0) or 0)
     ml_reseaux = float(gc.get('metres_lineaires_totaux', 0) or 0)
 

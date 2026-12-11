@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-04-20
- * Date de modification : 2026-11-08
+ * Date de modification : 2026-12-11
  * Objet : Modèle HTML et sections analytiques du rapport d'expertise A4 (GDO, BPU, variantes)
  * ================================================================================
  */
@@ -152,9 +152,9 @@ window._construireHtmlRapportDiagnostic = function(simDataOrParams, metaArg, kAr
         <div class="cartouche-item"><span>Projet réseau</span><b>${projectName}</b></div>
         <div class="cartouche-item"><span>Périmètre simulé</span><b>${meta.cluster_nom || ('Bassin ' + meta.cluster_id) || 'Réseau complet'}</b></div>
         <div class="cartouche-item"><span>Date d'expertise</span><b>${dateStr}</b></div>
-        <div class="cartouche-item"><span>Scénario pluvieux</span><b>${meta.scenario || 'Pluie décennale ANRH Mascara'} (Imax = ${k.pluvio_intensite_max_mmh || meta.pluvio_intensite_max_mmh || 62.0} mm/h)</b></div>
+        <div class="cartouche-item"><span>Scénario pluvieux</span><b>${meta.scenario || 'Scénario non renseigné'} (Imax = ${k.pluvio_intensite_max_mmh || meta.pluvio_intensite_max_mmh || 'n.c.'} mm/h)</b></div>
         <div class="cartouche-item"><span>Surface drainée</span><b>${meta.total_area_ha || 0} ha (tampon ${meta.buffer_m || 35} m)</b></div>
-        <div class="cartouche-item"><span>Éléments modélisés</span><b>${meta.conduits_count || 0} conduites &bull; ${(meta.junctions_count || 0) + 1} regards</b></div>
+        <div class="cartouche-item"><span>Éléments modélisés</span><b>${_elementsModele(simData, meta)}</b></div>
         <div class="cartouche-item"><span>Débit de pointe à l'exutoire</span><b style="color: #2d7ab3;">${k.peak_outflow_m3s || 0} m³/s</b></div>
         <div class="cartouche-item"><span>Bilan des débordements</span><b style="color: ${k.flooded_nodes_count > 0 ? '#ef4444' : '#10b981'};">${k.flooded_nodes_count || 0} débordements &bull; ${k.surcharged_nodes_count || 0} en charge</b></div>
     </div>
@@ -177,13 +177,13 @@ window._construireHtmlRapportDiagnostic = function(simDataOrParams, metaArg, kAr
             </div>
             <div style="background: #e6eff8; padding: 3px 6px; border-radius: 4px; border: 1px solid #c3d9ec;">
                 <span style="color: #1a4a7a; font-size: 7pt; text-transform: uppercase; display: block; font-weight: 800;">Intensité de pointe (Imax)</span>
-                <b style="color: #2d7ab3; font-size: 10.5pt; font-weight: 900;">${k.pluvio_intensite_max_mmh || meta.pluvio_intensite_max_mmh || 74.9} mm/h</b>
+                <b style="color: #2d7ab3; font-size: 10.5pt; font-weight: 900;">${k.pluvio_intensite_max_mmh || meta.pluvio_intensite_max_mmh || 'n.c.'} mm/h</b>
                 <small style="color: #1a4a7a; display: block; font-size: 6.8pt; font-weight: 600;">Durée critique tc ≈ 15 min</small>
             </div>
             <div>
                 <span style="color: #6b7280; font-size: 7pt; text-transform: uppercase; display: block; font-weight: 700;">Hauteur cumulée (Ptot)</span>
-                <b style="color: #1a1a1a; font-size: 8.5pt;">${k.pluvio_hauteur_totale_mm || meta.pluvio_hauteur_totale_mm || 42.8} mm</b>
-                <small style="color: #6b7280; display: block; font-size: 6.8pt;">Pluie 24h P₂₄ = ${meta.pluvio_p24_mm || 56.0} mm (Gumbel)</small>
+                <b style="color: #1a1a1a; font-size: 8.5pt;">${k.pluvio_hauteur_totale_mm || meta.pluvio_hauteur_totale_mm || 'n.c.'} mm</b>
+                <small style="color: #6b7280; display: block; font-size: 6.8pt;">Pluie 24h P₂₄ = ${meta.pluvio_p24_mm || k.pluvio_p24_mm || 'n.c.'} mm (Gumbel)</small>
             </div>
             <div>
                 <span style="color: #6b7280; font-size: 7pt; text-transform: uppercase; display: block; font-weight: 700;">Formule IDF Montana</span>
@@ -193,7 +193,7 @@ window._construireHtmlRapportDiagnostic = function(simDataOrParams, metaArg, kAr
         </div>
         <div style="font-size: 7.4pt; color: #4b5563; line-height: 1.35;">
             <b>Justification d'ingénierie légale &amp; opposabilité administrative :</b>
-            L'intensité maximale de précipitation ($I_{max} = ${k.pluvio_intensite_max_mmh || meta.pluvio_intensite_max_mmh || 74.9}\text{ mm/h}$) est issue des courbes Intensité-Durée-Fréquence (IDF) du référentiel pluviométrique de l'Agence Nationale des Ressources Hydriques (ANRH) pour la Wilaya de Chlef (Bassin hydrographique 01 - Chélif). L'hyétogramme synthétique de type Chicago centré (rapport de pic $r = 0.40$, durée totale $4.0\text{ h}$) sollicite le réseau à son niveau de contrainte de dimensionnement de référence.
+            L'intensité maximale de précipitation ($I_{max} = ${k.pluvio_intensite_max_mmh || meta.pluvio_intensite_max_mmh || 'n.c.'}\text{ mm/h}$) est issue des courbes Intensité-Durée-Fréquence (IDF) du référentiel pluviométrique de l'Agence Nationale des Ressources Hydriques (ANRH) pour la Wilaya de Chlef (Bassin hydrographique 01 - Chélif). L'hyétogramme synthétique de type Chicago centré (rapport de pic $r = 0.40$, durée totale $4.0\text{ h}$) sollicite le réseau à son niveau de contrainte de dimensionnement de référence.
             Source : <i>${meta.pluvio_source || k.pluvio_source || 'Séries statistiques validées ANRH Direction Régionale Ouest & Laboratoire Eau UHBC Chlef (1970–2024)'}</i>.
         </div>
     </div>
@@ -211,7 +211,7 @@ window._construireHtmlRapportDiagnostic = function(simDataOrParams, metaArg, kAr
         <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; background: white; border: 1px solid #d1d5db; border-radius: 4px; padding: 6px 8px; margin-bottom: 6px;">
             <div>
                 <span style="color: #6b7280; font-size: 7pt; text-transform: uppercase; display: block; font-weight: 700;">Discrétisation spatiale</span>
-                <b style="color: #1a1a1a; font-size: 8.2pt;">${meta.subcatchments_count || meta.junctions_count || 703} sous-bassins</b>
+                <b style="color: #1a1a1a; font-size: 8.2pt;">${meta.subcatchments_count || meta.junctions_count || 'n.c.'} sous-bassins</b>
                 <small style="color: #6b7280; display: block; font-size: 6.8pt;">Polygones Voronoï ajustés (${meta.buffer_m || 35} m)</small>
             </div>
             <div>
@@ -458,34 +458,34 @@ window._construireHtmlRapportDiagnostic = function(simDataOrParams, metaArg, kAr
     <!-- 5. Analyse Multi-Critères des Variantes d'Aménagement & Décision d'Investissement -->
     <div class="section-title">
         <span>5. Analyse multicritère des variantes d'aménagement et décision d'investissement</span>
-        <span style="font-size: 7.5pt; color: #16a34a;">Économie scénario mixte : <b>${formatCout(finance.economie_realisee_dzd || 90580100)} (-${finance.economie_pourcentage || 27.4}%)</b></span>
+        <span style="font-size: 7.5pt; color: #16a34a;">${_libelleEconomie(finance, formatCout)}</span>
     </div>
     <div class="agent-memo-box">
         <div class="agent-memo-title">Analyse technico-économique et rentabilité socio-économique &bull; Expert financier et marchés publics</div>
-        ${finance.note_technique || "L'analyse comparative des trois grandes variantes d'aménagement démontre la supériorité technico-économique de la Variante 3 (Mixte Optimisée). En couplant le recalibrage ciblé des 97 goulots structurants avec un bassin d'écrêtement amont régulé, ce scénario résorbe l'intégralité des débordements tout en réduisant l'enveloppe budgétaire de 90.6 M DA par rapport au schéma classique de tout-réseau."}
+        ${finance.note_technique || "Analyse financière des variantes indisponible pour cette simulation."}
     </div>
 
     <!-- Ratios Directeurs Décisionnels & Rentabilité -->
     <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 8px;">
         <div style="background: #edf3fa; border: 1px solid #d1d5db; border-radius: 4px; padding: 5px 8px; font-size: 7.5pt;">
             <span style="color: #6b7280; display: block; font-size: 6.8pt; text-transform: uppercase;">Coût au mètre linéaire rénové</span>
-            <b style="color: #2d7ab3; font-size: 8.5pt;">${formatCout(ratios.cout_par_ml_renove_dzd || 47870)} / ml</b>
-            <small style="color: #6b7280; display: block; font-size: 6.8pt;">Base 4 112.8 ml ciblés</small>
+            <b style="color: #2d7ab3; font-size: 8.5pt;">${_ratio(ratios.cout_par_ml_renove_dzd, formatCout)} / ml</b>
+            <small style="color: #6b7280; display: block; font-size: 6.8pt;">Base ${Number(gc.metres_lineaires_totaux || 0).toFixed(1)} ml ciblés</small>
         </div>
         <div style="background: #edf3fa; border: 1px solid #d1d5db; border-radius: 4px; padding: 5px 8px; font-size: 7.5pt;">
             <span style="color: #6b7280; display: block; font-size: 6.8pt; text-transform: uppercase;">Coût par habitant équivalent</span>
-            <b style="color: #2d7ab3; font-size: 8.5pt;">${formatCout(ratios.cout_par_habitant_protege_dzd || 16025)} / hab</b>
-            <small style="color: #6b7280; display: block; font-size: 6.8pt;">Bassin ~15 000 hab protégés</small>
+            <b style="color: #2d7ab3; font-size: 8.5pt;">${_ratio(ratios.cout_par_habitant_protege_dzd, formatCout)} / hab</b>
+            <small style="color: #6b7280; display: block; font-size: 6.8pt;">Bassin ~${ratios.population_protegee_hab != null ? ratios.population_protegee_hab : 'n.c.'} hab protégés</small>
         </div>
         <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 4px; padding: 5px 8px; font-size: 7.5pt;">
             <span style="color: #16a34a; display: block; font-size: 6.8pt; text-transform: uppercase; font-weight: 700;">Dommages annuels évités (EAD)</span>
-            <b style="color: #15803d; font-size: 8.5pt;">${formatCout(ratios.dommages_annuels_evites_dzd || 45000000)} / an</b>
-            <small style="color: #16a34a; display: block; font-size: 6.8pt;">Voirie, caves, RN4, pompage ONA</small>
+            <b style="color: #15803d; font-size: 8.5pt;">${_ratio(ratios.dommages_annuels_evites_dzd, formatCout)} / an</b>
+            <small style="color: #16a34a; display: block; font-size: 6.8pt;">Voirie, caves, pompage ONA</small>
         </div>
         <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 4px; padding: 5px 8px; font-size: 7.5pt;">
             <span style="color: #16a34a; display: block; font-size: 6.8pt; text-transform: uppercase; font-weight: 700;">Rentabilité socio-économique</span>
-            <b style="color: #15803d; font-size: 8.5pt;">Payback ${ratios.payback_annees || 5.3} ans &bull; TRI ${ratios.tri_pourcentage || 14.8}%</b>
-            <small style="color: #16a34a; display: block; font-size: 6.8pt;">VAN 20 ans @ 6% : +${((ratios.van_actualisee_20ans_dzd || 275761100) / 1000000).toFixed(1)} M DA</small>
+            <b style="color: #15803d; font-size: 8.5pt;">Payback ${ratios.payback_annees != null ? ratios.payback_annees + ' ans' : 'n.c.'} &bull; TRI ${ratios.tri_pourcentage != null ? ratios.tri_pourcentage + '%' : 'n.c.'}</b>
+            <small style="color: #16a34a; display: block; font-size: 6.8pt;">VAN 20 ans @ 6% : ${ratios.van_actualisee_20ans_dzd != null ? ((ratios.van_actualisee_20ans_dzd >= 0 ? '+' : '') + (ratios.van_actualisee_20ans_dzd / 1000000).toFixed(1) + ' M DA') : 'n.c.'}</small>
         </div>
     </div>
 
@@ -499,7 +499,7 @@ window._construireHtmlRapportDiagnostic = function(simDataOrParams, metaArg, kAr
                 <th style="width: 65px; text-align: right;">GDO (m³)</th>
                 <th style="width: 100px; text-align: right;">Investissement (DA)</th>
                 <th style="width: 110px;">Efficacité hydraulique</th>
-                <th style="width: 110px;">Impact voirie et RN4</th>
+                <th style="width: 110px;">Impact voirie</th>
                 <th style="width: 90px;">Risque aval oued</th>
                 <th style="width: 50px; text-align: center;">Score</th>
                 <th style="width: 75px; text-align: center;">Décision</th>

@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-11-27
+Date de modification : 2026-12-11
 Objet : Sections decisionnelles du story ReportLab (extrait de
          src/domain/rapport_diagnostic_story.py)
 ================================================================================
@@ -78,7 +78,12 @@ def _story_decisionnel(story, _section, _encadre_memo, ctx):
 
     # 8. Matrice des Risques & Plan d'Action
     story.extend(_section("2. PLAN D'ACTION PRIORISÉ ET MATRICE DES RISQUES"))
-    story.append(Paragraph(f"<b>Budget total estimé :</b> {formater_cout_dzd(gc.get('cout_global_estime_dzd', 0))}", style_corps))
+    # P3-32 — budget du PLAN D'ACTION (P1 + P2 + P3, = somme du tableau) ;
+    # le seul coût génie civil n'en est qu'une partie.
+    _budget_plan = (risk.get("synthese") or {}).get("cout_total_dzd")
+    if _budget_plan is None:
+        _budget_plan = gc.get('cout_global_estime_dzd', 0)
+    story.append(Paragraph(f"<b>Budget total du plan d'action :</b> {formater_cout_dzd(_budget_plan)}", style_corps))
     story.append(Spacer(1, 0.2 * cm))
 
     story.extend(_encadre_memo("Note de hiérarchisation multicritère - Expert risques", risk.get("note_technique", "")))
@@ -386,7 +391,11 @@ def _story_decisionnel(story, _section, _encadre_memo, ctx):
 
     economie = finance.get("economie_realisee_dzd", 0)
     econ_pct = finance.get("economie_pourcentage", 0)
-    story.append(Paragraph(f"<b>Économie scénario mixte :</b> {formater_cout_dzd(economie)} (-{econ_pct:.1f}%)", style_corps))
+    _pct = f" ({'-' if (economie or 0) >= 0 else '+'}{abs(econ_pct):.1f}%)" if isinstance(econ_pct, int | float) else ""
+    if (economie or 0) >= 0:
+        story.append(Paragraph(f"<b>Économie scénario mixte vs tout-réseau :</b> {formater_cout_dzd(economie)}{_pct}", style_corps))
+    else:
+        story.append(Paragraph(f"<b>Surcoût scénario mixte vs tout-réseau :</b> {formater_cout_dzd(-economie)}{_pct}", style_corps))
 
     story.extend(_encadre_memo("Analyse technico-économique - Expert financier", finance.get("note_technique", "")))
 
@@ -403,7 +412,7 @@ def _story_decisionnel(story, _section, _encadre_memo, ctx):
             Paragraph("<b>Dommages évités/an (DA)</b>", style_tableau_bold),
             Paragraph(formater_cout_dzd(ratios.get("dommages_annuels_evites_dzd", 0), inclure_unite=False), style_tableau),
             Paragraph("<b>Rentabilité</b>", style_tableau_bold),
-            Paragraph(f"Payback {ratios.get('payback_annees', 0):.1f} ans - TRI {ratios.get('tri_pourcentage', 0):.1f}%", style_tableau),
+            Paragraph(_texte_rentabilite(ratios), style_tableau),
         ]
     ]
     ratio_table = Table(ratio_rows, colWidths=[4.5 * cm, 4.5 * cm, 4.5 * cm, 4.5 * cm])
@@ -483,3 +492,12 @@ def _story_decisionnel(story, _section, _encadre_memo, ctx):
     story.append(var_table)
     story.append(Spacer(1, 0.4 * cm))
     _story_decisionnel_fin(story, _section, _encadre_memo, ctx)
+
+
+def _texte_rentabilite(ratios):
+    """Payback / TRI ; « n.c. » quand un indicateur n'est pas calculable."""
+    payback = ratios.get("payback_annees")
+    tri = ratios.get("tri_pourcentage")
+    txt_payback = f"{payback:.1f} ans" if isinstance(payback, int | float) else "n.c."
+    txt_tri = f"{tri:.1f}%" if isinstance(tri, int | float) else "n.c."
+    return f"Payback {txt_payback} - TRI {txt_tri}"

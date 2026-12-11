@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-04-20
- * Date de modification : 2026-11-08
+ * Date de modification : 2026-12-11
  * Objet : Génération et impression du rapport d'expertise technique officiel A4
  * ================================================================================
  */
@@ -268,40 +268,11 @@
                     `;
                 });
             } else {
+                // P3-32 — plus de tableau figé (chiffres d'une autre étude) en repli
                 varRows = `
-                    <tr>
-                        <td><b>Variante 1 : 100 % tout-réseau</b><br><small style="color:#6b7280;">Recalibrage intégral 7.6 km sans bassin</small></td>
-                        <td style="text-align: right;">7 591,9</td>
-                        <td style="text-align: right;">--</td>
-                        <td style="text-align: right; font-weight: 700;">${formatMontant(330964500)}</td>
-                        <td>100 % théorique (sans abattement de pointe)</td>
-                        <td>TRÈS ÉLEVÉ (coupure RN4, paralysie urbaine)</td>
-                        <td>TRÈS ÉLEVÉ (crue brute à l'exutoire)</td>
-                        <td style="text-align: center;">5,5 / 10</td>
-                        <td style="text-align: center;"><span class="badge badge-p1">NON RETENU</span></td>
-                    </tr>
-                    <tr>
-                        <td><b>Variante 2 : 100 % GDO pures</b><br><small style="color:#6b7280;">Bassin d'orage 18 500 m³ sans recalibrage réseau</small></td>
-                        <td style="text-align: right;">--</td>
-                        <td style="text-align: right;">18 500</td>
-                        <td style="text-align: right; font-weight: 700;">${formatMontant(112500000)}</td>
-                        <td>Partiel (~62 % réduction débordements)</td>
-                        <td>Faible (hors voies circulées)</td>
-                        <td>Faible (bon écrêtement)</td>
-                        <td style="text-align: center;">6,0 / 10</td>
-                        <td style="text-align: center;"><span class="badge badge-p2">INSUFFISANT</span></td>
-                    </tr>
-                    <tr style="background: #f0fdf4; font-weight: 600;">
-                        <td><b>Variante 3 : Mixte optimisée</b><br><small style="color:#6b7280;">Recalibrage ciblé 97 goulots + Bassin 6 595 m³</small></td>
-                        <td style="text-align: right;">4 112,8</td>
-                        <td style="text-align: right;">6 595</td>
-                        <td style="text-align: right; font-weight: 800; color: #16a34a;">${formatMontant(240384400)}</td>
-                        <td>100 % résorption intégrale (Saint-Venant vérifié)</td>
-                        <td>Modéré et phasable (P1 / P2)</td>
-                        <td>MINIMAL (pointe écrêtée de 1,73 à 0,65 m³/s)</td>
-                        <td style="text-align: center;"><b>9,2 / 10</b></td>
-                        <td style="text-align: center;"><span class="badge badge-p3" style="background: #16a34a;">RECOMMANDÉ</span></td>
-                    </tr>
+                    <tr><td colspan="9" style="text-align: center; color: #6b7280;">
+                        Analyse des variantes indisponible pour cette simulation.
+                    </td></tr>
                 `;
             }
 

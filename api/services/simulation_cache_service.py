@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-12-04
+Date de modification : 2026-12-11
 Objet : Cache disque et résolution GPKG versionné des simulations (empreintes, chemins, lecture/écriture).
 ================================================================================
 """
@@ -24,6 +24,12 @@ logger = logging.getLogger("swmm_platform.services.simulation_cache_service")
 # les simulations en cache calculées avec l'ancienne version.
 # v2 : intervalle RAINGAGES dérivé de la série (fix pluie diluée ~1/3).
 MOTEUR_VERSION_INP = "inp-gen-v2-raingage"
+
+# Version des agents d'expertise (src/domain/agents_expertise) : leurs
+# sorties sont stockées avec le résultat — un correctif d'agent doit
+# invalider les résultats en cache, sinon les anciens chiffres sont resservis.
+# v2 (P3-32) : agent financier dérivé du bassin, synthèse sur débordements.
+AGENTS_VERSION = "agents-v3-finance-derivee-synthese-prudente"
 
 
 def _resoudre_gpkg_versionne(db: Session, proj: Any):
@@ -162,6 +168,7 @@ def generer_cle_cache_simulation(gpkg_path: Path, payload: Any,
     # À incrémenter à chaque changement susceptible d'altérer le .inp.
     params_dict = {
         "moteur_version": MOTEUR_VERSION_INP,
+        "agents_version": AGENTS_VERSION,
         "gpkg_sha256": gpkg_sha256,
         "gpkg_size": gpkg_size,
         "cluster_id": str(getattr(payload, "cluster_id", None)),

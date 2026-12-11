@@ -3,14 +3,63 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-08
+Date de modification : 2026-12-11
 Objet : Agent Expert 5 : Chiffrage budgétaire DZD et priorisation financière
+        P3-32 — toutes les QUANTITÉS sont dérivées du bassin simulé (métré
+        GC, tronçons surchargés, volume GDO, surface) ; seuls les prix
+        unitaires restent des hypothèses, issues de l'étude de calage
+        d'origine (Cité 80 Logts) ramenées à l'unité. L'ancienne version
+        imprimait dans tous les rapports les chiffres de cette étude
+        (7 591,9 ml, 97 tronçons, 6 595 m³, 15 000 hab., TRI 14,8 %…).
 ================================================================================
 """
 
-from typing import Any, Dict
+from typing import Any, Dict, List, Optional
 
 from .common import formater_cout_dzd
+
+# Prix unitaires de calage (étude d'origine ramenée à l'unité)
+PRIX_RESEAU_REPLI_DZD_ML = 44_000.0       # BPU moyen DN400-DN800 si aucun métré GC
+COUT_BASSIN_DZD_M3 = 35_000_000.0 / 6595.0    # ≈ 5 307 DA/m³ (terrassement + régulation)
+COUT_NOUES_DZD_M3 = 8_500_000.0 / 6595.0      # ≈ 1 289 DA/m³ (noues, dépavements)
+COUT_RETENTION_PURE_DZD_M3 = 112_500_000.0 / 18500.0  # ≈ 6 081 DA/m³
+RATIO_VOLUME_GDO_PURE = 18500.0 / 6595.0      # rétention seule ≈ 2,8 × volume du mixte
+DENSITE_HAB_HA = 127.0                         # tissu urbain dense de référence
+DOMMAGES_EVITES_DZD_HAB_AN = 45_000_000.0 / 15000.0  # 3 000 DA/hab/an (EAD)
+TAUX_ACTUALISATION = 0.06                      # BTPH Algérie
+HORIZON_ANNEES = 20
+
+
+def _nombre(valeur: Any, defaut: float = 0.0) -> float:
+    """Valeur numérique ; le défaut ne s'applique qu'aux valeurs absentes."""
+    try:
+        return float(valeur) if valeur is not None else defaut
+    except (TypeError, ValueError):
+        return defaut
+
+
+def _facteur_actualisation(taux: float, annees: int) -> float:
+    if abs(taux) < 1e-9:
+        return float(annees)
+    return (1 - (1 + taux) ** -annees) / taux
+
+
+def _tri(investissement: float, flux_annuel: float, annees: int) -> Optional[float]:
+    """Taux de rentabilité interne (bissection) ; None s'il n'existe pas."""
+    if investissement <= 0 or flux_annuel <= 0 or flux_annuel * annees <= investissement:
+        return None
+    bas, haut = 0.0, 10.0
+    for _ in range(200):
+        milieu = (bas + haut) / 2
+        if flux_annuel * _facteur_actualisation(milieu, annees) > investissement:
+            bas = milieu
+        else:
+            haut = milieu
+    return round(bas * 100.0, 1)
+
+
+def _longueur(troncons: List[Dict[str, Any]]) -> float:
+    return sum(_nombre(t.get("longueur_m", t.get("longueur"))) for t in troncons or [])
 
 
 class AgentFinancierEtVariantes:
@@ -27,64 +76,68 @@ class AgentFinancierEtVariantes:
         kpis: Dict[str, Any],
         gc: Dict[str, Any],
         lid: Dict[str, Any],
-        meta: Dict[str, Any]
+        meta: Dict[str, Any],
     ) -> Dict[str, Any]:
-        cout_gc = float(gc.get("cout_global_estime_dzd") or 196884400.0)
-        ml_recalibre = float(gc.get("metres_lineaires_totaux") or 4112.8)
-        nb_troncons_gc = int(gc.get("nb_troncons_a_recalibrer") or 97)
+        cout_gc = _nombre(gc.get("cout_global_estime_dzd"))
+        ml_recalibre = _nombre(gc.get("metres_lineaires_totaux"))
+        nb_troncons_gc = int(_nombre(gc.get("nb_troncons_a_recalibrer"), len(gc.get("prescriptions") or [])))
+        prix_ml = cout_gc / ml_recalibre if ml_recalibre > 0 else PRIX_RESEAU_REPLI_DZD_ML
 
-        # Données de dimensionnement de gestion durable des ouvrages (GDO)
-        vol_lid = float(lid.get("volume_tampon_requis_m3") or 6595.0)
-        cout_bassin_dzd = 35000000.0  # Bassin d'écrêtement amont 6595 m³ (terrassement + régulation de fuite)
-        cout_noues_dzd = 8500000.0    # Noues d'infiltration et dépavements d'appoint
-        cout_gdo_mixte = cout_bassin_dzd + cout_noues_dzd  # 43 500 000 DZD
+        # Gestion durable des ouvrages (GDO) : volume dimensionné par l'agent 3
+        vol_lid = _nombre(lid.get("volume_tampon_requis_m3"))
+        cout_gdo_mixte = round(vol_lid * (COUT_BASSIN_DZD_M3 + COUT_NOUES_DZD_M3), 0)
 
-        # Variante 1 : 100% Tout-Réseau (Recalibrage Systématique de tous les tronçons surchargés sans rétention)
-        ml_v1 = 7591.9
-        nb_troncons_v1 = 347
-        cout_v1 = 330964500.0
+        # Variante 1 : tout-réseau — recalibrage de TOUS les tronçons surchargés,
+        # y compris ceux que l'agent GC juge suffisants (surcharge par remous).
+        remous = gc.get("conduites_suffisantes_remous") or []
+        ml_remous = _longueur(remous)
+        nb_troncons_v1 = nb_troncons_gc + len(remous)
+        ml_v1 = round(ml_recalibre + ml_remous, 1)
+        cout_v1 = round(cout_gc + ml_remous * prix_ml, 0)
 
-        # Variante 2 : 100% GDO & rétention pure (sans renforcement du réseau souterrain)
-        vol_v2 = 18500.0
-        cout_v2 = 112500000.0
+        # Variante 2 : rétention seule (sans renforcement du réseau)
+        vol_v2 = round(vol_lid * RATIO_VOLUME_GDO_PURE, 0)
+        cout_v2 = round(vol_v2 * COUT_RETENTION_PURE_DZD_M3, 0)
 
-        # Variante 3 : Mixte Optimisée (Scénario Recommandé DrainPilot)
-        cout_v3 = round(cout_gc + cout_gdo_mixte, 2)  # 240 384 400 DZD
-        economie_vs_v1 = round(cout_v1 - cout_v3, 2)  # 90 580 100 DZD (économie de ~27.4%)
-        economie_pct = round((economie_vs_v1 / cout_v1) * 100.0, 1)
+        # Variante 3 : mixte (recalibrage ciblé GC + GDO)
+        cout_v3 = round(cout_gc + cout_gdo_mixte, 0)
+        economie_vs_v1 = round(cout_v1 - cout_v3, 0)
+        # Sans tronçon à recalibrer, le tout-réseau coûte 0 : pourcentage sans objet
+        economie_pct = round(economie_vs_v1 / cout_v1 * 100.0, 1) if cout_v1 > 0 else None
 
-        # Indicateurs socio-économiques & Démographie
-        # Bassin versant Cité 80 Logts (~117.8 ha) : densité urbaine ~127 hab/ha => ~15 000 habitants protégés
-        pop_protegee = 15000
-        nb_debordements = int(kpis.get("flooded_nodes_count") or 131)
-        volume_orage_m3 = float(kpis.get("total_outflow_m3") or 8970.0)
+        # Indicateurs socio-économiques — population du bassin simulé
+        surface_ha = _nombre(meta.get("surface_totale_ha") or meta.get("total_area_ha"))
+        pop_protegee = int(round(surface_ha * DENSITE_HAB_HA))
+        nb_debordements = int(_nombre(kpis.get("flooded_nodes_count")))
+        volume_orage_m3 = _nombre(kpis.get("total_outflow_m3"))
+        dommages_annuels_evites_dzd = round(pop_protegee * DOMMAGES_EVITES_DZD_HAB_AN, 0)
 
-        # Ratios directeurs financiers
         cout_par_ml = round(cout_gc / ml_recalibre, 0) if ml_recalibre > 0 else 0.0
         cout_par_hab = round(cout_v3 / pop_protegee, 0) if pop_protegee > 0 else 0.0
         cout_par_debordement = round(cout_v3 / max(nb_debordements, 1), 0)
-        cout_par_m3_regule = round(cout_v3 / max(volume_orage_m3, 1.0), 1) if volume_orage_m3 > 0 else 0.0
+        cout_par_m3_regule = round(cout_v3 / volume_orage_m3, 1) if volume_orage_m3 > 0 else 0.0
+        payback_annees = (round(cout_v3 / dommages_annuels_evites_dzd, 1)
+                          if dommages_annuels_evites_dzd > 0 else None)
+        tri_pct = _tri(cout_v3, dommages_annuels_evites_dzd, HORIZON_ANNEES)
+        van_dzd = round(dommages_annuels_evites_dzd
+                        * _facteur_actualisation(TAUX_ACTUALISATION, HORIZON_ANNEES) - cout_v3, 0)
 
-        # Évaluation des dommages annuels moyens évités (EAD - Expected Annual Damages)
-        dommages_annuels_evites_dzd = 45000000.0  # 45.0 M DZD / an
-
-        # Temps de retour sur investissement socio-économique (Payback)
-        payback_annees = round(cout_v3 / dommages_annuels_evites_dzd, 1)  # ~5.3 ans
-
-        # Taux de rentabilité interne socio-économique (TRI)
-        tri_pct = 14.8
-
-        # Valeur Actuelle Nette (VAN) sur 20 ans au taux d'actualisation de 6.0% (BTPH Algérie)
-        taux_act = 0.06
-        annees = 20
-        facteur_act = (1 - (1 + taux_act) ** -annees) / taux_act  # ~11.4699
-        van_dzd = round((dommages_annuels_evites_dzd * facteur_act) - cout_v3, 0)  # +275 761 100 DZD
+        q_pointe = _nombre(kpis.get("peak_outflow_m3s"))
+        nb_goulots = len(gc.get("prescriptions_structurelles") or [])
+        pct_txt = f" ({abs(economie_pct):.1f}%)" if economie_pct is not None else ""
+        comparaison_v1 = (
+            f"une économie nette de {formater_cout_dzd(economie_vs_v1)}{pct_txt}"
+            if economie_vs_v1 >= 0 else
+            f"un surcoût de {formater_cout_dzd(-economie_vs_v1)}{pct_txt.replace('(', '(+')}, "
+            f"contrepartie de l'écrêtement de la pointe"
+        )
 
         variantes = [
             {
                 "id": "V1",
                 "nom": "Variante 1 : 100 % tout-réseau (recalibrage des collecteurs seul)",
-                "description": "Recalibrage étendu de l'ensemble des collecteurs surchargés sans ouvrage de rétention amont.",
+                "description": (f"Recalibrage de l'ensemble des {nb_troncons_v1} tronçons surchargés "
+                                "(remous compris), sans ouvrage de rétention amont."),
                 "recalibrage_ml": ml_v1,
                 "nb_troncons": nb_troncons_v1,
                 "volume_retention_m3": 0,
@@ -93,12 +146,13 @@ class AgentFinancierEtVariantes:
                 "cout_total_dzd": cout_v1,
                 "gain_hydraulique": "100 % théorique (sans écrêtement de pointe)",
                 "emprise_fonciere": "Nulle (travaux intégralement sous voirie)",
-                "impact_voirie": "TRÈS ÉLEVÉ (7.6 km de tranchées en zone dense, paralysie circulation RN4)",
-                "risque_aval": "TRÈS ÉLEVÉ (report direct de la pointe de crue sans régulation vers l'oued)",
+                "impact_voirie": f"ÉLEVÉ ({ml_v1:.0f} ml de tranchées sous voirie)",
+                "risque_aval": "ÉLEVÉ (report direct de la pointe de crue sans régulation vers le milieu récepteur)",
                 "delai_mois": "18 à 24 mois",
                 "score_resilience": 5.5,
                 "statut": "NON RETENU",
-                "avis_expert": "Déconseillé : surcoût massif de +90.6 M DZD et risques majeurs de surinondation à l'exutoire aval."
+                "avis_expert": ("Déconseillé : la pointe de crue est transférée sans régulation au milieu "
+                                "récepteur aval."),
             },
             {
                 "id": "V2",
@@ -111,33 +165,40 @@ class AgentFinancierEtVariantes:
                 "cout_retention_dzd": cout_v2,
                 "cout_total_dzd": cout_v2,
                 "gain_hydraulique": "Partiel (~62 % de réduction des débordements)",
-                "emprise_fonciere": "TRÈS ÉLEVÉE (~2.5 à 3.0 hectares requis dans un tissu urbain dense)",
+                "emprise_fonciere": f"ÉLEVÉE (~{vol_v2 / 1.8 / 10000:.2f} ha à 1,8 m de profondeur utile)",
                 "impact_voirie": "Faible (travaux en dehors des voies circulées)",
                 "risque_aval": "Faible (bon abattement des débits de pointe)",
                 "delai_mois": "12 à 15 mois (si disponibilité foncière immédiate)",
                 "score_resilience": 6.0,
                 "statut": "INSUFFISANT",
-                "avis_expert": "Insuffisant isolément : ne résout pas les goulots d'étranglement physiques (Ø800→Ø500) ni les contre-pentes locales."
+                "avis_expert": (f"Insuffisant isolément : ne résout pas le déficit capacitaire intrinsèque des "
+                                f"{nb_troncons_gc} tronçons à recalibrer"
+                                + (f" ni les {nb_goulots} goulots d'étranglement géométriques." if nb_goulots else ".")),
             },
             {
                 "id": "V3",
                 "nom": "Variante 3 : Mixte optimisée — recalibrage ciblé et rétention amont (scénario recommandé)",
-                "description": "Recalibrage chirurgical des seuls 97 tronçons déficitaires intrinsèques couplé au bassin d'écrêtement amont (6 595 m³) et noues paysagères.",
+                "description": (f"Recalibrage ciblé des {nb_troncons_gc} tronçons à déficit capacitaire intrinsèque "
+                                f"({ml_recalibre:.1f} ml) couplé à un bassin d'écrêtement amont ({vol_lid:,.0f} m³) "
+                                "et à des noues paysagères.").replace(",", " "),
                 "recalibrage_ml": ml_recalibre,
                 "nb_troncons": nb_troncons_gc,
                 "volume_retention_m3": vol_lid,
                 "cout_reseau_dzd": cout_gc,
                 "cout_retention_dzd": cout_gdo_mixte,
                 "cout_total_dzd": cout_v3,
-                "gain_hydraulique": "100% de résorption théorique des débordements (modélisation Saint-Venant vérifiée)",
-                "emprise_fonciere": "Modérée (~0.8 ha en tête de bassin sur domaine communal)",
-                "impact_voirie": "Modéré et phasable (4.1 km de collecteurs ciblés, phasage P1 à 3 mois / P2 à 12 mois)",
-                "risque_aval": "MINIMAL (écrêtement de la pointe de crue de 1.73 m³/s à 0.65 m³/s vers l'oued)",
+                "gain_hydraulique": "Résorption des débordements visée (à confirmer par simulation de la variante)",
+                "emprise_fonciere": f"Modérée (~{_nombre(lid.get('surface_bassin_m2')):.0f} m² de bassin en tête de réseau)",
+                "impact_voirie": (f"Modéré et phasable ({ml_recalibre:.0f} ml de collecteurs ciblés, "
+                                  "phasage P1 à 3 mois / P2 à 12 mois)"),
+                "risque_aval": (f"MINIMAL (écrêtement de la pointe de {q_pointe:.2f} m³/s, abattement "
+                                "visé 35 à 45 % par la GDO)"),
                 "delai_mois": "10 à 14 mois",
                 "score_resilience": 9.2,
                 "statut": "RECOMMANDÉ OFFICIELLEMENT",
-                "avis_expert": "Solution optimale : assure l'intégrité hydraulique complète avec une économie nette de 90.6 M DZD (-27.4%) par rapport au tout-réseau."
-            }
+                "avis_expert": (f"Solution recommandée : traite le déficit capacitaire et écrête la pointe, pour "
+                                f"{comparaison_v1} par rapport au tout-réseau."),
+            },
         ]
 
         # Variante 0 : Raccordement opportuniste immédiat vers ouvrages orphelins (si applicable)
@@ -181,17 +242,25 @@ class AgentFinancierEtVariantes:
                 f"par rapport aux travaux lourds de renouvellement de voirie ({formater_cout_dzd(cout_gc)}). "
             )
 
+        rentabilite = (
+            f"un temps de retour (Payback) de {payback_annees} ans, "
+            + (f"un Taux de Rentabilité Interne (TRI) de {tri_pct}%, " if tri_pct is not None
+               else "sans taux de rentabilité interne positif sur 20 ans, ")
+            if payback_annees is not None else "aucun dommage évité chiffrable (surface inconnue), "
+        )
         note_financiere = (
-            note_v0_prefix +
-            f"L'analyse multi-critères démontre la supériorité technico-économique de la Variante 3 (Mixte Optimisée). "
-            f"En limitant le renouvellement de conduites aux 97 tronçons à déficit capacitaire avéré ({ml_recalibre:.1f} ml) "
-            f"et en intégrant un bassin d'écrêtement amont de {vol_lid:.0f} m³, le coût global du projet est ramené à "
-            f"{formater_cout_dzd(cout_v3)}, dégageant une économie immédiate de {formater_cout_dzd(economie_vs_v1)} ({economie_pct}%) par rapport au schéma classique "
-            f"de recalibrage systématique ({formater_cout_dzd(cout_v1)}). "
-            f"Sur le plan socio-économique, avec des dommages annuels moyens évités estimés à {formater_cout_dzd(dommages_annuels_evites_dzd)}/an, "
-            f"l'investissement présente un temps de retour (Payback) de {payback_annees} ans, un Taux de Rentabilité Interne (TRI) de {tri_pct}%, "
-            f"et une Valeur Actuelle Nette (VAN sur 20 ans @ 6%) de +{formater_cout_dzd(van_dzd)}. Ce scénario constitue la référence opposable "
-            f"recommandée pour la validation en Commission des Marchés Publics et l'arbitrage budgétaire DRE/ONA."
+            note_v0_prefix
+            + f"L'analyse multi-critères retient la Variante 3 (Mixte Optimisée). En limitant le renouvellement "
+            f"de conduites aux {nb_troncons_gc} tronçons à déficit capacitaire avéré ({ml_recalibre:.1f} ml) et en "
+            f"intégrant un bassin d'écrêtement amont de {vol_lid:.0f} m³, le coût global du projet s'établit à "
+            f"{formater_cout_dzd(cout_v3)}, soit {comparaison_v1} par rapport au recalibrage de l'ensemble des "
+            f"{nb_troncons_v1} tronçons surchargés ({formater_cout_dzd(cout_v1)}). "
+            f"Sur le plan socio-économique, pour environ {pop_protegee} habitants protégés "
+            f"({surface_ha:.1f} ha à {DENSITE_HAB_HA:.0f} hab/ha) et des dommages annuels moyens évités estimés à "
+            f"{formater_cout_dzd(dommages_annuels_evites_dzd)}/an, l'investissement présente {rentabilite}"
+            f"et une Valeur Actuelle Nette (VAN sur 20 ans @ 6%) de {'+' if van_dzd >= 0 else ''}"
+            f"{formater_cout_dzd(van_dzd)}. Hypothèses de prix unitaires : étude de calage DrainPilot "
+            f"(à actualiser selon le BPU du maître d'ouvrage)."
         )
 
         return {
@@ -210,8 +279,7 @@ class AgentFinancierEtVariantes:
                 "payback_annees": payback_annees,
                 "tri_pourcentage": tri_pct,
                 "van_actualisee_20ans_dzd": van_dzd,
-                "taux_actualisation_pct": taux_act * 100.0
+                "taux_actualisation_pct": TAUX_ACTUALISATION * 100.0
             },
             "note_technique": note_financiere
         }
-
