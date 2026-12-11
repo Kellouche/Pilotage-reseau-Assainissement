@@ -145,7 +145,7 @@ def _lignes_parametres(simulation_data: Dict[str, Any]) -> List[str]:
         lignes.append("Scénario : " + (scenario if len(scenario) <= 52 else scenario[:49] + "…"))
     pluie, duree = simulation_data.get("total_precipitation_mm"), meta.get("duree_heures")
     if pluie is not None:
-        lignes.append(f"Pluie : {float(pluie):.1f} mm"
+        lignes.append(f"Pluie appliquée par SWMM : {float(pluie):.1f} mm"
                       + (f" — Durée : {float(duree):.1f} h" if duree is not None else ""))
     surface = meta.get("surface_totale_ha") or meta.get("total_area_ha")
     if surface is not None:
@@ -161,8 +161,8 @@ def _lignes_parametres(simulation_data: Dict[str, Any]) -> List[str]:
     n_charge = simulation_data.get("surcharged_nodes_count")
     if n_inondes is not None or n_charge is not None:
         # surcharged_nodes_count du moteur inclut les nœuds débordants
-        lignes.append(f"Débordement : {n_inondes if n_inondes is not None else '—'} — "
-                      f"En charge (débordements inclus) : {n_charge if n_charge is not None else '—'}")
+        lignes.append(f"Regards débordants : {n_inondes if n_inondes is not None else '—'} — "
+                      f"regards en charge (débordements inclus) : {n_charge if n_charge is not None else '—'}")
     return lignes
 
 

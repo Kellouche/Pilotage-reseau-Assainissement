@@ -4,102 +4,23 @@ Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-10
 Date de modification : 2026-12-11
-Objet : Générateur PDF du Rapport d'Expertise Hydraulique Complet (ReportLab)
+Objet : Générateur PDF du rapport d'expertise hydraulique (ReportLab).
+        P3-35 — refonte : structure d'étude de bureau d'ingénierie (synthèse,
+        données et hypothèses, résultats, diagnostic et travaux, variantes,
+        conclusions, annexes), charte unique (rapport_pdf_charte), chiffres
+        tirés d'une source unique (rapport_pdf_indicateurs), sommaire et
+        signets automatiques (multiBuild).
 ================================================================================
 """
 
 import io
-from functools import partial
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Optional
 
-from reportlab.lib import colors
-from reportlab.lib.pagesizes import A4, landscape
-from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
-from reportlab.lib.units import cm
-from reportlab.lib.utils import ImageReader
-from reportlab.pdfgen import canvas as pdf_canvas
-from reportlab.platypus import (
-    BaseDocTemplate,
-    Flowable,
-    Frame,
-    Image,
-    PageBreak,
-    PageTemplate,
-    Paragraph,
-    Spacer,
-    Table,
-    TableStyle,
-)
-from src.domain.pdf_filigrane import dessiner_filigrane
-from src.domain.rapport_carte_reseau import _generer_carte_reseau_png  # noqa: F401
-
-# Palette « guide pro » (référence : documents commerciaux soignés)
-_COULEUR_NAVY = '#1a4a7a'
-_COULEUR_BLEU = '#2d7ab3'
-_COULEUR_VERT = '#2e7d32'
-_COULEUR_GRIS = '#6b7280'
-_COULEUR_BLEU_CLAIR = '#edf3fa'
-_COULEUR_VERT_CLAIR = '#eef4ee'
-_COULEUR_NOIR = '#1a1a1a'
-
-
-class _CanvasNumerote(pdf_canvas.Canvas):
-    """Canvas ReportLab : en-tête courant, pied de page et pagination « Page X / Y »."""
-
-    def __init__(self, *args, watermark: Optional[str] = None, **kwargs):
-        super().__init__(*args, **kwargs)
-        self._etats_sauvegardes = []
-        self._watermark = watermark
-
-    def showPage(self):
-        self._etats_sauvegardes.append(dict(self.__dict__))
-        self._startPage()
-
-    def save(self):
-        total_pages = len(self._etats_sauvegardes)
-        for etat in self._etats_sauvegardes:
-            self.__dict__.update(etat)
-            self._dessiner_pagination(total_pages)
-            pdf_canvas.Canvas.showPage(self)
-        pdf_canvas.Canvas.save(self)
-
-    def _dessiner_pagination(self, total_pages):
-        self.saveState()
-        w_page, h_page = self._pagesize
-        if self._pageNumber > 1:
-            # En-tête courant (absent de la page de garde)
-            self.setFont("Times-Roman", 7)
-            self.setFillColor(colors.HexColor(_COULEUR_GRIS))
-            self.drawString(1.5 * cm, h_page - 0.9 * cm,
-                            "DrainPilot 5.2 - Rapport d'expertise hydraulique SWMM")
-            self.drawRightString(w_page - 1.5 * cm, h_page - 0.9 * cm,
-                                 "EPA SWMM 5.2 - Saint-Venant 1D")
-            self.setStrokeColor(colors.HexColor('#e5e7eb'))
-            self.setLineWidth(0.5)
-            self.line(1.5 * cm, h_page - 1.05 * cm, w_page - 1.5 * cm, h_page - 1.05 * cm)
-        # Pagination centrée en pied de page
-        self.setFont("Times-Roman", 7)
-        self.setFillColor(colors.HexColor(_COULEUR_GRIS))
-        self.drawCentredString(w_page / 2.0, 0.9 * cm, f"Page {self._pageNumber} / {total_pages}")
-        self.restoreState()
-        if self._watermark:
-            dessiner_filigrane(self, self._watermark)
-
-
-class _MarqueurSection(Flowable):
-    """Flowable invisible qui enregistre le numéro de page où une section démarre."""
-
-    def __init__(self, entree):
-        super().__init__()
-        self._entree = entree
-        self.width = 0
-        self.height = 0.01
-
-    def wrap(self, aw, ah):
-        return (0, self.height)
-
-    def draw(self):
-        self._entree["page"] = self.canv.getPageNumber()
+from reportlab.platypus import PageBreak
+from src.domain import rapport_pdf_charte as ch
+from src.domain.rapport_carte_reseau import _generer_carte_reseau_png
+from src.domain.rapport_pdf_gabarit import DocumentRapport, Titres, sommaire
+from src.domain.rapport_pdf_indicateurs import calculer_indicateurs
 
 
 def formater_cout_dzd(montant: Any, avec_decimales: bool = True, inclure_unite: bool = True) -> str:
@@ -108,10 +29,8 @@ def formater_cout_dzd(montant: Any, avec_decimales: bool = True, inclure_unite: 
         val = float(montant or 0.0)
     except (ValueError, TypeError):
         val = 0.0
-    if avec_decimales:
-        s = f"{val:,.2f}".replace(",", " ").replace(".", ",")
-    else:
-        s = f"{val:,.0f}".replace(",", " ")
+    s = (f"{val:,.2f}".replace(",", " ").replace(".", ",") if avec_decimales
+         else f"{val:,.0f}".replace(",", " "))
     return f"{s} DA" if inclure_unite else s
 
 
@@ -121,235 +40,72 @@ def formater_nombre_fr(val: Any, decimales: int = 3) -> str:
         fval = float(val or 0.0)
     except (ValueError, TypeError):
         fval = 0.0
-    fmt = f"{{:,.{decimales}f}}"
-    return fmt.format(fval).replace(",", " ").replace(".", ",")
+    return f"{fval:,.{decimales}f}".replace(",", " ").replace(".", ",")
 
 
-def creer_tableau_ou_ras(rows: List[List[Any]], col_widths: List[float], style_tableau: Any, style_tableau_bold: Any, message_ras: str = "RAS") -> Any:
-    """
-    Crée un tableau ReportLab ou retourne un message RAS si le tableau est vide.
-
-    Args:
-        rows: Liste des lignes du tableau (chaque ligne est une liste de Paragraph)
-        col_widths: Largeurs des colonnes en cm
-        style_tableau: Style pour les cellules normales
-        style_tableau_bold: Style pour les cellules en gras
-        message_ras: Message à afficher si le tableau est vide
-
-    Returns:
-        Table ou Paragraph avec message RAS
-    """
-    # Vérifier si le tableau a des données (plus que l'en-tête)
-    if len(rows) <= 1:
-        return Paragraph(f"<b>{message_ras}</b>", style_tableau)
-
-    return Table(rows, colWidths=col_widths)
-
-
-def _creer_document_pdf(buffer: io.BytesIO, titre: Optional[str] = None) -> BaseDocTemplate:
-    """Document PDF avec gabarits portrait (A4) et paysage (A4) pour la cartographie."""
-    doc = BaseDocTemplate(
-        buffer,
-        pagesize=A4,
-        leftMargin=1.5 * cm,
-        rightMargin=1.5 * cm,
-        topMargin=1.5 * cm,
-        bottomMargin=1.5 * cm,
-        title=titre or "Rapport d'expertise hydraulique",
-    )
-    frame_port = Frame(1.5 * cm, 1.5 * cm, A4[0] - 3 * cm, A4[1] - 3 * cm, id='normal')
-    lw_pays, lh_pays = landscape(A4)
-    frame_pays = Frame(1.5 * cm, 1.5 * cm, lw_pays - 3 * cm, lh_pays - 3 * cm, id='paysage')
-    doc.addPageTemplates([
-        PageTemplate(id='Portrait', frames=frame_port, pagesize=A4),
-        PageTemplate(id='Paysage', frames=frame_pays, pagesize=landscape(A4),
-                     autoNextPageTemplate='Portrait'),
-    ])
-    return doc
-
-
-def _flowable_carte_reseau(simulation_data: Dict[str, Any]) -> Optional[Image]:
-    """Retourne un flowable Image ReportLab de la cartographie, ou None."""
-    png = _generer_carte_reseau_png(simulation_data)
-    if not png:
-        return None
+def _agents_recalcules(simulation_data: Dict[str, Any]) -> Dict[str, Any]:
+    """Sorties des agents, volet décisionnel (finance, synthèse) recalculé
+    depuis les sorties stockées des agents 1-4 (P3-32)."""
+    kpis = simulation_data.get("kpis", simulation_data)
+    meta = simulation_data.get("meta", {})
+    agents = kpis.get("agents_expertise", simulation_data.get("agents_expertise", {})) or {}
     try:
-        w_px, h_px = ImageReader(io.BytesIO(png)).getSize()
+        from src.domain.agents_expertise.orchestrateur import recalculer_volet_decisionnel
+        return recalculer_volet_decisionnel(agents, kpis, meta)
     except Exception:
-        return None
-    largeur = 17.5 * cm
-    hauteur = largeur * (h_px / max(w_px, 1))
-    hauteur_max = 13.0 * cm
-    if hauteur > hauteur_max:
-        hauteur = hauteur_max
-        largeur = hauteur * (w_px / max(h_px, 1))
-    img = Image(io.BytesIO(png), width=largeur, height=hauteur)
-    img.hAlign = "CENTER"
-    return img
+        return agents
 
 
 def generer_pdf_rapport_diagnostic(
     simulation_data: Dict[str, Any],
     project_name: Optional[str] = None,
-    watermark: Optional[str] = None
+    watermark: Optional[str] = None,
+    organisme: Optional[str] = None,
 ) -> bytes:
     """
-    Génère le rapport d'expertise hydraulique complet (PDF ReportLab) conforme
-    aux référentiels techniques pour transmission à la direction technique.
+    Génère le rapport d'expertise hydraulique (PDF) d'une simulation SWMM.
 
     Args:
-        simulation_data: Résultats complets de la simulation SWMM (meta, kpis, agents_expertise, buffer_sensitivity)
-        project_name: Nom du projet/réseau (optionnel, extrait de meta sinon)
+        simulation_data: résultats complets de la simulation (meta, kpis,
+            node_results, conduit_results, agents_expertise, provenance…).
+        project_name: nom du réseau (sinon tiré de la simulation).
+        watermark: filigrane éventuel (offre d'essai).
+        organisme: organisation destinataire (cartouche « Maître d'ouvrage »).
 
     Returns:
-        Octets bruts du fichier PDF généré.
+        Octets du fichier PDF.
     """
-    buffer = io.BytesIO()
-    doc = _creer_document_pdf(
-        buffer,
-        titre=f"Rapport d'expertise hydraulique - {project_name or 'Réseau Urbain'}"
-    )
+    from src.domain.rapport_pdf_story_conclusion import story_annexes, story_conclusion, story_economie
+    from src.domain.rapport_pdf_story_donnees import story_donnees
+    from src.domain.rapport_pdf_story_resultats import story_resultats
+    from src.domain.rapport_pdf_story_synthese import story_garde, story_synthese
+    from src.domain.rapport_pdf_story_travaux import story_travaux
 
-    styles = getSampleStyleSheet()
-
-    # Styles personnalisés
-    style_section = ParagraphStyle(
-        'SectionTitre',
-        parent=styles['Heading2'],
-        fontName='Times-Bold',
-        fontSize=14,
-        leading=18,
-        textColor=colors.HexColor('#1a4a7a'),
-        spaceBefore=12,
-        spaceAfter=6
-    )
-
-    ParagraphStyle(
-        'SousSection',
-        parent=styles['Heading3'],
-        fontName='Times-Bold',
-        fontSize=10.5,
-        leading=14,
-        textColor=colors.HexColor('#2d7ab3'),
-        spaceBefore=6,
-        spaceAfter=3
-    )
-
-    style_corps = ParagraphStyle(
-        'CorpsTexte',
-        parent=styles['Normal'],
-        fontName='Times-Roman',
-        fontSize=11,
-        leading=15,
-        textColor=colors.HexColor('#1e293b'),
-        alignment=4  # Justifié
-    )
-
-    style_tableau = ParagraphStyle(
-        'TableauTexte',
-        parent=styles['Normal'],
-        fontName='Times-Roman',
-        fontSize=8.5,
-        leading=11,
-        textColor=colors.HexColor('#0f172a'),
-        alignment=4  # Justifié
-    )
-
-    style_tableau_bold = ParagraphStyle(
-        'TableauTexteBold',
-        parent=styles['Normal'],
-        fontName='Times-Bold',
-        fontSize=8.5,
-        leading=11,
-        textColor=colors.HexColor('#0f172a'),
-        alignment=4  # Justifié
-    )
-
-    style_agent_memo = ParagraphStyle(
-        'AgentMemo',
-        parent=styles['Normal'],
-        fontName='Times-Roman',
-        fontSize=10.5,
-        leading=14,
-        textColor=colors.HexColor('#1e293b'),
-        leftIndent=4,
-        rightIndent=4,
-        spaceBefore=4,
-        spaceAfter=4,
-        alignment=4  # Justifié
-    )
-
-    style_agent_title = ParagraphStyle(
-        'AgentTitle',
-        parent=styles['Normal'],
-        fontName='Times-Bold',
-        fontSize=10.5,
-        leading=14,
-        textColor=colors.HexColor('#2d7ab3'),
-        spaceBefore=4,
-        spaceAfter=2
-    )
-
-    # P3-32 — carte calculée une seule fois pour CE rapport, partagée par
-    # les deux passes (mesure du sommaire + rendu final).
+    agents = _agents_recalcules(simulation_data)
+    ind = calculer_indicateurs(simulation_data, agents, project_name, organisme)
+    kpis = simulation_data.get("kpis", simulation_data)
+    buffer_sens = kpis.get("buffer_sensitivity", simulation_data.get("buffer_sensitivity", {})) or {}
+    # Carte calculée une seule fois pour CE rapport (P3-32 : jamais de cache
+    # inter-rapports) ; le multiBuild réutilise la même image à chaque passe.
     carte_png = _generer_carte_reseau_png(simulation_data)
 
-    def _construire_story():
-        from src.domain.rapport_diagnostic_story import _construire_story_rapport
-        return _construire_story_rapport(
-            simulation_data, project_name, styles,
-            style_section, style_corps, style_tableau, style_tableau_bold,
-            style_agent_memo, style_agent_title, carte_png=carte_png,
-        )
+    st = ch.Styles()
+    titres = Titres(st)
+    story = story_garde(ind, st) + [PageBreak()] + sommaire(st)
+    story += story_synthese(ind, agents.get("synthese_executive") or {}, titres, st)
+    story += story_donnees(simulation_data, ind, titres, st)
+    story += story_resultats(simulation_data, agents.get("diagnostic_causal") or {}, ind, carte_png, titres, st)
+    story += story_travaux(agents, ind, titres, st)
+    story += story_economie(agents.get("analyse_variantes_financiere") or {}, ind, titres, st)
+    story += story_conclusion(ind, titres, st)
+    story += story_annexes(simulation_data, ind, buffer_sens, titres, st,
+                           diag=agents.get("diagnostic_causal") or {})
 
-    story_mesure, sections_marquees, idx_apres_garde = _construire_story()
-    # ======================================================================
-    # SOMMAIRE — double passe : 1re passe pour mesurer les pages réelles des
-    # sections, puis insertion du sommaire (1 page) et décalage +1.
-    # ======================================================================
-    buffer_mesure = io.BytesIO()
-    doc_mesure = _creer_document_pdf(buffer_mesure)
-    canvasmaker = partial(_CanvasNumerote, watermark=watermark)
-    doc_mesure.build(story_mesure, canvasmaker=canvasmaker)
-    buffer_mesure.close()
-
-    style_toc_titre = ParagraphStyle(
-        'TocTitre', fontName='Times-Bold', fontSize=18, leading=24,
-        alignment=1, textColor=colors.HexColor(_COULEUR_NAVY),
-        spaceAfter=10
-    )
-    style_toc_page = ParagraphStyle(
-        'TocPage', fontName='Times-Roman', fontSize=9.5, leading=13,
-        textColor=colors.HexColor(_COULEUR_GRIS)
-    )
-    toc_rows = [[Paragraph("<b>SOMMAIRE</b>", style_toc_titre), ""]]
-    for entree in sections_marquees:
-        page_reelle = (entree["page"] or 1) + 1
-        toc_rows.append([
-            Paragraph(entree["titre"].replace(" & ", " et "), style_corps),
-            Paragraph(str(page_reelle), style_toc_page),
-        ])
-    toc_table = Table(toc_rows, colWidths=[15.5 * cm, 2 * cm])
-    toc_table.setStyle(TableStyle([
-        ('VALIGN', (0, 0), (-1, -1), 'TOP'),
-        ('LINEBELOW', (0, 1), (-1, -2), 0.4, colors.HexColor('#e2e8f0')),
-        ('LINEBELOW', (0, -1), (-1, -1), 1.2, colors.HexColor(_COULEUR_NAVY)),
-        ('TOPPADDING', (0, 0), (-1, -1), 4),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
-        ('LEFTPADDING', (0, 0), (0, -1), 0),
-        ('RIGHTPADDING', (-1, 0), (-1, -1), 0),
-        ('ALIGN', (-1, 0), (-1, -1), 'RIGHT'),
-    ]))
-    toc_flowables = [Spacer(1, 1.5 * cm), toc_table]
-
-    story_final, _, _ = _construire_story()
-    story_final = (
-        story_final[:idx_apres_garde]
-        + toc_flowables
-        + [PageBreak()]
-        + story_final[idx_apres_garde:]
-    )
-    doc.build(story_final, canvasmaker=canvasmaker)
-    pdf_bytes = buffer.getvalue()
-    buffer.close()
-    return pdf_bytes
+    entete = {"bassin": ind.bassin, "projet": ind.projet, "reference": ind.reference,
+              "date": ind.date_edition}
+    buffer = io.BytesIO()
+    doc = DocumentRapport(buffer, entete, watermark=watermark,
+                          title=f"Diagnostic hydraulique — {ind.bassin}",
+                          author="DrainPilot 5.2", subject="Rapport d'expertise hydraulique EPA SWMM 5.2")
+    doc.multiBuild(story)
+    return buffer.getvalue()
