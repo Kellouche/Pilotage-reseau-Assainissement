@@ -45,7 +45,7 @@
 |---|---|---|---|---|---|
 | **P0** | Sécurité & vérité documentaire | 18 | 17 | Quasi bouclée — reste P0-04 | §2.4 |
 | **P1** | Industrialisation (Docker, CI, calcul async, état partagé, observabilité) | 67 | 65 | **QUASI TERMINÉE** — reste P1-31/32 (CI) | §3.12 |
-| **P2** | Fiabilité métier & Contrôle Qualité V2 | 30 | 22 (+1~) | **En cours** — P2-01/02/03, P2-21, P2-24→26, P2-28 restantes | §4.7 |
+| **P2** | Fiabilité métier & Contrôle Qualité V2 | 31 | 23 (+1~) | **En cours** — P2-01/02/03, P2-21, P2-24→26, P2-28 restantes | §4.7 |
 | **P3** | UX, accessibilité, i18n | 30 | 0 | Non démarrée (chantier `/qualite` y contribue) | §5.7 |
 | **P4** | Mobile terrain offline-first | 20 | 0 | Non démarrée | §6.5 |
 | **P5** | Enrichissement produit & API publique | 22 | 0 | Non démarrée | §7.6 |
@@ -380,6 +380,7 @@
 - [ ] **P2-28 · P2 · M — Rapport PDF** : refléter les hypothèses par défaut et la qualité des données (score disjoint) ; filigrane du plan.
 - [x] **P2-29 · P3 · S — Clarifier le statut des « agents »** (règles déterministes vs modèle de langage) dans la doc produit et les rapports.
 - [x] **P2-30 · P2 · S — Mise à jour de `docs/03` et `docs/05`** : remesurer tous les chiffres cités (règle d'or documentaire).
+- [x] **P2-32 · P1 · M — Regards isolés dans le score et le verdict qualité** : catégorie `regards_isoles` (module central `src/domain/qualite_regards_isoles.py`, décompte unique moteur = graphe = carte) ; topologie = 100 × (1 − Σpén. conduites/nb conduites − Σpén. regards/nb regards) ; verdict plafonné au-delà de `verdict_regards_isoles_max_pct` (5 %) et à « à surveiller » si le contrôle n'a pu être fait ; deux populations affichées sur `/qualite`.
 
 **Porte de sortie P2** : précision/rappel mesurés et conformes aux seuils ; paramètres hydrologiques explicites ; bilan de continuité tracé ; aucun fichier nouveau > 600 lignes ; doc 03/05 remesurées.
 
@@ -547,6 +548,8 @@ Test « 72 h hors-ligne » sans perte ; 0 jeton en clair ; conflits tous arbitra
 | 2026-11-29 | P0-10 | Licences signées Ed25519 : `api/core/license_token.py` (SP-LIC2.<payload>.<sig>, vérif hors-ligne), table `license_revocations` + endpoint `/admin/licenses/revoke`, émission signée à l'approbation BC si `LICENSE_PRIVATE_KEY_B64` configurée — 12 tests `test_p0_10_license_signed.py` | commit dédié |
 | 2026-12-06 | — | **Reprise de pilotage** : tableau §1 resynchronisé avec l'état réel des cases (P0 17/18, P1 64/67, P2 18/30+1~). P1 quasi terminée — solde : P1-05 (protection `master`, action admin GitHub manuelle), P1-31 (Trivy, verdict au prochain run CI), P1-32 (smoke test compose CI). Chantier `/qualite` (perf `/scores-bassins` 24 s→1,6 s, filtres/bassins/N3, grille filtres) mené en session UX — alimente P2-12 et prépare P3-11 | ce fichier §1/§9 |
 | 2026-12-06 | P1-05 | **Protection `master` activée** (ruleset GitHub par le propriétaire) : push direct refusé, PR + checks CI obligatoires → bascule effective de la livraison sur branche + PR (AGENTS.md §1 mis à jour ; `gh` absent → PR via lien de comparaison) | ce fichier §1/§9 |
+| 2026-12-11 | P2-32 | Regards isolés comptés (essai de l'agent SubQ Savant, 4 itérations relues : `cafc159`, `4bc926e`, `1b1baed`, `524f9e5`). Topologie mesurée : Ville 99,4 → 97,8 % (conduites 105/10 295, regards 214/10 538) ; Hay Gaz 100,0 → 85,1 % (regards 25/126). Empreinte des caches d'audit passée en v3 (recalcul de tous les audits persistés) | `tests/test_p2_32_regards_isoles.py` |
+| 2026-12-11 | — | Backlog issu de P2-32 : modale de détail (`qualite_table_modals.js`) et KPI par bassin (`qualite_bassins.js`) encore mono-population pour la topologie ; `src/analyse_qualite_gpkg.py` porté de 715 à 800 lignes (à découper, P2-24) ; bug préexistant `/qualite/diagnostic` (`_get_graph(db, org_id=…)`) ; test de non-blocage dépendant du temps d'exécution | ce fichier |
 
 ### Mesures de référence à renseigner (`P1-02`)
 
