@@ -89,7 +89,7 @@ Objet : Charte du panneau « Expertise multi-agents » (P3-38) — palette sobre
 
 /* Corps : bandeau de synthèse + navigation + contenu */
 .pe-corps { flex: 1; overflow-y: auto; padding: 16px 20px 24px; }
-.pe-mise-en-page { display: grid; grid-template-columns: 228px minmax(0, 1fr); gap: 18px; align-items: start; }
+.pe-mise-en-page { display: grid; grid-template-columns: 262px minmax(0, 1fr); gap: 18px; align-items: start; }
 @media (max-width: 960px) { .pe-mise-en-page { grid-template-columns: 1fr; } }
 
 .pe-bandeau {
