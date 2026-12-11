@@ -4,7 +4,10 @@ Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
 Date de modification : 2026-12-11
-Objet : Orchestrateur multi-agents d'expertise post-simulation SWMM
+Objet : Orchestrateur multi-agents d'expertise post-simulation SWMM.
+        P3-39 — le moteur transmet un résultat « à plat » (indicateurs au
+        niveau racine) : les agents lisaient un dictionnaire vide (débit de
+        pointe 0, volume 0, rétention dimensionnée sur un repli de 1 000 m³).
 ================================================================================
 """
 
@@ -30,7 +33,8 @@ def orchestrer_equipe_agents(
     interconnecté et structuré. L'agent garde-fou hydraulicien s'exécute en
     premier : il contrôle la qualité du modèle .inp avant toute interprétation.
     """
-    kpis = sim_result.get("kpis", {})
+    # Résultat à plat (moteur SWMM) ou imbriqué sous « kpis » (anciens appels)
+    kpis = sim_result.get("kpis") or sim_result
     conduit_results = sim_result.get("conduit_results", {})
     node_results = sim_result.get("node_results", {})
     meta = sim_result.get("meta", {})
