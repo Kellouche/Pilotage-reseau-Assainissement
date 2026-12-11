@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-11-30
+Date de modification : 2026-12-11
 Objet : Endpoints de consultation : time series, recherche d'élément réseau, résultats et statuts de simulation (extraits de simulations.py).
 ================================================================================
 """
@@ -107,7 +107,7 @@ def rechercher_element_reseau(
         raise HTTPException(status_code=404, detail="Réseau introuvable.")
 
     from api.services.profil_topo_service import _charger_topo_pour_profil
-    topo = _charger_topo_pour_profil(gpkg_effectif)
+    topo = _charger_topo_pour_profil(gpkg_effectif, avec_graphe=False)
     node_index = topo.get("node_index") or {}
     canalisations = topo.get("canalisations")
 

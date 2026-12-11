@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-09
+Date de modification : 2026-12-11
 Objet : Tests automatisés du profil en long hydraulique interactif (Phase 6.A)
 ================================================================================
 """
@@ -298,7 +298,8 @@ def test_cockpit_includes_profil_long_components():
 
 
 def test_cache_topologie_profil_partage_et_surete():
-    """Le cache topo sert le même index et des copies de graphe indépendantes."""
+    """Le cache topo sert le même index et le graphe partagé de `_get_graph`
+    (P3-33 : lecture seule, plus de copie par appel)."""
     if not GPKG_PROFIL.exists():
         pytest.skip("GeoPackage de référence absent")
     from api.services.profil_topo_service import _charger_topo_pour_profil
@@ -306,17 +307,16 @@ def test_cache_topologie_profil_partage_et_surete():
     a = _charger_topo_pour_profil(GPKG_PROFIL.resolve())
     b = _charger_topo_pour_profil(GPKG_PROFIL.resolve())
 
-    # Index partagé en lecture seule, graphe = copie indépendante
-    assert a["node_index"] is b["node_index"]
-    assert a["G"] is not b["G"]
-    assert a["G"].number_of_edges() == b["G"].number_of_edges() > 0
+    from api.routes.clusters import _get_graph
 
-    # Muter la copie retournée ne pollue pas le cache
-    avant = a["G"].number_of_edges()
-    a["G"].add_edge("__test__", "__test2__")
-    c = _charger_topo_pour_profil(GPKG_PROFIL.resolve())
-    assert c["G"].number_of_edges() == avant
-    assert "__test__" not in c["G"].nodes
+    # Index et graphe partagés en lecture seule (un seul build par version)
+    assert a["node_index"] is b["node_index"]
+    assert a["G"] is b["G"] is _get_graph(str(GPKG_PROFIL.resolve()))
+    assert a["G"].number_of_edges() > 0
+
+    # Index seul : le graphe n'est pas demandé
+    c = _charger_topo_pour_profil(GPKG_PROFIL.resolve(), avec_graphe=False)
+    assert c["G"] is None and c["node_index"] is a["node_index"]
 
 
 def test_profil_en_long_jalons_anomalies(tenant_profil):

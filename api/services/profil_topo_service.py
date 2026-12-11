@@ -3,30 +3,32 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-24
-Date de modification : 2026-12-01
+Date de modification : 2026-12-11
 Objet : Chargement topo GPKG mutualisé (graphe + index regards) pour le profil
         en long hydraulique et la recherche d'éléments réseau — cache LRU
+        P3-33 — le graphe vient du cache partagé `_get_graph` (mémoire +
+        disque, construction unique sous verrou, préchauffé au démarrage)
+        au lieu d'une reconstruction propre au profil (≈ 35 s à froid sur
+        le réseau Ville) ; index des regards vectorisé et mis en cache
+        disque ; plus de copie du graphe à chaque appel.
 ================================================================================
 """
 
 import threading
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
 # ---------------------------------------------------------------------------
-# Cache mémoire « graphe + index regards » pour le profil en long.
-#
-# Sans cache, chaque appel à /profil-en-long reconstruisait le graphe
-# topologique complet depuis le GPKG (~10 s pour 10k nœuds) — plus lent que
-# la sectorisation des 122 bassins. La clé est le SHA-256 du CONTENU :
-# le snapshot GPKG d'une simulation et le GPKG courant du projet, s'ils
-# sont identiques, partagent la même topologie (un seul build par version).
-# Le graphe retourné est une copie indépendante (G.copy()) : l'endpoint
-# peut ajouter des arêtes en repli sans polluer le cache.
+# Cache « index regards + canalisations » du profil en long.
+# Clé = SHA-256 du CONTENU : le snapshot GPKG d'une simulation et le GPKG
+# courant du projet, s'ils sont identiques, partagent la même entrée.
+# Deux niveaux : mémoire (LRU) puis disque partagé entre workers
+# (api.core.shared_cache, namespace « profil_topo »).
 # ---------------------------------------------------------------------------
 _PROFIL_TOPO_CACHE: Dict[str, Dict[str, Any]] = {}
 _PROFIL_TOPO_CACHE_LOCK = threading.Lock()
 _PROFIL_TOPO_CACHE_MAX = 3
+_VERROUS_CONSTRUCTION: Dict[str, threading.Lock] = {}
 
 
 def _col_val_profil(r, name):
@@ -41,102 +43,139 @@ def _col_val_profil(r, name):
     return v if v > 0 else None
 
 
+def _colonne_cotes(regards, name):
+    """Colonne de cotes > 0 (None sinon), même règle que _col_val_profil."""
+    import pandas as pd
+    if name not in regards.columns:
+        return [None] * len(regards)
+    valeurs = pd.to_numeric(regards[name], errors="coerce")
+    return [float(v) if pd.notna(v) and v > 0 else None for v in valeurs]
+
+
 def _index_regards_profil(regards) -> Dict[str, Dict[str, Any]]:
-    """Construit l'index Code → attributs/position des regards (lecture seule)."""
+    """Construit l'index Code → attributs/position des regards (lecture seule).
+
+    P3-33 — parcours par colonnes (≈ 20× plus rapide que iterrows sur les
+    10 500 regards du réseau Ville), résultat identique.
+    """
     from src.domain.moteur_swmm.constants import _clean_node_id
+    n = len(regards)
+    codes = regards["Code"].tolist() if "Code" in regards.columns else [None] * n
+    colonnes = {nom: _colonne_cotes(regards, nom)
+                for nom in ("Profondeur", "COTETN", "COTTN", "COORDZ", "COTRAD")}
+    geometries = regards.geometry.tolist() if "geometry" in regards.columns else [None] * n
     node_index: Dict[str, Any] = {}
-    for _, r in regards.iterrows():
-        nid = _clean_node_id(r.get("Code"), fallback=str(r.name))
-        if nid:
-            prof = _col_val_profil(r, "Profondeur")
-            cotetn = _col_val_profil(r, "COTETN")
-            cottn = _col_val_profil(r, "COTTN")
-            coordz = _col_val_profil(r, "COORDZ")
-            cotrad = _col_val_profil(r, "COTRAD")
-            # Cote terrain vérifiée : première source altimétrique réelle.
-            terrain_val, terrain_src = None, "absent"
-            for cand, src in ((cotetn, "COTETN"), (cottn, "COTTN"), (coordz, "COORDZ")):
-                if cand is not None:
-                    terrain_val, terrain_src = cand, src
-                    break
-            node_index[nid] = {
-                "code": nid,
-                "x": r.geometry.x if r.geometry else 0.0,
-                "y": r.geometry.y if r.geometry else 0.0,
-                "profondeur": prof,
-                "cotetn": terrain_val,
-                "cotrad": cotrad,
-                "terrain_reel": terrain_val is not None,
-                "terrain_source": terrain_src,
-            }
+    for i, (label, code) in enumerate(zip(regards.index, codes, strict=True)):
+        nid = _clean_node_id(code, fallback=str(label))
+        if not nid:
+            continue
+        terrain_val, terrain_src = None, "absent"
+        for src in ("COTETN", "COTTN", "COORDZ"):
+            if colonnes[src][i] is not None:
+                terrain_val, terrain_src = colonnes[src][i], src
+                break
+        geom = geometries[i]
+        node_index[nid] = {
+            "code": nid,
+            "x": geom.x if geom else 0.0,
+            "y": geom.y if geom else 0.0,
+            "profondeur": colonnes["Profondeur"][i],
+            "cotetn": terrain_val,
+            "cotrad": colonnes["COTRAD"][i],
+            "terrain_reel": terrain_val is not None,
+            "terrain_source": terrain_src,
+        }
     return node_index
 
 
-def _charger_topo_pour_profil(gpkg_path: Path) -> Dict[str, Any]:
-    """
-    Retourne {node_index, G (copie), canalisations} pour un GPKG donné.
-    Construit une fois par VERSION DE CONTENU puis sert depuis le cache.
-
-    Clé = SHA-256 du contenu : deux chemins vers le même réseau (snapshot
-    GPKG de la simulation vs GPKG courant du projet, copies octet-pour-octet)
-    partagent la même topologie — sinon chaque requête /profil-en-long
-    reconstruisait le graphe deux fois (~20 s × 2). Coût du hash ~10 ms
-    sur des GPKG de quelques Mo, négligeable devant les ~20 s de build.
-    """
+def _cle_contenu(gpkg_path: Path) -> tuple:
+    """(clé de cache, sha256) — SHA-256 du contenu, repli chemin+mtime."""
     import hashlib
-    gpkg_sha = None
     try:
-        _h = hashlib.sha256()
-        with open(gpkg_path, "rb") as _fh:
-            for _bloc in iter(lambda: _fh.read(1 << 20), b""):
-                _h.update(_bloc)
-        gpkg_sha = _h.hexdigest()
-        cle = f"sha256:{gpkg_sha}"
+        h = hashlib.sha256()
+        with open(gpkg_path, "rb") as fh:
+            for bloc in iter(lambda: fh.read(1 << 20), b""):
+                h.update(bloc)
+        sha = h.hexdigest()
+        return f"sha256:{sha}", sha
     except OSError:
         try:
             st = gpkg_path.stat()
-            cle = f"path:{gpkg_path}|{st.st_mtime_ns}|{st.st_size}"
+            return f"path:{gpkg_path}|{st.st_mtime_ns}|{st.st_size}", None
         except OSError:
-            cle = str(gpkg_path)
+            return str(gpkg_path), None
 
+
+def _verrou(cle: str) -> threading.Lock:
     with _PROFIL_TOPO_CACHE_LOCK:
-        entree = _PROFIL_TOPO_CACHE.get(cle)
-    if entree is not None:
-        return {
-            "node_index": entree["node_index"],
-            "G": entree["G"].copy(),
-            "canalisations": entree["canalisations"],
-            "gpkg_sha": entree.get("gpkg_sha"),
-            "crs": entree.get("crs"),
-        }
+        return _VERROUS_CONSTRUCTION.setdefault(cle, threading.Lock())
 
+
+def _memoriser(cle: str, entree: Dict[str, Any]) -> None:
+    with _PROFIL_TOPO_CACHE_LOCK:
+        _PROFIL_TOPO_CACHE.pop(cle, None)
+        while len(_PROFIL_TOPO_CACHE) >= _PROFIL_TOPO_CACHE_MAX:
+            _PROFIL_TOPO_CACHE.pop(next(iter(_PROFIL_TOPO_CACHE)))
+        _PROFIL_TOPO_CACHE[cle] = entree
+
+
+def _lire_couches(gpkg_path: Path, gpkg_sha: Optional[str]) -> Dict[str, Any]:
+    """Lit regards + canalisations et construit l'index (sans le graphe)."""
     import geopandas as gpd
-    from src.domain.graphe_reseau import construire_graphe
-
     layers = gpd.list_layers(str(gpkg_path))["name"].tolist()
     regard_layer = next((l for l in layers if "regard" in l.lower()), "regards")
     pipe_layer = next((l for l in layers if any(k in l.lower() for k in ["canalisat", "conduit", "pipe", "troncon"]) and "désaffect" not in l.lower() and "desaffect" not in l.lower()), "canalisations")
-
     regards = gpd.read_file(str(gpkg_path), layer=regard_layer)
     canalisations = gpd.read_file(str(gpkg_path), layer=pipe_layer)
-    node_index = _index_regards_profil(regards)
-    G = construire_graphe(str(gpkg_path))
-
-    with _PROFIL_TOPO_CACHE_LOCK:
-        if len(_PROFIL_TOPO_CACHE) >= _PROFIL_TOPO_CACHE_MAX:
-            _PROFIL_TOPO_CACHE.pop(next(iter(_PROFIL_TOPO_CACHE)))
-        _PROFIL_TOPO_CACHE[cle] = {
-            "node_index": node_index,
-            "G": G,
-            "canalisations": canalisations,
-            "gpkg_sha": gpkg_sha,
-            "crs": str(regards.crs) if getattr(regards, "crs", None) else None,
-        }
-
     return {
-        "node_index": node_index,
-        "G": G.copy(),
+        "node_index": _index_regards_profil(regards),
         "canalisations": canalisations,
         "gpkg_sha": gpkg_sha,
         "crs": str(regards.crs) if getattr(regards, "crs", None) else None,
+    }
+
+
+def _entree_index(gpkg_path: Path) -> Dict[str, Any]:
+    """Index regards + canalisations : mémoire, puis disque, puis lecture GPKG."""
+    from api.core.shared_cache import get_shared_cache
+    cle, gpkg_sha = _cle_contenu(gpkg_path)
+    with _PROFIL_TOPO_CACHE_LOCK:
+        entree = _PROFIL_TOPO_CACHE.get(cle)
+    if entree is not None:
+        return entree
+    with _verrou(cle):
+        with _PROFIL_TOPO_CACHE_LOCK:
+            entree = _PROFIL_TOPO_CACHE.get(cle)
+        if entree is not None:
+            return entree
+        disque = get_shared_cache("profil_topo", max_items=8)
+        entree = disque.get(cle) if gpkg_sha else None
+        if entree is None:
+            entree = _lire_couches(gpkg_path, gpkg_sha)
+            if gpkg_sha:
+                disque.put(cle, entree)
+        _memoriser(cle, entree)
+        return entree
+
+
+def _charger_topo_pour_profil(gpkg_path: Path, avec_graphe: bool = True) -> Dict[str, Any]:
+    """
+    Retourne {node_index, G, canalisations, gpkg_sha, crs} pour un GPKG.
+
+    - `G` est le graphe PARTAGÉ du cache `_get_graph` (lecture seule) :
+      un appelant qui doit le modifier en fait d'abord une copie.
+    - `avec_graphe=False` : index seul (recherche, audit des cotes) —
+      le graphe n'est ni construit ni chargé.
+    """
+    entree = _entree_index(Path(gpkg_path))
+    G = None
+    if avec_graphe:
+        from api.routes.clusters import _get_graph
+        G = _get_graph(str(gpkg_path))
+    return {
+        "node_index": entree["node_index"],
+        "G": G,
+        "canalisations": entree["canalisations"],
+        "gpkg_sha": entree.get("gpkg_sha"),
+        "crs": entree.get("crs"),
     }
