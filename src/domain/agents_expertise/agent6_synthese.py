@@ -113,9 +113,10 @@ class AgentSyntheseExecutive:
         if q_derive > 0:
             note_technique += (
                 f"\n\nBilan de transfert hydraulique : "
-                f"Sur les {q_genere:.3f} m³/s générés par le bassin versant, {q_derive:.3f} m³/s ({taux_derive_pct:.1f}%) "
-                f"sont captés par {nb_ouvrages_actifs} ouvrage(s) spécial(aux) mobilisé(s), assurant un soulagement "
-                f"de {taux_derive_pct:.1f}% du collecteur principal et réduisant le flux résiduel à l'exutoire à {q_exutoire:.3f} m³/s."
+                f"Sur les {formater_nombre_fr(q_genere, 3)} m³/s générés par le bassin versant, {formater_nombre_fr(q_derive, 3)} m³/s "
+                f"({formater_nombre_fr(taux_derive_pct, 1)} %) sont captés par {nb_ouvrages_actifs} ouvrage(s) spécial(aux) mobilisé(s), "
+                f"assurant un soulagement de {formater_nombre_fr(taux_derive_pct, 1)} % du collecteur principal et réduisant le flux "
+                f"résiduel à l'exutoire à {formater_nombre_fr(q_exutoire, 3)} m³/s."
             )
 
         indicateurs = {

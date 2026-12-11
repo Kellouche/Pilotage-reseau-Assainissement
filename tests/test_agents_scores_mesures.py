@@ -102,3 +102,11 @@ def test_plan_action_complet_et_textes_au_format_francais():
     assert not re.search(r"\d\.\d+ (m³|ml|m |mètres|ha|ans)", textes), textes
     # Agent 1 : pas de « amplifié par 0 goulot(s) »
     assert "0 goulot" not in agents["diagnostic_causal"]["note_technique"]
+
+
+def test_avis_v2_sans_goulots_inventes():
+    # Réseau sans réduction de diamètre : aucun goulot ne doit être cité
+    fin = orchestrer_equipe_agents(_resultat(4, [1.5, 1.5, 1.5, 0.5]))["analyse_variantes_financiere"]
+    v2 = next(v for v in fin["variantes"] if v["id"] == "V2")
+    assert "goulot" not in v2["avis_expert"]
+    assert not re.search(r"\d\.\d+ ha", v2["emprise_fonciere"])
