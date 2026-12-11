@@ -3,9 +3,10 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-11-30
- * Date de modification : 2026-12-10
+ * Date de modification : 2026-12-11
  * Objet : e2e Phase 3 — variantes d'aménagement et analyse financière :
- *         V1 tout-réseau / V2 GDO / V3 mixte, économie = V1 − V3, ratios
+ *         V1 tout-réseau / V2 GDO / V3 mixte, écart = V1 − V3 (économie ou
+ *         surcoût selon le bassin — P3-32 : coûts dérivés du bassin), ratios
  *         directeurs, et restitution de ces montants dans le rapport.
  * ================================================================================
  */
@@ -31,17 +32,25 @@ test('Phase 3 : variantes, économie du scénario mixte et ratios financiers', a
   expect(v2.nom).toMatch(/gestion durable|GDO/i);
   expect(v3.nom).toMatch(/Mixte optimisée/i);
 
-  // Le scénario mixte est recommandé et l'économie se déduit des coûts.
+  // Le scénario mixte est recommandé ; l'écart V1 − V3 (économie si positif,
+  // surcoût sinon) se déduit des coûts dérivés du bassin simulé.
   expect(fin.variante_recommandee).toBe(v3.id);
   for (const v of [v1, v2, v3]) expect(v.cout_total_dzd).toBeGreaterThan(0);
-  expect(v3.cout_total_dzd).toBeLessThan(v1.cout_total_dzd);
   expect(fin.economie_realisee_dzd).toBeCloseTo(v1.cout_total_dzd - v3.cout_total_dzd, 0);
   expect(fin.economie_pourcentage).toBeCloseTo(100 * fin.economie_realisee_dzd / v1.cout_total_dzd, 0);
 
   const ratios = fin.ratios_directeurs;
   for (const k of ['cout_par_ml_renove_dzd', 'cout_par_habitant_protege_dzd',
-    'dommages_annuels_evites_dzd', 'payback_annees', 'tri_pourcentage', 'van_actualisee_20ans_dzd']) {
+    'dommages_annuels_evites_dzd', 'payback_annees']) {
     expect(ratios[k], k).toBeGreaterThan(0);
+  }
+  // TRI et VAN cohérents : un TRI n'existe que si l'investissement est
+  // amorti sur 20 ans, et la VAN @ 6 % a alors le signe de (TRI − 6 %).
+  if (ratios.tri_pourcentage === null) {
+    expect(ratios.van_actualisee_20ans_dzd).toBeLessThanOrEqual(0);
+  } else {
+    expect(ratios.tri_pourcentage).toBeGreaterThan(0);
+    expect(ratios.van_actualisee_20ans_dzd >= 0).toBe(ratios.tri_pourcentage >= 6);
   }
 
   // Rapport : section multicritère, libellés des variantes et montants exacts.
@@ -51,7 +60,13 @@ test('Phase 3 : variantes, économie du scénario mixte et ratios financiers', a
   expect(rapport).toContain('Variante 3 (Mixte Optimisée)');
   expect(rapport).toContain(`${montantRapport(v1.cout_total_dzd)} DZD`);
   expect(rapport).toContain(`${montantRapport(v3.cout_total_dzd)} DZD`);
-  expect(rapport).toContain(`${montantRapport(fin.economie_realisee_dzd)} DA (-${fin.economie_pourcentage}%)`);
-  expect(rapport).toContain(`(TRI) de ${ratios.tri_pourcentage}%`);
+  const eco = fin.economie_realisee_dzd as number;
+  const pct = Math.abs(fin.economie_pourcentage as number);
+  expect(rapport).toContain(eco >= 0
+    ? `${montantRapport(eco)} DA (-${pct}%)`
+    : `${montantRapport(-eco)} DA (+${pct}%)`);
+  expect(rapport).toContain(ratios.tri_pourcentage === null
+    ? 'sans taux de rentabilité interne positif sur 20 ans'
+    : `(TRI) de ${ratios.tri_pourcentage}%`);
   expect(erreursJs).toEqual([]);
 });
