@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-11-29
+Date de modification : 2026-12-11
 Objet : Endpoints d'export et de génération de documents : INP, RPT, PDF diagnostic, ordre de mission BMS, réconciliation (extraits de simulations.py).
 ================================================================================
 """
@@ -345,10 +345,14 @@ def telecharger_rapport_diagnostic_pdf(
     )
     project_name = sim_data.get("project_name") or "Réseau Urbain"
 
+    # P3-35 — référence du document = identifiant de la simulation ; copie
+    # superficielle : ne jamais muter le JSON résultat (immuable, cache).
+    sim_id = getattr(getattr(ctx, "simulation", None), "id", None)
     pdf_bytes = generer_pdf_rapport_diagnostic(
-        simulation_data=sim_data,
+        simulation_data=dict(sim_data, simulation_id=str(sim_id)) if sim_id else sim_data,
         project_name=project_name,
         watermark=watermark_label(getattr(tenant, "org", None)),
+        organisme=getattr(getattr(tenant, "org", None), "name", None),
     )
 
     bassin_slug = re.sub(r'[^\w\-]+', '_', nom_bassin)[:30].strip('_') or "reseau"
