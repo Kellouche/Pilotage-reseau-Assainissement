@@ -43,7 +43,7 @@
 
 | Phase | Intitulé | Tâches | Fait | Statut | Porte de sortie |
 |---|---|---|---|---|---|
-| **P0** | Sécurité & vérité documentaire | 18 | 17 | Quasi bouclée — reste P0-04 | §2.4 |
+| **P0** | Sécurité & vérité documentaire | 19 | 18 | Quasi bouclée — reste P0-04 (P0-19 ajoutée et livrée le 11/12) | §2.4 |
 | **P1** | Industrialisation (Docker, CI, calcul async, état partagé, observabilité) | 67 | 65 | **QUASI TERMINÉE** — reste P1-31/32 (CI) | §3.12 |
 | **P2** | Fiabilité métier & Contrôle Qualité V2 | 30 | 22 (+1~) | **En cours** — P2-01/02/03, P2-21, P2-24→26, P2-28 restantes | §4.7 |
 | **P3** | UX, accessibilité, i18n | 30 | 0 | Non démarrée (chantier `/qualite` y contribue) | §5.7 |
@@ -124,6 +124,11 @@
   - Réalisé : autorisation d'usage **et** de diffusion du réseau « Ville » (données démo, golden_dataset, benchmarks) **confirmée par écrit par le propriétaire** (décision consignée dans cette roadmap, §2.4). Réserve : le dépôt Git reste privé ; toute ouverture publique exige une nouvelle confirmation écrite. Conséquence pour P1-65 : la diffusion CI du GPKG « Ville » est autorisée (versioning/LFS/artefact restent à trancher).
 - [x] **P0-18 · P2 · M — Données personnelles** — livré 29/11
   - Réalisé : `GET /auth/me/export` (export JSON : profil, adhésions, métadonnées clés API, audits, fiches terrain) ; `DELETE /auth/me` (mot de passe requis, garde-fou dernier owner, anonymisation audits/fiches terrain, journal `user.account_deleted`) ; document `docs/06_CONFORMITE_DONNEES_PERSONNELLES.md` (registre des traitements, durées, droits, points ouverts loi 18-07). 7 tests `test_p0_18_donnees_personnelles.py` ; validation E2E API (export 200, 409 dernier owner, 400 mauvais mot de passe).
+
+- [x] **P0-19 · P1 · S — Fuite inter-organisations du cache qualité** — livré 11/12
+  - Constat : audit d'usage du 11/12 (`docs/AUDIT_USAGE_PERSONAS.md`, F-01) — une organisation sans réseau actif recevait en 200 le rapport qualité en cache d'une autre organisation (`/qualite/synthese`, `/resume`, `/scores-bassins`, `/anomalies.geojson` avec coordonnées GPS, `/scores`, `/statistiques`, export CSV).
+  - Réalisé : règle unique `rapport_en_cache_pour(gpkg)` (`api/services/qualite_cache_service.py`) — le cache global n'est servi que si le GPKG actif de l'organisation appelante est celui du rapport ; plus de repli quand le réseau est absent (`_assurer_rapport`, `/scores`, `/statistiques`, `_resoudre_rapport_qualite`) ; export CSV sur le rapport de l'appelant résolu dans la requête ; `/cache/status` ne décrit que le cache du réseau de l'appelant ; clé du cache des scores par bassin préfixée par `org_id` ; `get_active_project_and_gpkg` sans organisation ne retombe plus sur le premier projet venu ni sur le réseau démo. Écran `/qualite` : une organisation sans réseau actif voit un état vide explicite (« Aucun réseau », lien vers le catalogue) au lieu d'un chargement bloqué en erreur (`static/js/qualite/qualite_etat_sans_reseau.js`).
+  - CA : `tests/test_p0_19_fuite_cache_qualite.py` (11 tests) — 404 et aucune donnée de l'autre organisation sur les 8 routes ; 11/11 en échec sur le code d'origine, 11/11 verts après correctif. Validation navigateur : état vide affiché, 0 erreur console.
 
 **Porte de sortie P0** : `P0-01` à `P0-12` terminées, CI verte avec les tests de sécurité correspondants.
 
@@ -547,6 +552,7 @@ Test « 72 h hors-ligne » sans perte ; 0 jeton en clair ; conflits tous arbitra
 | 2026-11-29 | P0-10 | Licences signées Ed25519 : `api/core/license_token.py` (SP-LIC2.<payload>.<sig>, vérif hors-ligne), table `license_revocations` + endpoint `/admin/licenses/revoke`, émission signée à l'approbation BC si `LICENSE_PRIVATE_KEY_B64` configurée — 12 tests `test_p0_10_license_signed.py` | commit dédié |
 | 2026-12-06 | — | **Reprise de pilotage** : tableau §1 resynchronisé avec l'état réel des cases (P0 17/18, P1 64/67, P2 18/30+1~). P1 quasi terminée — solde : P1-05 (protection `master`, action admin GitHub manuelle), P1-31 (Trivy, verdict au prochain run CI), P1-32 (smoke test compose CI). Chantier `/qualite` (perf `/scores-bassins` 24 s→1,6 s, filtres/bassins/N3, grille filtres) mené en session UX — alimente P2-12 et prépare P3-11 | ce fichier §1/§9 |
 | 2026-12-06 | P1-05 | **Protection `master` activée** (ruleset GitHub par le propriétaire) : push direct refusé, PR + checks CI obligatoires → bascule effective de la livraison sur branche + PR (AGENTS.md §1 mis à jour ; `gh` absent → PR via lien de comparaison) | ce fichier §1/§9 |
+| 2026-12-11 | P0-19 | Fuite inter-organisations du cache qualité (constat F-01 de l'audit d'usage par personas) corrigée : cache servi uniquement pour le GPKG actif de l'appelant, 404 sinon ; 11 tests de non-régression ; état vide « Aucun réseau » sur `/qualite` | `tests/test_p0_19_fuite_cache_qualite.py` |
 
 ### Mesures de référence à renseigner (`P1-02`)
 

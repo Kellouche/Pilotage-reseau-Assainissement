@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-11-29
+Date de modification : 2026-12-11
 Objet : Cache qualite (rapport + topologie) et helpers de resolution projet/GPKG pour les endpoints qualite (extraits de routes/qualite.py).
 ================================================================================
 """
@@ -227,6 +227,22 @@ def _sauvegarder_cache_disque(gpkg_path: Path, rapport: Dict[str, Any]):
         logger.error(f"[CACHE QUALITE] Erreur ecriture cache disque: {e}")
 
 
+def rapport_en_cache_pour(gpkg_target: Optional[Path]) -> Optional[Dict[str, Any]]:
+    """Rapport du cache mémoire, uniquement s'il porte sur `gpkg_target`.
+
+    P0-19 : le cache `_cache_qualite` est global au processus et partagé par
+    toutes les organisations. Il ne doit être servi qu'à l'organisation dont
+    le GeoPackage actif est exactement celui du rapport en cache ; sans
+    réseau actif (`gpkg_target` nul), rien n'est servi — jamais de repli sur
+    le dernier rapport calculé, qui peut appartenir à une autre organisation.
+    """
+    if gpkg_target is None or _cache_qualite.get("rapport") is None:
+        return None
+    if _cache_qualite.get("gpkg_path") != str(gpkg_target):
+        return None
+    return _cache_qualite["rapport"]
+
+
 def reinitialiser_cache_qualite(gpkg_path: Optional[Path] = None):
     """Purge le cache de qualité lors d'un changement de modèle/réseau."""
     global _cache_qualite
@@ -277,14 +293,6 @@ def get_active_project_and_gpkg(db: Session, tenant_ctx: Optional[TenantContext]
             return chemin, project.name
         return None, project.name
 
-    project = db.query(Project).filter(Project.is_archived.is_(False)).first()
-    if project:
-        chemin = resoudre_gpkg_effectif_pour_projet(db, project)
-        if chemin is not None:
-            return chemin, project.name
-
-    demo_cand = Path("data/demo_reseau.gpkg")
-    if demo_cand.exists():
-        return demo_cand, "Quartier Témoin (Démo)"
-
+    # P0-19 : sans organisation, aucun réseau — plus de repli sur le premier
+    # projet de n'importe quelle organisation ni sur le réseau démo.
     return None, "Aucun réseau"
