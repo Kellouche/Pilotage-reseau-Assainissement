@@ -148,5 +148,5 @@ def test_finance_zero_debordement_reste_zero():
     assert '"cout_par_debordement_resorbe_dzd": null' in ratios
     assert '"cout_par_m3_eau_regule_dzd": null' in ratios
     src = (ROOT / "src" / "domain" / "agents_expertise" / "agent5_finance.py").read_text(encoding="utf-8")
-    assert 'int(kpis.get("flooded_nodes_count") or 0)' in src
+    assert "or 131" not in src and "or 8970" not in src  # plus de repli d'un autre réseau
     assert "if nb_debordements > 0 else None" in src
