@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-24
-Date de modification : 2026-12-11
+Date de modification : 2026-12-12
 Objet : Endpoint GET /simulations/profil-en-long — profil en long hydraulique
         HGL (Phase 6.A), extrait de api/routes/simulations.py (découpage 600 lignes)
 ================================================================================
@@ -35,7 +35,10 @@ from api.routes.simulations_profil_etapes_suite import (
 )
 
 # Topo GPKG mutualisée (aussi utilisée par /recherche-element).
-from api.services.profil_topo_service import _charger_topo_pour_profil
+from api.services.profil_topo_service import (  # noqa: F401 — _terrain_aux_pour_profil ré-exporté
+    _charger_topo_pour_profil,
+    _terrain_aux_pour_profil,
+)
 from api.services.simulation_service import (
     ContexteSimulationIntrouvable,
     ProjetAmbigu,
@@ -58,52 +61,6 @@ router = APIRouter(prefix="/simulations", tags=["Simulations — Profil en long"
 # ============================================================
 # PROFIL EN LONG HYDRAULIQUE (Phase 6.A)
 # ============================================================
-
-def _terrain_aux_pour_profil(db, org_id: str, proj, topo: Dict[str, Any]):
-    """
-    P3 (docs/SHP.md §7) — localise l'artefact `regards_terrain` de la couche
-    altimétrie satellite active pour ce projet.
-
-    Retourne None si : pas de projet, pas de couche altimétrie OK, ou si
-    l'artefact est estampillé sur une AUTRE version du GPKG réseau
-    (meta.gpkg_sha256 ≠ sha du GPKG du profil) — jamais de terrain
-    interpolé servi pour un réseau périmé.
-    """
-    if proj is None or not (topo or {}).get("gpkg_sha"):
-        return None
-    try:
-        from api.models import ProjectAuxLayer
-        from api.services import aux_altimetrie_service as alt
-
-        couches = (
-            db.query(ProjectAuxLayer)
-            .filter(
-                ProjectAuxLayer.project_id == proj.id,
-                ProjectAuxLayer.org_id == org_id,
-                ProjectAuxLayer.type == "altimetrie_points",
-                ProjectAuxLayer.statut == "ok",
-            )
-            .order_by(ProjectAuxLayer.created_at.desc())
-            .limit(3)
-            .all()
-        )
-        for c in couches:
-            art = alt.charger_regards_terrain(org_id, proj.id, c.id)
-            if not art:
-                continue
-            meta = art.get("meta") or {}
-            if meta.get("gpkg_sha256") != topo["gpkg_sha"]:
-                logger.info(
-                    "Profil : artefact regards_terrain de la couche %s périmé "
-                    "(sha %s ≠ GPKG %s) — ignoré.",
-                    c.id, str(meta.get("gpkg_sha256"))[:12], topo["gpkg_sha"][:12],
-                )
-                continue
-            return {"layer": c, "artefact": art, "meta": meta}
-    except Exception as e:
-        logger.warning("Profil : recherche terrain satellite impossible : %s", e)
-    return None
-
 
 @router.get("/profil-en-long")
 def get_profil_en_long(
