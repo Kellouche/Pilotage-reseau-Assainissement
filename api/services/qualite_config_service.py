@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-29
-Date de modification : 2026-12-11
+Date de modification : 2026-12-12
 Objet : Configuration qualité par projet (seuils détecteurs, grille de
         poids sévérité, seuils du verdict) — persistée sur
         `projects.qualite_config` (JSON nullable), défauts dans
@@ -73,6 +73,8 @@ def empreinte_config(cfg: Optional[Dict[str, Any]]) -> str:
     rapportés au nombre de regards) — tout audit persisté est recalculé.
     À incrémenter à chaque changement de formule de score ou de détecteur.
     """
-    payload = {"v": 3, "cfg": cfg or {}}
+    # v4 (P2-33) : altimétrie à pente uniforme non certifiée — incrémenter à
+    # chaque changement de formule ou de règle (v3 = P2-32, autre branche).
+    payload = {"v": 4, "cfg": cfg or {}}
     brut = json.dumps(payload, sort_keys=True, separators=(",", ":"))
     return hashlib.sha1(brut.encode("utf-8"), usedforsecurity=False).hexdigest()

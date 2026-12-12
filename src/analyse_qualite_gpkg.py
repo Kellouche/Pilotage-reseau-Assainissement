@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-12-11
+Date de modification : 2026-12-12
 Objet : Outil d'analyse qualité et de validation des couches GeoPackage
 ================================================================================
 """
@@ -36,6 +36,7 @@ from src.analyse_qualite_helpers import (  # noqa: F401
     _vers_metres_gdf,
 )
 from src.analyse_qualite_preparation import _preparer_troncs  # noqa: F401
+from src.domain.altimetrie_diagnostic import diagnostiquer_cotes
 from src.domain.graphe_reseau import construire_graphe
 from src.domain.profondeurs import PROF_FE_MIN_M, sanitiser_profondeur_m
 from src.domain.qualite_regards_isoles import (
@@ -198,6 +199,13 @@ def analyser_qualite_gpkg(gpkg_path: Path, project_name: str = "Projet Actif",
     (u_l, d_l, diam_l, mat_l, long_attrib_l, prof_am_l, prof_av_l,
      refoulement_l, geoms_orig, geoms_m, long_m_l, lat_l, lon_l,
      upstream_connections, downstream_connections) = pre
+
+    # P2-33 (C7) : des cotes à pente uniforme sont générées, pas mesurées —
+    # aucune pente n'en est « certifiée » (diagnostic commun avec le moteur,
+    # src/domain/altimetrie_diagnostic.py) ; la cascade passe en N2/N3.
+    diag_altimetrie = diagnostiquer_cotes(cotes_ngf, zip(u_l, d_l, long_m_l, strict=False))
+    if diag_altimetrie["statut"] == "uniforme":
+        cotes_ngf = {}
 
     # Statistiques de connectivité par provenance de résolution
     stats_conn = {
@@ -784,6 +792,7 @@ def analyser_qualite_gpkg(gpkg_path: Path, project_name: str = "Projet Actif",
         "nom_projet": project_name,
         "gpkg_path": str(gpkg_path),
         "connectivite": connectivite,
+        "altimetrie": diag_altimetrie,  # P2-33
     }
 
     rapport = {
