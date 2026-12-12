@@ -131,7 +131,8 @@
     window.completerBadgeDecalage = function() {
         const b = document.getElementById('badge-hyeto-lag');
         const res = window._dernierResultatSimulation || {};
-        const m = (res.kpis || {}).morphologie_bassin;
+        // morphologie_bassin est renvoyée au premier niveau de la réponse API (hors liste fermée des kpis)
+        const m = (res.kpis || {}).morphologie_bassin || res.morphologie_bassin;
         const tr = m && m.statut === 'calcule' ? (m.transformation || {}) : null;
         if (!b || !tr || tr.statut !== 'calcule') return;
         b.innerHTML = `⏱️ <b>Δt pic à pic :</b> ${_n(tr.decalage_pic_a_pic_min, 1)} ± ${_n(tr.resolution_pic_a_pic_min, 1)} min`

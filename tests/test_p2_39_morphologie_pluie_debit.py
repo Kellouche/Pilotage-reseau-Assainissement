@@ -12,7 +12,10 @@ Objet : Tests P2-39 — étude morphologique du bassin et transformation
 ================================================================================
 """
 
+import json
 import math
+import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -247,3 +250,27 @@ def test_fiche_cockpit_sans_interpretation_par_ceff():
                 "decalage_barycentrique_min", "tc_modele_min", "constats"):
         assert cle in fiche
     assert index.index("fiche_pluie_debit.js") < index.index("hyeto_hydro.js")
+
+
+NODE = shutil.which("node")
+
+
+@pytest.mark.skipif(not NODE, reason="node absent")
+def test_badge_decalage_lit_morphologie_au_premier_niveau_de_la_reponse():
+    """La réponse API porte morphologie_bassin au premier niveau (kpis est une liste fermée) :
+    le badge Δt doit la lire là, sinon il garde l'ancien « Δt (Lag) »."""
+    fiche = (RACINE / "static/js/app/fiche_pluie_debit.js").read_text(encoding="utf-8")
+    res = {"kpis": {}, "morphologie_bassin": {"statut": "calcule", "transformation": {
+        "statut": "calcule", "decalage_pic_a_pic_min": 6.5, "resolution_pic_a_pic_min": 8.0,
+        "decalage_barycentrique_min": 12.25}}}
+    script = (
+        "const badge = { innerHTML: 'ancien', title: '' };\n"
+        "globalThis.window = globalThis;\n"
+        "globalThis.document = { getElementById: (id) => id === 'badge-hyeto-lag' ? badge : null };\n"
+        f"window._dernierResultatSimulation = {json.dumps(res)};\n"
+        + fiche
+        + "\nwindow.completerBadgeDecalage();\nprocess.stdout.write(badge.innerHTML);\n"
+    )
+    out = subprocess.run([NODE, "-e", script], capture_output=True, text=True, encoding="utf-8", timeout=30)
+    assert out.returncode == 0, out.stderr
+    assert "Δt pic à pic" in out.stdout and "barycentrique" in out.stdout
