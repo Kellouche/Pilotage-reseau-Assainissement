@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-11-27
+Date de modification : 2026-12-10
 Objet : Resolution des versions GPKG pour simulation et lecture (snapshot, exutoire) (extrait de services/gpkg_versions.py)
 ================================================================================
 """
@@ -163,7 +163,7 @@ def exutoire_present_dans_gpkg(gpkg_path: Path, exutoire_noeud: Optional[str]) -
                 numeric = False
             for col in candidates:
                 clauses = [f'CAST("{col}" AS TEXT) = ?']
-                params_list = [[cible]]
+                params_list: list[list[Any]] = [[cible]]
                 if numeric:
                     clauses.append(f'CAST("{col}" AS REAL) = ?')
                     params_list.append([cible_num])
@@ -347,10 +347,11 @@ def resoudre_snapshot_pour_lecture(
         }
 
     # --- Version courante (défaut = comportement existant) -------------------
-    chemin, meta = resoudre_version_pour_simulation(db, project)
-    if chemin is None:
+    chemin_courant, meta = resoudre_version_pour_simulation(db, project)
+    if chemin_courant is None:
         raise GpkgSimulationError(
             meta.get("erreur") or "Aucun GeoPackage disponible pour ce projet.")
+    chemin = chemin_courant
     # meta peut être legacy (sha256 calculé à la volée, version_id=None)
     sha = meta.get("sha256")
     version_id = meta.get("version_id")

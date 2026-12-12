@@ -45,7 +45,7 @@
 |---|---|---|---|---|---|
 | **P0** | Sécurité & vérité documentaire | 23 | 23 | **Bouclée** (P0-04, P0-19 à P0-23 livrées le 11/12) | §2.4 |
 | **P1** | Industrialisation (Docker, CI, calcul async, état partagé, observabilité) | 69 | 67 | **QUASI TERMINÉE** — reste P1-31/32 (CI) | §3.12 |
-| **P2** | Fiabilité métier & Contrôle Qualité V2 | 33 | 25 (+1~) | **En cours** — P2-01/02/03, P2-21, P2-24→26, P2-28 restantes | §4.7 |
+| **P2** | Fiabilité métier & Contrôle Qualité V2 | 33 | 25 (+1~) | **En cours** — P2-01/02/03, P2-21, P2-24, P2-28 restantes | §4.7 |
 | **P3** | UX, accessibilité, i18n | 30 | 0 | Non démarrée (chantier `/qualite` y contribue) | §5.7 |
 | **P4** | Mobile terrain offline-first | 20 | 0 | Non démarrée | §6.5 |
 | **P5** | Enrichissement produit & API publique | 22 | 0 | Non démarrée | §7.6 |
@@ -398,8 +398,8 @@
 ### 4.6 Qualité du code
 
 - [ ] **P2-24 · P2 · XL — Découper les fichiers > 600 lignes** par lots (cibles : `api/routes/qualite.py` 1 657, `src/domain/rapport_diagnostic.py` 1 694, `api/services/aux_altimetrie_service.py` 1 471, `api/routes/simulations_profil.py`, `network.py`, `simulations.py`) ; un lot = une PR = Golden Master identique.
-- [ ] **P2-25 · P2 · M — Typage** : `mypy` progressif sur `api/core` puis `api/services`.
-- [ ] **P2-26 · P2 · M — Seuil de couverture** : 80 % sur `api/core`, 70 % sur `api/services`.
+- [x] **P2-25 · P2 · M — Typage** _(fait 2026-12-10 — mypy progressif : `api/core` (17 fichiers, 7 erreurs corrigées) puis `api/services` (29 erreurs corrigées sur 12 fichiers) ; config `[tool.mypy]` `files=["api/core","api/services"]`, `follow_imports="skip"`, `ignore_missing_imports` ; job CI `typecheck` (`mypy==1.20.2`) — `mypy` : **54 fichiers, 0 erreur**)_
+- [x] **P2-26 · P2 · M — Seuil de couverture** _(fait 2026-12-10 — `scripts/check_coverage.py` : agrégation des lignes par paquet depuis le rapport JSON de coverage, `--core/--services/--no-fail`, sorties 0/1/2 ; job CI `tests` : `--cov-report=json:coverage.json` + étape « Seuils de couverture par paquet (P2-26) » ; mesure locale sur suite complète 994 tests : **`api/core` 84,3 % (≥ 80)**, **`api/services` 78,0 % (≥ 70)** ; gain obtenu par 13 tests ciblés sans réseau — `storage.py` 53 %→83 % (faux boto3/botocore), `mailer.py` 31 %→91 % — plus 5 tests du script de seuil)_
 - [x] **P2-27 · P3 · S — Contrôle automatique de la taille des fichiers** dans la CI (échec au-delà de 600 lignes pour tout fichier **nouveau ou modifié**).
 - [ ] **P2-28 · P2 · M — Rapport PDF** : refléter les hypothèses par défaut et la qualité des données (score disjoint) ; filigrane du plan.
 - [x] **P2-29 · P3 · S — Clarifier le statut des « agents »** (règles déterministes vs modèle de langage) dans la doc produit et les rapports.
@@ -652,6 +652,7 @@ Test « 72 h hors-ligne » sans perte ; 0 jeton en clair ; conflits tous arbitra
 | 2026-12-12 | P2-36 | **Marquage VIRTUEL des raccordements** : l'export écrit `[TAGS]` (`Node OUT_orph_* VIRTUEL`, `Link C_RACC_* VIRTUEL`), l'import ignore ces éléments (`inp_parser.py`) et ne les matérialise plus en rejets/conduites ; repli sur les préfixes `OUT_orph_`/`C_RACC_` pour les anciens .inp sans [TAGS]. Test : le raccordement n'apparaît plus dans le GeoPackage réimporté. Reste l'écart de simulation dû à la dérive des cotes [JUNCTIONS] (à traiter en tâche 3) : case P2-36 non cochée | commit dédié |
 | 2026-12-12 | P2-36 | **Tests du marquage VIRTUEL** : ajout d'un `.inp` tiers avec `[TAGS]` où `OUT_x` n'est pas marqué - il reste un rejet réel (seul le marqué est ignoré) ; ancien `.inp` sans `[TAGS]` déjà couvert par le repli de préfixe. Le test de comparaison de pointe reste xfail : sans le xfail il échoue (pointe 1,850 -> 1,907 m3/s, +3,1 %, 51 -> 45 débordants) et la substitution des [JUNCTIONS] du passage 2 dans le passage 1 ramène 1,904 / 46 : la cause est la dérive des cotes, tâche 3 | commit dédié |
 | 2026-12-10 | — | **2 HTTP 500 de l'audit exhaustif corrigés** : `GET /qualite/diagnostic` (appel `_get_graph(db, org_id=…)` → GPKG actif de l'org ; suppression du `_reset_graph_cache()` qui purgeait le cache de graphe de toutes les orgs ; plus de texte d'exception renvoyé au client) ; `POST /corrections/automatique` **supprimé** (en plus du `is None` invalide en SQLAlchemy, il écrivait l'identifiant fictif `FIX_AUTO_AMONT` — référence vers un regard inexistant ; aucun appelant front/mobile) ; le rattachement passe par `POST /corrections/manuel/{fid}` | `tests/test_erreurs_500_qualite_corrections.py` (4 tests) ; validation navigateur `/tunnel` |
+| 2026-12-10 | P2-25, P2-26 | **Typage et couverture verrouillés** : mypy passe de 7 erreurs (`api/core`) + 29 (`api/services`) à **0 sur 54 fichiers**, config `[tool.mypy]` étendue, job CI `typecheck` ; P2-26 activé par `scripts/check_coverage.py` + rapport JSON en CI, seuils mesurés `api/core` 84,3 % (≥ 80) / `api/services` 78,0 % (≥ 70) sur 994 tests ; `storage.py` S3 couvert sans réseau, `mailer.py` 31 %→91 % | ce fichier §1/§4/§9 |
 
 ### Mesures de référence à renseigner (`P1-02`)
 

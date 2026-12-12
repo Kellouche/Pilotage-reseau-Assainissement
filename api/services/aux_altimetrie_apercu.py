@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-11-27
+Date de modification : 2026-12-10
 Objet : Aperçu des cotes terrain projet (constantes, médiane, sanitisation, calcul) (extrait de services/aux_altimetrie_service.py)
 ================================================================================
 """
@@ -66,7 +66,7 @@ def calculer_apercu_terrain(regards_gdf, canalisations_gdf, artefact) -> Dict[st
     regards = {}
     for _, r in regards_gdf.iterrows():
         codes = _normaliser_code_regard([r.get("Code")])
-        code = codes[0] if len(codes) else ""
+        code: str = str(codes[0]) if len(codes) else ""
         if not code:
             continue
         try:
@@ -97,6 +97,7 @@ def calculer_apercu_terrain(regards_gdf, canalisations_gdf, artefact) -> Dict[st
             continue
         nb_terrain += 1
         prof = info["profondeur"]
+        prof_utilisee: Optional[float]
         if prof is not None:
             nb_prof_reelle += 1
             prof_utilisee = prof
@@ -122,7 +123,7 @@ def calculer_apercu_terrain(regards_gdf, canalisations_gdf, artefact) -> Dict[st
     for _, c in _lignes_canas:
         us = _normaliser_code_regard([c.get("ID_AMONT")])
         vs = _normaliser_code_regard([c.get("ID_AVAL")])
-        u, v = (us[0] if us else ""), (vs[0] if vs else "")
+        u, v = (str(us[0]) if len(us) else ""), (str(vs[0]) if len(vs) else "")
         ru, rv = par_regard.get(u), par_regard.get(v)
         if not ru or not rv:
             continue

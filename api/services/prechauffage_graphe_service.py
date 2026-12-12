@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-12-10
-Date de modification : 2026-12-10
+Date de modification : 2026-12-12
 Objet : P3-31 — préchauffage du graphe réseau sur les clés réellement
         utilisées par les simulations (GPKG effectif des projets actifs)
 ================================================================================
@@ -93,11 +93,11 @@ def prechauffer_graphes(limite: Optional[int] = None) -> List[str]:
         db.close()
 
     prets: List[str] = []
-    for chemin in chemins:
+    for chemin_gpkg in chemins:
         try:
-            _get_graph(chemin)
-            prets.append(chemin)
+            _get_graph(chemin_gpkg)
+            prets.append(chemin_gpkg)
         except Exception as exc:
-            logger.warning("Préchauffage graphe ignoré pour %s : %s", chemin, exc)
+            logger.warning("Préchauffage graphe ignoré pour %s : %s", chemin_gpkg, exc)
     logger.info("Graphe réseau préchauffé pour %d projet(s) actif(s)", len(prets))
     return prets

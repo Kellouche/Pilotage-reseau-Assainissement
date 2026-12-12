@@ -169,7 +169,7 @@ def rapporteur_etapes_job(job_id: str):
     calcul. La progression ne recule jamais ; un message identique n'est
     pas réécrit.
     """
-    etat = {"progression": 0, "message": None}
+    etat: Dict[str, Any] = {"progression": 0, "message": None}
 
     def _rapporter(message: str, pourcentage: Optional[int] = None) -> None:
         if message == etat["message"] and pourcentage in (None, etat["progression"]):

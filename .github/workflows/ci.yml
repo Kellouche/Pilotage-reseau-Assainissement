@@ -43,6 +43,21 @@ jobs:
           BASE_REF: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: python scripts/check_file_size.py
 
+  typecheck:
+    name: typecheck (mypy, P2-25)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+      - run: pip install mypy==1.20.2
+      # mypy lit la config [tool.mypy] : périmètre progressif (api/core en
+      # premier), follow_imports=skip borne l'analyse aux fichiers ciblés.
+      - run: mypy
+
   js-syntax:
     name: js-syntax (node --check)
     runs-on: ubuntu-latest
@@ -186,7 +201,10 @@ jobs:
           --cov=api --cov=src --cov=workers
           --cov-report=term
           --cov-report=xml:coverage.xml
+          --cov-report=json:coverage.json
           --cov-fail-under=65
+      - name: Seuils de couverture par paquet (P2-26)
+        run: python scripts/check_coverage.py --json coverage.json
       - name: Upload rapport de couverture
         if: always()
         uses: actions/upload-artifact@v4

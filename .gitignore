@@ -83,6 +83,7 @@ elements_orphelins.geojson
 # Windows system files
 nul
 coverage.xml
+coverage.json
 *.conventions.json
 
 # Agents IA : seul Claude Code est utilisé (config partagée dans .claude/ et CLAUDE.md)
