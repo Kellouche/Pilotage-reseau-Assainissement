@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-12-11
-Date de modification : 2026-12-11
+Date de modification : 2026-12-12
 Objet : Charte du panneau « Expertise multi-agents » (P3-38) — palette sobre
         à accent unique, couleurs d'état réservées aux marqueurs (critique,
         vigilance, conforme), navigation latérale, tableaux exploitables
@@ -186,6 +186,7 @@ Objet : Charte du panneau « Expertise multi-agents » (P3-38) — palette sobre
 .pe-vide { color: var(--pe-discret); font-size: 0.8rem; padding: 10px 2px; }
 .pe-lien { background: none; border: none; padding: 0; color: var(--pe-accent); font-weight: 600; cursor: pointer; font-size: inherit; display: inline-flex; align-items: center; gap: 5px; }
 .pe-lien:hover { text-decoration: underline; }
+.pe-etiquette-virtuel { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 8px; background: rgba(6,182,212,.15); color: #0e7490; font-size: .66rem; font-weight: 600; white-space: nowrap; }
 .pe-lien i { font-size: 0.66rem; opacity: 0.8; }
 
 /* Comparatif des variantes */

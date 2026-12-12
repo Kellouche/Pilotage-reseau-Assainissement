@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-11-08
- * Date de modification : 2026-12-11
+ * Date de modification : 2026-12-12
  * Objet : Rendu des couches de resultats SWMM (conduites, regards, raccordements orphelins)
  * ================================================================================
  */
@@ -338,7 +338,7 @@ window._rendreCouchesResultatsSimulation = function (ctx) {
                 ? data.meta.raccordements_orphelins
                 : (window._ouvragesOrphelinsCandidatsSelectionnes || []);
             if (Array.isArray(raccOrph) && raccOrph.length > 0) {
-                raccOrph.forEach((ro) => {
+                raccOrph.forEach((ro, idxRo) => {
                     if (ro.regard_coord_wgs84 && ro.ouvrage_coord_wgs84) {
                         const rPt = ro.regard_coord_wgs84;
                         const oPt = ro.ouvrage_coord_wgs84;
@@ -420,6 +420,10 @@ window._rendreCouchesResultatsSimulation = function (ctx) {
                                 if (this.closePopup) this.closePopup();
                             }
                         });
+                        // P2-41 : identité du tronçon virtuel (retrouvé par « localiser » depuis l'expertise)
+                        const idVirtuel = ro.id_conduite_virtuelle
+                            || `C_RACC_${String(ro.ouvrage_id || ro.id || ('orph_' + (idxRo + 1))).trim().replace(/\.0$/, '').replace(/[\s;'",]+/g, '_')}_${idxRo + 1}`;
+                        polyRacc.feature = { type: 'Feature', properties: { link_id: idVirtuel, virtuel: true, ouvrage_id: ro.ouvrage_id || ro.id || null } };
                         couches.res_conduites.addLayer(polyRacc);
                         couches.res_regards.addLayer(markerActif);
                     }

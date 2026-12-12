@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-12-11
-Date de modification : 2026-12-11
+Date de modification : 2026-12-12
 Objet : Rapport PDF (P3-35) — chapitre 4 « Diagnostic et programme de
         travaux » : analyse des causes (goulots, remous aval), plan d'action
         P1/P2/P3, recalibrage des collecteurs (détail, récapitulatif par DN,
@@ -63,6 +63,10 @@ def _plan_action(risk: Dict[str, Any], ind: Indicateurs, titres: Any, st: ch.Sty
                                   ("P3", "Maintenance", "nb_p3_maintenance", "cout_p3_dzd"))]
     recap.append(["<b>Total</b>", "", str(ind.nb_p1 + ind.nb_p2 + ind.nb_p3),
                   f"<b>{ch.montant(ind.budget_plan_dzd, unite=False)}</b>"])
+    if ind.cout_stockage_dzd and ind.enveloppe_dzd:
+        recap.append(["Stockage", "Rétention de la variante recommandée", "", ch.montant(ind.cout_stockage_dzd, unite=False)])
+        recap.append(["<b>Enveloppe globale</b>", "Plan de travaux + stockage", "",
+                      f"<b>{ch.montant(ind.enveloppe_dzd, unite=False)}</b>"])
     s.append(ch.tableau(["Priorité", "Niveau", "Nombre d'actions", "Montant (DA)"], recap,
                         [2.4 * cm, 7.0 * cm, 3.6 * cm, 4.6 * cm], st, droite=(2, 3), total=True))
     s.append(st.tab("Récapitulatif du plan d'action par priorité.", st.legende))

@@ -19,6 +19,7 @@ from reportlab.lib.units import cm
 from reportlab.lib.utils import ImageReader
 from reportlab.platypus import Image, Paragraph
 from src.domain import rapport_pdf_charte as ch
+from src.domain.elements_virtuels import type_conduite_virtuelle
 from src.domain.rapport_pdf_indicateurs import Indicateurs
 from src.domain.rapport_pdf_story_morphologie import story_morphologie
 
@@ -190,6 +191,17 @@ def _surcharges(diag: Dict[str, Any], ind: Indicateurs, titres: Any, st: ch.Styl
     return s
 
 
+def _libelle_troncon(r: Dict[str, Any]) -> str:
+    """Libellé du tronçon, étiqueté s'il a été créé par le moteur (P2-41)."""
+    texte = str(r.get("conduit") or r.get("cid") or "—")
+    nature = type_conduite_virtuelle(r.get("cid"))
+    if nature == "raccordement":
+        return f"{texte} [raccordement virtuel]"
+    if nature == "technique":
+        return f"{texte} [tronçon technique du modèle]"
+    return texte
+
+
 def _vitesses(diag: Dict[str, Any], ind: Indicateurs, titres: Any, st: ch.Styles) -> List[Any]:
     rapides = diag.get("high_velocity_links") or []
     if not (rapides or ind.nb_autocurage_faible):
@@ -201,11 +213,12 @@ def _vitesses(diag: Dict[str, Any], ind: Indicateurs, titres: Any, st: ch.Styles
         "Les vitesses élevées sur un tronçon isolé signalent souvent une cote radier erronée à vérifier.",
         st.corps))
     if rapides:
-        lignes = [[ch.echapper(r.get("conduit", "—")), ch.nombre(r.get("vitesse", r.get("velocity_ms")), 2)]
+        lignes = [[ch.echapper(_libelle_troncon(r)), ch.nombre(r.get("vitesse", r.get("velocity_ms")), 2)]
                   for r in sorted(rapides, key=lambda x: -(x.get("vitesse") or 0))[:10]]
         s.append(ch.tableau(["Tronçon (amont → aval)", "V max (m/s)"], lignes, [12.6 * cm, 5.0 * cm], st,
                             droite=(1,)))
-        s.append(st.tab("Conduites les plus rapides (10 premières).", st.legende))
+        s.append(st.tab("Conduites les plus rapides (10 premières). Les tronçons étiquetés [virtuel] ou [technique] "
+                        "sont créés par le moteur de simulation et ne sont pas comptés ci-dessus.", st.legende))
     return s
 
 

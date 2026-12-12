@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-12-11
-Date de modification : 2026-12-11
+Date de modification : 2026-12-12
 Objet : Rapport PDF (P3-35) — chapitre 5 « Variantes et évaluation
         économique », chapitre 6 « Conclusions et recommandations » et
         annexes (méthode et limites, traçabilité, sensibilité du tampon).
@@ -99,8 +99,10 @@ def story_conclusion(ind: Indicateurs, titres: Any, st: ch.Styles) -> List[Any]:
     else:
         c.append("Le réseau évacue la pluie de projet en écoulement libre ; seul l'entretien courant est requis.")
     if ind.budget_plan_dzd:
-        c.append(f"Le programme proposé s'élève à {ch.montant(ind.budget_plan_dzd)}, dont "
-                 f"{ch.montant(ind.cout_gc_dzd)} de recalibrage sur {ch.nombre(ind.lineaire_recalibre_m, 1)} m.")
+        c.append(f"Le plan de travaux s'élève à {ch.montant(ind.budget_plan_dzd)}, dont "
+                 f"{ch.montant(ind.cout_gc_dzd)} de recalibrage sur {ch.nombre(ind.lineaire_recalibre_m, 1)} m"
+                 + (f" ; avec le stockage ({ch.montant(ind.cout_stockage_dzd)}), l'enveloppe globale atteint "
+                    f"{ch.montant(ind.enveloppe_dzd)}." if ind.enveloppe_dzd else "."))
     c.append("Les résultats sont conditionnés par la qualité des données d'entrée, en particulier les cotes "
              "radier et les paramètres d'infiltration (voir Annexe A).")
     s += [Paragraph(f"<b>{i}.</b> {t}", st.corps) for i, t in enumerate(c, start=1)]

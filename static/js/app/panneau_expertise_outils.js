@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-12-11
- * Date de modification : 2026-12-11
+ * Date de modification : 2026-12-12
  * Objet : Boîte à outils du panneau « Expertise multi-agents » (P3-38) :
  *         formats français, échappement HTML, indicateurs, badges d'état,
  *         notes repliables, et tableaux exploitables — tri par colonne,
@@ -88,7 +88,10 @@
             case 'regard': case 'troncon': {
                 const id = PE.idPropre(v);
                 if (!id) return PE.NC;
-                return `<button type="button" class="pe-lien" title="Localiser sur la carte" onclick="PE.localiser('${col.type === 'regard' ? 'regard' : 'conduite'}', '${id.replace(/[^\w.:-]/g, '')}')">${PE.esc(id)}<i class="fas fa-location-crosshairs"></i></button>`;
+                // P2-41 : tronçons créés par le moteur (absents des couches SIG), étiquetés
+                const virtuel = col.type === 'troncon' ? (/^C_RACC_/.test(id) ? 'raccordement virtuel' : (/^C_(BND|OUT)_/.test(id) ? 'tronçon technique du modèle' : '')) : '';
+                const etiquette = virtuel ? ` <span class="pe-etiquette-virtuel" title="Élément créé par le moteur de simulation, hors du réseau SIG">${virtuel}</span>` : '';
+                return `<button type="button" class="pe-lien" title="Localiser sur la carte" onclick="PE.localiser('${col.type === 'regard' ? 'regard' : 'conduite'}', '${id.replace(/[^\w.:-]/g, '')}')">${PE.esc(id)}<i class="fas fa-location-crosshairs"></i></button>${etiquette}`;
             }
             case 'html': return v === null || v === undefined ? '' : v;
             default: return (v === null || v === undefined || v === '') ? '—' : PE.esc(v);

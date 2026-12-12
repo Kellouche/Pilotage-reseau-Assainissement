@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-12-11
+Date de modification : 2026-12-12
 Objet : Agent Expert 4 : Cartographie et évaluation multidimensionnelle des risques
         (P3-42 : P1 et avaloirs réservés aux déversements mesurés par SWMM)
 ================================================================================
@@ -125,6 +125,8 @@ class AgentGestionRisques:
 
         # 3. P3 : Maintenance préventive (Curage hydrodynamique haute pression — bordereau prix unitaire indicatif)
         for lv in diagnostic.get("low_velocity_links", []):
+            if lv.get("virtuel"):   # P2-41 : pas de curage d'un tronçon créé par le moteur
+                continue
             c_lbl = lv.get("conduit", lv["cid"])
             l_m = float(lv.get("longueur_m") or lv.get("longueur") or 45.0)
             cout_curage = round(l_m * 1800.0, 0)

@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-12-11
-Date de modification : 2026-12-11
+Date de modification : 2026-12-12
 Objet : Rapport PDF (P3-35) — page de garde (verdict, cartouche, indicateurs
         clés, tableau des indices) et chapitre 1 « Synthèse » : constats
         chiffrés, programme recommandé, avis d'expert, décisions attendues.
@@ -44,7 +44,8 @@ def tuiles_cles(ind: Indicateurs, st: ch.Styles) -> Table:
         (str(ind.nb_troncons_charge), "tronçon(s) en charge", orange if ind.nb_troncons_charge else ch.VERT),
         (f"{ch.nombre(ind.debit_pointe_m3s, 3)} m³/s", "débit de pointe à l'exutoire"),
         (f"{ch.nombre(ind.vol_deborde_m3, 0)} m³", "volume débordé en surface", rouge if ind.vol_deborde_m3 else None),
-        (ch.millions(ind.budget_plan_dzd), "budget du plan d'action"),
+        (ch.millions(ind.enveloppe_dzd or ind.budget_plan_dzd),
+         "enveloppe globale (plan + stockage)" if ind.enveloppe_dzd else "budget du plan d'action"),
         (f"{ch.nombre(ind.lineaire_recalibre_m, 0)} m", "collecteurs à recalibrer"),
     ], st)
 
@@ -120,7 +121,9 @@ def programme(ind: Indicateurs) -> List[str]:
     if ind.nb_p1 or ind.nb_p2 or ind.nb_p3:
         p.append(f"Plan d'action hiérarchisé : <b>{ind.nb_p1} action(s) P1</b> (urgentes, sous 3 mois), "
                  f"{ind.nb_p2} action(s) P2 (programmées) et {ind.nb_p3} action(s) P3 (maintenance), "
-                 f"pour un budget de <b>{ch.montant(ind.budget_plan_dzd)}</b>.")
+                 f"pour un plan de travaux de <b>{ch.montant(ind.budget_plan_dzd)}</b>"
+                 + (f", soit une enveloppe globale de <b>{ch.montant(ind.enveloppe_dzd)}</b> avec le stockage "
+                    f"({ch.montant(ind.cout_stockage_dzd)})." if ind.enveloppe_dzd else "."))
     if ind.lineaire_recalibre_m:
         p.append(f"Recalibrage de {ind.nb_troncons_recalibres} tronçon(s) sur "
                  f"{ch.nombre(ind.lineaire_recalibre_m, 1)} m ({ch.montant(ind.cout_gc_dzd)}).")

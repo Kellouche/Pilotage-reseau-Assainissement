@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-11-27
+Date de modification : 2026-12-12
 Objet : Étapes finales de génération des sections .INP (extrait verbatim de
          src/domain/moteur_swmm/sections_inp.py)
 ================================================================================
@@ -347,7 +347,10 @@ def _construire_meta_inp(ctx):
         "bms_info": scen.get("bms_metadata"),
         "apports_dwf": apports_meta,
         "apports_dwf_ignores": apports_ignores,
-        "raccordements_orphelins": [item[0] for item in racc_orph_valides],
+        "raccordements_orphelins": [
+            {**item[0], "id_conduite_virtuelle": f"C_RACC_{item[4]}_{item[5]}"}
+            for item in racc_orph_valides
+        ],
         "refoulements_traites": refoulements_traites,
         "raccordements_spatiaux": raccordements_spatiaux,
         "sections_rectangulaires": sections_rectangulaires,

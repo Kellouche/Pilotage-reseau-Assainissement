@@ -483,7 +483,11 @@ window.localiserElementSurCarte = function(type, id, apresAffichage = false) {
             return true;
         } else {
             if (typeof window.dialogueAlerte === 'function') {
-                window.dialogueAlerte(`Tracé de la conduite ${strId} introuvable.`, 'info');
+                // P2-41 : tronçons créés par le moteur, non dessinés sur la carte
+                const technique = /^C_(BND|OUT)_/.test(strId);
+                window.dialogueAlerte(technique
+                    ? `${strId} est un tronçon technique du modèle (exutoire frontière) : il n'a pas de tracé sur la carte.`
+                    : `Tracé de la conduite ${strId} introuvable.`, 'info');
             }
         }
     }

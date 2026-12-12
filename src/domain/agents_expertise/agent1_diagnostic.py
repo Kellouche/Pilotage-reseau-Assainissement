@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-12-11
+Date de modification : 2026-12-12
 Objet : Agent Expert 1 : Diagnostic causal hydraulique et goulots d'étranglement
         (P3-42 : volumes débordés tels que mesurés par SWMM, sans estimation)
 ================================================================================
@@ -13,6 +13,7 @@ from typing import Any, Dict, Optional
 
 import geopandas as gpd
 import pandas as pd
+from src.domain.elements_virtuels import type_conduite_virtuelle
 
 
 class AgentDiagnosticCausal:
@@ -120,6 +121,7 @@ class AgentDiagnosticCausal:
                     "velocity_ms": vel,
                     "vitesse": vel,
                     "flow_ratio": ratio,
+                    "virtuel": type_conduite_virtuelle(cid),
                     "cause": f"Vitesse maximale {vel:.2f} m/s < 0.6 m/s (règle de l'art d'auto-curage, seuil paramétrable)"
                 })
 
@@ -130,6 +132,7 @@ class AgentDiagnosticCausal:
                     "conduit": cond_label,
                     "velocity_ms": vel,
                     "vitesse": vel,
+                    "virtuel": type_conduite_virtuelle(cid),
                     "cause": f"Vitesse d'écoulement {vel:.2f} m/s > 4.0 m/s (risque d'érosion du radier)"
                 })
 
@@ -213,9 +216,12 @@ class AgentDiagnosticCausal:
             "nb_debordements": len(flooded_nodes_detail),
             "nb_debordements_mesures": sum(1 for f in flooded_nodes_detail if f["deversement_mesure"]),
             "flooded_nodes": flooded_nodes_detail,
-            "nb_autocurage_faible": len(low_velocity_links),
-            "low_velocity_links": low_velocity_links[:6],
-            "nb_erosion": len(high_velocity_links),
-            "high_velocity_links": high_velocity_links[:6]
+            # P2-41 : les tronçons créés par le moteur restent listés (étiquetés) mais ne sont pas comptés
+            "nb_autocurage_faible": sum(1 for x in low_velocity_links if not x["virtuel"]),
+            "nb_autocurage_virtuels": sum(1 for x in low_velocity_links if x["virtuel"]),
+            "low_velocity_links": sorted(low_velocity_links, key=lambda x: bool(x["virtuel"]))[:6],
+            "nb_erosion": sum(1 for x in high_velocity_links if not x["virtuel"]),
+            "nb_erosion_virtuels": sum(1 for x in high_velocity_links if x["virtuel"]),
+            "high_velocity_links": sorted(high_velocity_links, key=lambda x: bool(x["virtuel"]))[:6]
         }
 

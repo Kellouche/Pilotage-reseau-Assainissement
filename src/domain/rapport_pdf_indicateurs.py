@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-12-11
-Date de modification : 2026-12-11
+Date de modification : 2026-12-12
 Objet : Indicateurs du rapport d'expertise PDF (P3-35) — source UNIQUE de
         tous les chiffres imprimés, dérivés des résultats SWMM stockés et
         des sorties des agents (volet décisionnel recalculé). Aucune valeur
@@ -78,6 +78,8 @@ class Indicateurs:
     vitesse_max_ms: Optional[float] = None
     # programme
     budget_plan_dzd: Optional[float] = None
+    cout_stockage_dzd: Optional[float] = None   # rétention de la variante recommandée (P2-41)
+    enveloppe_dzd: Optional[float] = None       # plan + stockage : « Enveloppe globale » de la note de décision
     cout_gc_dzd: Optional[float] = None
     lineaire_recalibre_m: Optional[float] = None
     nb_troncons_recalibres: int = 0
@@ -191,6 +193,13 @@ def calculer_indicateurs(sim: Dict[str, Any], agents: Dict[str, Any],
     ind.cout_gc_dzd = _f(gc.get("cout_global_estime_dzd"))
     if ind.budget_plan_dzd is None:
         ind.budget_plan_dzd = ind.cout_gc_dzd
+    # Même formule que la note de décision : enveloppe = plan de travaux + stockage de la variante recommandée
+    fin = agents.get("analyse_variantes_financiere") or {}
+    reco = next((v for v in fin.get("variantes") or [] if v.get("id") == fin.get("variante_recommandee")), None)
+    stockage = _f((reco or {}).get("cout_retention_dzd"))
+    if stockage:
+        ind.cout_stockage_dzd = stockage
+        ind.enveloppe_dzd = (ind.budget_plan_dzd or 0.0) + stockage
     ind.lineaire_recalibre_m = _f(gc.get("metres_lineaires_totaux"))
     ind.nb_troncons_recalibres = int(gc.get("nb_troncons_a_recalibrer") or len(gc.get("prescriptions") or []))
     ind.volume_tampon_m3 = _f(lid.get("volume_tampon_requis_m3"))
