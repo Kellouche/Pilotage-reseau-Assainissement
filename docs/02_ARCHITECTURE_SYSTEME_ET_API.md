@@ -214,7 +214,7 @@ CRUD regards/conduites/rejets sur le GPKG actif ; données servies en WGS84.
 
 ### 4.4 Corrections — `/api/v1/corrections`
 
-`POST /manuel/{fid}`, `GET /hybride/suggestable_fids`, `GET /hybride/suggest`, `GET /profile/{fid}`, `POST /automatique`.
+`POST /manuel/{fid}`, `GET /hybride/suggestable_fids`, `GET /hybride/suggest`, `GET /profile/{fid}`.
 
 ### 4.5 Clusters & graphe — `/api/v1/clusters`
 
