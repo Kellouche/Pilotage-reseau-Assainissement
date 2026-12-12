@@ -24,7 +24,8 @@ test('le cockpit partitionne automatiquement les bassins à la reprise du projet
   );
   expect(libelles.length).toBeGreaterThan(0);
   for (const libelle of libelles) {
-    expect(libelle).toMatch(/\(\d+(\.\d+)? ha\) • \d+ reg\./);
+    // P2-31 : surface nommée « emprise » avant simulation
+    expect(libelle).toMatch(/\((emprise )?\d+(\.\d+)? ha\) • \d+ reg\./);
   }
 
   // Le compteur de la pastille topbar reflète le nombre de bassins détectés.
