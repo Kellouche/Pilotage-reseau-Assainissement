@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-11
-Date de modification : 2026-12-11
+Date de modification : 2026-12-12
 Objet : Service métier unique de simulation hydraulique SWMM.
 
 Orchestre la résolution du projet/GPKG, la préparation du scénario (BMS inclus),
@@ -490,10 +490,14 @@ def executer_en_async(
         }
 
     # 9. Cache de calcul + ligne Simulation (même format que le synchrone)
+    from src.domain.moteur_swmm.progression import signaler_etape
+    signaler_etape("Enregistrement des résultats (cache, archives .inp/.rpt, historique)…", 98)
     try:
         cache_file.parent.mkdir(parents=True, exist_ok=True)
+        # P3-49 — sérialisation en un bloc : json.dump vers un fichier
+        # écrit morceau par morceau, nettement plus lent sur 2 à 3 Mo.
         with open(cache_file, "w", encoding="utf-8") as f:
-            json.dump(resultat, f, ensure_ascii=False)
+            f.write(json.dumps(resultat, ensure_ascii=False))
     except Exception as e:
         logger.error("Cache simulation async non écrit (%s) : %s", cache_file, e)
 

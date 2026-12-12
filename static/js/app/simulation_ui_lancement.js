@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-11-27
- * Date de modification : 2026-12-04
+ * Date de modification : 2026-12-12
  * Objet : Declenchement de la simulation SWMM et gestion DWF dans le lancement (extrait de static/js/app/simulation_ui.js)
  * ================================================================================
  */
@@ -82,21 +82,18 @@
                 const tenths = Math.floor((elapsedMs % 1000) / 100);
                 if (chronoEl) chronoEl.textContent = `${mins}:${secs}.${tenths}`;
 
-                // LOT P1-39 — une fois le suivi async du job actif, la
-                // phase affichée vient du vrai job.message (polling) :
-                // ne plus écraser avec les phases fictives du chronomètre.
-                if (phaseEl && !window._asyncJobEnCours) {
-                    if (totalSec < 2) {
-                        phaseEl.innerHTML = `<i class="fas fa-circle-notch fa-spin" style="color: #38bdf8;"></i><span>Génération du modèle .INP &amp; hydrologie Voronoï...</span>`;
-                    } else if (totalSec < 5) {
-                        phaseEl.innerHTML = `<i class="fas fa-cog fa-spin" style="color: #38bdf8;"></i><span>Résolution équations 1D de Saint-Venant (PySWMM)...</span>`;
-                    } else {
-                        phaseEl.innerHTML = `<i class="fas fa-robot" style="color: #a855f7;"></i><span>Diagnostic causal multi-agents &amp; cartographie...</span>`;
-                    }
-                }
             }, 100);
 
+            // P3-49 — la phase affichée est toujours l'étape réelle du job
+            // (job.message) : plus de phases déduites du chronomètre.
+            if (phaseEl) {
+                phaseEl.innerHTML = `<i class="fas fa-circle-notch fa-spin" style="color: #38bdf8;"></i><span>Envoi de la demande de simulation au serveur…</span>`;
+            }
+            const arreterSondeJob = (typeof window.sonderJobSimulationEnVol === 'function')
+                ? window.sonderJobSimulationEnVol({ statusDiv }) : () => {};
+
             function arreterOverlaySimulation() {
+                arreterSondeJob();
                 clearInterval(simChronoInterval);
                 window._asyncJobEnCours = false;
                 if (overlay) overlay.style.display = 'none';

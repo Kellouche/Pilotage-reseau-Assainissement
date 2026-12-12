@@ -25,7 +25,7 @@ function chargerDonneesInitiales() {
 
             // Montrer l'overlay de chargement bloquant : il reste affiché
             // jusqu'à la fin réelle de la sectorisation (failsafe 15 min).
-            montrerChargement(true, 'Chargement du projet et du réseau…', 15 * 60 * 1000);
+            montrerChargement(true, 'Lecture du réseau du projet (conduites, regards, ouvrages) dans le GeoPackage…', 15 * 60 * 1000);
 
             // === NETTOYAGE : sauvegarder l'état du réseau courant et tout vider ===
             const reseauActuel = (window._rawNetworkData && window._rawNetworkData.project_name)
@@ -68,7 +68,7 @@ function chargerDonneesInitiales() {
                     return r.json();
                 })
                 .then(d => {
-                    console.log('Données:', d.compteurs);
+                    if (window.annoncerReseauRecu) window.annoncerReseauRecu(d.compteurs); // P3-49 (remplace le console.log)
                     window._rawNetworkData = d;
 
                     // Mode local (réseau sans projection) : basculer le CRS
@@ -412,7 +412,7 @@ function chargerDonneesInitiales() {
                     
                     // 1. Partitionnement et tracé automatique immédiat des bassins versants (Exutoires)
                     if (window.majMessageChargement) {
-                        window.majMessageChargement('Analyse topologique et sectorisation des bassins versants…');
+                        window.majMessageChargement('Découpage du réseau en bassins versants, en remontant depuis chaque exutoire…');
                     }
                     if (typeof window.lancerPartitionnementBassins === 'function') {
                         window.lancerPartitionnementBassins(function(clusterData) {

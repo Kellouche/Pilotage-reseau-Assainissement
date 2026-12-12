@@ -26,8 +26,27 @@ from src.domain.moteur_swmm.analyse_rapport import (
 from src.domain.moteur_swmm.assemblage_inp import assembler_modele_inp_impl
 from src.domain.moteur_swmm.bilan_hydraulique import calculer_sensibilite_buffers_impl
 from src.domain.moteur_swmm.execution_solver import executer_solver_swmm
+from src.domain.moteur_swmm.progression import nombre_fr, signaler_etape, suivi_avancement_solveur
 
 logger = logging.getLogger("swmm_platform.moteur_swmm.moteur")
+
+
+def _compter_elements_inp(inp_content: str) -> Dict[str, int]:
+    """Compte les lignes de données des sections utiles au message de calcul (P3-49)."""
+    comptes = {"[JUNCTIONS]": 0, "[OUTFALLS]": 0, "[STORAGE]": 0, "[CONDUITS]": 0, "[SUBCATCHMENTS]": 0}
+    section = None
+    for ligne in inp_content.splitlines():
+        brut = ligne.strip()
+        if brut.startswith("["):
+            section = brut.upper()
+            continue
+        if section in comptes and brut and not brut.startswith(";"):
+            comptes[section] += 1
+    return {
+        "noeuds": comptes["[JUNCTIONS]"] + comptes["[OUTFALLS]"] + comptes["[STORAGE]"],
+        "conduites": comptes["[CONDUITS]"],
+        "sous_bassins": comptes["[SUBCATCHMENTS]"],
+    }
 
 
 def _get_package_version(dist_name: str) -> str:
@@ -211,12 +230,14 @@ class MoteurSWMM:
 
         G_topo_cached = None
         if cluster_id is not None:
+            signaler_etape("Topologie du réseau : chargement du graphe des liaisons conduites–regards…", 66)
             try:
                 from api.routes.clusters import _get_graph
                 G_topo_cached = _get_graph(str(gpkg_path))
             except Exception:
                 pass
 
+        signaler_etape("Lecture du réseau dans le GeoPackage…", 68)
         inp_content, meta = self.assembler_modele_inp(
             gpkg_path=gpkg_path,
             scenario_key=scenario_key,
@@ -254,9 +275,14 @@ class MoteurSWMM:
         if sensibilite_oat is not None:
             meta["sensibilite_oat"] = bool(sensibilite_oat)
 
+        _taille = _compter_elements_inp(inp_content)
+        signaler_etape(
+            f"Calcul EPA SWMM 5.2 (Saint-Venant 1D) : {nombre_fr(_taille['noeuds'])} nœuds, "
+            f"{nombre_fr(_taille['conduites'])} conduites, {nombre_fr(_taille['sous_bassins'])} sous-bassins…", 78)
         rpt_text, _, timeseries = executer_solver_swmm(
             inp_content, return_timeseries=True,
-            controle_interruption=controle_interruption)
+            controle_interruption=controle_interruption,
+            suivi_avancement=suivi_avancement_solveur(78, 86))
         kpis = self._analyser_rapport_swmm(rpt_text, meta)
         kpis["timeseries"] = timeseries or {}
         # P0 — maxima .rpt (pas de routage) injectés dans node_hydraulics
@@ -274,6 +300,7 @@ class MoteurSWMM:
             logger.warning("Enrichissement cotes INP impossible: %s", e_cotes)
 
         # 1. Calcul en arrière-plan de la sensibilité aux 3 cas de buffers (35, 45, 60m)
+        signaler_etape("Sensibilité à la zone tampon (35, 45 et 60 m)…", 89)
         try:
             if self._last_regards is not None and not self._last_regards.empty:
                 kpis["buffer_sensitivity"] = self.calculer_sensibilite_buffers(
@@ -304,6 +331,8 @@ class MoteurSWMM:
                     if _dans_sub and _s and not _s.startswith(";"):
                         _nb_sub += 1
                 if _nb_sub > 120:
+                    signaler_etape(
+                        f"Analyse de sensibilité ignorée : {_nb_sub} sous-bassins (> 120)", 91)
                     kpis["sensibilite_oat"] = {
                         "statut": "ignore_taille",
                         "parametres": [],
@@ -327,6 +356,7 @@ class MoteurSWMM:
         kpis["morphologie_bassin"] = analyser_morphologie_pluie_debit(kpis)
 
         # 2. Exécution de l'équipe multi-agents d'expertise pour interpréter les résultats
+        signaler_etape("Expertise : diagnostic par les agents (garde-fou, causes, génie civil, coûts…)…", 95)
         try:
             from src.domain.agents_expertise import orchestrer_equipe_agents
             kpis["agents_expertise"] = orchestrer_equipe_agents(

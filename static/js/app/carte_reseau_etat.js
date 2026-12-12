@@ -354,3 +354,13 @@ window.finaliserChargementReseau = function () {
         terminerChargement();
     }
 };
+
+/**
+ * P3-49 — annonce dans le voile de chargement l'étape réelle et les volumes
+ * reçus (`compteurs` de GET /layers) avant le dessin de la carte.
+ */
+window.annoncerReseauRecu = function (compteurs) {
+    if (!compteurs || !window.majMessageChargement) return;
+    const n = v => Number(v || 0).toLocaleString('fr-FR');
+    window.majMessageChargement(`Réseau reçu : ${n(compteurs.conduites)} conduites, ${n(compteurs.regards)} regards, ${n(compteurs.ouvrages)} ouvrages — dessin de la carte…`);
+};

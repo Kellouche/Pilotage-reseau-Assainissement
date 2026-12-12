@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-30
+Date de modification : 2026-12-12
 Objet : Exécution du solveur hydrodynamique EPA SWMM 5.2 via pyswmm
 ================================================================================
 """
@@ -33,12 +33,15 @@ class SimulationInterrompue(RuntimeError):
 
 
 def executer_solver_swmm(inp_content: str, return_timeseries: bool = False,
-                         controle_interruption=None):
+                         controle_interruption=None, suivi_avancement=None):
     """
     Écrit le fichier .inp temporaire, invoque pyswmm.Simulation et lit le rapport .rpt.
     Si return_timeseries=True, extrait également les données dynamiques du .out pour le Time Slider.
     Retourne (rpt_content, tmp_inp_path) ou (rpt_content, tmp_inp_path, timeseries_data).
     Nettoie les fichiers temporaires associés (.inp, .rpt, .out).
+    `suivi_avancement(fraction)` (P3-49) reçoit l'avancement 0..1 de la durée
+    simulée ; il impose l'exécution pas à pas, dont le surcoût est négligeable
+    (2,65 s contre 2,56 s mesurés sur 15 600 pas).
     """
     with tempfile.NamedTemporaryFile(suffix=".inp", mode="w", delete=False, encoding="utf-8") as f:
         f.write(inp_content)
@@ -58,7 +61,7 @@ def executer_solver_swmm(inp_content: str, return_timeseries: bool = False,
     try:
         logger.info("Lancement du moteur EPA SWMM 5.2 via pyswmm sur %s", tmp_inp)
         with Simulation(tmp_inp) as sim:
-            if controle_interruption is None:
+            if controle_interruption is None and suivi_avancement is None:
                 try:
                     sim.execute()
                 except Exception:
@@ -68,10 +71,14 @@ def executer_solver_swmm(inp_content: str, return_timeseries: bool = False,
                 # LOT P1-41 — exécution pas à pas avec point d'arrêt
                 # coopératif : le callable retourne 'cancelled',
                 # 'timeout' ou None à chaque pas de temps routé.
-                for _pas in sim:
-                    motif = controle_interruption()
-                    if motif:
-                        raise SimulationInterrompue(motif)
+                # P3-49 — avancement réel lu tous les 200 pas.
+                for numero_pas, _pas in enumerate(sim):
+                    if controle_interruption is not None:
+                        motif = controle_interruption()
+                        if motif:
+                            raise SimulationInterrompue(motif)
+                    if suivi_avancement is not None and numero_pas % 200 == 0:
+                        suivi_avancement(sim.percent_complete)
 
         rpt_text = ""
         if os.path.exists(rpt_path):
@@ -80,6 +87,8 @@ def executer_solver_swmm(inp_content: str, return_timeseries: bool = False,
 
         # Extraction des séries temporelles (Phase 6.B & 6.C) avant suppression du fichier binaire .out
         if return_timeseries and os.path.exists(out_path):
+            from src.domain.moteur_swmm.progression import signaler_etape
+            signaler_etape("Lecture des résultats SWMM (séries temporelles des nœuds et conduites)…", 86)
             try:
                 from src.domain.moteur_swmm.timeseries_extractor import extraire_series_temporelles
                 timeseries_data = extraire_series_temporelles(out_path, inp_path=tmp_inp)
