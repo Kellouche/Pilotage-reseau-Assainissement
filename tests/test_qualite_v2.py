@@ -232,11 +232,13 @@ def test_v2_2_ancres_second_reseau_hay_gaz():
     rapport = analyser_qualite_gpkg(gpkg_hay_gaz, "Hay Gaz Hassania")
     a = rapport["anomalies"]
 
-    # Réseau propre : une seule anomalie attendue (pente certifiée NGF
-    # très faible) — toute dérive doit être instruite.
-    assert len(a["pentes_suspectes"]) == 1
-    assert a["pentes_suspectes"][0].get("type") == "pente_certifiee"
-    assert sum(len(v) for v in a.values()) == 1
+    # Réseau propre. P2-33 : ses cotes sont générées à pente uniforme
+    # (1,00 % sur la quasi-totalité des conduites) — la « pente certifiée
+    # NGF très faible » ancrée jusqu'ici n'était pas une mesure : aucune
+    # pente n'est plus certifiée, l'altimétrie est diagnostiquée uniforme.
+    assert rapport["statistiques_globales"]["altimetrie"]["statut"] == "uniforme"
+    assert a["pentes_suspectes"] == []
+    assert sum(len(v) for v in a.values()) == 0
     glob = (rapport.get("scores_qualite") or {}).get("global") or {}
     assert glob.get("total_elements") == 228
 

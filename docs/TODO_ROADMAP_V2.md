@@ -524,6 +524,7 @@ Test « 72 h hors-ligne » sans perte ; 0 jeton en clair ; conflits tous arbitra
 - Jumeau numérique, IoT/SCADA, RTC, qualité de l'eau (gel 2027 — `docs/04` §5.3).
 - Multi-région / haute disponibilité (à évaluer après les premiers clients).
 - Orchestrateur (Kubernetes) si le compose mono-hôte devient limitant.
+- 2026-12-12 (P2-33) — **Continuité de routage 0,56 %** sur Hay Gaz, bassin 55 lancé directement (`executer_simulation`, pente 1 %, sans les options de l'interface) — au-delà de la cible de 0,2 % ; identique avant et après P2-33. À instruire (pas de temps, raccordement de l'exutoire).
 - _(ajouter ici toute découverte, avec date et origine)_
 
 ---
@@ -547,6 +548,7 @@ Test « 72 h hors-ligne » sans perte ; 0 jeton en clair ; conflits tous arbitra
 | 2026-11-29 | P0-10 | Licences signées Ed25519 : `api/core/license_token.py` (SP-LIC2.<payload>.<sig>, vérif hors-ligne), table `license_revocations` + endpoint `/admin/licenses/revoke`, émission signée à l'approbation BC si `LICENSE_PRIVATE_KEY_B64` configurée — 12 tests `test_p0_10_license_signed.py` | commit dédié |
 | 2026-12-06 | — | **Reprise de pilotage** : tableau §1 resynchronisé avec l'état réel des cases (P0 17/18, P1 64/67, P2 18/30+1~). P1 quasi terminée — solde : P1-05 (protection `master`, action admin GitHub manuelle), P1-31 (Trivy, verdict au prochain run CI), P1-32 (smoke test compose CI). Chantier `/qualite` (perf `/scores-bassins` 24 s→1,6 s, filtres/bassins/N3, grille filtres) mené en session UX — alimente P2-12 et prépare P3-11 | ce fichier §1/§9 |
 | 2026-12-06 | P1-05 | **Protection `master` activée** (ruleset GitHub par le propriétaire) : push direct refusé, PR + checks CI obligatoires → bascule effective de la livraison sur branche + PR (AGENTS.md §1 mis à jour ; `gh` absent → PR via lien de comparaison) | ce fichier §1/§9 |
+| 2026-12-12 | P2-33 | Niveau de confiance de l'altimétrie (C7, F-09), 1re partie : **régression corrigée** — depuis l'option C (2533106, 17/11) le moteur n'utilisait plus jamais les cotes SIG (bloc imbriqué dans le mode terrain), toute simulation sans couche terrain tournait en pente uniforme saisie ; diagnostic commun `src/domain/altimetrie_diagnostic.py` (≥ 80 % des conduites à la même pente ± 0,05 pt = altimétrie générée) lu par le moteur (« Cotes SIG à pente uniforme … à confirmer par levé ») et par le contrôle qualité (plus de pente « certifiée NGF » sur ces cotes ; empreinte d'audit v4) ; `ALTIMETRIE_SYNTHETIQUE` du garde-fou en sévérité **majeure** (modèle « à vérifier »). Hay Gaz : cotes à 1,00 % sur 99 % des conduites. Reste : budget en ordre de grandeur | `tests/test_p2_33_altimetrie_sig.py` |
 
 ### Mesures de référence à renseigner (`P1-02`)
 
