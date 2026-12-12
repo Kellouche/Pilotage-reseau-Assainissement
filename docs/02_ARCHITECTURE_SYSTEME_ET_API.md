@@ -194,6 +194,7 @@ CRUD regards/conduites/rejets sur le GPKG actif ; données servies en WGS84.
 | `POST` | `/api/v1/network/load-demo` · `/load-master` · `/reset` | Contextes réseau |
 | `POST` | `/api/v1/network/upload` | Import GeoPackage / `.inp` — param `crs` (code EPSG) **exigé** si le fichier ne déclare pas de projection ou si la détection `.inp` est incertaine ; la réponse expose `crs` + `crs_source` (`fichier`/`utilisateur`/heuristique) |
 | `GET` | `/api/v1/network/subcatchments` | Sous-bassins Voronoï en GeoJSON |
+| `GET` · `PUT` | `/api/v1/network/mapping-colonnes` | Correspondance des colonnes du GPKG actif (proposition automatique, choix enregistré, projection et unité) ; lecture `viewer`, écriture `engineer`, filtrée par `org_id` |
 | `GET` | `/api/v1/network/orphelins/geojson` | Regards orphelins persistés (GeoJSON) |
 | **`GET`** | **`/api/v1/network/orphelins`** | **Inventaire orphelins : nœuds isolés (degré 0) + tronçons hors graphe/sans exutoire, coords WGS84 + stats — alimente la file qualité de `/qualite`** |
 | `GET` | `/api/v1/network/orphelins/noeud/{id}/contexte?rayon_m=` | « Fine réseau » d'un nœud isolé : conduites dans le rayon **filées par compatibilité de pente** (rôle amont/aval/insertion, cotes radier → repli terrain IDW), nœud connecté le plus proche, nœuds riverains — GeoJSON EPSG:4326 |
