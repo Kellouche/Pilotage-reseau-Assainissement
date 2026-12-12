@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-04-20
- * Date de modification : 2026-12-11
+ * Date de modification : 2026-12-12
  * Objet : Synchronisation du bandeau de bassin, zoom proportionnel et dropdown
  * ================================================================================
  */
@@ -296,6 +296,22 @@
                 return;
             }
 
+            // État 1bis : simulation enregistrée en cours de lecture (P3-48) —
+            // le bassin est sélectionné mais ses résultats ne sont pas encore affichés.
+            if (state.status === 'chargement') {
+                const nom = _nomMetierBassin(cidStr, null);
+                if (topIcon) topIcon.innerHTML = '<i class="fas fa-circle-notch fa-spin" style="color: #38bdf8;"></i>';
+                if (topText) topText.innerHTML = `Bassin : <span style="color: #38bdf8; font-weight: 700;">${nom}</span>`;
+                if (topBadge) {
+                    topBadge.style.display = 'inline-block';
+                    topBadge.innerText = 'CHARGEMENT DE LA SIMULATION…';
+                    topBadge.style.background = 'rgba(56, 189, 248, 0.15)';
+                    topBadge.style.color = '#38bdf8';
+                }
+                if (topReset) topReset.style.display = 'none';
+                return;
+            }
+
             // Détection automatique si le bassin possède une simulation active ou mise en cache.
             // Les payloads persistés (/bassin/{id}, /resultat, historique)
             // portent status='success' et les débits dans .kpis — on les
@@ -467,5 +483,47 @@
             if (legNonSim) {
                 legNonSim.classList.remove('active-legend');
                 legNonSim.style.display = 'none';
+            }
+        };
+
+        /**
+         * Restaure le dernier bassin ouvert au chargement du réseau.
+         * Cloisonné par projet : un bassin d'un autre projet/organisation
+         * n'est jamais restauré. Sans effet si le cluster n'existe plus.
+         * La simulation du bassin se charge ensuite en asynchrone : sa promesse
+         * est dans window._promesseSimBassin (P3-48, déplacé de
+         * bassins_selection_affichage.js).
+         */
+        window.restaurerDernierBassin = function () {
+            try {
+                const brut = localStorage.getItem('drainpilot_dernier_bassin');
+                if (!brut) return false;
+                const d = JSON.parse(brut);
+                if (!d || !d.cluster) return false;
+                const projetCourant = (window._rawNetworkData && (window._rawNetworkData.project_name || window._rawNetworkData.project_id)) || null;
+                if (d.projet && projetCourant && String(d.projet) !== String(projetCourant)) return false;
+                const cid = String(d.cluster);
+
+                // Le cluster doit exister dans le réseau fraîchement chargé
+                let existe = false;
+                const sel = document.getElementById('bassin-select');
+                if (sel) {
+                    for (let i = 0; i < sel.options.length; i++) {
+                        if (sel.options[i].value === cid) { existe = true; break; }
+                    }
+                }
+                if (!existe && window._clustersData) {
+                    existe = !!(window._clustersData[cid] || window._clustersData[Number(cid)]);
+                }
+                if (!existe) return false;
+
+                highlightCluster(cid, window._activeClusterLayer || (typeof couches !== 'undefined' ? couches.bassins : null));
+                const gl = window._activeClusterLayer || (typeof couches !== 'undefined' ? couches.bassins : null);
+                if (gl && gl.getBounds && gl.getBounds().isValid()) {
+                    carte.fitBounds(gl.getBounds(), { padding: [50, 50], maxZoom: 17 });
+                }
+                return true;
+            } catch (e) {
+                return false;
             }
         };

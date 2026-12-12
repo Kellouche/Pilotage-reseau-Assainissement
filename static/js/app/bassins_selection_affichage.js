@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-11-27
- * Date de modification : 2026-12-11
+ * Date de modification : 2026-12-12
  * Objet : Affichage automatique de la simulation par bassin et selecteur (extrait de static/js/app/bassins_selection.js)
  * ================================================================================
  */
@@ -127,8 +127,13 @@
             }
 
             // 3. Interroger le serveur pour charger la simulation enregistrée de ce bassin
-            if (window._simBassinEnChargement === cidStr) return; // Déjà en cours de requête pour ce bassin
+            // Déjà en cours de requête pour ce bassin : rendre la même promesse
+            if (window._simBassinEnChargement === cidStr) return window._promesseSimBassin;
             window._simBassinEnChargement = cidStr;
+            // P3-48 : pastille « chargement » tant que la simulation n'est pas affichée
+            if (typeof window.mettreAJourIndicateurBassin === 'function') {
+                window.mettreAJourIndicateurBassin(cidStr, { status: 'chargement' });
+            }
 
             const token = localStorage.getItem('swmm_access_token');
             const headers = token ? { 'Authorization': `Bearer ${token}` } : {};
@@ -137,7 +142,9 @@
             // concerne l'ANCIEN réseau (cluster_id recyclé) — on
             // l'ignore purement et simplement.
             const _genFetch = window._reseauGeneration || 0;
-            fetch('/api/v1/simulations/bassin/' + encodeURIComponent(cidStr), { headers, credentials: 'include' })
+            // La promesse est exposée (et rendue) : le chargement du projet
+            // garde son voile jusqu'à l'affichage du bassin restauré (P3-48).
+            const _promesse = fetch('/api/v1/simulations/bassin/' + encodeURIComponent(cidStr), { headers, credentials: 'include' })
                 .then(r => r.json())
                 .then(d => {
                     window._simBassinEnChargement = null;
@@ -201,6 +208,8 @@
                         }
                     }
                 });
+            window._promesseSimBassin = _promesse;
+            return _promesse;
         };
 
         window.reinitialiserSelectionBassin = function(e) {
@@ -361,45 +370,6 @@
                 });
             }
         }
-
-        /**
-         * Restaure le dernier bassin ouvert au chargement du réseau.
-         * Cloisonné par projet : un bassin d'un autre projet/organisation
-         * n'est jamais restauré. Sans effet si le cluster n'existe plus.
-         */
-        window.restaurerDernierBassin = function () {
-            try {
-                const brut = localStorage.getItem('drainpilot_dernier_bassin');
-                if (!brut) return false;
-                const d = JSON.parse(brut);
-                if (!d || !d.cluster) return false;
-                const projetCourant = (window._rawNetworkData && (window._rawNetworkData.project_name || window._rawNetworkData.project_id)) || null;
-                if (d.projet && projetCourant && String(d.projet) !== String(projetCourant)) return false;
-                const cid = String(d.cluster);
-
-                // Le cluster doit exister dans le réseau fraîchement chargé
-                let existe = false;
-                const sel = document.getElementById('bassin-select');
-                if (sel) {
-                    for (let i = 0; i < sel.options.length; i++) {
-                        if (sel.options[i].value === cid) { existe = true; break; }
-                    }
-                }
-                if (!existe && window._clustersData) {
-                    existe = !!(window._clustersData[cid] || window._clustersData[Number(cid)]);
-                }
-                if (!existe) return false;
-
-                highlightCluster(cid, window._activeClusterLayer || (typeof couches !== 'undefined' ? couches.bassins : null));
-                const gl = window._activeClusterLayer || (typeof couches !== 'undefined' ? couches.bassins : null);
-                if (gl && gl.getBounds && gl.getBounds().isValid()) {
-                    carte.fitBounds(gl.getBounds(), { padding: [50, 50], maxZoom: 17 });
-                }
-                return true;
-            } catch (e) {
-                return false;
-            }
-        };
 
         // Synchronise la sélection entre le sélecteur de bassins collecteurs
         // et le sélecteur d'ouvrages/exutoires isolés.

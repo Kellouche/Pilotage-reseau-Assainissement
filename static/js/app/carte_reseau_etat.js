@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-11-27
- * Date de modification : 2026-12-04
+ * Date de modification : 2026-12-12
  * Objet : Etat bureau (sauvegarde/restauration par reseau) et desactivation boutons hydro (extrait de static/js/app/carte_reseau.js)
  * ================================================================================
  */
@@ -295,5 +295,62 @@ window.nettoyerEtatReseau = function(reseauId) {
     // Désactiver les boutons d'actions de simulation
     if (typeof activerActionsSimulation === 'function') {
         activerActionsSimulation(false);
+    }
+};
+
+/**
+ * Fin du chargement d'un réseau, après la sectorisation des bassins (P3-48).
+ * Rouvre le dernier bassin consulté (ou, à défaut, la dernière simulation)
+ * et ne retire le voile de chargement qu'une fois la simulation affichée,
+ * pour que l'utilisateur ne manipule pas une carte encore incomplète.
+ */
+window.finaliserChargementReseau = function () {
+    // Rouvrir sur le dernier bassin consulté (par projet) s'il existe
+    let aRestaureBassin = false;
+    window._promesseSimBassin = null; // jamais la promesse d'un réseau précédent
+    if (typeof window.restaurerDernierBassin === 'function') {
+        try {
+            aRestaureBassin = !!window.restaurerDernierBassin();
+        } catch (_) {}
+    }
+
+    // 3. Charger et restituer la dernière simulation SEULEMENT si aucun bassin spécifique n'a été restauré
+    let attente = null;
+    if (aRestaureBassin) {
+        // P3-48 : le voile reste jusqu'à l'affichage de la simulation du bassin
+        // restauré (sinon l'utilisateur manipule une carte encore incomplète).
+        attente = window._promesseSimBassin || null;
+        if (attente && window.majMessageChargement) {
+            const _cid = window._selectedClusterId;
+            const _nom = (window._bassinNoms && window._bassinNoms[_cid]) || _cid;
+            window.majMessageChargement(`Restauration du bassin « ${_nom} » et de sa dernière simulation…`);
+        }
+    } else {
+        // Met à jour le badge « N BV » avec le nombre réel de bassins
+        // sectorisés, avant que la dernière simulation ne le remplace.
+        if (typeof window.mettreAJourIndicateurBassin === 'function') {
+            window.mettreAJourIndicateurBassin(null, {});
+        }
+        if (window.majMessageChargement) {
+            window.majMessageChargement('Restauration de la dernière simulation…');
+        }
+        if (typeof chargerDerniereSimulation === 'function') {
+            attente = chargerDerniereSimulation() || null;
+        }
+    }
+    const terminerChargement = () => {
+        montrerChargement(false);
+        if (window._resolverChargementReseau) window._resolverChargementReseau();
+        // Vérifier si une simulation est restaurée et réactiver les boutons si nécessaire
+        if (typeof _desactiverBoutonsHydro === 'function') {
+            setTimeout(() => _desactiverBoutonsHydro(), 500);
+        }
+    };
+    if (attente && typeof attente.then === 'function') {
+        // Plafond de 30 s : le voile ne bloque jamais l'application indéfiniment.
+        const plafond = new Promise(resoudre => setTimeout(resoudre, 30000));
+        Promise.race([attente.catch(() => null), plafond]).then(terminerChargement);
+    } else {
+        terminerChargement();
     }
 };

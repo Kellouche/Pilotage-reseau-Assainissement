@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-04-20
- * Date de modification : 2026-12-11
+ * Date de modification : 2026-12-12
  * Objet : Préchargement silencieux, infobulles enrichies et partitionnement des bassins
  * ================================================================================
  */
@@ -476,8 +476,13 @@
                         // Construire le menu déroulant des bassins
                         peuplerDropdownBassins(clusterData, clusterLayer);
                         
-                        // S'assurer que rien n'est grisé au départ
+                        // S'assurer que rien n'est grisé au départ — réinitialisation visuelle
+                        // seulement : le dernier bassin mémorisé est conservé pour être rouvert
+                        // en fin de chargement (P3-48 ; highlightCluster(null) l'effaçait).
+                        let _bassinMemorise = null;
+                        try { _bassinMemorise = localStorage.getItem('drainpilot_dernier_bassin'); } catch (_) {}
                         highlightCluster(null, clusterLayer);
+                        try { if (_bassinMemorise) localStorage.setItem('drainpilot_dernier_bassin', _bassinMemorise); } catch (_) {}
                         
                         // Activer la case à cocher des bassins
                         const chkBassins = document.getElementById('f-bassins');
