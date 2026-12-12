@@ -3,8 +3,8 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-12-03
-Objet : Modale de paramétrage de pluie, stations ANRH et déclenchement SWMM 5.2
+Date de modification : 2026-12-07
+Objet : Modale de paramétrage de pluie et déclenchement SWMM 5.2
 ================================================================================
 -->
     <!-- Modal de Configuration & Exécution SWMM 5.2 -->
@@ -136,13 +136,13 @@ Objet : Modale de paramétrage de pluie, stations ANRH et déclenchement SWMM 5.
                     </div>
                 </div>
 
-                <!-- Choix station, scénario et intensité pluviométrique réglable (référentiel ANRH / UHBC) -->
+                <!-- Choix station, scénario et intensité du référentiel local provisoire -->
                 <div style="background: rgba(30, 41, 59, 0.6); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 10px; padding: 14px 16px; margin-bottom: 16px;">
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
                         <label style="font-size: 0.82rem; font-weight: 700; color: #38bdf8; margin: 0;">
                             <i class="fas fa-cloud-showers-heavy me-1"></i> Sollicitation pluviométrique et météo
                         </label>
-                        <span id="sim-pluvio-station-badge" style="font-size: 0.72rem; color: #38bdf8; background: rgba(56,189,248,0.12); padding: 2px 8px; border-radius: 4px; border: 1px solid rgba(56,189,248,0.3); font-weight: 600;">Station ANRH Chlef Siège (010501)</span>
+                        <span id="sim-pluvio-station-badge" style="font-size: 0.72rem; color: #38bdf8; background: rgba(56,189,248,0.12); padding: 2px 8px; border-radius: 4px; border: 1px solid rgba(56,189,248,0.3); font-weight: 600;">Référentiel local — paramètres non confirmés</span>
                     </div>
 
                     <!-- Sélecteur de mode ergonomique : Pluie de projet vs Alerte météo BMS -->
@@ -157,27 +157,27 @@ Objet : Modale de paramétrage de pluie, stations ANRH et déclenchement SWMM 5.
 
                     <!-- VOLET 1 : Pluie de projet de référence (Montana / Chicago) -->
                     <div id="section-pluie-projet">
-                        <!-- Sélecteur de station hydro-météo ANRH -->
+                        <!-- Sélecteur de station hydro-météo déclarée -->
                         <div style="margin-bottom: 10px;">
                             <label style="font-size: 0.75rem; color: #cbd5e1; display: block; margin-bottom: 4px;">
-                                <i class="fas fa-map-marker-alt me-1" style="color: #38bdf8;"></i> Station hydro-météorologique de référence :
+                                <i class="fas fa-map-marker-alt me-1" style="color: #38bdf8;"></i> Station de référence (nom et code déclarés, provenance à confirmer) :
                             </label>
                             <select id="sim-select-station" onchange="onChangementStationPluie(this.value)" style="width: 100%; padding: 8px 10px; background: #0f172a; border: 1px solid rgba(56, 189, 248, 0.4); border-radius: 6px; color: #f8fafc; font-size: 0.82rem; font-weight: 600;">
-                                <optgroup label="📍 Wilaya de Chlef (Bassin Versant 01 - Chélif) [ANRH / UHBC]">
-                                    <option value="chlef_anrh_siege" selected>🏢 Station ANRH Chlef Siège (Ech-Cheliff) [Code 010501 - Alt. 154m - UHBC Réf.]</option>
-                                    <option value="chlef_ponteba_oum_drou">🌾 Station Pontéba (Oum Drou) [Code 010502 - Alt. 142m]</option>
-                                    <option value="chlef_oued_fodda">🌊 Station Oued Fodda (Vallée &amp; Barrage) [Code 010505 - Alt. 180m]</option>
-                                    <option value="chlef_benairia_dahra">⛰️ Station Bénaïria (Massif du Dahra) [Code 010508 - Alt. 480m]</option>
-                                    <option value="chlef_domaine_si_tayeb">🚜 Station Domaine Si Tayeb [Code 010512 - Alt. 165m]</option>
-                                    <option value="chlef_tenes_littoral">⚓ Station Ténès (Côte Méditerranéenne) [Code 010520 - Alt. 15m]</option>
-                                    <option value="chlef_boukadir">🏜️ Station Boukadir (Bas Chélif Ouest) [Code 010525 - Alt. 110m]</option>
+                                <optgroup label="📍 Wilaya de Chlef (Bassin Versant 01 - Chélif) [données du projet, non vérifiées]">
+                                    <option value="chlef_anrh_siege" selected>🏢 Chlef Siège (Ech-Cheliff) [code déclaré 010501 - alt. déclarée 154m]</option>
+                                    <option value="chlef_ponteba_oum_drou">🌾 Pontéba (Oum Drou) [code déclaré 010502 - alt. déclarée 142m]</option>
+                                    <option value="chlef_oued_fodda">🌊 Oued Fodda (Vallée &amp; Barrage) [code déclaré 010505 - alt. déclarée 180m]</option>
+                                    <option value="chlef_benairia_dahra">⛰️ Bénaïria (Massif du Dahra) [code déclaré 010508 - alt. déclarée 480m]</option>
+                                    <option value="chlef_domaine_si_tayeb">🚜 Domaine Si Tayeb [code déclaré 010512 - alt. déclarée 165m]</option>
+                                    <option value="chlef_tenes_littoral">⚓ Ténès (Côte Méditerranéenne) [code déclaré 010520 - alt. déclarée 15m]</option>
+                                    <option value="chlef_boukadir">🏜️ Boukadir (Bas Chélif Ouest) [code déclaré 010525 - alt. déclarée 110m]</option>
                                 </optgroup>
-                                <optgroup label="🌍 Autres Bassins Régionaux">
-                                    <option value="khemis_miliana_anrh">Station Khemis Miliana (Haut Chélif - 010401)</option>
-                                    <option value="mascara_ghriss_anrh">Station ANRH Mascara-Ghriss (Bassin Macta - 040702)</option>
-                                    <option value="alger_dar_el_beida">Station Alger Dar El Beïda / Aéroport (Côtiers Algérois - 020101)</option>
-                                    <option value="oran_es_senia">Station Oran Es-Sénia (Oranie - 050101)</option>
-                                    <option value="constantine_ain_el_bey">Station Constantine Aïn El Bey (Bassin 03 - 030201)</option>
+                                <optgroup label="🌍 Autres bassins régionaux [données du projet, non vérifiées]">
+                                    <option value="khemis_miliana_anrh">Khemis Miliana (code déclaré 010401)</option>
+                                    <option value="mascara_ghriss_anrh">Mascara-Ghriss (code déclaré 040702)</option>
+                                    <option value="alger_dar_el_beida">Alger Dar El Beïda / Aéroport (code déclaré 020101)</option>
+                                    <option value="oran_es_senia">Oran Es-Sénia (code déclaré 050101)</option>
+                                    <option value="constantine_ain_el_bey">Constantine Aïn El Bey (code déclaré 030201)</option>
                                 </optgroup>
                             </select>
                         </div>
@@ -185,13 +185,13 @@ Objet : Modale de paramétrage de pluie, stations ANRH et déclenchement SWMM 5.
                         <!-- Scénario et intensité réglable -->
                         <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 12px; align-items: start;">
                             <div>
-                                <label style="font-size: 0.75rem; color: #cbd5e1; display: block; margin-bottom: 4px;">Scénario pluviométrique validé :</label>
+                                <label style="font-size: 0.75rem; color: #cbd5e1; display: block; margin-bottom: 4px;">Scénario pluviométrique (paramètres provisoires) :</label>
                                 <select id="sim-select-scenario" onchange="onChangementScenarioPluie(this.value)" style="width: 100%; padding: 8px 10px; background: #0f172a; border: 1px solid rgba(255,255,255,0.15); border-radius: 6px; color: #f8fafc; font-size: 0.82rem;">
-                                    <option value="pluie_decennale" selected>🌧️ Pluie décennale (T = 10 ans) [scénario de référence]</option>
-                                    <option value="pluie_cinquantennale">⛈️ Pluie cinquantennale (T = 50 ans) [crise majeure / inondations]</option>
-                                    <option value="pluie_centennale">🌊 Pluie centennale (T = 100 ans) [crue historique exceptionnelle]</option>
+                                    <option value="pluie_centennale">🌊 Pluie centennale (T = 100 ans)</option>
+                                    <option value="pluie_cinquantennale">⛈️ Pluie cinquantennale (T = 50 ans)</option>
+                                    <option value="pluie_decennale" selected>🌧️ Pluie décennale (T = 10 ans)</option>
                                     <option value="pluie_biennale">🌦️ Pluie biennale (T = 2 ans) [pluie courante / confort urbain]</option>
-                                    <option value="pluie_orage_2h">⚡ Orage d'été brutal méditerranéen [averse convective 2 h — pic ≈ 108,8 mm/h]</option>
+                                    <option value="pluie_orage_2h">⚡ Averse synthétique illustrative (2 h, sans période de retour confirmée)</option>
                                     <option value="bms_onm">🚨 Scénario réel : Alerte météo spéciale (BMS ONM)</option>
                                     <option value="temps_sec_pur">☀️ Temps sec pur (étiage / eaux usées sans pluie — 0 mm/h)</option>
                                     <option value="personnalise">✏️ Saisie manuelle ingénieur (intensité personnalisée)</option>
@@ -207,7 +207,7 @@ Objet : Modale de paramétrage de pluie, stations ANRH et déclenchement SWMM 5.
                         </div>
                         <div id="sim-pluvio-info-note" style="color: #94a3b8; font-size: 0.72rem; margin-top: 8px; line-height: 1.4; background: rgba(15,23,42,0.5); padding: 6px 10px; border-radius: 6px; border-left: 3px solid #38bdf8;">
                             <i class="fas fa-info-circle me-1" style="color: #38bdf8;"></i>
-                            <span id="sim-pluvio-note-text">Paramétrage ANRH Chlef Siège (UHBC) : Formule Montana I(t) = 9.334 · t⁻⁰·⁷⁴⁵ &bull; Hyétogramme Chicago centré (tc = 15 min) &bull; P₂₄ = 56.0 mm &bull; Hauteur cumulée P = 42.8 mm [Scénario de référence].</span>
+                            <span id="sim-pluvio-note-text">Données provisoires : source primaire et validation par station non confirmées. Les périodes non documentées sont indisponibles.</span>
                         </div>
                     </div>
 

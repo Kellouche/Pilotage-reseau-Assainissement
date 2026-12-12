@@ -3,14 +3,14 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-04-20
- * Date de modification : 2026-11-27
+ * Date de modification : 2026-12-07
  * Objet : Styles CSS du cockpit cartographique et SIG de modélisation hydraulique
  * ================================================================================
  */
 
 body {
     font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-    background: #1a1a2e;
+    background: var(--bg-0);
     color: #eee;
     height: 100vh;
     margin: 0;

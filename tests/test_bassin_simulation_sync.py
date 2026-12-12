@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-27 (alignement test survol zone simulée sur le découpage resultats_couches.js → resultats_couches_zone.js)
+Date de modification : 2026-12-08
 Objet : Tests automatisés de synchronisation de la simulation par bassin et non-duplication des bandeaux
 ================================================================================
 """
@@ -118,6 +118,38 @@ def test_fermeture_automatique_modale_et_zoom_grande_echelle():
     assert "maxZoom: 19" in resultats_affichage_js
     assert "padding: [35, 35]" in resultats_couches_js
     assert "padding: [35, 35]" in resultats_affichage_js
+
+
+def test_ouverture_automatique_differe_le_rendu_cartographique():
+    lancement_js = Path("static/js/app/simulation_ui_lancement.js").read_text(encoding="utf-8")
+    resultats_js = Path("static/js/app/resultats_statistiques.js").read_text(encoding="utf-8")
+    modal_html = Path("templates/partials/modal_resultats_simulation.html").read_text(encoding="utf-8")
+
+    assert "window._dernierResultatSimulation = data;" in lancement_js
+    assert "const ouvrirResultatsAuto = autoOpenPref !== 'false'" in lancement_js
+    assert "window._resultatsCarteEnAttente = data;" in lancement_js
+    assert "if (!ouvrirResultatsAuto && typeof window.zoomerSurZoneSimulee === 'function')" in lancement_js
+    assert "afficherResultatsSimulation(data, true);" in lancement_js
+    rendu_conditionnel = lancement_js.split("const ouvrirResultatsAuto =", 1)[1].split(
+        "// Fermeture automatique de la fenêtre modale de simulation", 1
+    )[0]
+    assert rendu_conditionnel.index("if (ouvrirResultatsAuto)") < rendu_conditionnel.index("else {")
+    assert rendu_conditionnel.index("else {") < rendu_conditionnel.index("afficherResultatsSimulation(data, true);")
+    assert "window.afficherResultatsSurCarte" in resultats_js
+    assert modal_html.count("window.afficherResultatsSurCarte()") == 2
+
+
+def test_ordre_mission_resultats_reserve_aux_simulations_bms():
+    remplissage_js = Path("static/js/app/resultats_statistiques_remplir.js").read_text(encoding="utf-8")
+    bms_js = Path("static/js/app/simulation_ui_bms.js").read_text(encoding="utf-8")
+    modal_html = Path("templates/partials/modal_resultats_simulation.html").read_text(encoding="utf-8")
+
+    assert '<button id="btn-res-ordre-mission" onclick="telechargerOrdreMissionTerrain()" disabled' in modal_html
+    assert "window._bmsInfoDeResultat(data)" in remplissage_js
+    assert "boutonOrdreMission.disabled = !disponible;" in remplissage_js
+    assert "if (!bmsInfo)" in bms_js
+    assert "window.dialogueAlerte(message, 'info')" in bms_js
+    assert "window.location.href = '/api/v1/simulations/bms/ordre-mission-pdf';" in bms_js
 
 
 def test_anti_cache_et_cache_busting():

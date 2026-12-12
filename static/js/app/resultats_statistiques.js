@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-04-20
- * Date de modification : 2026-12-11 (P3-38 : localisation des tronçons par regards d'extrémité, couches imbriquées ; P2-31 : Imax sans valeur de repli)
+ * Date de modification : 2026-12-12 (P2-15 : carte thématique affichée à l'exploration ; P3-38 : localisation des tronçons par regards d'extrémité, couches imbriquées ; P2-31 : Imax sans valeur de repli)
  * Objet : Mise à jour des indicateurs décisionnels, débits hydrologiques et KPIs SWMM
  * ================================================================================
  */
@@ -297,6 +297,17 @@ window.fermerModalResultatsSimulation = function() {
     if (modal) modal.style.display = 'none';
 };
 
+window.afficherResultatsSurCarte = function() {
+    const data = window._resultatsCarteEnAttente || window._dernierResultatSimulation;
+    window._resultatsCarteEnAttente = null;
+    window.fermerModalResultatsSimulation();
+
+    if (!data || typeof window.afficherResultatsSimulation !== 'function') {
+        return Promise.resolve(false);
+    }
+    return Promise.resolve(window.afficherResultatsSimulation(data, true));
+};
+
 // Affichage d'un toast interactif permettant de rouvrir la modale de résultats après navigation
 window.afficherToastRetourResultats = function(message) {
     let toast = document.getElementById('toast-retour-modal-resultats');
@@ -342,8 +353,14 @@ function _extremitesTroncon(cid) {
     return { u: propre(r.u_node || ep.u), d: propre(r.d_node || ep.d) };
 }
 
-window.localiserElementSurCarte = function(type, id) {
+window.localiserElementSurCarte = function(type, id, apresAffichage = false) {
     if (!id) return false;
+    // P2-15 : la carte thématique est affichée à la demande (exploration)
+    if (!apresAffichage && window._resultatsCarteEnAttente) {
+        return window.afficherResultatsSurCarte().then(function (affiche) {
+            return affiche ? window.localiserElementSurCarte(type, id, true) : false;
+        });
+    }
     const strId = String(id).trim();
     const cleanId = strId.endsWith('.0') ? strId.slice(0, -2) : strId;
 
