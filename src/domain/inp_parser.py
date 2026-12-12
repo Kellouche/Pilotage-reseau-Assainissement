@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-12-04
+Date de modification : 2026-12-12
 Objet : Parseur et lecteur de fichiers de modélisation SWMM au format .INP
 ================================================================================
 """
@@ -271,6 +271,28 @@ def convertir_inp_vers_gpkg(
 
     sec = parser_fichier_inp(inp_path)
 
+    # P2-36 : éléments VIRTUELS (hypothèses de simulation) à ne PAS
+    # matérialiser dans le GeoPackage : marquage [TAGS] explicite, sinon
+    # repli sur les préfixes historiques OUT_orph_ / C_RACC_.
+    noeuds_virtuels: set = set()
+    liens_virtuels: set = set()
+    if sec.get("TAGS") is not None:
+        for line in sec["TAGS"]:
+            p = line.split()
+            if len(p) >= 3 and p[2].strip().upper() == "VIRTUEL":
+                type_tag = p[0].strip().lower()
+                if type_tag == "node":
+                    noeuds_virtuels.add(p[1].strip().lower())
+                elif type_tag == "link":
+                    liens_virtuels.add(p[1].strip().lower())
+    else:
+        noeuds_virtuels = {l.split()[0].strip().lower()
+                           for l in sec.get("OUTFALLS", [])
+                           if l.split() and l.split()[0].startswith("OUT_orph_")}
+        liens_virtuels = {l.split()[0].strip().lower()
+                          for l in sec.get("CONDUITS", [])
+                          if l.split() and l.split()[0].startswith("C_RACC_")}
+
     # [OPTIONS] : système d'unités SWMM (SI/US) — les fichiers US
     # (pieds, acres, in/h) étaient auparavant lus comme du SI, ce qui
     # produisait des cotes/longueurs silencieusement fausses.
@@ -325,6 +347,8 @@ def convertir_inp_vers_gpkg(
         parts = line.split()
         if len(parts) >= 3:
             cid = parts[0].strip()
+            if cid.lower() in liens_virtuels:
+                continue
             try:
                 x = float(parts[1]) * _fu
                 y = float(parts[2]) * _fu
@@ -341,6 +365,8 @@ def convertir_inp_vers_gpkg(
         parts = line.split()
         if len(parts) >= 3:
             cid = parts[0].strip()
+            if cid.lower() in liens_virtuels:
+                continue
             shape_str = parts[1].strip().upper()
             try:
                 geom1 = float(parts[2])
@@ -361,6 +387,8 @@ def convertir_inp_vers_gpkg(
         parts = line.split()
         if len(parts) >= 2:
             nid = parts[0].strip()
+            if nid.lower() in noeuds_virtuels:
+                continue  # P2-36 : raccordement virtuel, jamais matérialisé
             z_radier = float(parts[1]) * fac["longueur"] if len(parts) > 1 else 100.0
             max_depth = float(parts[2]) * fac["longueur"] if len(parts) > 2 else 2.0
             z_tn = z_radier + max_depth
@@ -410,6 +438,8 @@ def convertir_inp_vers_gpkg(
         parts = line.split()
         if len(parts) >= 2:
             nid = parts[0].strip()
+            if nid.lower() in noeuds_virtuels:
+                continue  # P2-36 : exutoire de raccordement virtuel
             z_out = float(parts[1]) * fac["longueur"] if len(parts) > 1 else 100.0
             type_out = parts[2].strip() if len(parts) > 2 else "FREE"
 
@@ -430,6 +460,8 @@ def convertir_inp_vers_gpkg(
         parts = line.split()
         if len(parts) >= 4:
             cid = parts[0].strip()
+            if cid.lower() in liens_virtuels:
+                continue  # P2-36 : conduite de raccordement virtuel
             u_node = parts[1].strip()
             d_node = parts[2].strip()
             try:
