@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-12-03
+Date de modification : 2026-12-12
 Objet : Classe orchestratrice principale MoteurSWMM pour la modélisation hydrodynamique
 ================================================================================
 """
@@ -322,6 +322,9 @@ class MoteurSWMM:
         # Contenus bruts disponibles pour les agents (garde-fou lit le .inp)
         kpis["inp_content"] = inp_content
         kpis["rpt_content"] = rpt_text
+        # P2-39 — étude morphologique et transformation pluie-débit (ne lève jamais)
+        from src.domain.transformation_pluie_debit import analyser_morphologie_pluie_debit
+        kpis["morphologie_bassin"] = analyser_morphologie_pluie_debit(kpis)
 
         # 2. Exécution de l'équipe multi-agents d'expertise pour interpréter les résultats
         try:
