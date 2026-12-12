@@ -3,11 +3,12 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-12-11
-Date de modification : 2026-12-11
+Date de modification : 2026-12-12
 Objet : Rapport PDF (P3-35) — chapitre 3 « Résultats de la simulation » :
         bilans en volumes et en débits, cartographie (page paysage, légende
         et nord intégrés), regards en débordement, tronçons en charge,
-        vitesses d'écoulement.
+        vitesses d'écoulement, morphologie du bassin et transformation
+        pluie-débit (P2-39).
 ================================================================================
 """
 
@@ -19,6 +20,7 @@ from reportlab.lib.utils import ImageReader
 from reportlab.platypus import Image, Paragraph
 from src.domain import rapport_pdf_charte as ch
 from src.domain.rapport_pdf_indicateurs import Indicateurs
+from src.domain.rapport_pdf_story_morphologie import story_morphologie
 
 
 def _hhmm(minutes: Any) -> str:
@@ -215,4 +217,5 @@ def story_resultats(sim: Dict[str, Any], diag: Dict[str, Any], ind: Indicateurs,
     s += _debordements(ind, titres, st)
     s += _surcharges(diag, ind, titres, st)
     s += _vitesses(diag, ind, titres, st)
+    s += story_morphologie(sim, titres, st)  # P2-39
     return s
