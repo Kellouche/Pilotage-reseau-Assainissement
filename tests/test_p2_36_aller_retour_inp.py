@@ -91,3 +91,63 @@ def test_aller_retour_inp_exutoire_jamais_en_junction(tmp_path):
     junctions = set(_junctions(contenu))
     assert exutoires, "aucun exutoire exporté"
     assert not (exutoires & junctions), sorted(exutoires & junctions)
+
+
+# ---------------------------------------------------------------------------
+# T?che 2 : le raccordement virtuel ne doit pas ?tre mat?rialis? en double
+# ---------------------------------------------------------------------------
+
+def _carte_forcee():
+    """Carte d'exutoires o? OUT_55 est marqu? d?port? (7,1 m du regard 55),
+    hypoth?se d?crite par l'audit C8."""
+    from src.domain.detecteur_clusters import trouver_exutoires_physiques
+    from src.domain.graphe_reseau import construire_graphe
+    G = construire_graphe(str(GPKG_HAY_GAZ))
+    carte = dict(trouver_exutoires_physiques(G, inclure_exutoires_implicites=True))
+    carte["OUT_55"] = {**carte["OUT_55"], "est_deporte": True,
+                       "regard_proche_id": "55",
+                       "distance_regard_proche_m": 7.1}
+    return G, carte
+
+
+def _conduites_entre(contenu: str, a: str, b: str) -> list:
+    """Conduites du .inp dont les extr?mit?s sont {a, b}."""
+    paires, section = [], None
+    for ligne in contenu.splitlines():
+        s = ligne.strip()
+        if s.startswith("[") and s.endswith("]"):
+            section = s.upper()
+            continue
+        if section == "[CONDUITS]" and s and not s.startswith(";"):
+            parts = s.split()
+            if {parts[1], parts[2]} == {a, b}:
+                paires.append(parts[0])
+    return paires
+
+
+def test_raccordement_virtuel_non_duplique(tmp_path):
+    """Si le regard proche est d?j? reli? ? l'ouvrage, le raccordement
+    virtuel n'ajoute pas une seconde conduite parall?le (capacit? doubl?e)."""
+    if not GPKG_HAY_GAZ.exists():
+        pytest.skip(f"Jeu de test absent : {GPKG_HAY_GAZ}")
+    G, carte = _carte_forcee()
+    contenu, _ = MoteurSWMM().assembler_modele_inp(
+        gpkg_path=GPKG_HAY_GAZ, cluster_id="OUT_55", G_topo=G,
+        exutoires_map=carte, pente_moyenne_pct=1.0,
+        valider_raccordement_deporte=True)
+    paires = _conduites_entre(contenu, "55", "OUT_55")
+    assert len(paires) == 1, f"conduites parall?les 55->OUT_55 : {paires}"
+
+
+def test_raccordement_virtuel_non_duplique(tmp_path):
+    """Si le regard proche est d?j? reli? ? l'ouvrage, le raccordement
+    virtuel n'ajoute pas une seconde conduite parall?le (capacit? doubl?e)."""
+    if not GPKG_HAY_GAZ.exists():
+        pytest.skip(f"Jeu de test absent : {GPKG_HAY_GAZ}")
+    G, carte = _carte_forcee()
+    contenu, _ = MoteurSWMM().assembler_modele_inp(
+        gpkg_path=GPKG_HAY_GAZ, cluster_id="OUT_55", G_topo=G,
+        exutoires_map=carte, pente_moyenne_pct=1.0,
+        valider_raccordement_deporte=True)
+    paires = _conduites_entre(contenu, "55", "OUT_55")
+    assert len(paires) == 1, f"conduites parall?les 55->OUT_55 : {paires}"
