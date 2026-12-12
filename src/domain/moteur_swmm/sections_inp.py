@@ -29,6 +29,7 @@ from src.domain.moteur_swmm.sections_inp_etapes_suite import (
     _ecrire_conduits_frontieres,
     _ecrire_coordinates,
     _ecrire_polygones_et_report,
+    _ecrire_tags_virtuels,
     _finaliser_meta_inp,
     _lignes_entete_inp,
 )
@@ -533,6 +534,12 @@ def generer_lignes_sections_inp(
         "lines": lines,
         "regards": regards,
     })
+
+    # ------------------------------------------------------------------
+    # P2-36 : marquage des raccordements VIRTUELS (hypothèses de
+    # simulation) pour que la réimportation ne les matérialise pas.
+    # ------------------------------------------------------------------
+    _ecrire_tags_virtuels(lines, racc_orph_valides)
 
     meta = _construire_meta_inp({
         "_conv": _conv,

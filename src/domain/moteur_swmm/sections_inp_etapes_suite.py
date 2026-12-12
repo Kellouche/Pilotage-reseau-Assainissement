@@ -554,3 +554,24 @@ def _calculer_pas_raingage(ctx):
     except Exception:
         pass
     return interval_raingage
+
+
+def _ecrire_tags_virtuels(lines, racc_orph_valides):
+    """
+    P2-36 : marque VIRTUEL les raccordements d'ouvrages proches (hypothèses
+    de simulation) dans la section [TAGS], pour que la réimportation ne les
+    matérialise pas comme éléments du réseau.
+    Format SWMM : Node <id> VIRTUEL / Link <id> VIRTUEL.
+    """
+    tags = []
+    for item in racc_orph_valides or ():
+        out_orph_name, ouv_id, r_seq = item[1], item[4], item[5]
+        tags.append(("Node", out_orph_name))
+        tags.append(("Link", f"C_RACC_{ouv_id}_{r_seq}"))
+    if not tags:
+        return
+    lines.append("[TAGS]")
+    lines.append(";;Type   Name             Tag")
+    for type_tag, nom_tag in tags:
+        lines.append(f"{type_tag:<8} {nom_tag:<16} VIRTUEL")
+    lines.append("")

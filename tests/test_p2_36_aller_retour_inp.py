@@ -6,12 +6,13 @@ Date de création : 2026-12-12
 Date de modification : 2026-12-12
 Objet : P2-36 - stabilité des noms d'exutoires sur les allers-retours
         export .inp -> import GeoPackage -> réexport (aucun OUT_OUT_ empilé),
-        non-duplication du raccordement déporté, et fidélité de l'aller-retour
-        des raccordements d'ouvrages orphelins proches (constat C8).
+        non-duplication du raccordement déporté, et raccordements d'ouvrages
+        orphelins proches marqués VIRTUEL (jamais matérialisés).
 ================================================================================
 """
 from pathlib import Path
 
+import geopandas as gpd
 import pytest
 from src.domain.generateur_bassins_79 import partitionner_79_bassins_versants
 from src.domain.inp_parser import convertir_inp_vers_gpkg
@@ -166,18 +167,9 @@ def _simuler_kpis(contenu: str, meta: dict, tmp_path: Path, tag: str) -> dict:
         "flooded_nodes_count")}
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="C8 non corrigé : le raccordement virtuel OUT_orph_ est écrit comme "
-           "un vrai exutoire + conduite dans le .inp, réimporté comme rejet "
-           "réel, puis re-détecté et raccordé une seconde fois au passage "
-           "suivant (pointe +3,1 %, débordants 51 -> 45, en charge 61 -> 57). "
-           "Corriger impose de choisir un marquage des raccordements virtuels "
-           "([TAGS], convention de nommage ou non-export) : décision de "
-           "conception (P2-36 tâche 2).")
-def test_raccordement_orphelin_proche_aller_retour_fidele(tmp_path):
-    """L'ouvrage orphelin proche raccordé virtuellement ne doit pas être
-    matérialisé puis raccordé une seconde fois après réimport."""
+def _aller_retour_c8(tmp_path: Path):
+    """Raccordement virtuel actif, export, réimport, raccordement à nouveau.
+    Retourne (kpi_passage1, kpi_passage2, chemin_du_gpkg_réimporté)."""
     if not GPKG_HAY_GAZ.exists():
         pytest.skip(f"Jeu de test absent : {GPKG_HAY_GAZ}")
     import shutil
@@ -206,8 +198,87 @@ def test_raccordement_orphelin_proche_aller_retour_fidele(tmp_path):
         gpkg_path=gpkg2, cluster_id="OUT_55", pente_moyenne_pct=1.0,
         raccordements_orphelins=cand2.get("ouvrages"))
     k2 = _simuler_kpis(c2, m2, tmp_path, "passage2")
+    return k1, k2, gpkg2
 
+
+@pytest.fixture(scope="module")
+def aller_retour_c8(tmp_path_factory):
+    """Un seul aller-retour C8 partagé par les deux tests (coûteux)."""
+    return _aller_retour_c8(tmp_path_factory.mktemp("c8"))
+
+
+def test_raccordement_orphelin_proche_non_materialise(aller_retour_c8):
+    """Marqué VIRTUEL dans [TAGS], le raccordement n'est pas importé comme
+    rejet ou conduite réelle du GeoPackage."""
+    _, _, gpkg2 = aller_retour_c8
+    rejets = gpd.read_file(gpkg2, layer="rejets")
+    assert not any(str(c).startswith("OUT_orph_") for c in rejets["CODE"])
+    can = gpd.read_file(gpkg2, layer="canalisations")
+    assert not any(str(c).startswith("C_RACC_") for c in can["ID"])
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="Écart résiduel de simulation dû à la dérive des cotes "
+           "[JUNCTIONS] à l'import (tâche 3) : sur passage1 avec les "
+           "[JUNCTIONS] de passage2, pointe 1,904 vs 1,907 et 46 vs 45 "
+           "débordants. Le double raccordement, lui, est corrigé "
+           "(test_raccordement_orphelin_proche_non_materialise).")
+def test_raccordement_orphelin_proche_kpi_fideles(aller_retour_c8):
+    """Pointe, débit total, débit dérivé et débordants identiques (< 1 %)."""
+    k1, k2, _ = aller_retour_c8
     assert abs(k2["q_exutoire_m3s"] / k1["q_exutoire_m3s"] - 1) < 0.01, (k1, k2)
     assert abs(k2["q_genere_m3s"] / k1["q_genere_m3s"] - 1) < 0.01, (k1, k2)
     assert abs(k2["taux_derive_pct"] - k1["taux_derive_pct"]) < 1.0, (k1, k2)
     assert k2["flooded_nodes_count"] == k1["flooded_nodes_count"], (k1, k2)
+
+
+# ---------------------------------------------------------------------------
+# Ancien .inp sans [TAGS] : repli sur les préfixes historiques
+# ---------------------------------------------------------------------------
+
+_ANCIEN_INP = """[TITLE]
+Ancien modele sans [TAGS]
+
+[OPTIONS]
+FLOW_UNITS CMS
+
+[JUNCTIONS]
+J1               105.500    2.500      0.000      0.000      0.000
+
+[OUTFALLS]
+OUT_orph_ancien  100.000    FREE                        NO
+OUT1             99.000     FREE                        NO
+
+[CONDUITS]
+C_RACC_ancien_1   J1               OUT_orph_ancien  7.10       0.0130     0.000      0.000      0.000      0.000
+C1                J1               OUT1             50.00      0.0130     0.000      0.000      0.000      0.000
+
+[XSECTIONS]
+C_RACC_ancien_1   CIRCULAR     0.600            0.000      0.000      0.000      1
+C1                CIRCULAR     1.000            0.000      0.000      0.000      1
+
+[COORDINATES]
+J1               554000.000         4006000.000
+OUT_orph_ancien  554007.000         4006007.000
+OUT1             554050.000         4006000.000
+"""
+
+
+def test_ancien_inp_sans_tags_repli_prefixes(tmp_path):
+    """Sans [TAGS], les préfixes OUT_orph_ / C_RACC_ restent ignorés à
+    l'import ; les éléments normaux sont conservés."""
+    inp = tmp_path / "ancien.inp"
+    inp.write_text(_ANCIEN_INP, encoding="utf-8")
+    gpkg = tmp_path / "ancien.gpkg"
+    convertir_inp_vers_gpkg(inp, gpkg)
+
+    rejets = gpd.read_file(gpkg, layer="rejets")
+    codes = {str(c) for c in rejets["CODE"]} | {str(c) for c in rejets["id"]}
+    assert not any(c.startswith("OUT_orph_") for c in codes), codes
+    assert "OUT1" in codes, codes
+
+    can = gpd.read_file(gpkg, layer="canalisations")
+    ids = {str(c) for c in can["ID"]}
+    assert not any(c.startswith("C_RACC_") for c in ids), ids
+    assert "C1" in ids, ids
