@@ -282,3 +282,60 @@ def test_ancien_inp_sans_tags_repli_prefixes(tmp_path):
     ids = {str(c) for c in can["ID"]}
     assert not any(c.startswith("C_RACC_") for c in ids), ids
     assert "C1" in ids, ids
+
+
+# ---------------------------------------------------------------------------
+# .inp tiers : un exutoire OUT_x non marqué reste un élément réel
+# ---------------------------------------------------------------------------
+
+_INP_TIERS = """[TITLE]
+Modele tiers avec un exutoire OUT_x non marque
+
+[OPTIONS]
+FLOW_UNITS CMS
+
+[JUNCTIONS]
+J1               105.500    2.500      0.000      0.000      0.000
+
+[OUTFALLS]
+OUT_x            100.000    FREE                        NO
+OUT_orph_y       99.000     FREE                        NO
+
+[CONDUITS]
+C1               J1               OUT_x            50.00      0.0130     0.000      0.000      0.000      0.000
+C_RACC_y_1       J1               OUT_orph_y       7.00       0.0130     0.000      0.000      0.000      0.000
+
+[XSECTIONS]
+C1               CIRCULAR     1.000            0.000      0.000      0.000      1
+C_RACC_y_1       CIRCULAR     0.600            0.000      0.000      0.000      1
+
+[COORDINATES]
+J1               554000.000         4006000.000
+OUT_x            554050.000         4006000.000
+OUT_orph_y       554007.000         4006007.000
+
+[TAGS]
+;;Type   Name             Tag
+Node     OUT_orph_y       VIRTUEL
+Link     C_RACC_y_1       VIRTUEL
+"""
+
+
+def test_inp_tiers_exutoire_out_x_non_marque_conserve(tmp_path):
+    """Quand [TAGS] existe, seul ce qui est marqué VIRTUEL est ignoré :
+    un exutoire OUT_x non marqué reste un rejet réel, et une conduite
+    normale reste une conduite."""
+    inp = tmp_path / "tiers.inp"
+    inp.write_text(_INP_TIERS, encoding="utf-8")
+    gpkg = tmp_path / "tiers.gpkg"
+    convertir_inp_vers_gpkg(inp, gpkg)
+
+    rejets = gpd.read_file(gpkg, layer="rejets")
+    codes = {str(c) for c in rejets["CODE"]} | {str(c) for c in rejets["id"]}
+    assert "OUT_x" in codes, codes
+    assert "OUT_orph_y" not in codes, codes
+
+    can = gpd.read_file(gpkg, layer="canalisations")
+    ids = {str(c) for c in can["ID"]}
+    assert "C1" in ids, ids
+    assert "C_RACC_y_1" not in ids, ids
