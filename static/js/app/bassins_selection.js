@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-04-20
- * Date de modification : 2026-11-27
+ * Date de modification : 2026-12-11
  * Objet : Synchronisation du bandeau de bassin, zoom proportionnel et dropdown
  * ================================================================================
  */
@@ -440,7 +440,7 @@
             if (p) {
                 if (p.nom) nom = p.nom;
                 try { window._selectedClusterNom = nom; } catch (_) {}
-                if (p.surface_ha !== undefined && p.surface_ha !== null) surfHa = `${Number(p.surface_ha).toFixed(2)} ha`;
+                surfHa = window.surfaceBassinTexte(cidStr, p) || '';  // P2-31 : grandeur nommée
                 if (p.nb_regards !== undefined && p.nb_regards !== null) nbRegards = `${p.nb_regards} reg.`;
                 if (p.nb_conduites !== undefined) nbConduites = `${p.nb_conduites} cond.`;
                 else if (p.nb_troncons !== undefined) nbConduites = `${p.nb_troncons} cond.`;

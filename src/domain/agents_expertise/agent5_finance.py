@@ -232,8 +232,8 @@ class AgentFinancierEtVariantes:
 
         cout_par_ml = round(cout_gc / ml_recalibre, 0) if ml_recalibre > 0 else 0.0
         cout_par_hab = round(cout_v3 / pop_protegee, 0) if pop_protegee > 0 else 0.0
-        cout_par_debordement = round(cout_v3 / max(nb_debordements, 1), 0)
-        cout_par_m3_regule = round(cout_v3 / volume_orage_m3, 1) if volume_orage_m3 > 0 else 0.0
+        cout_par_debordement = round(cout_v3 / nb_debordements, 0) if nb_debordements > 0 else None
+        cout_par_m3_regule = round(cout_v3 / volume_orage_m3, 1) if volume_orage_m3 > 0 else None
         payback_annees = (round(cout_v3 / dommages_annuels_evites_dzd, 1)
                           if dommages_annuels_evites_dzd > 0 else None)
         tri_pct = _tri(cout_v3, dommages_annuels_evites_dzd, HORIZON_ANNEES)

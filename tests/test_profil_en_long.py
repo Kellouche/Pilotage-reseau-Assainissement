@@ -166,6 +166,9 @@ def test_resultats_regard_normal_cliquable_en_mode_profil():
     js_path = Path(tempfile.NamedTemporaryFile(
         "w", suffix=".js", delete=False, encoding="utf-8").name)
     with open(js_path, "w", encoding="utf-8") as _jf:
+        # P2-31 : formateurs partagés, chargés avant les couches (ordre de index.html)
+        _jf.write((_src_dir / "chiffres_resultats.js").read_text(encoding="utf-8"))
+        _jf.write("\n")
         _jf.write((_src_dir / "resultats_affichage_couches.js").read_text(encoding="utf-8"))
         _jf.write("\n")
         _jf.write((_src_dir / "resultats_affichage.js").read_text(encoding="utf-8"))

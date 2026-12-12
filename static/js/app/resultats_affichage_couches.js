@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-11-08
- * Date de modification : 2026-11-08
+ * Date de modification : 2026-12-11
  * Objet : Rendu des couches de resultats SWMM (conduites, regards, raccordements orphelins)
  * ================================================================================
  */
@@ -296,16 +296,14 @@ window._rendreCouchesResultatsSimulation = function (ctx) {
                                     ${isFlooded ? `
                                         <tr><td style="color:#64748b; padding:2px 0;">Durée débordement :</td><td style="font-weight:700; text-align:right; color:#dc2626;">${(r.hours_flooded || 0).toFixed(2)} h</td></tr>
                                         <tr><td style="color:#64748b; padding:2px 0;">Débit de crête débordé :</td><td style="font-weight:700; text-align:right; color:#dc2626;">${(r.peak_flood_flow_cms || 0).toFixed(3)} m³/s</td></tr>
-                                        <tr><td style="color:#64748b; padding:2px 0;">Volume total inondé :</td><td style="font-weight:700; text-align:right; color:#dc2626;">${(r.flood_volume_m3 && r.flood_volume_m3 > 0) ? (r.flood_volume_m3 < 1.0 ? `${Number(r.flood_volume_m3).toFixed(2)} m³ (${Math.round(r.flood_volume_m3 * 1000)} L)` : `${Number(r.flood_volume_m3).toFixed(1)} m³`) : '< 0.05 m³'}</td></tr>
+                                        <tr><td style="color:#64748b; padding:2px 0;">Volume total inondé :</td><td style="font-weight:700; text-align:right; color:#dc2626;">${window.formaterVolumeDeborde(r.flood_volume_m3, true)}</td></tr>
                                     ` : ''}
                                 </table>
                                 ` : ''}
                                 ${dwfSectionHtml}
                             </div>
                         `;
-                        const volTooltipStr = (r && r.flood_volume_m3 && r.flood_volume_m3 > 0)
-                            ? (r.flood_volume_m3 < 1.0 ? `${Number(r.flood_volume_m3).toFixed(2)} m³` : `${Number(r.flood_volume_m3).toFixed(1)} m³`)
-                            : '< 0.05 m³';
+                        const volTooltipStr = window.formaterVolumeDeborde(r && r.flood_volume_m3, true);
                         const dwfTooltipExtra = dwfInj
                             ? `<br><span style="color:#38bdf8; font-size:10.5px;">💧 Débit DWF injecté : <b>${(parseFloat(dwfInj.debit_moyen_m3s || 0) * 1000).toFixed(2)} L/s</b> (${dwfInj.nature || 'domestique'}${dwfInj.code_apport ? ' · ' + dwfInj.code_apport : ''})</span>`
                             : '';

@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-04-20
- * Date de modification : 2026-11-08
+ * Date de modification : 2026-12-11
  * Objet : Préchargement silencieux, infobulles enrichies et partitionnement des bassins
  * ================================================================================
  */
@@ -26,10 +26,8 @@
             else if (typEx.includes('POMPAGE') || typEx.includes('RELEVAGE')) typEx = 'STATION_POMPAGE';
             else if (typEx.includes('REJET') || typEx.includes('OUED')) typEx = 'REJET_NATUREL';
 
-            let surfHa = 'N/A';
-            if (p.surface_ha !== undefined && p.surface_ha !== null) {
-                surfHa = `${Number(p.surface_ha).toFixed(2)} ha`;
-            }
+            // P2-31 : emprise détectée ou surface simulée, toujours nommée
+            const surfHa = window.surfaceBassinTexte(p.cluster_id, p) || 'N/A';
 
             const nbReg = (p.nb_regards !== undefined && p.nb_regards !== null) ? p.nb_regards : 'N/A';
             const nbOrph = parseInt(p.nb_regards_orphelins || 0, 10);
