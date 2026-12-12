@@ -436,6 +436,7 @@
 - [ ] **P3-28 · P3 · S — Mode sombre / contraste élevé** (si retenu par le design système).
 - [ ] **P3-29 · P3 · S — Landing et pages publiques** : performances, SEO de base, page « Sécurité & données » (hébergement, sauvegardes).
 - [ ] **P3-30 · P2 · M — Tests e2e** couvrant les 4 parcours de `docs/01` §2.
+- [x] **P3-48 · P1 · S — Chargement d'un projet : voile maintenu jusqu'à l'affichage du bassin restauré** : retour du propriétaire (12/12) sur le projet Ville — le voile disparaissait dès la sectorisation alors que la simulation du dernier bassin (ou la dernière simulation) se chargeait encore 5 s et plus, sans indication, carte manipulable. Désormais `finaliserChargementReseau` (`carte_reseau_etat.js`) attend la promesse de `/simulations/bassin/{id}` ou de `/simulations/latest` (plafond 30 s) avec le message « Restauration du bassin « … » et de sa dernière simulation… » ; pastille « CHARGEMENT DE LA SIMULATION… » aussi lors d'une sélection manuelle ; le dernier bassin consulté n'était jamais rouvert (la remise à zéro après sectorisation effaçait sa mémoire). CA : `tests/test_p3_48_voile_restauration_bassin.py` ; validation navigateur sur le projet Ville.
 
 ### 5.7 Porte de sortie P3
 Aucune dépendance CDN ; 0 violation axe-core `serious/critical` ; 0 `alert()` natif ; parcours d'onboarding validé avec 3 utilisateurs réels (temps mesuré) ; interface disponible en FR et AR (RTL).
@@ -524,6 +525,7 @@ Test « 72 h hors-ligne » sans perte ; 0 jeton en clair ; conflits tous arbitra
 - Jumeau numérique, IoT/SCADA, RTC, qualité de l'eau (gel 2027 — `docs/04` §5.3).
 - Multi-région / haute disponibilité (à évaluer après les premiers clients).
 - Orchestrateur (Kubernetes) si le compose mono-hôte devient limitant.
+- 2026-12-12 (P3-48) — **Requêtes lourdes du chargement d'un projet** (projet Ville, 10 295 conduites, à chaud, mesurées seules) : `/network/layers` 8,3 s pour 11,1 Mo, `/network/subcatchments` 4,7 s pour 11,6 Mo ; à froid `/layers` 19 s et `/clusters/recalculate-all` 97 s. `/clusters/{id}/ouvrages-proches` appelé 3 fois pour le même bassin. Pistes : compression gzip des réponses, géométries simplifiées par niveau de zoom, cache de la sectorisation, dédoublonnage des appels.
 - _(ajouter ici toute découverte, avec date et origine)_
 
 ---
@@ -547,6 +549,7 @@ Test « 72 h hors-ligne » sans perte ; 0 jeton en clair ; conflits tous arbitra
 | 2026-11-29 | P0-10 | Licences signées Ed25519 : `api/core/license_token.py` (SP-LIC2.<payload>.<sig>, vérif hors-ligne), table `license_revocations` + endpoint `/admin/licenses/revoke`, émission signée à l'approbation BC si `LICENSE_PRIVATE_KEY_B64` configurée — 12 tests `test_p0_10_license_signed.py` | commit dédié |
 | 2026-12-06 | — | **Reprise de pilotage** : tableau §1 resynchronisé avec l'état réel des cases (P0 17/18, P1 64/67, P2 18/30+1~). P1 quasi terminée — solde : P1-05 (protection `master`, action admin GitHub manuelle), P1-31 (Trivy, verdict au prochain run CI), P1-32 (smoke test compose CI). Chantier `/qualite` (perf `/scores-bassins` 24 s→1,6 s, filtres/bassins/N3, grille filtres) mené en session UX — alimente P2-12 et prépare P3-11 | ce fichier §1/§9 |
 | 2026-12-06 | P1-05 | **Protection `master` activée** (ruleset GitHub par le propriétaire) : push direct refusé, PR + checks CI obligatoires → bascule effective de la livraison sur branche + PR (AGENTS.md §1 mis à jour ; `gh` absent → PR via lien de comparaison) | ce fichier §1/§9 |
+| 2026-12-12 | P3-48 | Projet Ville rechargé : voile tenu de 10,6 s à 17,3 s jusqu'à l'affichage de la simulation du bassin 112 (auparavant retiré dès la sectorisation) ; sans bassin mémorisé, attente de `/simulations/latest` (10,7 s) ; sélection manuelle : pastille « chargement » 1,5 s ; 0 nouvelle erreur console | `tests/test_p3_48_voile_restauration_bassin.py` |
 
 ### Mesures de référence à renseigner (`P1-02`)
 

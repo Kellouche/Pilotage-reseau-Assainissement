@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-04-20
- * Date de modification : 2026-12-01
+ * Date de modification : 2026-12-12
  * Objet : Initialisation des calques réseau, styles graphiques et infobulles des ouvrages
  * ================================================================================
  */
@@ -427,34 +427,9 @@ function chargerDonneesInitiales() {
                                 if (window._resolverChargementReseau) window._resolverChargementReseau();
                                 return;
                             }
-                            // Rouvrir sur le dernier bassin consulté (par projet) s'il existe
-                            let aRestaureBassin = false;
-                            if (typeof window.restaurerDernierBassin === 'function') {
-                                try {
-                                    aRestaureBassin = !!window.restaurerDernierBassin();
-                                } catch (_) {}
-                            }
-
-                            // 3. Charger et restituer la dernière simulation SEULEMENT si aucun bassin spécifique n'a été restauré
-                            if (!aRestaureBassin) {
-                                if (window.majMessageChargement) {
-                                    window.majMessageChargement('Restauration de la dernière simulation…');
-                                }
-                                if (typeof chargerDerniereSimulation === 'function') {
-                                    chargerDerniereSimulation();
-                                }
-                            }
-                            // Met à jour le badge « N BV » avec le nombre
-                            // réel de bassins sectorisés (fini le « -- »).
-                            if (typeof window.mettreAJourIndicateurBassin === 'function') {
-                                window.mettreAJourIndicateurBassin(null, {});
-                            }
-                            montrerChargement(false);
-                            if (window._resolverChargementReseau) window._resolverChargementReseau();
-                            // Vérifier si une simulation est restaurée et réactiver les boutons si nécessaire
-                            if (typeof _desactiverBoutonsHydro === 'function') {
-                                setTimeout(() => _desactiverBoutonsHydro(), 500);
-                            }
+                            // Restauration du dernier bassin ou de la dernière simulation, voile
+                            // maintenu jusqu'à leur affichage (P3-48, carte_reseau_etat.js).
+                            window.finaliserChargementReseau();
                         }, null, false, false);
                     } else {
                         if (!window._chargementSnapshotEnCours && typeof chargerDerniereSimulation === 'function') {

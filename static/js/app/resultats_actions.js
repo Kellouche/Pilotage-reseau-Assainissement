@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-04-20
- * Date de modification : 2026-12-04
+ * Date de modification : 2026-12-12
  * Objet : Réinitialisation de la simulation, masquage des couches et restitution au chargement
  * ================================================================================
  */
@@ -241,7 +241,8 @@ window.reinitialiserAffichageSimulation = function() {
             if (typeof window._urlAvecSnapshot === 'function') {
                 _urlLatest = window._urlAvecSnapshot(_urlLatest);
             }
-            fetch(_urlLatest, { headers, credentials: 'include' })
+            // Promesse rendue : le chargement du projet garde son voile jusqu'à l'affichage (P3-48)
+            return fetch(_urlLatest, { headers, credentials: 'include' })
                 .then(r => r.json())
                 .then(data => {
                     // La « dernière simulation » peut être estampillée sur
