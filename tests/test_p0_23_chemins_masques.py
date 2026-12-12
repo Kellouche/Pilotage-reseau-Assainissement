@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-12-11
-Date de modification : 2026-12-11
+Date de modification : 2026-12-12
 Objet : P0-23 — aucune réponse JSON ne révèle un chemin absolu du serveur
         (constat F-06 de l'audit d'usage : `/network/datasets` renvoyait
         `D:\\IA Water Data Analysis\\...`, les résultats de simulation leur
@@ -84,7 +84,11 @@ def test_middleware_laisse_passer_les_reponses_non_json():
     assert _mini_app().get("/texte").text == CHEMIN_WIN
 
 
-def test_middleware_tient_la_charge_sur_un_gros_geojson():
+def test_middleware_tient_la_charge_sur_un_gros_geojson(request):
+    # Sous mesure de couverture (CI, P2-26), le traçage ralentit d'environ 2x
+    # le parcours Python du middleware : seuil élargi, contrôle conservé.
+    sous_couverture = bool(getattr(request.config.option, "cov_source", None))
+    plafond_s = 30 if sous_couverture else 10
     client = _mini_app()
     debut = time.perf_counter()
     rep = client.get("/gros")
@@ -92,7 +96,7 @@ def test_middleware_tient_la_charge_sur_un_gros_geojson():
     assert len(rep.content) > 3_000_000
     assert not MOTIF_FUITE.search(rep.text)
     assert rep.json()["features"][-1] == {"id": 59999, "nom": "R59999", "chemin": "Assainissement_Ville.gpkg"}
-    assert duree < 10, f"{duree:.1f} s"
+    assert duree < plafond_s, f"{duree:.1f} s (plafond {plafond_s} s)"
 
 
 @pytest.fixture
