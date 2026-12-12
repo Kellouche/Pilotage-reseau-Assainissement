@@ -4,15 +4,20 @@ Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-12-12
 Date de modification : 2026-12-12
-Objet : P2-36 tâche 1 - stabilité des noms d'exutoires sur les allers-retours
-        export .inp -> import GeoPackage -> réexport (aucun OUT_OUT_ empilé).
+Objet : P2-36 - stabilité des noms d'exutoires sur les allers-retours
+        export .inp -> import GeoPackage -> réexport (aucun OUT_OUT_ empilé),
+        non-duplication du raccordement déporté, et fidélité de l'aller-retour
+        des raccordements d'ouvrages orphelins proches (constat C8).
 ================================================================================
 """
 from pathlib import Path
 
 import pytest
+from src.domain.generateur_bassins_79 import partitionner_79_bassins_versants
 from src.domain.inp_parser import convertir_inp_vers_gpkg
 from src.domain.moteur_swmm import MoteurSWMM
+from src.domain.moteur_swmm.analyse_rapport_impl import analyser_rapport_swmm_impl
+from src.domain.ouvrages_orphelins import detecter_ouvrages_orphelins_proches
 
 GPKG_HAY_GAZ = Path(__file__).parent / "data" / "network_HAY_GAZ_HASSANIA.gpkg"
 
@@ -94,12 +99,12 @@ def test_aller_retour_inp_exutoire_jamais_en_junction(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# T?che 2 : le raccordement virtuel ne doit pas ?tre mat?rialis? en double
+# Raccordement déporté : ne pas matérialiser une conduite parallèle
 # ---------------------------------------------------------------------------
 
 def _carte_forcee():
-    """Carte d'exutoires o? OUT_55 est marqu? d?port? (7,1 m du regard 55),
-    hypoth?se d?crite par l'audit C8."""
+    """Carte d'exutoires où OUT_55 est marqué déporté (7,1 m du regard 55),
+    hypothèse décrite par l'audit C8 pour le raccordement « déporté »."""
     from src.domain.detecteur_clusters import trouver_exutoires_physiques
     from src.domain.graphe_reseau import construire_graphe
     G = construire_graphe(str(GPKG_HAY_GAZ))
@@ -111,7 +116,7 @@ def _carte_forcee():
 
 
 def _conduites_entre(contenu: str, a: str, b: str) -> list:
-    """Conduites du .inp dont les extr?mit?s sont {a, b}."""
+    """Conduites du .inp dont les extrémités sont {a, b}."""
     paires, section = [], None
     for ligne in contenu.splitlines():
         s = ligne.strip()
@@ -126,8 +131,8 @@ def _conduites_entre(contenu: str, a: str, b: str) -> list:
 
 
 def test_raccordement_virtuel_non_duplique(tmp_path):
-    """Si le regard proche est d?j? reli? ? l'ouvrage, le raccordement
-    virtuel n'ajoute pas une seconde conduite parall?le (capacit? doubl?e)."""
+    """Si le regard proche est déjà relié à l'ouvrage, le raccordement
+    virtuel n'ajoute pas une seconde conduite parallèle (capacité doublée)."""
     if not GPKG_HAY_GAZ.exists():
         pytest.skip(f"Jeu de test absent : {GPKG_HAY_GAZ}")
     G, carte = _carte_forcee()
@@ -136,18 +141,73 @@ def test_raccordement_virtuel_non_duplique(tmp_path):
         exutoires_map=carte, pente_moyenne_pct=1.0,
         valider_raccordement_deporte=True)
     paires = _conduites_entre(contenu, "55", "OUT_55")
-    assert len(paires) == 1, f"conduites parall?les 55->OUT_55 : {paires}"
+    assert len(paires) == 1, f"conduites parallèles 55->OUT_55 : {paires}"
 
 
-def test_raccordement_virtuel_non_duplique(tmp_path):
-    """Si le regard proche est d?j? reli? ? l'ouvrage, le raccordement
-    virtuel n'ajoute pas une seconde conduite parall?le (capacit? doubl?e)."""
+# ---------------------------------------------------------------------------
+# Constat C8 : raccordement des ouvrages orphelins proches (vrai chemin UI)
+# ---------------------------------------------------------------------------
+
+def _simuler_kpis(contenu: str, meta: dict, tmp_path: Path, tag: str) -> dict:
+    """Simule un .inp et lit les KPI du rapport (pointe, total, dérivé)."""
+    import contextlib
+    import io
+
+    pyswmm = pytest.importorskip("pyswmm")
+    inp = tmp_path / f"{tag}.inp"
+    inp.write_text(contenu, encoding="utf-8")
+    with contextlib.redirect_stdout(io.StringIO()):
+        with pyswmm.Simulation(str(inp)) as sim:
+            sim.execute()
+    rpt = inp.with_suffix(".rpt").read_text(encoding="utf-8", errors="replace")
+    k = analyser_rapport_swmm_impl(rpt, meta)
+    return {cle: k.get(cle) for cle in (
+        "q_exutoire_m3s", "q_genere_m3s", "q_derive_m3s", "taux_derive_pct",
+        "flooded_nodes_count")}
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="C8 non corrigé : le raccordement virtuel OUT_orph_ est écrit comme "
+           "un vrai exutoire + conduite dans le .inp, réimporté comme rejet "
+           "réel, puis re-détecté et raccordé une seconde fois au passage "
+           "suivant (pointe +3,1 %, débordants 51 -> 45, en charge 61 -> 57). "
+           "Corriger impose de choisir un marquage des raccordements virtuels "
+           "([TAGS], convention de nommage ou non-export) : décision de "
+           "conception (P2-36 tâche 2).")
+def test_raccordement_orphelin_proche_aller_retour_fidele(tmp_path):
+    """L'ouvrage orphelin proche raccordé virtuellement ne doit pas être
+    matérialisé puis raccordé une seconde fois après réimport."""
     if not GPKG_HAY_GAZ.exists():
         pytest.skip(f"Jeu de test absent : {GPKG_HAY_GAZ}")
-    G, carte = _carte_forcee()
-    contenu, _ = MoteurSWMM().assembler_modele_inp(
-        gpkg_path=GPKG_HAY_GAZ, cluster_id="OUT_55", G_topo=G,
-        exutoires_map=carte, pente_moyenne_pct=1.0,
-        valider_raccordement_deporte=True)
-    paires = _conduites_entre(contenu, "55", "OUT_55")
-    assert len(paires) == 1, f"conduites parall?les 55->OUT_55 : {paires}"
+    import shutil
+
+    source = tmp_path / "reseau.gpkg"
+    shutil.copy2(GPKG_HAY_GAZ, source)
+    partitionner_79_bassins_versants(str(source), sauvegarder_gpkg=False)
+    cand1 = detecter_ouvrages_orphelins_proches(
+        str(source), "OUT_55", rayon_max_m=120)
+
+    moteur = MoteurSWMM()
+    c1, m1 = moteur.assembler_modele_inp(
+        gpkg_path=source, cluster_id="OUT_55", pente_moyenne_pct=1.0,
+        raccordements_orphelins=cand1.get("ouvrages"))
+    k1 = _simuler_kpis(c1, m1, tmp_path, "passage1")
+
+    inp1 = tmp_path / "passage1.inp"
+    inp1.write_text(c1, encoding="utf-8")
+    gpkg2 = tmp_path / "reimport.gpkg"
+    convertir_inp_vers_gpkg(inp1, gpkg2)
+    partitionner_79_bassins_versants(str(gpkg2), sauvegarder_gpkg=False)
+    cand2 = detecter_ouvrages_orphelins_proches(
+        str(gpkg2), "OUT_55", rayon_max_m=120)
+
+    c2, m2 = moteur.assembler_modele_inp(
+        gpkg_path=gpkg2, cluster_id="OUT_55", pente_moyenne_pct=1.0,
+        raccordements_orphelins=cand2.get("ouvrages"))
+    k2 = _simuler_kpis(c2, m2, tmp_path, "passage2")
+
+    assert abs(k2["q_exutoire_m3s"] / k1["q_exutoire_m3s"] - 1) < 0.01, (k1, k2)
+    assert abs(k2["q_genere_m3s"] / k1["q_genere_m3s"] - 1) < 0.01, (k1, k2)
+    assert abs(k2["taux_derive_pct"] - k1["taux_derive_pct"]) < 1.0, (k1, k2)
+    assert k2["flooded_nodes_count"] == k1["flooded_nodes_count"], (k1, k2)
