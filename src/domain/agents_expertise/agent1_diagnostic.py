@@ -189,8 +189,8 @@ class AgentDiagnosticCausal:
                 f"travaillent en charge (Q/Qcap ≥ 1 ou h/D ≥ 1). Cette mise en pression résulte d'un effet de remous hydraulique (backwater)"
                 + (f", amplifié par {nb_goul} goulot(s) d'étranglement géométrique où le diamètre diminue anormalement vers l'aval. "
                    if nb_goul else ", sans goulot d'étranglement géométrique (aucune réduction de diamètre vers l'aval). ")
-                + 
-                f"La ligne d'eau piézométrique dépasse la cote tampon du terrain naturel, provoquant des reflux et des stagnations d'eau sur les voiries urbaines."
+                +
+                "La ligne d'eau piézométrique dépasse la cote tampon du terrain naturel, provoquant des reflux et des stagnations d'eau sur les voiries urbaines."
             )
         else:
             note_technique = (
