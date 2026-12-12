@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-11-27
- * Date de modification : 2026-12-04
+ * Date de modification : 2026-12-12
  * Objet : Etat bureau (sauvegarde/restauration par reseau) et desactivation boutons hydro (extrait de static/js/app/carte_reseau.js)
  * ================================================================================
  */
@@ -296,4 +296,14 @@ window.nettoyerEtatReseau = function(reseauId) {
     if (typeof activerActionsSimulation === 'function') {
         activerActionsSimulation(false);
     }
+};
+
+/**
+ * P3-49 — annonce dans le voile de chargement l'étape réelle et les volumes
+ * reçus (`compteurs` de GET /layers) avant le dessin de la carte.
+ */
+window.annoncerReseauRecu = function (compteurs) {
+    if (!compteurs || !window.majMessageChargement) return;
+    const n = v => Number(v || 0).toLocaleString('fr-FR');
+    window.majMessageChargement(`Réseau reçu : ${n(compteurs.conduites)} conduites, ${n(compteurs.regards)} regards, ${n(compteurs.ouvrages)} ouvrages — dessin de la carte…`);
 };

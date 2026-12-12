@@ -436,6 +436,7 @@
 - [ ] **P3-28 · P3 · S — Mode sombre / contraste élevé** (si retenu par le design système).
 - [ ] **P3-29 · P3 · S — Landing et pages publiques** : performances, SEO de base, page « Sécurité & données » (hébergement, sauvegardes).
 - [ ] **P3-30 · P2 · M — Tests e2e** couvrant les 4 parcours de `docs/01` §2.
+- [x] **P3-49 · P1 · M — Étapes réelles affichées pendant le chargement et la simulation** : retour du propriétaire (12/12) — l'utilisateur doit savoir ce qui se passe. Le moteur signale chacune de ses étapes (`src/domain/moteur_swmm/progression.py`, sans dépendance à l'API) : topologie, lecture du GeoPackage, extraction du bassin (volumes), sous-bassins, écriture du `.inp`, calcul SWMM avec avancement réel en % de la durée simulée, lecture des résultats, sensibilité tampon puis OAT (calcul k/8), expertise, enregistrement ; le worker les écrit dans le Job (`rapporteur_etapes_job`), que l'interface affiche. Les phases déduites du chronomètre (« Génération du modèle… » avant 2 s, etc.) sont supprimées ; en mode eager, l'interface sonde le job en cours. Voile d'ouverture du projet : volumes reçus et avertissement « premier découpage après import » au-delà de 10 s. Cache de résultat écrit en un bloc (0,24 → 0,07 s pour 2,6 Mo). CA : `tests/test_p3_49_etapes_simulation.py`.
 
 ### 5.7 Porte de sortie P3
 Aucune dépendance CDN ; 0 violation axe-core `serious/critical` ; 0 `alert()` natif ; parcours d'onboarding validé avec 3 utilisateurs réels (temps mesuré) ; interface disponible en FR et AR (RTL).
@@ -524,6 +525,7 @@ Test « 72 h hors-ligne » sans perte ; 0 jeton en clair ; conflits tous arbitra
 - Jumeau numérique, IoT/SCADA, RTC, qualité de l'eau (gel 2027 — `docs/04` §5.3).
 - Multi-région / haute disponibilité (à évaluer après les premiers clients).
 - Orchestrateur (Kubernetes) si le compose mono-hôte devient limitant.
+- 2026-12-12 (P3-49, étude) — **`LENGTHENING_STEP` à 0 dans le `.inp`** : sur le bassin 79 du réseau Ville (233 nœuds, conduites de 1,5 m), le pas moyen de SWMM tombe à 0,93 s (15 600 pas, 15,5 % non convergents). Avec 5 s, SWMM passe de 2,63 s à 0,78 s mais les nœuds inondés passent de 59 à 35 (pointe et volume inondé inchangés). Décision du propriétaire : étude seulement, pas de changement du moteur.
 - _(ajouter ici toute découverte, avec date et origine)_
 
 ---
@@ -547,6 +549,7 @@ Test « 72 h hors-ligne » sans perte ; 0 jeton en clair ; conflits tous arbitra
 | 2026-11-29 | P0-10 | Licences signées Ed25519 : `api/core/license_token.py` (SP-LIC2.<payload>.<sig>, vérif hors-ligne), table `license_revocations` + endpoint `/admin/licenses/revoke`, émission signée à l'approbation BC si `LICENSE_PRIVATE_KEY_B64` configurée — 12 tests `test_p0_10_license_signed.py` | commit dédié |
 | 2026-12-06 | — | **Reprise de pilotage** : tableau §1 resynchronisé avec l'état réel des cases (P0 17/18, P1 64/67, P2 18/30+1~). P1 quasi terminée — solde : P1-05 (protection `master`, action admin GitHub manuelle), P1-31 (Trivy, verdict au prochain run CI), P1-32 (smoke test compose CI). Chantier `/qualite` (perf `/scores-bassins` 24 s→1,6 s, filtres/bassins/N3, grille filtres) mené en session UX — alimente P2-12 et prépare P3-11 | ce fichier §1/§9 |
 | 2026-12-06 | P1-05 | **Protection `master` activée** (ruleset GitHub par le propriétaire) : push direct refusé, PR + checks CI obligatoires → bascule effective de la livraison sur branche + PR (AGENTS.md §1 mis à jour ; `gh` absent → PR via lien de comparaison) | ce fichier §1/§9 |
+| 2026-12-12 | P3-49 | Simulation réelle (bassin 79, réseau Ville) : 13 étapes relevées dans le Job, de « Topologie du réseau » (1,4 s) à « Enregistrement des résultats » (13,0 s), dont l'avancement SWMM 26 → 39 → 58 % ; relais des étapes sans coût mesurable (10,2–10,5 s avec ou sans, même processus). Mesures sans charge : simulation d'un bassin ≈ 6,5–7 s sur le code d'intégration ; les 26–81 s annoncés plus tôt étaient faussés par la suite de tests en parallèle | `tests/test_p3_49_etapes_simulation.py` |
 
 ### Mesures de référence à renseigner (`P1-02`)
 

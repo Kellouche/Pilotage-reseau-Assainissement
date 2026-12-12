@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-30
+Date de modification : 2026-12-12
 Objet : Tâches asynchrones de simulation hydraulique SWMM
 ================================================================================
 
@@ -102,7 +102,7 @@ def run_swmm_simulation_task(
             message="Résolution du contexte organisation/projet et du GPKG versionné...",
         )
 
-        from api.core.jobs import controler_interruption
+        from api.core.jobs import controler_interruption, rapporteur_etapes_job
         from api.core.quotas import get_simulation_timeout_seconds
         from api.models import Organization
         from api.services.simulation_service import executer_en_async
@@ -113,18 +113,22 @@ def run_swmm_simulation_task(
             db,
             job_id,
             progress=65,
-            message="Exécution du moteur EPA SWMM via PySWMM (SimulationService)...",
+            message="Préparation du modèle du bassin…",
         )
 
-        execution = executer_en_async(
-            db=db,
-            org_id=org_id,
-            project_id=network_id or params.get("project_id"),
-            cluster_id=params.get("cluster_id"),
-            parameters=params,
-            simulation_id=job_id,
-            controle_interruption=controle,
-        )
+        # P3-49 — le moteur signale ses étapes réelles (extraction du
+        # bassin, calcul SWMM en %, sensibilité, expertise…) dans le Job.
+        from src.domain.moteur_swmm.progression import rapporteur_progression
+        with rapporteur_progression(rapporteur_etapes_job(job_id)):
+            execution = executer_en_async(
+                db=db,
+                org_id=org_id,
+                project_id=network_id or params.get("project_id"),
+                cluster_id=params.get("cluster_id"),
+                parameters=params,
+                simulation_id=job_id,
+                controle_interruption=controle,
+            )
 
         # Étape 6 : Clôture du Job avec succès
         result_payload = {

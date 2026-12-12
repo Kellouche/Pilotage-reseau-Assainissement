@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-30
+Date de modification : 2026-12-12
 Objet : Gestionnaire et suivi de la file de tâches asynchrones
 ================================================================================
 """
@@ -159,6 +159,34 @@ def reconcilier_jobs_orphelins(db: Session, stale_seconds: int = 2100) -> int:
     logger.warning(
         "Réconciliation : %d job(s) running orphelin(s) soldés FAILED", len(ids))
     return len(ids)
+
+
+def rapporteur_etapes_job(job_id: str):
+    """
+    P3-49 — rapporteur des étapes réelles du moteur (`signaler_etape`) :
+    écrit message et progression dans le Job, que l'interface interroge.
+    Session dédiée à chaque écriture : jamais de commit de la session de
+    calcul. La progression ne recule jamais ; un message identique n'est
+    pas réécrit.
+    """
+    etat = {"progression": 0, "message": None}
+
+    def _rapporter(message: str, pourcentage: Optional[int] = None) -> None:
+        if message == etat["message"] and pourcentage in (None, etat["progression"]):
+            return
+        progression = None
+        if pourcentage is not None and pourcentage >= etat["progression"]:
+            progression = int(pourcentage)
+            etat["progression"] = progression
+        etat["message"] = message
+        from api.database import SessionLocal
+        db = SessionLocal()
+        try:
+            update_job(db, job_id, progress=progression, message=message)
+        finally:
+            db.close()
+
+    return _rapporter
 
 
 def controler_interruption(job_id: str, timeout_s: Optional[int] = None):

@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-12-03
-Date de modification : 2026-12-03
+Date de modification : 2026-12-12
 Objet : Analyse de sensibilité OAT (One-At-a-Time) post-simulation SWMM (P2-18)
 
 Fait varier UN paramètre hydrologique à la fois dans le .inp généré
@@ -154,6 +154,9 @@ def analyser_sensibilite_oat(
     f_basse = 1.0 - perturbation_pct / 100.0
     f_haute = 1.0 + perturbation_pct / 100.0
     resultats: List[Dict[str, Any]] = []
+    from src.domain.moteur_swmm.progression import signaler_etape
+    nb_calculs = 2 * len(PARAMETRES_OAT)
+    numero = 0
 
     for nom, spec in PARAMETRES_OAT.items():
         entree = {"parametre": nom, "label": spec["label"]}
@@ -163,6 +166,11 @@ def analyser_sensibilite_oat(
                 inp_var = perturber_inp(inp_content, nom, facteur)
                 if inp_var is None:
                     raise ValueError("paramètre/section absent du .inp")
+                numero += 1
+                signaler_etape(
+                    f"Analyse de sensibilité : calcul SWMM {numero}/{nb_calculs} "
+                    f"({spec['label']} {'-' if slot == 'bas' else '+'}{perturbation_pct:.0f} %)…",
+                    90 + (numero * 4) // nb_calculs)
                 rpt_var = solve_fn(inp_var)
                 pic, vol = _extraire_pic_et_volume(rpt_var)
                 if slot == "bas":

@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-04-20
- * Date de modification : 2026-11-08
+ * Date de modification : 2026-12-12
  * Objet : Préchargement silencieux, infobulles enrichies et partitionnement des bassins
  * ================================================================================
  */
@@ -146,7 +146,15 @@
             // Appeler l'API de détection des clusters
             var _urlRecalc = '/api/v1/clusters/recalculate-all?persist=false';
             if (typeof window._urlAvecSnapshot === 'function') _urlRecalc = window._urlAvecSnapshot(_urlRecalc);
+            // P3-49 — un découpage long est presque toujours le premier calcul
+            // d'une version du réseau (ensuite servi depuis le cache) : le dire.
+            const _minuteurDecoupageLong = setTimeout(() => {
+                if (window.majMessageChargement) {
+                    window.majMessageChargement('Découpage en bassins plus long que d’habitude : c’est le cas au premier calcul après un import ou une nouvelle version du réseau (1 à 2 min sur un grand réseau) ; le résultat est ensuite conservé en cache…');
+                }
+            }, 10000);
             return fetch(_urlRecalc, { method: 'POST' })
+                .finally(() => clearTimeout(_minuteurDecoupageLong))
                 .then(response => {
                     if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
                     return response.json();
