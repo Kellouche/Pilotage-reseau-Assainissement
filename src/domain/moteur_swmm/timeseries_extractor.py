@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-09
+Date de modification : 2026-12-11
 Objet : Extracteur de séries temporelles depuis le fichier binaire SWMM .out (Phase 6.B)
 ================================================================================
 """
@@ -310,10 +310,15 @@ def enrichir_timeseries_pluie(ts: Dict[str, Any], sim_data: Dict[str, Any]) -> D
     total_outflow_vol_m3 = round(total_outflow_vol_m3, 1)
 
     # Surface et pluie totale
-    total_surface_ha = float(meta.get("total_area_ha") or meta.get("surface_totale_ha") or 117.67)
-    total_precip_mm = float(meta.get("pluvio_hauteur_totale_mm") or 53.23)
-    total_rain_vol_m3 = round(total_surface_ha * total_precip_mm * 10.0, 1)
-    runoff_coef = round(total_outflow_vol_m3 / total_rain_vol_m3, 2) if total_rain_vol_m3 > 0 else 0.65
+    # P2-31 : aucune valeur de repli inventée — une donnée absente reste None
+    # (affichée « -- »), jamais la surface ou la pluie d'un autre réseau.
+    _surf = meta.get("total_area_ha") or meta.get("surface_totale_ha")
+    _precip = meta.get("pluvio_hauteur_totale_mm")
+    total_surface_ha = float(_surf) if _surf else None
+    total_precip_mm = float(_precip) if _precip else None
+    total_rain_vol_m3 = (round(total_surface_ha * total_precip_mm * 10.0, 1)
+                         if total_surface_ha and total_precip_mm else None)
+    runoff_coef = round(total_outflow_vol_m3 / total_rain_vol_m3, 2) if total_rain_vol_m3 else None
     lag_time_min = max(0, peak_outflow_min - peak_rain_min)
 
     ts["rainfall_series"] = new_rainfall_series

@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-04-20
- * Date de modification : 2026-11-08
+ * Date de modification : 2026-12-11
  * Objet : Modèle HTML des onglets experts du collège multi-agents (Diagnostic, GDO, Risques, Finances)
  * ================================================================================
  */
@@ -37,7 +37,7 @@ window._construireHtmlCorpsInterpretation = function(simData, k, cRes, nRes, met
                     </div>
                     <div>
                         <span style="color: #94a3b8;">Intensité Pointe Imax :</span>
-                        <span style="color: #38bdf8; font-weight: 900; font-size: 1.05rem; margin-left: 6px;">${k.pluvio_intensite_max_mmh || meta.pluvio_intensite_max_mmh || 74.9} mm/h</span>
+                        <span style="color: #38bdf8; font-weight: 900; font-size: 1.05rem; margin-left: 6px;">${k.pluvio_intensite_max_mmh || meta.pluvio_intensite_max_mmh || '--'} mm/h</span>
                         <span style="font-size: 0.72rem; color: #7dd3fc; background: rgba(56,189,248,0.18); border: 1px solid rgba(56,189,248,0.4); padding: 2px 7px; border-radius: 4px; margin-left: 6px; font-weight: 700;">${meta.pluvio_periode_retour || k.pluvio_periode_retour || 'T = 10 ans'}</span>
                     </div>
                 </div>
@@ -142,7 +142,7 @@ window._construireHtmlCorpsInterpretation = function(simData, k, cRes, nRes, met
                                         </div>
                                         <div style="display: flex; gap: 12px; color: #cbd5e1;">
                                             <span>Durée : <b>${fn.hours_flooded} h</b></span>
-                                            <span>Volume : <b style="color: #ef4444;">${(fn.flood_volume_m3 !== undefined && fn.flood_volume_m3 > 0) ? (fn.flood_volume_m3 < 1.0 ? `${Number(fn.flood_volume_m3).toFixed(2)} m³ (${Math.round(fn.flood_volume_m3 * 1000)} L)` : `${Number(fn.flood_volume_m3).toFixed(1)} m³`) : '< 0.05 m³'}</b></span>
+                                            <span>Volume : <b style="color: #ef4444;">${window.formaterVolumeDeborde(fn.flood_volume_m3, true)}</b></span>
                                             <span>Pointe : <b>${fn.peak_flow_cms} m³/s</b></span>
                                         </div>
                                     </div>

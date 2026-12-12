@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-11-09
- * Date de modification : 2026-11-24 (vitesses de lecture accélérées, alignées Time Slider)
+ * Date de modification : 2026-12-11 (P2-31 : plus de pluie ni de bilan de secours inventés)
  * Objet : Graphique d'analyse couplée Hyétogramme (Pluie) ↔ Hydrogramme (Débit)
  *         Format A : Double-Axe superposé / inversé avec synchronisation temporelle
  * ================================================================================
@@ -104,10 +104,8 @@
             return;
         }
 
-        // Sécurité absolue : si rainfall_series est toujours absent ou vide, reconstituer à partir de meta
-        if (!tsData.rainfall_series || tsData.rainfall_series.length === 0 || !tsData.peak_rainfall_mmh || tsData.peak_rainfall_mmh <= 0) {
-            _reconstituerPluieSecours(tsData);
-        }
+        // P2-31 : une pluie absente du résultat reste absente (badges « -- ») ;
+        // plus de hyétogramme reconstitué avec des valeurs d'un autre réseau.
 
         window.hyetoHydroState.data = tsData;
         window.hyetoHydroState.visible = true;
@@ -156,71 +154,6 @@
             ind.innerHTML = `Temps courant : <b>T = ${step0.time_str}</b> (pluie : <b>${(step0.rainfall_mmh || 0).toFixed(1)} mm/h</b> &bull; débit : <b>${(step0.outflow_m3s || 0).toFixed(3)} m³/s</b>)`;
         }
     };
-
-    /**
-     * Reconstitue la courbe de pluie de projet Chicago / Montana et les bilans
-     * hydrologiques si ceux-ci sont absents de la simulation en cache
-     */
-    function _reconstituerPluieSecours(data) {
-        if (!data || !data.steps || data.steps.length === 0) return;
-        const meta = (window._dernierResultatSimulation && window._dernierResultatSimulation.meta) || {};
-        const iMax = parseFloat(meta.pluvio_intensite_max_mmh || meta.intensite_max_mmh || 74.9);
-        const surfaceHa = parseFloat(meta.total_area_ha || meta.surface_totale_ha || 117.67);
-        const pTotMm = parseFloat(meta.pluvio_hauteur_totale_mm || 53.23);
-
-        const steps = data.steps;
-        const nSteps = steps.length;
-        const peakIdx = Math.max(1, Math.round(nSteps * 0.25)); // Pic à ~25% de la durée (ex: 01h00 sur 4h)
-        const peakTime = steps[peakIdx] ? steps[peakIdx].time_str : "01:00";
-        const peakMin = steps[peakIdx] ? steps[peakIdx].minute : 60;
-
-        let rainSeries = [];
-        for (let i = 0; i < nSteps; i++) {
-            const m = steps[i].minute !== undefined ? steps[i].minute : (i * 4);
-            let val = 0.0;
-            if (m <= peakMin) {
-                val = iMax * Math.pow(m / Math.max(1, peakMin), 1.5);
-            } else {
-                const tAfter = m - peakMin;
-                val = iMax * Math.exp(-tAfter / 42.0);
-            }
-            val = Math.max(0, Math.round(val * 10) / 10);
-            steps[i].rainfall_mmh = val;
-            rainSeries.push(val);
-        }
-
-        data.rainfall_series = rainSeries;
-        data.peak_rainfall_mmh = iMax;
-        data.peak_rainfall_time = peakTime;
-
-        let peakOutflow = 0.0;
-        let peakOutflowMin = 64;
-        steps.forEach(s => {
-            const q = s.outflow_m3s || 0;
-            if (q > peakOutflow) {
-                peakOutflow = q;
-                peakOutflowMin = s.minute || 64;
-            }
-        });
-
-        data.lag_time_minutes = Math.max(0, peakOutflowMin - peakMin);
-        data.total_surface_ha = surfaceHa;
-        data.total_precipitation_mm = pTotMm;
-        data.total_rain_volume_m3 = Math.round(surfaceHa * pTotMm * 10.0);
-
-        let outVol = 0.0;
-        for (let i = 1; i < steps.length; i++) {
-            const mCur = steps[i].minute !== undefined ? steps[i].minute : (i * 4);
-            const mPrev = steps[i - 1].minute !== undefined ? steps[i - 1].minute : ((i - 1) * 4);
-            const dtSec = (mCur - mPrev) * 60;
-            const qAvg = ((steps[i].outflow_m3s || 0) + (steps[i - 1].outflow_m3s || 0)) / 2;
-            outVol += qAvg * dtSec;
-        }
-        data.total_outflow_volume_m3 = Math.round(outVol);
-        data.runoff_coefficient = data.total_rain_volume_m3 > 0
-            ? Math.round((data.total_outflow_volume_m3 / data.total_rain_volume_m3) * 100) / 100
-            : 0.65;
-    }
 
     /**
      * Gère l'action du bouton "Fiche terrain" selon le type de simulation :
@@ -344,19 +277,22 @@
         const bVol = document.getElementById('badge-hyeto-vol');
         const bRc = document.getElementById('badge-hyeto-rc');
 
-        const pRain = data.peak_rainfall_mmh || 0;
+        // P2-31 : une valeur absente s'affiche « -- », jamais 0 ni une valeur de repli
+        const num = (v) => (typeof v === 'number' && Number.isFinite(v)) ? v : null;
+        const pRain = num(data.peak_rainfall_mmh);
         const pRainTime = data.peak_rainfall_time || '--:--';
-        const pFlow = data.peak_outflow_m3s || 0;
+        const pFlow = num(data.peak_outflow_m3s);
         const pFlowTime = data.peak_time || '--:--';
-        const lagMin = data.lag_time_minutes !== undefined ? data.lag_time_minutes : '--';
-        const vRain = data.total_rain_volume_m3 || 0;
-        const vFlow = data.total_outflow_volume_m3 || 0;
-        const rc = data.runoff_coefficient !== undefined ? Math.round(data.runoff_coefficient * 100) : '--';
+        const lagMin = data.lag_time_minutes != null ? data.lag_time_minutes : '--';
+        const vRain = num(data.total_rain_volume_m3);
+        const vFlow = num(data.total_outflow_volume_m3);
+        const rc = num(data.runoff_coefficient) !== null ? Math.round(data.runoff_coefficient * 100) : '--';
+        const m3 = (v) => v !== null ? Math.round(v).toLocaleString('fr-FR') : '--';
 
-        if (bRain) bRain.innerHTML = `🌧️ <b>I<sub>max</sub> :</b> ${pRain.toFixed(1)} mm/h <small>(${pRainTime})</small>`;
-        if (bFlow) bFlow.innerHTML = `🌊 <b>Q<sub>max</sub> :</b> ${pFlow.toFixed(3)} m³/s <small>(${pFlowTime})</small>`;
+        if (bRain) bRain.innerHTML = `🌧️ <b>I<sub>max</sub> :</b> ${pRain !== null ? pRain.toFixed(1) : '--'} mm/h <small>(${pRainTime})</small>`;
+        if (bFlow) bFlow.innerHTML = `🌊 <b>Q<sub>max</sub> :</b> ${pFlow !== null ? pFlow.toFixed(3) : '--'} m³/s <small>(${pFlowTime})</small>`;
         if (bLag) bLag.innerHTML = `⏱️ <b>Δt (Lag) :</b> ${lagMin} min`;
-        if (bVol) bVol.innerHTML = `💧 <b>V<sub>pluie</sub> :</b> ${Math.round(vRain).toLocaleString('fr-FR')} m³ &bull; <b>V<sub>écoulé</sub> :</b> ${Math.round(vFlow).toLocaleString('fr-FR')} m³`;
+        if (bVol) bVol.innerHTML = `💧 <b>V<sub>pluie</sub> :</b> ${m3(vRain)} m³ &bull; <b>V<sub>écoulé</sub> :</b> ${m3(vFlow)} m³`;
         if (bRc) bRc.innerHTML = `📊 <b>C<sub>eff</sub> :</b> ${rc} %`;
 
         // Prise en compte du contexte d'alerte météo BMS

@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-08
+Date de modification : 2026-12-11
 Objet : Agent Expert 5 : Chiffrage budgétaire DZD et priorisation financière
 ================================================================================
 """
@@ -56,14 +56,15 @@ class AgentFinancierEtVariantes:
         # Indicateurs socio-économiques & Démographie
         # Bassin versant Cité 80 Logts (~117.8 ha) : densité urbaine ~127 hab/ha => ~15 000 habitants protégés
         pop_protegee = 15000
-        nb_debordements = int(kpis.get("flooded_nodes_count") or 131)
-        volume_orage_m3 = float(kpis.get("total_outflow_m3") or 8970.0)
+        # P2-31 : valeurs du moteur uniquement (0 débordement reste 0)
+        nb_debordements = int(kpis.get("flooded_nodes_count") or 0)
+        volume_orage_m3 = float(kpis.get("total_outflow_m3") or 0.0)
 
         # Ratios directeurs financiers
         cout_par_ml = round(cout_gc / ml_recalibre, 0) if ml_recalibre > 0 else 0.0
         cout_par_hab = round(cout_v3 / pop_protegee, 0) if pop_protegee > 0 else 0.0
-        cout_par_debordement = round(cout_v3 / max(nb_debordements, 1), 0)
-        cout_par_m3_regule = round(cout_v3 / max(volume_orage_m3, 1.0), 1) if volume_orage_m3 > 0 else 0.0
+        cout_par_debordement = round(cout_v3 / nb_debordements, 0) if nb_debordements > 0 else None
+        cout_par_m3_regule = round(cout_v3 / volume_orage_m3, 1) if volume_orage_m3 > 0 else None
 
         # Évaluation des dommages annuels moyens évités (EAD - Expected Annual Damages)
         dommages_annuels_evites_dzd = 45000000.0  # 45.0 M DZD / an

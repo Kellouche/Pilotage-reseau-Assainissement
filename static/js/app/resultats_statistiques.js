@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-04-20
- * Date de modification : 2026-12-03
+ * Date de modification : 2026-12-11
  * Objet : Mise à jour des indicateurs décisionnels, débits hydrologiques et KPIs SWMM
  * ================================================================================
  */
@@ -161,7 +161,7 @@ window.mettreAJourIndicateursEtKpisSimulation = function(data) {
                 // Données hydro-météorologiques certifiées (ANRH / UHBC)
                 const pluvioStation = (data.kpis && data.kpis.pluvio_station) || (data.meta && data.meta.pluvio_station) || 'Station ANRH Chlef Siège (010501)';
                 const pluvioPeriode = (data.kpis && data.kpis.pluvio_periode_retour) || (data.meta && data.meta.pluvio_periode_retour) || 'T = 10 ans (Décennale)';
-                const pluvioImax = (data.kpis && data.kpis.pluvio_intensite_max_mmh) !== undefined ? data.kpis.pluvio_intensite_max_mmh : ((data.meta && data.meta.pluvio_intensite_max_mmh) || 74.9);
+                const pluvioImax = (data.kpis && data.kpis.pluvio_intensite_max_mmh) !== undefined ? data.kpis.pluvio_intensite_max_mmh : ((data.meta && data.meta.pluvio_intensite_max_mmh) ?? null);
                 const pluvioPtot = (data.kpis && data.kpis.pluvio_hauteur_totale_mm) || (data.meta && data.meta.pluvio_hauteur_totale_mm) || 42.8;
                 const pluvioMontana = (data.kpis && data.kpis.pluvio_montana) || (data.meta && data.meta.pluvio_montana) || 'I(t) = 9.334 · t^(-0.745)';
                 const pluvioSource = (data.kpis && data.kpis.pluvio_source) || (data.meta && data.meta.pluvio_source) || 'ANRH Antenne Chlef / UHBC Laboratoire Eau & Environnement (Code 010501)';
@@ -171,7 +171,7 @@ window.mettreAJourIndicateursEtKpisSimulation = function(data) {
                 const perEl = document.getElementById('kpi-pluvio-periode');
                 if (perEl) perEl.innerText = pluvioPeriode;
                 const imaxEl = document.getElementById('kpi-pluvio-imax');
-                if (imaxEl) imaxEl.innerText = `${Number(pluvioImax).toFixed(1)} mm/h`;
+                if (imaxEl) imaxEl.innerText = pluvioImax != null ? `${Number(pluvioImax).toFixed(1)} mm/h` : '-- mm/h';
                 const ptotEl = document.getElementById('kpi-pluvio-ptot');
                 if (ptotEl) ptotEl.innerText = `${Number(pluvioPtot).toFixed(1)} mm`;
                 const montEl = document.getElementById('kpi-pluvio-montana');

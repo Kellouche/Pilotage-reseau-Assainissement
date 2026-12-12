@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-04-20
- * Date de modification : 2026-11-08
+ * Date de modification : 2026-12-11
  * Objet : Modèle HTML et sections analytiques du rapport d'expertise A4 (GDO, BPU, variantes)
  * ================================================================================
  */
@@ -177,7 +177,7 @@ window._construireHtmlRapportDiagnostic = function(simDataOrParams, metaArg, kAr
             </div>
             <div style="background: #e6eff8; padding: 3px 6px; border-radius: 4px; border: 1px solid #c3d9ec;">
                 <span style="color: #1a4a7a; font-size: 7pt; text-transform: uppercase; display: block; font-weight: 800;">Intensité de pointe (Imax)</span>
-                <b style="color: #2d7ab3; font-size: 10.5pt; font-weight: 900;">${k.pluvio_intensite_max_mmh || meta.pluvio_intensite_max_mmh || 74.9} mm/h</b>
+                <b style="color: #2d7ab3; font-size: 10.5pt; font-weight: 900;">${k.pluvio_intensite_max_mmh || meta.pluvio_intensite_max_mmh || '--'} mm/h</b>
                 <small style="color: #1a4a7a; display: block; font-size: 6.8pt; font-weight: 600;">Durée critique tc ≈ 15 min</small>
             </div>
             <div>
@@ -193,7 +193,7 @@ window._construireHtmlRapportDiagnostic = function(simDataOrParams, metaArg, kAr
         </div>
         <div style="font-size: 7.4pt; color: #4b5563; line-height: 1.35;">
             <b>Justification d'ingénierie légale &amp; opposabilité administrative :</b>
-            L'intensité maximale de précipitation ($I_{max} = ${k.pluvio_intensite_max_mmh || meta.pluvio_intensite_max_mmh || 74.9}\text{ mm/h}$) est issue des courbes Intensité-Durée-Fréquence (IDF) du référentiel pluviométrique de l'Agence Nationale des Ressources Hydriques (ANRH) pour la Wilaya de Chlef (Bassin hydrographique 01 - Chélif). L'hyétogramme synthétique de type Chicago centré (rapport de pic $r = 0.40$, durée totale $4.0\text{ h}$) sollicite le réseau à son niveau de contrainte de dimensionnement de référence.
+            L'intensité maximale de précipitation ($I_{max} = ${k.pluvio_intensite_max_mmh || meta.pluvio_intensite_max_mmh || '--'}\text{ mm/h}$) est issue des courbes Intensité-Durée-Fréquence (IDF) du référentiel pluviométrique de l'Agence Nationale des Ressources Hydriques (ANRH) pour la Wilaya de Chlef (Bassin hydrographique 01 - Chélif). L'hyétogramme synthétique de type Chicago centré (rapport de pic $r = 0.40$, durée totale $4.0\text{ h}$) sollicite le réseau à son niveau de contrainte de dimensionnement de référence.
             Source : <i>${meta.pluvio_source || k.pluvio_source || 'Séries statistiques validées ANRH Direction Régionale Ouest & Laboratoire Eau UHBC Chlef (1970–2024)'}</i>.
         </div>
     </div>

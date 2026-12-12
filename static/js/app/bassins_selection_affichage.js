@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-11-27
- * Date de modification : 2026-12-04
+ * Date de modification : 2026-12-11
  * Objet : Affichage automatique de la simulation par bassin et selecteur (extrait de static/js/app/bassins_selection.js)
  * ================================================================================
  */
@@ -507,7 +507,7 @@
             collecteurs.forEach(f => {
                 const cid = f.properties.cluster_id;
                 const nom = f.properties.nom_affiche || f.properties.nom || `Bassin ${cid}`;
-                const surf = f.properties.surface_ha !== undefined ? ` (${f.properties.surface_ha} ha)` : '';
+                const surf = f.properties.surface_ha !== undefined ? ` (emprise ${f.properties.surface_ha} ha)` : '';  // P2-31
                 const reg = (f.properties.nb_regards && f.properties.nb_regards > 0) ? ` • ${f.properties.nb_regards} reg.` : '';
                 const opt = document.createElement('option');
                 opt.value = cid;
@@ -528,7 +528,7 @@
                     isoles.forEach(f => {
                         const cid = f.properties.cluster_id;
                         const nom = f.properties.nom_affiche || f.properties.nom || `Ouvrage ${cid}`;
-                        const surf = f.properties.surface_ha !== undefined ? ` (${f.properties.surface_ha} ha)` : '';
+                        const surf = f.properties.surface_ha !== undefined ? ` (emprise ${f.properties.surface_ha} ha)` : '';
                         const reg = (f.properties.nb_regards && f.properties.nb_regards > 0) ? ` • ${f.properties.nb_regards} reg.` : '';
                         const opt = document.createElement('option');
                         opt.value = cid;

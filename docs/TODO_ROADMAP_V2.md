@@ -45,7 +45,7 @@
 |---|---|---|---|---|---|
 | **P0** | Sécurité & vérité documentaire | 18 | 17 | Quasi bouclée — reste P0-04 | §2.4 |
 | **P1** | Industrialisation (Docker, CI, calcul async, état partagé, observabilité) | 67 | 65 | **QUASI TERMINÉE** — reste P1-31/32 (CI) | §3.12 |
-| **P2** | Fiabilité métier & Contrôle Qualité V2 | 30 | 22 (+1~) | **En cours** — P2-01/02/03, P2-21, P2-24→26, P2-28 restantes | §4.7 |
+| **P2** | Fiabilité métier & Contrôle Qualité V2 | 31 | 23 (+1~) | **En cours** — P2-01/02/03, P2-21, P2-24→26, P2-28 restantes | §4.7 |
 | **P3** | UX, accessibilité, i18n | 30 | 0 | Non démarrée (chantier `/qualite` y contribue) | §5.7 |
 | **P4** | Mobile terrain offline-first | 20 | 0 | Non démarrée | §6.5 |
 | **P5** | Enrichissement produit & API publique | 22 | 0 | Non démarrée | §7.6 |
@@ -381,6 +381,15 @@
 - [x] **P2-29 · P3 · S — Clarifier le statut des « agents »** (règles déterministes vs modèle de langage) dans la doc produit et les rapports.
 - [x] **P2-30 · P2 · S — Mise à jour de `docs/03` et `docs/05`** : remesurer tous les chiffres cités (règle d'or documentaire).
 
+### 4.8 Rattrapage de l'audit d'usage — lot R1 « vérité des chiffres »
+
+Décisions du propriétaire (11/12) : raccordement virtuel **coché par défaut mais annoncé** (P2-34) ; regards isolés pris en compte dans le score **et** dans le verdict au-delà d'un seuil (P2-32) ; **gel** de P3-01, P3-02, P3-21 à P3-24, P2-25, P2-26 et de P5 (hors sous-ensembles repris) jusqu'à la fin du rattrapage.
+
+- [x] **P2-31 · P1 · M — Une source par chiffre affiché** — livré 11/12
+  - Constat : audit d'usage du 11/12, contradictions C1 (surface 20,72 ha dans le cockpit contre 31,01 ha simulés), C2 (51 regards **débordants** affichés sous le libellé « en charge », 61 pour le moteur), C3 (volumes débordés de « 0 m³ »), C5 (anomalies actives 25 contre 1 selon le chemin d'accès).
+  - Réalisé : `static/js/app/chiffres_resultats.js` — compteurs repris du moteur (`flooded_nodes_count`, `surcharged_nodes_count`) au lieu d'un recomptage local, bandeau « N débordants · M en charge » ; volume débordé au format unique : un regard débordant dont le `.rpt` arrondit le volume à 0 (résolution 1 m³) affiche « < 0,5 m³ » (il a bien débordé : durée et débit de pointe non nuls) ; surface nommée partout — « ha simulés (tampon X m) » quand la dernière simulation porte sur le bassin, sinon « ha d'emprise » (sélecteur, fiche, menu). Plus aucune valeur de repli d'un autre réseau : surface 117,67 ha, pluie 53,23 mm et coefficient 0,65 du bilan hydrologique (`timeseries_extractor`), pluie « de secours » reconstituée dans l'hyétogramme, I<sub>max</sub> 74,9 mm/h (5 affichages), 131 débordements et 8 970 m³ dans l'agent financier — une donnée absente s'affiche « -- ». C5 : même page `/qualite` (iframe) dans les deux cas ; l'écart venait de la fuite de contexte corrigée par P0-19 (vérifié en navigateur après intégration).
+  - CA : `tests/test_p2_31_source_unique_chiffres.py` (14 tests, dont exécution de `chiffres_resultats.js` sous node) ; en échec sur le code d'origine.
+
 **Porte de sortie P2** : précision/rappel mesurés et conformes aux seuils ; paramètres hydrologiques explicites ; bilan de continuité tracé ; aucun fichier nouveau > 600 lignes ; doc 03/05 remesurées.
 
 ---
@@ -524,6 +533,9 @@ Test « 72 h hors-ligne » sans perte ; 0 jeton en clair ; conflits tous arbitra
 - Jumeau numérique, IoT/SCADA, RTC, qualité de l'eau (gel 2027 — `docs/04` §5.3).
 - Multi-région / haute disponibilité (à évaluer après les premiers clients).
 - Orchestrateur (Kubernetes) si le compose mono-hôte devient limitant.
+- 2026-12-11 (P2-31) — **Agent financier figé sur le réseau « Ville »** : `src/domain/agents_expertise/agent5_finance.py` utilise des valeurs de repli et des hypothèses propres à un seul réseau (coût GC 196 884 400 DZD, 4 112,8 ml, 97 tronçons, population protégée 15 000, dommages évités 45 M DZD/an, TRI 14,8 %) — affichées pour tout réseau. À reprendre avec P2-33 (budget en ordre de grandeur, hypothèses explicites) ; décision de périmètre attendue.
+- 2026-12-12 (P2-31, validation navigateur) — **Compteurs « en charge » non alignés dans le détail des regards** : le bandeau reprend le moteur (51 débordants · 61 en charge, Hay Gaz OUT_55), mais le filtre local « En charge sans débordement » compte 12 regards (51 + 12 = 63 ≠ 61) : définition locale à aligner sur le `.rpt` (Node Surcharge Summary).
+- 2026-12-12 (P2-31, validation navigateur) — **Erreurs console préexistantes à l'ouverture d'un projet** : `GET /clusters/recalculate-all` exige le rôle admin alors que le cockpit l'appelle pour tout utilisateur (403 pour un ingénieur, partitionnement en échec) ; `GET /qualite/resume` signale l'absence d'audit par un 404, journalisé comme erreur par le navigateur (préférer 200 `{absent: true}`).
 - _(ajouter ici toute découverte, avec date et origine)_
 
 ---
@@ -547,6 +559,7 @@ Test « 72 h hors-ligne » sans perte ; 0 jeton en clair ; conflits tous arbitra
 | 2026-11-29 | P0-10 | Licences signées Ed25519 : `api/core/license_token.py` (SP-LIC2.<payload>.<sig>, vérif hors-ligne), table `license_revocations` + endpoint `/admin/licenses/revoke`, émission signée à l'approbation BC si `LICENSE_PRIVATE_KEY_B64` configurée — 12 tests `test_p0_10_license_signed.py` | commit dédié |
 | 2026-12-06 | — | **Reprise de pilotage** : tableau §1 resynchronisé avec l'état réel des cases (P0 17/18, P1 64/67, P2 18/30+1~). P1 quasi terminée — solde : P1-05 (protection `master`, action admin GitHub manuelle), P1-31 (Trivy, verdict au prochain run CI), P1-32 (smoke test compose CI). Chantier `/qualite` (perf `/scores-bassins` 24 s→1,6 s, filtres/bassins/N3, grille filtres) mené en session UX — alimente P2-12 et prépare P3-11 | ce fichier §1/§9 |
 | 2026-12-06 | P1-05 | **Protection `master` activée** (ruleset GitHub par le propriétaire) : push direct refusé, PR + checks CI obligatoires → bascule effective de la livraison sur branche + PR (AGENTS.md §1 mis à jour ; `gh` absent → PR via lien de comparaison) | ce fichier §1/§9 |
+| 2026-12-11 | P2-31 | Une source par chiffre affiché (contradictions C1/C2/C3 de l'audit d'usage) : compteurs de regards du moteur (débordants ≠ en charge), volume débordé à la résolution du `.rpt` (« < 0,5 m³ »), surface nommée (emprise ≠ simulée), suppression des valeurs de repli d'un autre réseau (117,67 ha, 53,23 mm, 74,9 mm/h, 131, 8 970 m³, pluie de secours) | `tests/test_p2_31_source_unique_chiffres.py` |
 
 ### Mesures de référence à renseigner (`P1-02`)
 

@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-11-27
- * Date de modification : 2026-12-04
+ * Date de modification : 2026-12-11
  * Objet : Menu deroulant hierarchique bassin dans la topbar (extrait de static/js/app/bassins_selection.js)
  * ================================================================================
  */
@@ -139,7 +139,9 @@
             const bp = (window._bassinProperties && window._bassinProperties[cidStr]) || {};
             const nbRegards = m.junctions_count || bp.nb_regards || bp.nodes_count || '--';
             const nbTroncons = m.conduits_count || bp.nb_canalisations || bp.pipes_count || '--';
-            const surfaceHa = m.total_area_ha ? Number(m.total_area_ha).toFixed(1) : (bp.surface_ha ? Number(bp.surface_ha).toFixed(1) : '--');
+            // P2-31 : surface simulée (tampon) ou emprise détectée, nommée
+            const surfaceTxt = window.surfaceSimuleeTexte(m)
+                || (bp.surface_ha ? `${Number(bp.surface_ha).toFixed(2)} ha d'emprise` : '-- ha');
 
             // --- ÉLÉMENT 1 : Simulation (Scénario / Période de retour) ---
             let simBlock = '';
@@ -268,7 +270,7 @@
                         <i class="fas fa-water"></i> ${_esc(nom)}
                     </div>
                     <div style="font-size: 11px; color: #94a3b8; margin-top: 3px;">
-                        ${nbRegards} regards · ${nbTroncons} canalisations · ${surfaceHa} ha
+                        ${nbRegards} regards · ${nbTroncons} canalisations · ${surfaceTxt}
                     </div>
                 </div>
 

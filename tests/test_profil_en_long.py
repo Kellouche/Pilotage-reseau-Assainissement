@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-09
+Date de modification : 2026-12-11
 Objet : Tests automatisés du profil en long hydraulique interactif (Phase 6.A)
 ================================================================================
 """
@@ -166,6 +166,9 @@ def test_resultats_regard_normal_cliquable_en_mode_profil():
     js_path = Path(tempfile.NamedTemporaryFile(
         "w", suffix=".js", delete=False, encoding="utf-8").name)
     with open(js_path, "w", encoding="utf-8") as _jf:
+        # P2-31 : formateurs partagés, chargés avant les couches (ordre de index.html)
+        _jf.write((_src_dir / "chiffres_resultats.js").read_text(encoding="utf-8"))
+        _jf.write("\n")
         _jf.write((_src_dir / "resultats_affichage_couches.js").read_text(encoding="utf-8"))
         _jf.write("\n")
         _jf.write((_src_dir / "resultats_affichage.js").read_text(encoding="utf-8"))
