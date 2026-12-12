@@ -41,15 +41,18 @@ test('Phase 1 : surface harmonisée, formulation prudente et cadre hydrologique 
   expect(recommandation).not.toContain('éliminera 100%');
   expect(recommandation).toContain('résorption théorique intégrale');
 
+  // P3-42 — la note de décision renvoie le cadre hydrologique détaillé au
+  // rapport PDF ; elle en restitue les limites et les préalables.
   const rapport = await texteRapport(page);
-  expect(rapport).toContain("Rapport d'expertise hydraulique");
-  expect(rapport).toContain("Cadre de validation hydrologique et modèle d'infiltration");
-  expect(rapport).toContain('Horton');
-  // Format indifférent : « C_imp = 65% » ou « Imperméabilisation (C_imp) 65 % »
-  expect(rapport).toMatch(/C_imp\)?\s*=?\s*\d+\s*%/);
-  expect(rapport).toContain('Station ANRH Chlef Siège');
-  expect([`${surface} ha`, `${nombreRapport(surface, 2)} ha`].some(s => rapport.includes(s))).toBe(true);
-  expect(rapport).toContain('résorption théorique intégrale');
+  expect(rapport).toContain('Note de décision');
+  expect(rapport).toContain('Fiabilité et limites');
+  expect(rapport).toContain('Valider les paramètres hydrologiques');
+  expect(rapport).toContain('Pluie saisie manuellement');
+  const continuite = res.kpis?.bilan_continuite?.erreur_max_pct ?? res.bilan_continuite?.erreur_max_pct;
+  if (typeof continuite === 'number') {
+    expect(rapport).toContain(`erreur de continuité maximale ${nombreRapport(continuite, 2)} %`);
+  }
+  expect(rapport).toContain('Modèle non calé sur des mesures');
   expect(rapport).not.toContain('éliminera 100%');
   expect(erreursJs).toEqual([]);
 });

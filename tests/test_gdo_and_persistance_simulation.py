@@ -60,10 +60,10 @@ def test_simulation_persistance_and_french_case():
     assert "Simulation Hydrodynamique SWMM 5.2" not in index_html, "Title Case anglais détecté dans le modal de calcul"
     assert "Simulation hydrodynamique" in index_html, "Formulation française attendue"
     assert "1. Synthèse Stratégique &amp; Avis Décideurs" not in index_html, "Title Case anglais détecté dans le rapport"
-    # P3-41 — intitulés de la synthèse imprimable refondue
-    assert "'Synthèse et décision'" in index_html, "Formulation française attendue pour la synthèse"
+    # P3-42 — intitulés de la note de décision (remplace la synthèse P3-41)
+    assert "'Options et recommandation'" in index_html, "Formulation française attendue pour la note"
+    assert "'Programme et budget'" in index_html
     assert "Plan d'Action Priorisé" not in index_html, "Title Case anglais détecté pour le plan d'action"
-    assert "Plan d'action priorisé" in index_html
     assert "Bilan Débordements" not in index_html
     assert "Regards débordants" in index_html
 

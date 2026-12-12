@@ -33,17 +33,14 @@ test('Phase 2 : programme génie civil, BPU et métrés restitués dans le rappo
 
   // Le rapport restitue les mêmes chiffres que l'agent (régression : un
   // programme à 0 conduite / 0,00 DA alors que l'agent en prescrivait).
+  // P3-42 — la note de décision reprend le programme (le BPU détaillé et les
+  // prescriptions de pose restent dans le rapport PDF).
   const rapport = await texteRapport(page);
-  expect(rapport).toContain('Prescriptions structurelles de pose et justification des matériaux');
-  expect(rapport).toContain('Fascicule 70');
-  expect(rapport).toMatch(/convoi (lourd type )?Bc \(?30 t/i);
-  expect(rapport).toContain('Bordereau récapitulatif des métrés par diamètre et matériau');
+  expect(rapport).toContain('Programme et budget');
+  expect(rapport).toContain(`${gc.nb_troncons_a_recalibrer} tronçon(s) ne peuvent pas écouler le débit de pointe`);
   const ml = Number(gc.metres_lineaires_totaux);
-  expect([ml.toFixed(1), nombreRapport(ml, 1)].some(m =>
-    rapport.includes(`Total du programme : ${gc.nb_troncons_a_recalibrer} conduites (${m} ml)`))).toBe(true);
-  expect(rapport).toContain(`Terrassement et blindage (30 %) ${montantRapport(bpu.montant_terrassement_dzd)} DA`);
-  expect(rapport).toContain(`Fourniture des tuyaux (35 %) ${montantRapport(bpu.montant_fourniture_dzd)} DA`);
-  expect(rapport).toContain(`Pose et remblai à 95 % OPM (20 %) ${montantRapport(bpu.montant_pose_remblai_dzd)} DA`);
-  expect(rapport).toContain(`Réfection de chaussée en béton bitumineux (15 %) ${montantRapport(bpu.montant_chaussee_dzd)} DA`);
+  expect(rapport).toContain(`de recalibrage sur ${nombreRapport(ml, 1)} m (${gc.nb_troncons_a_recalibrer} tronçons`);
+  expect(rapport).toContain(`${montantRapport(gc.cout_global_estime_dzd)} DA`);
+  expect(rapport).not.toContain('Bordereau récapitulatif');
   expect(erreursJs).toEqual([]);
 });

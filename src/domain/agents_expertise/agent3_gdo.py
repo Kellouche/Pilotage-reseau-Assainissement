@@ -78,8 +78,9 @@ class AgentHydrologieDurable:
         note_technique = (
             f"La minéralisation et l'imperméabilisation des sols génèrent un volume de ruissellement direct qui sature rapidement les canalisations aval. "
             f"L'Agent GDO préconise d'intercepter et de temporiser les eaux pluviales à la source par une gestion durable des ouvrages (GDO). "
-            f"Un volume tampon de {formater_nombre_fr(vol_retention_cible_m3, 0)} m³ doit être mobilisé, combinant un bassin d'écrêtement paysager ({formater_nombre_fr(emprise_sol_bassin_m2, 0)} m² d'emprise) "
-            f"et {formater_nombre_fr(lineaire_noues_m, 0)} ml de noues végétalisées en délaissés de voirie. Cette approche vise un abattement du pic de débit de l'ordre de 35 à 45 % (ordre de grandeur de la littérature, non simulé) "
+            f"Un volume tampon de {formater_nombre_fr(vol_retention_cible_m3, 0)} m³ doit être mobilisé, soit par un bassin d'écrêtement paysager ({formater_nombre_fr(emprise_sol_bassin_m2, 0)} m² d'emprise), "
+            f"soit par un linéaire équivalent de {formater_nombre_fr(lineaire_noues_m, 0)} ml de noues végétalisées, soit par une combinaison des deux selon le foncier disponible "
+            f"(chaque solution du tableau est dimensionnée pour la totalité du volume). Cette approche vise un abattement du pic de débit de l'ordre de 35 à 45 % (ordre de grandeur de la littérature, non simulé) "
             f"et d'éviter le surdimensionnement onéreux des réseaux enterrés en zone urbaine dense."
         )
 

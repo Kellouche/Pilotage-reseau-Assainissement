@@ -62,6 +62,8 @@ class Indicateurs:
     # désordres
     regards_debordants: List[Dict[str, Any]] = field(default_factory=list)
     nb_debordements: int = 0
+    # P3-42 — regards au déversement mesuré par SWMM (> 0 m³ ; résolution ≈ 1 m³)
+    nb_deversants: int = 0
     vol_deborde_m3: float = 0.0
     duree_submersion_max_h: Optional[float] = None
     regard_plus_critique: Optional[str] = None
@@ -167,6 +169,7 @@ def calculer_indicateurs(sim: Dict[str, Any], agents: Dict[str, Any],
                                    -(_f(n.get("hours_flooded")) or 0.0)))
     ind.regards_debordants = debordants
     ind.nb_debordements = len(debordants) or int(diag.get("nb_debordements") or kpis.get("flooded_nodes_count") or 0)
+    ind.nb_deversants = sum(1 for n in debordants if (_f(n.get("flood_volume_m3")) or 0.0) > 0.0)
     ind.vol_deborde_m3 = sum(_f(n.get("flood_volume_m3")) or 0.0 for n in debordants)
     durees = [_f(n.get("hours_flooded")) for n in debordants if _f(n.get("hours_flooded")) is not None]
     ind.duree_submersion_max_h = max(durees) if durees else None
@@ -209,12 +212,21 @@ def calculer_indicateurs(sim: Dict[str, Any], agents: Dict[str, Any],
     return ind
 
 
+def phrase_regards(ind: Indicateurs) -> str:
+    """P3-42 — « 42 regard(s) atteignent la surface, dont 24 déversent » : un regard
+    mis en pression jusqu'au tampon sans volume mesurable n'est pas compté comme déversant."""
+    if ind.nb_deversants and ind.nb_deversants < ind.nb_debordements:
+        return (f"{ind.nb_debordements} regard(s) atteignent la surface, "
+                f"dont {ind.nb_deversants} déversent")
+    return f"{ind.nb_debordements} regard(s) débordent"
+
+
 def verdict(ind: Indicateurs) -> Dict[str, str]:
     """Verdict factuel de premier niveau (libellé, couleur, phrase)."""
     if ind.nb_debordements > 0:
         return {"libelle": "Insuffisance hydraulique avérée — débordements en surface",
                 "couleur": "#c62828",
-                "phrase": (f"Pour la pluie de projet, {ind.nb_debordements} regard(s) débordent et "
+                "phrase": (f"Pour la pluie de projet, {phrase_regards(ind)} et "
                            f"{ind.nb_troncons_charge} tronçon(s) fonctionnent en charge.")}
     if ind.nb_troncons_charge > 0:
         return {"libelle": "Capacité limite — mise en charge sans débordement",
