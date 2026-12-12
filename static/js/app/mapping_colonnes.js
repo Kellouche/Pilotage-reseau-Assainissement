@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-12-07
- * Date de modification : 2026-12-07
+ * Date de modification : 2026-12-12
  * Objet : Mapping sémantique des colonnes GPKG — modale de validation des
  *        champs détectés automatiquement (src/domain/colonnes_semantiques.py
  *        côté backend). S'ouvre une fois quand aucun mapping n'est enregistré ;
@@ -188,6 +188,7 @@
             const res = await _put(payload);
             if (res && res.statut === 'ok') {
                 _donnees.mapping_enregistre = true;
+                _signalerBouton(0);
                 if (typeof window.dialogueNotifier === 'function') {
                     window.dialogueNotifier({
                         titre: 'Mapping enregistré',
@@ -212,18 +213,56 @@
     // Déclencheurs
     // ------------------------------------------------------------------
 
-    /** Vérifie si la modale doit s'ouvrir (1er chargement sans mapping). */
+    /**
+     * Champs proposés avec une confiance « basse » et non confirmés : ils ne
+     * sont pas utilisés dans les calculs tant que l'utilisateur ne les a pas
+     * validés (mapping_colonnes_service.resoudre_colonne_theme).
+     */
+    function _champsAVerifier(d) {
+        let n = 0;
+        (d.couches || []).forEach(c => Object.values(c.themes || {}).forEach(t => {
+            if (!t.choix_utilisateur && t.colonne && t.confiance === 'basse') n += 1;
+        }));
+        return n;
+    }
+
+    /** Signale sur le bouton « Colonnes » les champs incertains (jamais de fenêtre imposée). */
+    function _signalerBouton(n) {
+        const btn = document.getElementById('btn-mapping-colonnes');
+        if (!btn) return;
+        let pastille = btn.querySelector('.mc-pastille');
+        if (n > 0) {
+            if (!pastille) {
+                pastille = document.createElement('span');
+                pastille.className = 'mc-pastille';
+                pastille.style.cssText = 'background:#f59e0b;color:#0f172a;border-radius:8px;padding:0 5px;font-weight:800;font-size:0.65rem;';
+                btn.appendChild(pastille);
+            }
+            pastille.textContent = String(n);
+            btn.style.borderColor = 'rgba(245,158,11,0.7)';
+            btn.title = `${n} correspondance(s) de colonnes incertaine(s), non utilisée(s) dans les calculs tant qu'elles ne sont pas validées — cliquer pour vérifier.`;
+        } else if (pastille) {
+            pastille.remove();
+            btn.style.borderColor = '';
+            btn.title = 'Mapping des colonnes du GPKG (champs détectés, projection, unité)';
+        }
+    }
+
+    /**
+     * Après chaque chargement réseau : la proposition automatique s'applique
+     * sans interrompre l'utilisateur ; les champs incertains sont signalés
+     * sur le bouton « Colonnes » du panneau d'ingénierie.
+     */
     async function verifierEtProposer() {
         if (_dejaPropose) return;
         _dejaPropose = true;
         try {
             const d = await _get();
-            if (d && d.statut === 'ok' && !d.mapping_enregistre &&
-                    (d.couches || []).length > 0) {
+            if (d && d.statut === 'ok') {
                 _donnees = d;
-                ouvrir();
+                _signalerBouton(d.mapping_enregistre ? 0 : _champsAVerifier(d));
             }
-        } catch (e) { /* silencieux : la modale est un confort, pas un blocage */ }
+        } catch (e) { /* silencieux : le signal est un confort, pas un blocage */ }
     }
 
     window.ouvrirMappingColonnes = ouvrir;

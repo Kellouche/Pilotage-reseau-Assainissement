@@ -33,6 +33,17 @@ async function imaxDecennaleApi(page: Page, station: string): Promise<number> {
   return Number(dec!.intensite_max_defaut);
 }
 
+/**
+ * L'intensité du scénario arrive de l'API : le champ reste vide (jamais de valeur
+ * de repli inventée, P2-15/P2-31) jusqu'à la réponse — on attend la valeur attendue.
+ */
+async function attendreIntensite(page: Page, attendue: number): Promise<void> {
+  await expect.poll(
+    async () => Number(await page.locator('#sim-input-intensite-max').inputValue()),
+    { message: `intensité attendue ${attendue} mm/h`, timeout: 15_000 },
+  ).toBeCloseTo(attendue, 2);
+}
+
 test('pluviométrie Chlef : stations, intensités API, saisie préservée et KPI', async ({ page, request }) => {
   test.setTimeout(180_000);
   const erreursJs = await ouvrirCockpit(page, request);
@@ -48,14 +59,14 @@ test('pluviométrie Chlef : stations, intensités API, saisie préservée et KPI
   await expect(page.locator('#sim-select-station')).toHaveValue('chlef_anrh_siege');
   await expect(page.locator('#sim-select-scenario')).toHaveValue('pluie_decennale');
   const imaxSiege = await imaxDecennaleApi(page, 'chlef_anrh_siege');
-  expect(Number(await page.locator('#sim-input-intensite-max').inputValue())).toBeCloseTo(imaxSiege, 2);
+  await attendreIntensite(page, imaxSiege);
   await expect(page.locator('#sim-pluvio-note-text')).toContainText('Chlef Siège');
 
   // 3. Changer de station recharge ses propres paramètres.
   await choisirStation(page, 'chlef_oued_fodda');
   const imaxFodda = await imaxDecennaleApi(page, 'chlef_oued_fodda');
   expect(imaxFodda).not.toBeCloseTo(imaxSiege, 1);
-  expect(Number(await page.locator('#sim-input-intensite-max').inputValue())).toBeCloseTo(imaxFodda, 2);
+  await attendreIntensite(page, imaxFodda);
   await expect(page.locator('#sim-pluvio-station-badge')).toContainText('Oued Fodda');
   await expect(page.locator('#sim-pluvio-note-text')).toContainText('Oued Fodda');
 
@@ -70,12 +81,14 @@ test('pluviométrie Chlef : stations, intensités API, saisie préservée et KPI
   // 5. Retour au scénario réglementaire et simulation : les KPI restituent
   //    la station et l'intensité réellement utilisées.
   await page.locator('#sim-select-scenario').selectOption('pluie_decennale');
-  expect(Number(await page.locator('#sim-input-intensite-max').inputValue())).toBeCloseTo(imaxSiege, 2);
+  await attendreIntensite(page, imaxSiege);
   await lancerSimulation(page);
 
-  await expect(page.locator('#kpi-pluvio-station-badge')).toContainText('Chlef Siège');
-  const kpiImax = parseFloat((await page.locator('#kpi-pluvio-imax').innerText()).replace(',', '.'));
+  // P2-15 : la carte thématique et la fiche de la fenêtre de simulation sont différées ;
+  // les KPI vérifiés ici sont ceux de la fenêtre de résultats, ouverte après le calcul.
+  await expect(page.locator('#modal-kpi-pluvio-station-badge')).toContainText('Chlef Siège');
+  const kpiImax = parseFloat((await page.locator('#modal-kpi-pluvio-imax').innerText()).replace(',', '.'));
   expect(kpiImax).toBeCloseTo(imaxSiege, 1);
-  await expect(page.locator('#kpi-pluvio-montana')).toContainText(/I\(t\) = [\d.]+ · t\^\(-[\d.]+\)/);
+  await expect(page.locator('#modal-kpi-pluvio-montana')).toContainText(/I\(t\) = [\d.]+ · t\^\(-[\d.]+\)/);
   expect(erreursJs).toEqual([]);
 });

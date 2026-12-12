@@ -187,3 +187,16 @@ def test_resoudre_colonne_theme_priorite_mapping(tmp_path, gpkg_ville):
     })
     assert resoudre_colonne_theme(str(gpkg), nom_regards,
                                   "profondeur_radier") == "Profondeur"
+
+
+def test_proposition_basse_non_utilisee_dans_les_calculs(tmp_path):
+    """Une proposition de confiance « basse » non validée n'alimente aucun calcul
+    (golden : ``cote_radier_ngf`` proposé sur ``Code``) ; une proposition sûre si."""
+    from api.services.mapping_colonnes_service import resoudre_colonne_theme
+
+    gpkg = tmp_path / "golden.gpkg"
+    shutil.copy2(Path(__file__).parent / "data" / "golden_dataset" / "golden_network.gpkg", gpkg)
+    assert resoudre_colonne_theme(str(gpkg), "regards", "cote_radier_ngf") is None
+    assert resoudre_colonne_theme(str(gpkg), "regards", "profondeur_radier") is None
+    assert resoudre_colonne_theme(str(gpkg), "regards", "id") == "Code"
+    assert resoudre_colonne_theme(str(gpkg), "canalisations", "prof_amont") == "PROF_FE_AM"

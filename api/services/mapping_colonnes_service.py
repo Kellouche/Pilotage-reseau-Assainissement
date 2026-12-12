@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-12-07
-Date de modification : 2026-12-07
+Date de modification : 2026-12-12
 Objet : Service de mapping sémantique des colonnes GPKG (P-map).
         Propose la signification des champs détectés (src/domain/
         colonnes_semantiques.py), persiste le choix utilisateur dans les
@@ -267,7 +267,12 @@ def enregistrer_payload(db: Session, ctx: TenantContext,
 def resoudre_colonne_theme(gpkg_path: Any, nom_couche: str,
                            theme: str) -> Optional[str]:
     """Colonne effective pour un thème : choix utilisateur > proposition
-    automatique > None. Retourne None si rien n'est résolu."""
+    automatique sûre (confiance haute ou moyenne) > None.
+
+    Une proposition de confiance « basse » n'alimente aucun calcul tant que
+    l'utilisateur ne l'a pas validée (ex. relevé sur le réseau Ville :
+    ``cote_radier_ngf`` proposé sur la colonne ``Code``) — le consommateur
+    retombe alors sur ses colonnes par défaut."""
     mapping = charger_mapping_colonnes(gpkg_path)
     choisi = ((mapping.get("couches") or {}).get(nom_couche) or {}).get(theme)
     if choisi:
@@ -284,7 +289,10 @@ def resoudre_colonne_theme(gpkg_path: Any, nom_couche: str,
         info = _info_couche(p, nom_couche)
         prop = proposer_mapping_couche(nom_couche, info.get("geom"),
                                        info["colonnes"], info["types"])
-        return (prop.get(theme) or {}).get("colonne")
+        proposition = prop.get(theme) or {}
+        if proposition.get("confiance") == "basse":
+            return None
+        return proposition.get("colonne")
     except Exception:
         return None
 
