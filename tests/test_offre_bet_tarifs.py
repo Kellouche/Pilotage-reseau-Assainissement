@@ -6,8 +6,8 @@ Date de création : 2026-12-13
 Date de modification : 2026-12-13
 Objet : Test D-05 (audit offre BET) — cohérence tarifaire : les montants
         45 000 DZD / mois et 450 000 DZD / an du plan BET doivent être
-        identiques dans licensing.py, proforma.py et la carte BET de la
-        landing (à 12 mois : 450 000).
+        identiques dans licensing.py et proforma.py (à 12 mois : 450 000).
+        P6-02 : la landing ne présente plus d'offre (test dédié).
 ================================================================================
 """
 
@@ -27,15 +27,6 @@ ANNUEL = 450000
 
 def _entier(chaine: str) -> int:
     return int(re.sub(r"\D", "", chaine))
-
-
-def _carte_bet() -> str:
-    """Fragment HTML de la carte BET (de « 45 000 DZD » à son lien d'inscription)."""
-    html = LANDING.read_text(encoding="utf-8")
-    debut = html.index("/ mois")
-    debut = html.rfind("45", 0, debut) - 10
-    fin = html.index("/register?plan=bet", debut)
-    return html[max(0, debut):fin]
 
 
 def _montants_pdf(duree_mois: int) -> dict:
@@ -62,13 +53,22 @@ def test_deux_mois_offerts_arithmetique():
     assert 12 * MENSUEL - calculate_default_amount_dzd("bet", 12) == 2 * MENSUEL
 
 
-def test_landing_carte_bet_affiche_les_montants_de_licensing():
-    carte = _carte_bet()
-    m_mois = re.search(r"([\d  ]+)\s*DZD\s*<span[^>]*>\s*/\s*mois", carte)
-    m_an = re.search(r"([\d  ]+)\s*DZD\s*/\s*an", carte)
-    assert m_mois and m_an, "montants introuvables dans la carte BET de la landing"
-    assert _entier(m_mois.group(1)) == calculate_default_amount_dzd("bet", 1)
-    assert _entier(m_an.group(1)) == calculate_default_amount_dzd("bet", 12)
+def test_landing_ne_montre_que_la_version_demo():
+    """P6-02 : plus aucune offre ni tarif sur la landing (Version Démo seule)."""
+    html = LANDING.read_text(encoding="utf-8")
+    for interdit in ("DZD", "proforma", "plan=bet", "plan=education",
+                     "plan=exploitation", 'id="tarifs"'):
+        assert interdit not in html, f"« {interdit} » ne doit plus figurer sur la landing"
+    assert 'id="essai"' in html and "/register" in html
+
+
+def test_landing_ne_promet_pas_le_mobile_hors_demo():
+    """P6-02 : le plan Démo n'inclut pas l'accès mobile (has_mobile_access faux)."""
+    from api.core.quotas import PLAN_PROFILES
+    assert PLAN_PROFILES["demo"]["has_mobile_access"] is False
+    html = LANDING.read_text(encoding="utf-8").lower()
+    for interdit in ("application mobile", "hors-ligne", "fiches d'inspection", "fa-mobile"):
+        assert interdit not in html, f"« {interdit} » : fonction hors Version Démo"
 
 
 @pytest.mark.parametrize("duree,attendu_ht", [(1, MENSUEL), (12, ANNUEL)])

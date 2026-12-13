@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-11-09
- * Date de modification : 2026-12-12 (P2-39 : fiche morphologie et transformation pluie-débit ; P2-31 : plus de pluie ni de bilan de secours inventés)
+ * Date de modification : 2026-12-13
  * Objet : Graphique d'analyse couplée Hyétogramme (Pluie) ↔ Hydrogramme (Débit)
  *         Format A : Double-Axe superposé / inversé avec synchronisation temporelle
  * ================================================================================
@@ -113,29 +113,17 @@
         panel.style.display = 'flex';
 
         if (btn) btn.classList.add('active');
-
-        // Mettre à jour le texte du bouton selon le type de simulation
-        const meta = (window._dernierResultatSimulation && window._dernierResultatSimulation.meta) || {};
-        const kpis = (window._dernierResultatSimulation && window._dernierResultatSimulation.kpis) || {};
-        const bmsInfo = meta.bms_info || kpis.bms_info;
+        // Libellé du bouton de la fiche de synthèse
         const btnLabel = document.getElementById('label-hyeto-fiche');
         const btnFiche = document.getElementById('btn-hyeto-bms-mission');
-        if (bmsInfo) {
-            if (btnLabel) btnLabel.textContent = 'Ordre de mission';
-            if (btnFiche) {
-                btnFiche.title = 'Télécharger l\'ordre de mission terrain BMS (PDF)';
-                btnFiche.style.background = 'rgba(239, 68, 68, 0.2)';
-                btnFiche.style.borderColor = 'rgba(239, 68, 68, 0.6)';
-                btnFiche.style.color = '#fca5a5';
-            }
-        } else {
-            if (btnLabel) btnLabel.textContent = 'Fiche de synthèse';
-            if (btnFiche) {
-                btnFiche.title = 'Afficher la fiche de synthèse hydrologique';
-                btnFiche.style.background = 'rgba(56, 189, 248, 0.2)';
-                btnFiche.style.borderColor = 'rgba(56, 189, 248, 0.6)';
-                btnFiche.style.color = '#38bdf8';
-            }
+        // P6-02 : l'ordre de mission terrain n'est pas inclus dans la Version Démo ;
+        // le bouton n'affiche plus que la fiche de synthèse hydrologique.
+        if (btnLabel) btnLabel.textContent = 'Fiche de synthèse';
+        if (btnFiche) {
+            btnFiche.title = 'Afficher la fiche de synthèse hydrologique';
+            btnFiche.style.background = 'rgba(56, 189, 248, 0.2)';
+            btnFiche.style.borderColor = 'rgba(56, 189, 248, 0.6)';
+            btnFiche.style.color = '#38bdf8';
         }
 
         // Initialiser le système draggable si ce n'est pas déjà fait
@@ -157,22 +145,11 @@
     };
 
     /**
-     * Gère l'action du bouton "Fiche terrain" selon le type de simulation :
-     * - BMS (Bulletin Météo Spécial) : télécharge l'ordre de mission terrain PDF
-     * - Pluie réglementaire (Montana/Chicago) : affiche la fiche de synthèse hydrologique
+     * Action du bouton « Fiche de synthèse » : affiche la fiche de synthèse
+     * hydrologique (P6-02 : plus d'ordre de mission terrain en Version Démo).
      */
     window.gererActionFicheTerrain = function() {
-        const meta = (window._dernierResultatSimulation && window._dernierResultatSimulation.meta) || {};
-        const kpis = (window._dernierResultatSimulation && window._dernierResultatSimulation.kpis) || {};
-        const bmsInfo = meta.bms_info || kpis.bms_info;
-
-        if (bmsInfo) {
-            // Cas BMS : télécharger l'ordre de mission terrain
-            window.telechargerOrdreMissionTerrain();
-        } else {
-            // Cas pluie réglementaire : afficher la fiche de synthèse hydrologique
-            _afficherFicheSyntheseHydrologique();
-        }
+        _afficherFicheSyntheseHydrologique();
     };
 
     /**

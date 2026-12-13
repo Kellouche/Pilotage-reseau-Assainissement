@@ -496,14 +496,11 @@ def favicon():
     return Response(status_code=204)
 
 
-@app.get("/pricing", response_class=HTMLResponse)
-@app.get("/tarifs", response_class=HTMLResponse)
+@app.get("/pricing", include_in_schema=False)
+@app.get("/tarifs", include_in_schema=False)
 def page_pricing():
-    """Grille des tarifs et offres en Dinars Algériens (DZD)."""
-    landing_path = Path("templates/landing.html")
-    if landing_path.exists():
-        return HTMLResponse(content=landing_path.read_text(encoding="utf-8"))
-    return RedirectResponse(url="/#tarifs", status_code=302)
+    """P6-02 : plus de grille tarifaire publique — seule la Version Démo existe."""
+    return RedirectResponse(url="/#essai", status_code=302)
 
 
 # ============================================================

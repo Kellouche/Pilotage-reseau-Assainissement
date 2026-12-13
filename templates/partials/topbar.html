@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-12-12
+Date de modification : 2026-12-13
 Objet : Barre supérieure de navigation SaaS, sélecteur de projet et indicateur central de bassin
 ================================================================================
 -->
@@ -66,9 +66,6 @@ Objet : Barre supérieure de navigation SaaS, sélecteur de projet et indicateur
                     <!-- Rempli dynamiquement en JS -->
                 </div>
                 <div style="margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.1); display: flex; justify-content: space-between; gap: 6px;">
-                    <button onclick="telechargerOrdreMissionTerrain()" style="flex: 1; background: linear-gradient(135deg, #f59e0b, #d97706); color: white; border: none; border-radius: 6px; padding: 6px 8px; font-size: 0.74rem; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 5px;">
-                        <i class="fas fa-file-pdf"></i> Ordre de mission
-                    </button>
                     <button onclick="if(window.ouvrirHyetoHydroPanel) window.ouvrirHyetoHydroPanel(); fermerInfobulleBMS(event);" style="background: rgba(56, 189, 248, 0.15); border: 1px solid rgba(56, 189, 248, 0.4); color: #38bdf8; border-radius: 6px; padding: 6px 8px; font-size: 0.74rem; font-weight: 700; cursor: pointer;">
                         <i class="fas fa-chart-line"></i> Pluie &harr; Crue
                     </button>
@@ -164,11 +161,6 @@ Objet : Barre supérieure de navigation SaaS, sélecteur de projet et indicateur
                         <span>Rapport d'expertise (PDF)</span>
                     </button>
 
-                    <button id="action-item-bms-mission" onclick="fermerMenuActions(); telechargerOrdreMissionTerrain();" class="action-dropdown-item disabled" style="width: 100%; text-align: left; padding: 7px 14px; font-size: 12px; font-weight: 600; color: #cbd5e1; background: transparent; border: none; cursor: not-allowed; display: flex; align-items: center; gap: 9px; opacity: 0.45; pointer-events: none; transition: all 0.2s;" onmouseover="if(!this.classList.contains('disabled')) this.style.background='rgba(245, 158, 11, 0.15)'" onmouseout="this.style.background='transparent'">
-                        <i class="fas fa-person-digging" style="color: #f59e0b; width: 14px; font-size: 11px;"></i>
-                        <span>Ordre de mission terrain (PDF)</span>
-                    </button>
-
                     <button onclick="fermerMenuActions(); telechargerModeleInpActif();" style="width: 100%; text-align: left; padding: 7px 14px; font-size: 12px; font-weight: 600; color: #f8fafc; background: transparent; border: none; cursor: pointer; display: flex; align-items: center; gap: 9px; transition: background 0.15s;" onmouseover="this.style.background='rgba(56, 189, 248, 0.15)'" onmouseout="this.style.background='transparent'">
                         <i class="fas fa-file-code" style="color: #38bdf8; width: 14px; font-size: 11px;"></i>
                         <span>Exporter le modèle (.INP)</span>
@@ -193,9 +185,6 @@ Objet : Barre supérieure de navigation SaaS, sélecteur de projet et indicateur
                     </a>
                     <a href="/docs" target="_blank" style="padding: 8px 14px; font-size: 12px; color: #e2e8f0; display: flex; align-items: center; gap: 8px; text-decoration: none;" onmouseover="this.style.background='rgba(255,255,255,0.06)'" onmouseout="this.style.background='transparent'">
                         <i class="fas fa-code" style="color: #10b981; width: 16px;"></i> API REST Swagger
-                    </a>
-                    <a href="/pricing" style="padding: 8px 14px; font-size: 12px; color: #e2e8f0; display: flex; align-items: center; gap: 8px; text-decoration: none;" onmouseover="this.style.background='rgba(255,255,255,0.06)'" onmouseout="this.style.background='transparent'">
-                        <i class="fas fa-tags" style="color: #facc15; width: 16px;"></i> Offres et licences (DZD)
                     </a>
                 </div>
             </div>
@@ -247,7 +236,7 @@ Objet : Barre supérieure de navigation SaaS, sélecteur de projet et indicateur
             <!-- Espace Invité / Non connecté -->
             <div id="nav-auth-guest" style="display: none; align-items: center; gap: 8px;">
                 <a href="/login" style="color: #e2e8f0; font-weight: 600; padding: 4px 12px; border-radius: 6px; background: rgba(255,255,255,0.1);">Connexion</a>
-                <a href="/register?plan=demo" style="color: #fff; font-weight: 600; padding: 4px 12px; border-radius: 6px; background: #0284c7;">Essai Démo (14j)</a>
+                <a href="/register" style="color: #fff; font-weight: 600; padding: 4px 12px; border-radius: 6px; background: #0284c7;">Essai Démo (14j)</a>
             </div>
         </div>
     </header>

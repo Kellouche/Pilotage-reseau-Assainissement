@@ -140,11 +140,14 @@ def test_ouverture_automatique_differe_le_rendu_cartographique():
 
 
 def test_ordre_mission_resultats_reserve_aux_simulations_bms():
+    """Le garde-fou JS reste (ordre de mission réservé aux simulations BMS) ;
+    P6-02 : le bouton lui-même est retiré de la fenêtre de résultats (hors Version Démo)."""
     remplissage_js = Path("static/js/app/resultats_statistiques_remplir.js").read_text(encoding="utf-8")
     bms_js = Path("static/js/app/simulation_ui_bms.js").read_text(encoding="utf-8")
     modal_html = Path("templates/partials/modal_resultats_simulation.html").read_text(encoding="utf-8")
 
-    assert '<button id="btn-res-ordre-mission" onclick="telechargerOrdreMissionTerrain()" disabled' in modal_html
+    assert "btn-res-ordre-mission" not in modal_html
+    assert "telechargerOrdreMissionTerrain" not in modal_html
     assert "window._bmsInfoDeResultat(data)" in remplissage_js
     assert "boutonOrdreMission.disabled = !disponible;" in remplissage_js
     assert "if (!bmsInfo)" in bms_js
