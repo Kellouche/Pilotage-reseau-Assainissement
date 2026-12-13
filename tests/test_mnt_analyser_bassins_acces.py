@@ -33,9 +33,7 @@ URL = "/api/v1/mnt/analyser-bassins"
 @pytest.fixture(autouse=True)
 def vider_cache_mnt():
     def _vider():
-        mnt_module._cache_mnt["contours"] = None
-        mnt_module._cache_mnt["aire_etude"] = None
-        mnt_module._cache_mnt["timestamp"] = None
+        mnt_module._cache_mnt.clear()
     _vider()
     yield
     _vider()
@@ -130,11 +128,6 @@ def test_dem_path_hors_uploads_lisible(contexte_acces, tmp_path):
     assert r.status_code == 200, r.text
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="F-02 (b) : le cache MNT (_cache_mnt) est global au module, sans "
-           "clé organisation ni chemin : après l'analyse de l'org A, l'org B "
-           "reçoit les contours de A sans force_refresh.")
 def test_cache_mnt_non_partage_entre_organisations(db, tmp_path):  # noqa: F811
     orgs = []
     try:
@@ -166,4 +159,36 @@ def test_cache_mnt_non_partage_entre_organisations(db, tmp_path):  # noqa: F811
         assert niveaux_b and all(n % 5 == 0 for n in niveaux_b), niveaux_b
     finally:
         for ctx in orgs:
+            _supprimer_contexte(db, ctx)
+
+
+def test_statut_et_vidage_du_cache_propres_a_l_organisation(db, tmp_path):  # noqa: F811
+    """P2-42 g : /mnt/cache/status et DELETE /mnt/cache ne voient et ne vident
+    que le cache de l'organisation appelante."""
+    contextes = []
+    try:
+        for _ in range(2):
+            sfx = _uid()
+            gpkg = tmp_path / f"reseau_{sfx}.gpkg"
+            _creer_gpkg_reseau(gpkg)
+            ctx = _creer_contexte(db, gpkg, sfx, billing_plan="bet")
+            ctx["org"].billing_status = "active"
+            db.commit()
+            contextes.append(ctx)
+        client = TestClient(app)
+        dem = _mnt(tmp_path / "mnt_a.tif", 0)
+        assert _post(contextes[0]["token"], dem).status_code == 200
+
+        statut_a = client.get("/api/v1/mnt/cache/status", headers=_h(contextes[0]["token"])).json()
+        statut_b = client.get("/api/v1/mnt/cache/status", headers=_h(contextes[1]["token"])).json()
+        assert statut_a["analyse_disponible"] is True
+        assert statut_b["analyse_disponible"] is False
+        assert statut_b["status_cache"] == "vide"
+
+        # B vide « son » cache : celui de A reste intact.
+        assert client.delete("/api/v1/mnt/cache", headers=_h(contextes[1]["token"])).status_code == 200
+        statut_a = client.get("/api/v1/mnt/cache/status", headers=_h(contextes[0]["token"])).json()
+        assert statut_a["analyse_disponible"] is True
+    finally:
+        for ctx in contextes:
             _supprimer_contexte(db, ctx)

@@ -31,9 +31,7 @@ URL = "/api/v1/mnt/analyser-bassins"
 def vider_cache_mnt():
     """Le cache MNT est global au module : remis à zéro avant et après."""
     def _vider():
-        mnt_module._cache_mnt["contours"] = None
-        mnt_module._cache_mnt["aire_etude"] = None
-        mnt_module._cache_mnt["timestamp"] = None
+        mnt_module._cache_mnt.clear()
     _vider()
     yield
     _vider()
@@ -116,8 +114,7 @@ def test_raster_sans_crs_400(client_mnt, tmp_path):
 def test_contour_interval_change_le_nombre_de_niveaux(client_mnt, mnt_valide):
     r5 = _analyser(client_mnt, mnt_valide, contour_interval=5.0)
     assert r5.status_code == 200, r5.text
-    mnt_module._cache_mnt["contours"] = None  # sinon le 2e appel lit le cache
-    mnt_module._cache_mnt["timestamp"] = None
+    mnt_module._cache_mnt.clear()  # sinon le 2e appel lit le cache
     r20 = _analyser(client_mnt, mnt_valide, contour_interval=20.0)
     assert r20.status_code == 200, r20.text
 

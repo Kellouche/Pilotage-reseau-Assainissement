@@ -22,13 +22,29 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/mnt", tags=["MNT / DEM"])
 
-# Cache pour les résultats MNT
-_cache_mnt = {
-    "contours": None,
-    "aire_etude": None,
-    "timestamp": None,
-    "duree_validite": 3600  # 1 heure
-}
+# Cache des résultats MNT, cloisonné par organisation (P2-42 g : un cache
+# global servait les contours d'une organisation à une autre). Une entrée est
+# {"contours", "aire_etude", "timestamp", "dem_path", "contour_interval"} ;
+# elle n'est servie que pour la même organisation, le même MNT et le même
+# intervalle de courbes.
+_cache_mnt: dict = {}
+_DUREE_VALIDITE_CACHE_S = 3600  # 1 heure
+
+
+def _entree_cache_valide(org_id, dem_path=None, contour_interval=None, maintenant=None):
+    """Entrée de cache de l'organisation, si elle existe, est fraîche et (quand
+    fournis) correspond au MNT et à l'intervalle demandés ; sinon None."""
+    entree = _cache_mnt.get(org_id)
+    if not entree or entree.get("contours") is None or entree.get("timestamp") is None:
+        return None
+    maintenant = maintenant if maintenant is not None else datetime.now().timestamp()
+    if maintenant - entree["timestamp"] >= _DUREE_VALIDITE_CACHE_S:
+        return None
+    if dem_path is not None and entree.get("dem_path") != dem_path:
+        return None
+    if contour_interval is not None and entree.get("contour_interval") != contour_interval:
+        return None
+    return entree
 
 
 @router.post("/analyser-bassins", dependencies=[Depends(require_module("C"))])
@@ -45,22 +61,18 @@ def analyser_bassins_mnt(
     - **contour_interval**: Intervalle des courbes de niveau en mètres (défaut 10.0)
     - **force_refresh**: Force un recalcul même si le cache est valide
     """
-    global _cache_mnt
-
     maintenant = datetime.now().timestamp()
 
-    # Vérifier le cache
-    if (not force_refresh and
-        _cache_mnt["contours"] is not None and
-        _cache_mnt["timestamp"] is not None and
-        (maintenant - _cache_mnt["timestamp"]) < _cache_mnt["duree_validite"]):
-
+    # Vérifier le cache (propre à l'organisation, au MNT et à l'intervalle)
+    entree = None if force_refresh else _entree_cache_valide(
+        ctx.org_id, dem_path, contour_interval, maintenant)
+    if entree is not None:
         logger.info("Utilisation du cache MNT")
         return {
             "source": "cache",
-            "contours": _cache_mnt["contours"],
-            "aire_etude": _cache_mnt["aire_etude"],
-            "date_analyse": datetime.fromtimestamp(_cache_mnt["timestamp"]).isoformat()
+            "contours": entree["contours"],
+            "aire_etude": entree["aire_etude"],
+            "date_analyse": datetime.fromtimestamp(entree["timestamp"]).isoformat()
         }
 
     # Vérifier que le fichier DEM existe
@@ -136,9 +148,13 @@ def analyser_bassins_mnt(
         }
 
         # Mettre en cache
-        _cache_mnt["contours"] = contours_geojson
-        _cache_mnt["aire_etude"] = resultat["aire_etude"]
-        _cache_mnt["timestamp"] = maintenant
+        _cache_mnt[ctx.org_id] = {
+            "contours": contours_geojson,
+            "aire_etude": resultat["aire_etude"],
+            "timestamp": maintenant,
+            "dem_path": dem_path,
+            "contour_interval": contour_interval,
+        }
 
         logger.info(f"Analyse MNT terminée: {len(contours_clipped)} contours générés")
         return resultat
@@ -160,26 +176,22 @@ def get_cache_mnt_status(
     """
     Vérifie l'état du cache d'analyse MNT.
     """
-    global _cache_mnt
+    entree = _cache_mnt.get(ctx.org_id)
+    timestamp = entree["timestamp"] if entree else None
 
-    maintenant = datetime.now().timestamp()
-
-    if _cache_mnt["timestamp"] is None:
+    if timestamp is None:
         status_cache = "vide"
         age_secondes = None
     else:
-        age_secondes = maintenant - _cache_mnt["timestamp"]
-        if age_secondes < _cache_mnt["duree_validite"]:
-            status_cache = "valide"
-        else:
-            status_cache = "expire"
+        age_secondes = datetime.now().timestamp() - timestamp
+        status_cache = "valide" if age_secondes < _DUREE_VALIDITE_CACHE_S else "expire"
 
     return {
         "status_cache": status_cache,
         "age_cache_secondes": age_secondes,
-        "duree_validite_secondes": _cache_mnt["duree_validite"],
-        "derniere_mise_a_jour": datetime.fromtimestamp(_cache_mnt["timestamp"]).isoformat() if _cache_mnt["timestamp"] else None,
-        "analyse_disponible": _cache_mnt["contours"] is not None
+        "duree_validite_secondes": _DUREE_VALIDITE_CACHE_S,
+        "derniere_mise_a_jour": datetime.fromtimestamp(timestamp).isoformat() if timestamp else None,
+        "analyse_disponible": bool(entree and entree.get("contours") is not None)
     }
 
 
@@ -190,11 +202,7 @@ def clear_cache_mnt(
     """
     Vide le cache d'analyse MNT.
     """
-    global _cache_mnt
-
-    _cache_mnt["contours"] = None
-    _cache_mnt["aire_etude"] = None
-    _cache_mnt["timestamp"] = None
+    _cache_mnt.pop(ctx.org_id, None)
 
     return {"message": "Cache MNT vidé"}
 
