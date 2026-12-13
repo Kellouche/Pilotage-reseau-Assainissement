@@ -30,6 +30,6 @@ Tâches **conservées par Claude Code** : décisions sur les quotas et la sécur
 
 | Id | Tâche | État |
 |---|---|---|
-| F-01 | Tests de non-régression de `POST /mnt/analyser-bassins` (MNT valide → 200 et contours GeoJSON non vides ; fichier absent → 404 ; raster sans CRS → 400 ; `contour_interval` différent ; cache `source=cache` puis `force_refresh`) | à remettre à l'agent |
-| F-02 | Tests d'accès de la même route : rôle viewer refusé, anonyme refusé, module C non souscrit → 404 ; constat consigné sur le paramètre `dem_path` (chemin serveur libre fourni par l'appelant, cache global partagé entre organisations) — **constat seulement, sans correction** | à remettre à l'agent |
-| F-03 | Test du défaut 6 : export GeoJSON d'un GPKG dont les couches ne portent pas exactement les noms « regards » / « canalisations » — résultat mesuré (xfail strict si l'export est vide) | à remettre à l'agent |
+| F-01 | Tests de non-régression de `POST /mnt/analyser-bassins` (MNT valide → 200 et contours GeoJSON non vides ; fichier absent → 404 ; raster sans CRS → 400 ; `contour_interval` différent ; cache `source=cache` puis `force_refresh`) | fait (relu par Claude Code : 6 tests verts) |
+| F-02 | Tests d'accès de la même route : rôle viewer refusé, anonyme refusé, module C non souscrit → 404 ; constat consigné sur le paramètre `dem_path` (chemin serveur libre fourni par l'appelant, cache global partagé entre organisations) — **constat seulement, sans correction** | fait (relu par Claude Code : 4 verts + 1 xfail (cache partagé)) |
+| F-03 | Test du défaut 6 : export GeoJSON d'un GPKG dont les couches ne portent pas exactement les noms « regards » / « canalisations » — résultat mesuré (xfail strict si l'export est vide) | fait (relu par Claude Code : 1 vert + 1 xfail (noms de couches)) |
