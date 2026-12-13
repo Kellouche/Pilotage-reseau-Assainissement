@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-12-11
+Date de modification : 2026-12-13
 Objet : Endpoints d'analyse altimétrique et découpage topographique MNT
 ================================================================================
 """
@@ -91,7 +91,7 @@ def analyser_bassins_mnt(
         contours_gdf = extract_contours_from_dem(
             dem_path=dem_path,
             contour_interval=contour_interval,
-            output_format='geojson'
+            output_format='gdf'
         )
 
         # Étape 2: Déterminer l'aire d'étude (pour l'instant, utiliser les bounds du DEM)

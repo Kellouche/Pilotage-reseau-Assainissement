@@ -69,12 +69,6 @@ def test_temoin_bet_n_est_pas_masque(db, tmp_path, mnt_valide):  # noqa: F811
     assert r.json().get("detail") != "Ressource introuvable."
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="D-06b (défaut annexe) : la route appelle extract_contours_from_dem("
-           "output_format='geojson'), qui renvoie un dict ; clipper_contours "
-           "échoue ensuite (« 'dict' object has no attribute 'empty' ») : 500 "
-           "pour tout plan sur un MNT valide.")
 def test_temoin_bet_analyse_mnt_aboutit(db, tmp_path, mnt_valide):  # noqa: F811
     _, r = _appeler(db, tmp_path, "bet", mnt_valide)
     assert r.status_code == 200, f"{r.status_code} {r.text[:200]}"
