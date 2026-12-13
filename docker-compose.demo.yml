@@ -23,6 +23,7 @@ services:
     environment:
       APP_MODE: demo
       APP_ENV: production
+      API_RELOAD: "false"   # le défaut du code est true ; la production le refuse (P1-11)
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Définir JWT_SECRET_KEY (au moins 32 caractères)}
       DEMO_DB_PATH: /data/demo.db
       STORAGE_LOCAL_ROOT: /data/artifacts
