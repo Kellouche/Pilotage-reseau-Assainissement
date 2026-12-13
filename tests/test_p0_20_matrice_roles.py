@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-12-11
-Date de modification : 2026-12-11
+Date de modification : 2026-12-13
 Objet : P0-20 — matrice rôle × action (constat F-02 de l'audit d'usage).
         Un observateur ne modifie rien ; un agent de terrain déclare incidents
         et inspections et synchronise ; seul un ingénieur (ou plus) remplace le
@@ -107,7 +107,7 @@ def jetons():
     try:
         _nettoyer(db)
         db.add_all([
-            Organization(id=o, name=f"Org {o}", slug=o.replace("_", "-"), billing_plan="pro", is_active=True)
+            Organization(id=o, name=f"Org {o}", slug=o.replace("_", "-"), billing_plan="exploitation", billing_status="active", is_active=True)
             for o in (ORG_A, ORG_B)
         ])
         db.commit()

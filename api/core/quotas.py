@@ -229,6 +229,18 @@ def get_trial_status(org: Optional[Organization]) -> Dict[str, Any]:
     return {"is_trial": False, "days_remaining": 0, "is_expired": False, "total_days": 14}
 
 
+MESSAGE_ESSAI_TERMINE = (
+    "Votre période d'essai de 14 jours est terminée : la création de projets, "
+    "de comptes et de simulations est fermée. Vos résultats restent consultables "
+    "jusqu'à leur purge."
+)
+
+
+def _essai_termine(org: Optional[Organization]) -> bool:
+    """Vrai si l'essai (ou la licence) de l'organisation est échu."""
+    return bool(org) and bool(get_trial_status(org)["is_expired"])
+
+
 def check_network_size_quota(org: Optional[Organization], node_count: int) -> Tuple[bool, Optional[str]]:
     """
     Vérifie si la taille du réseau (nombre de regards) respecte le quota du plan de l'organisation.
@@ -238,7 +250,7 @@ def check_network_size_quota(org: Optional[Organization], node_count: int) -> Tu
 
     trial_status = get_trial_status(org)
     if trial_status["is_expired"]:
-        return False, "Votre période d'essai de 14 jours est terminée. Veuillez choisir une formule définitive (Bureau d'Études, Régies ou Académique)."
+        return False, MESSAGE_ESSAI_TERMINE
 
     plan = plan_effectif(org)
     max_nodes = plan.get("max_nodes")
@@ -266,6 +278,9 @@ def check_projects_count_quota(session: Session, org: Optional[Organization]) ->
     """
     if not org:
         return True, None
+
+    if _essai_termine(org):
+        return False, MESSAGE_ESSAI_TERMINE
 
     plan = plan_effectif(org)
     max_projects = plan.get("max_projects")
@@ -326,6 +341,9 @@ def check_simulations_per_month_quota(session: Session, org: Optional[Organizati
     if not org:
         return True, None
 
+    if _essai_termine(org):
+        return False, MESSAGE_ESSAI_TERMINE
+
     plan = plan_effectif(org)
     max_monthly = plan.get("max_simulations_per_month")
 
@@ -356,6 +374,9 @@ def check_members_count_quota(session: Session, org: Optional[Organization]) -> 
     """
     if not org:
         return True, None
+
+    if _essai_termine(org):
+        return False, MESSAGE_ESSAI_TERMINE
 
     plan = plan_effectif(org)
     max_members = plan.get("max_members")

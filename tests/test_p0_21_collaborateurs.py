@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-12-11
-Date de modification : 2026-12-11
+Date de modification : 2026-12-13
 Objet : P0-21 — collaborateurs (constats F-03 et F-04 de l'audit d'usage) :
         plus de mot de passe par défaut, mot de passe provisoire à changer
         avant tout accès, compte existant invité sans accès avant acceptation,
@@ -54,7 +54,7 @@ def orgs():
     try:
         _nettoyer(db)
         db.add_all([
-            Organization(id=o, name=f"Organisation {o}", slug=o.replace("_", "-"), billing_plan="pro", billing_status="active", is_active=True)
+            Organization(id=o, name=f"Organisation {o}", slug=o.replace("_", "-"), billing_plan="exploitation", billing_status="active", is_active=True)
             for o in (ORG_A, ORG_B)
         ])
         db.commit()

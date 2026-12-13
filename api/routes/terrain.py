@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-12-11
+Date de modification : 2026-12-13
 Objet : Endpoints mobiles pour la saisie terrain d'anomalies et photos d'ouvrages (Multi-Tenant)
 ================================================================================
 """
@@ -14,11 +14,15 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from api import crud_terrain, schemas_terrain
-from api.core.security import TenantContext, require_role
+from api.core.security import TenantContext, require_feature, require_role
 from api.database import get_db
 from api.websocket import manager
 
-router = APIRouter(prefix="/terrain", tags=["Collecte Terrain"])
+router = APIRouter(
+    prefix="/terrain",
+    tags=["Collecte Terrain"],
+    dependencies=[Depends(require_feature("has_mobile_access"))],
+)
 
 # ============================================================
 # INSPECTIONS TERRAIN

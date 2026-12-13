@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-12-11
-Date de modification : 2026-12-11
+Date de modification : 2026-12-13
 Objet : P0-22 — modules souscrits du plan exploitation (constat F-05 de l'audit
         d'usage) : sélection A/B/C enregistrée à l'inscription (B exige C),
         routes d'un module non souscrit invisibles (404 strict), modules
@@ -149,6 +149,8 @@ def test_route_masquee_sans_le_module(orgs, methode, chemin, module, corps):
 @pytest.mark.parametrize("methode, chemin, module, corps", ROUTES_VERROUILLEES)
 @pytest.mark.parametrize("org", ["org_p022_tous", "org_p022_bet"])
 def test_route_accessible_avec_tous_les_modules(orgs, org, methode, chemin, module, corps):
+    if org == "org_p022_bet" and "/sync/" in chemin:
+        pytest.skip("plan BET : accès mobile exclu (has_mobile_access), cf. test_demo_promesses")
     resp = _appeler(methode, chemin, org, corps)
     assert not _masquee(resp), (chemin, org, resp.status_code, resp.text[:200])
 

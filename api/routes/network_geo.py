@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-12-11
+Date de modification : 2026-12-13
 Objet : Sous-bassins, detection des orphelins et export INP du reseau (extrait de routes/network.py)
 ================================================================================
 """
@@ -832,6 +832,11 @@ def export_network_inp(
     clean = re.sub(r'[^\w\-_.]+', '_', sans_accent)
     clean = re.sub(r'_+', '_', clean).strip('_') or "reseau_swmm"
     filename = f"{clean}.inp"
+
+    # Promesse Démo « Export .inp : limité » : filigrane d'évaluation.
+    from api.core.watermark import apply_inp_watermark
+
+    inp_content = apply_inp_watermark(inp_content, ctx.org)
 
     return PlainTextResponse(
         inp_content,

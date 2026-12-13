@@ -179,19 +179,14 @@ def test_export_extraction_pochoir(db_pochoir, tmp_path, plan, attendu):  # noqa
 
 # ---------------------------------------------------------------------------
 # Constat annexe : l'export .inp du réseau (/network/export/inp) est une
-# 6e voie d'export .inp, distincte de /simulations/download/inp.
+# 6e voie d'export .inp, distincte de /simulations/download/inp
+# (défaut D-04b corrigé : le filigrane s'applique désormais).
 # ---------------------------------------------------------------------------
 
-_RAISON_D04B = (
-    "D-04b : /network/export/inp (network_geo.export_network_inp) ne passe pas "
-    "par apply_inp_watermark : un plan Académique ou Démo obtient le .inp du "
-    "réseau sans filigrane.")
 PLANS_INP_RESEAU = [
     pytest.param("bet", None, id="bet"),
-    pytest.param("education", WATERMARK_ACADEMIQUE, id="academique",
-                 marks=pytest.mark.xfail(strict=True, reason=_RAISON_D04B)),
-    pytest.param("demo", WATERMARK_EVALUATION, id="demo",
-                 marks=pytest.mark.xfail(strict=True, reason=_RAISON_D04B)),
+    pytest.param("education", WATERMARK_ACADEMIQUE, id="academique"),
+    pytest.param("demo", WATERMARK_EVALUATION, id="demo"),
 ]
 
 

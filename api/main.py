@@ -745,7 +745,9 @@ app.include_router(mnt.router, prefix="/api/v1", tags=["MNT / DEM"])
 app.include_router(audit.router, prefix="/api/v1", tags=["Traçabilité / Audit"])
 app.include_router(jobs.router, prefix="/api/v1", tags=["Jobs & Tâches Asynchrones"])
 app.include_router(artifacts.router, prefix="/api/v1", tags=["Artefacts & Stockage"])
-app.include_router(licensing.router, prefix="/api/v1", tags=["Licences & Facturation B2B/B2G"])
+# Offres B2B/B2G masquées en mode Démo (API orpheline, 404).
+if not settings.est_mode_demo:
+    app.include_router(licensing.router, prefix="/api/v1", tags=["Licences & Facturation B2B/B2G"])
 app.include_router(admin.router, prefix="/api/v1", tags=["Console Opérateur SuperAdmin"])
 app.include_router(organization.router, prefix="/api/v1", tags=["Gestion d'Organisation & Équipe"])
 app.include_router(apports.router, prefix="/api/v1", tags=["Apports de temps sec (DWF)"])
