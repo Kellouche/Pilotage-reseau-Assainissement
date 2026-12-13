@@ -1,9 +1,10 @@
 # Runbook — Version Démo DrainPilot (bêta fermée)
 
 > Périmètre : un seul conteneur (`docker-compose.demo.yml`), sans PostgreSQL, Redis, MinIO ni worker.
-> État de validation : démarrage en `APP_ENV=production` + `APP_MODE=demo` testé hors Docker (migrations Alembic sur SQLite vierge,
-> inscription, réseau d'exemple, simulation, résultats, 0 erreur hors backlog) ; l'image elle-même est construite par la CI,
-> **jamais lancée sur un hôte réel à ce jour**.
+> État de validation (2026-12-13, Docker Desktop sous Windows) : image construite, démarrée en `APP_ENV=production` + `APP_MODE=demo`,
+> inscription, réseau d'exemple, simulation SWMM de bout en bout dans le conteneur, **sauvegarde puis restauration rejouées sur un volume vierge**
+> (utilisateurs et simulations retrouvés). Deux défauts révélés par ce premier lancement réel ont été corrigés (`API_RELOAD`, exécution Celery en processus).
+> Non encore éprouvé : un hôte distant avec HTTPS public.
 
 ## 1. Prérequis
 
@@ -48,7 +49,21 @@ docker run --rm -v drainpilot-demo_demo-data:/data -v "$PWD":/sauv alpine tar cz
 
 Fréquence recommandée : une fois par jour, conservation 7 jours, copie hors de l'hôte.
 
+Sous PowerShell (Windows) : remplacer `$PWD` par `${PWD}` et `$(date +%F)` par un nom fixe, par exemple `demo-sauvegarde.tgz`.
+Les archives `demo-*.tgz` sont ignorées par Git : elles contiennent des comptes, ne jamais les versionner.
+
 ## 5. Restauration
+
+Vérification sans toucher à la Démo en cours (volume d'essai, puis suppression) :
+
+```
+docker volume create demo-restore-test
+docker run --rm -v demo-restore-test:/data -v "$PWD":/sauv alpine tar xzf /sauv/demo-sauvegarde.tgz -C /data
+docker run --rm --entrypoint python -v demo-restore-test:/data drainpilot-demo:latest -c "import sqlite3;c=sqlite3.connect('/data/demo.backup.db');print(c.execute('select count(*) from users').fetchone()[0])"
+docker volume rm demo-restore-test
+```
+
+Restauration réelle :
 
 ```
 docker compose -f docker-compose.demo.yml down
@@ -71,7 +86,7 @@ docker compose -f docker-compose.demo.yml up -d
 
 - [ ] `/ready` répond « healthy » derrière le HTTPS public
 - [ ] Inscription d'un compte réel, ouverture du réseau d'exemple, simulation de bout en bout
-- [ ] Une sauvegarde prise, **et une restauration rejouée** sur un volume vierge
+- [x] Une sauvegarde prise, **et une restauration rejouée** sur un volume vierge (fait en local le 2026-12-13 ; à refaire sur l'hôte)
 - [ ] `JWT_SECRET_KEY` hors dépôt, noté dans le gestionnaire de secrets
 - [ ] Adresse de contact pour les retours des testeurs communiquée
 - [ ] Limites connues lues (§9)
