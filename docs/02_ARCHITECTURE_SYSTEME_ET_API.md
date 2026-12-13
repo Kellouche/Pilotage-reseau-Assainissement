@@ -200,6 +200,7 @@ CRUD regards/conduites/rejets sur le GPKG actif ; données servies en WGS84.
 | `GET` | `/api/v1/network/orphelins/noeud/{id}/contexte?rayon_m=` | « Fine réseau » d'un nœud isolé : conduites dans le rayon **filées par compatibilité de pente** (rôle amont/aval/insertion, cotes radier → repli terrain IDW), nœud connecté le plus proche, nœuds riverains — GeoJSON EPSG:4326 |
 | `POST` | `/api/v1/network/orphelins/noeud/{id}/raccordement` | **Raccordement manuel** (`engineer`) : `{conduite_id, role: amont\|aval\|insertion}` — insère un tronçon de liaison dans le GPKG (insertion = coupure du tronçon candidat) ; liaison < 0,5 m refusée (doublon) ; caches purgés |
 | `GET` | `/api/v1/network/export/inp` | Export `.inp` du réseau courant |
+| `GET` | `/api/v1/network/export/geojson` | Export GeoJSON WGS84 du réseau courant (regards + canalisations, champ `type_objet`) ; plans BET/Régies hors essai, sinon 404 (P2-42) |
 
 ### 4.3 Qualité — `/api/v1/qualite`
 

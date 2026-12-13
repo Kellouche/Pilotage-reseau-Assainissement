@@ -78,7 +78,7 @@ def orgs():
         _nettoyer(db)
         for org, (plan, modules) in ORGS.items():
             db.add(Organization(id=org, name=f"Organisation {org}", slug=org.replace("_", "-"),
-                                billing_plan=plan, modules_souscrits=modules, is_active=True))
+                                billing_plan=plan, billing_status="active", modules_souscrits=modules, is_active=True))
         db.commit()
         for org in ORGS:
             uid = f"p022_owner_{org}"
@@ -234,7 +234,7 @@ def test_profil_jalons_autocurage_selon_module_b(monkeypatch, modules, autocurag
     db = SessionLocal()
     sfx = uuid.uuid4().hex[:8]
     org = Organization(id=f"org_p022_profil_{sfx}", name="Org P022", slug=f"org-p022-profil-{sfx}",
-                       billing_plan="exploitation", modules_souscrits=modules)
+                       billing_plan="exploitation", billing_status="active", modules_souscrits=modules)
     proj = Project(id=f"proj_p022_{sfx}", org_id=org.id, name="Projet P022",
                    source_gpkg_key=str(GPKG_PROFIL.resolve()), gpkg_version_id=None, is_archived=False)
     db.add_all([org, proj])

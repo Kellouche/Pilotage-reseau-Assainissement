@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-12-11
+Date de modification : 2026-12-13
 Objet : Vérification et respect des quotas de calculs et stockage multi-tenant
 ================================================================================
 """
@@ -124,10 +124,24 @@ def get_plan_limits(plan_name: Optional[str]) -> Dict[str, Any]:
     return PLAN_PROFILES[canonical]
 
 
+def plan_effectif(org: Optional[Organization]) -> Dict[str, Any]:
+    """Profil de limites réellement appliqué à l'organisation (P2-42).
+
+    Une organisation BET ou Régies encore en essai (`billing_status == "trial"`)
+    est bornée au périmètre de la Version Démo (regards, filigrane, simulations) ;
+    le profil payant s'applique dès l'activation de la licence.
+    """
+    canonique = normalize_plan_name(getattr(org, "billing_plan", None) if org else None)
+    if org is not None and canonique in ("bet", "exploitation") \
+            and getattr(org, "billing_status", None) == "trial":
+        return PLAN_PROFILES["demo"]
+    return get_plan_limits(canonique)
+
+
 def get_organization_features(org: Optional[Organization]) -> Dict[str, Any]:
     """Retourne l'ensemble des indicateurs de fonctionnalités pour l'organisation."""
     plan_name = getattr(org, "billing_plan", None) if org else "education"
-    plan = get_plan_limits(plan_name)
+    plan = plan_effectif(org) if org else get_plan_limits(plan_name)
     # P0-22 : le plan exploitation est modulaire (A mobile, B diagnostics, C SWMM & MNT)
     from api.core.modules_souscrits import modules_actifs  # import local : évite le cycle
     modules = modules_actifs(org)
@@ -226,7 +240,7 @@ def check_network_size_quota(org: Optional[Organization], node_count: int) -> Tu
     if trial_status["is_expired"]:
         return False, "Votre période d'essai de 14 jours est terminée. Veuillez choisir une formule définitive (Bureau d'Études, Régies ou Académique)."
 
-    plan = get_plan_limits(org.billing_plan)
+    plan = plan_effectif(org)
     max_nodes = plan.get("max_nodes")
 
     if max_nodes is not None and node_count > max_nodes:
@@ -253,7 +267,7 @@ def check_projects_count_quota(session: Session, org: Optional[Organization]) ->
     if not org:
         return True, None
 
-    plan = get_plan_limits(org.billing_plan)
+    plan = plan_effectif(org)
     max_projects = plan.get("max_projects")
 
     if max_projects is not None:
@@ -281,7 +295,7 @@ def check_concurrent_simulations_quota(session: Session, org: Optional[Organizat
     if not org:
         return True, None
 
-    plan = get_plan_limits(org.billing_plan)
+    plan = plan_effectif(org)
     max_concurrent = plan.get("max_concurrent_simulations", 1)
 
     # create_job() positionne status="pending" : sans lui dans la liste,
@@ -312,7 +326,7 @@ def check_simulations_per_month_quota(session: Session, org: Optional[Organizati
     if not org:
         return True, None
 
-    plan = get_plan_limits(org.billing_plan)
+    plan = plan_effectif(org)
     max_monthly = plan.get("max_simulations_per_month")
 
     if max_monthly is not None:
@@ -343,7 +357,7 @@ def check_members_count_quota(session: Session, org: Optional[Organization]) -> 
     if not org:
         return True, None
 
-    plan = get_plan_limits(org.billing_plan)
+    plan = plan_effectif(org)
     max_members = plan.get("max_members")
 
     if max_members is not None:
@@ -417,6 +431,6 @@ def get_simulation_timeout_seconds(org: Optional[Organization]) -> int:
     LOT P1-41 — délai maximal de calcul par plan (secondes), borné par
     la limite dure Celery (task_time_limit = 1800 s) côté worker.
     """
-    plan = get_plan_limits(org.billing_plan) if org else {}
+    plan = plan_effectif(org) if org else {}
     minutes = plan.get("max_simulation_minutes", 25)
     return int(minutes) * 60

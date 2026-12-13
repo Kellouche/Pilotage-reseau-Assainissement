@@ -56,7 +56,7 @@ def _creer_gpkg_reseau(chemin: Path):
 def _creer_contexte(db, gpkg: Path, sfx: str, billing_plan: str = "demo"):
     """Org + user admin + projet pointant sur le gpkg donné."""
     org = Organization(id=f"pox_{sfx}", name="Org Pochoir", slug=f"org-pox-{sfx}",
-                       billing_plan=billing_plan)
+                       billing_plan=billing_plan, billing_status="active")
     user = User(id=f"pou_{sfx}", email=f"pox_{sfx}@test.dz",
                 password_hash=hash_password("PoxPass2026!"),
                 full_name="User Pochoir", email_verified=True)

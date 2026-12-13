@@ -98,3 +98,15 @@ Une modification visible non testée dans le navigateur n'est pas validée.
 - Les 4 documents `docs/01`→`04` font foi ; « un fait = un endroit » ; les ADR (`docs/adr/`) sont immuables ;
   `docs/_archive_historique/` ne fait jamais foi.
 - Toute route ajoutée → consignée dans `docs/02` §4.
+
+## 8. Collaboration, périmètre et suivi de la mémoire
+
+- **Agent approuvé = travail confié** : tant qu'un agent extérieur est approuvé par le propriétaire, lui réserver du travail
+  en continu. Claude Code **ne lance jamais lui-même** un agent ou sous-agent pour déléguer : il rédige un **prompt autonome**
+  ([docs/PROMPT_AGENT_EXTERNE.md](docs/PROMPT_AGENT_EXTERNE.md)) que le propriétaire remet à l'agent extérieur. Les tâches sont
+  suivies dans [docs/TACHES_AGENT_DELEGUE.md](docs/TACHES_AGENT_DELEGUE.md). Claude Code relit les livrables rendus, valide et pousse ;
+  aucun agent ne livre sans cette relecture.
+- **Périmètre strict** : ne jamais aller au-delà de la discussion ouverte. Pas de correction, de refactor, de commit ni de push
+  que la demande en cours ne couvre pas ; ce qui est découvert en dehors est signalé (audit, roadmap §8), pas exécuté.
+- **Mémoire** : dès que la fenêtre de contexte atteint **70 %**, le signaler explicitement au propriétaire (pourcentage et
+  ce qui reste à faire) avant de poursuivre.

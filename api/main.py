@@ -63,6 +63,7 @@ from api.routes import (
     mnt,
     network,
     network_datasets,
+    network_export_geojson,
     network_geo,
     network_raccordement,
     organization,
@@ -716,6 +717,7 @@ app.include_router(auth.router, prefix="/api/v1", tags=["Authentification & Mult
 app.include_router(auth_profile.router, prefix="/api/v1", tags=["Authentification — profil & clés API"])
 app.include_router(network_datasets.router, prefix="/api/v1", tags=["Réseau — datasets"])
 app.include_router(network_geo.router, prefix="/api/v1", tags=["Réseau — geo"])
+app.include_router(network_export_geojson.router, prefix="/api/v1", tags=["Réseau — export GeoJSON"])
 app.include_router(network_raccordement.router, prefix="/api/v1", tags=["Réseau — raccordement orphelins"])
 app.include_router(network.router, prefix="/api/v1", tags=["Réseau"])
 app.include_router(simulations.router, prefix="/api/v1", tags=["Simulations"])

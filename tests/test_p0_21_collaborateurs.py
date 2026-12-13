@@ -54,7 +54,7 @@ def orgs():
     try:
         _nettoyer(db)
         db.add_all([
-            Organization(id=o, name=f"Organisation {o}", slug=o.replace("_", "-"), billing_plan="pro", is_active=True)
+            Organization(id=o, name=f"Organisation {o}", slug=o.replace("_", "-"), billing_plan="pro", billing_status="active", is_active=True)
             for o in (ORG_A, ORG_B)
         ])
         db.commit()
