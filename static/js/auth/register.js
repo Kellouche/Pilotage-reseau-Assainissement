@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-11-27
- * Date de modification : 2026-11-27
+ * Date de modification : 2026-12-13
  * Objet : Logique d'inscription / vérification email de la page de souscription
  * ================================================================================
  */
@@ -24,112 +24,15 @@
                         <span class="badge bg-dark me-2">Essai Démo</span>
                         <span class="text-muted small">Évaluation 14 jours sans engagement</span>
                     </div>
-                    <div class="h5 fw-bold text-dark mb-0">0 DZD</div>
+                    <div class="h5 fw-bold text-dark mb-0">Gratuit</div>
                 </div>
-            `
-        },
-        education: {
-            title: "DrainPilot",
-            subtitle: "Offre Académique & Recherche (Universités et recherche)",
-            btnText: "Valider mon inscription académique",
-            orgLabel: "Université / Faculté / Laboratoire",
-            orgPlaceholder: "Université des Sciences et de la Technologie",
-            emailLabel: "Adresse email universitaire",
-            emailPlaceholder: "prenom.nom@univ-alger.dz",
-            emailHelp: "Adresse email universitaire requise (.univ.dz, .edu...).",
-            renderSummary: () => `
-                <div class="d-flex justify-content-between align-items-center">
-                    <div>
-                        <span class="badge bg-secondary me-2">Académique</span>
-                        <span class="text-muted small">Recherche & enseignement (email universitaire requis)</span>
-                    </div>
-                    <div class="h5 fw-bold text-dark mb-0">0 DZD <span class="fs-6 fw-normal text-muted">/ permanent</span></div>
-                </div>
-            `
-        },
-        bet: {
-            title: "DrainPilot",
-            subtitle: "Offre Bureau d'Études (BET) — Modélisation et audit capacitaire",
-            btnText: "Confirmer ma commande BET",
-            orgLabel: "Raison sociale du Bureau d'Études VRD",
-            orgPlaceholder: "Cabinet d'Ingénierie & VRD",
-            emailLabel: "Adresse email professionnelle",
-            emailPlaceholder: "contact@bet-ingenierie.dz",
-            emailHelp: "",
-            renderSummary: () => `
-                <div class="d-flex justify-content-between align-items-center mb-2">
-                    <div>
-                        <span class="badge bg-primary me-2">Bureau d'Études</span>
-                        <span class="text-muted small">Licence professionnelle</span>
-                    </div>
-                    <div class="h5 fw-bold text-primary mb-0" id="betDisplayPrice">450 000 DZD / an</div>
-                </div>
-                <div class="row g-2">
-                    <div class="col-6">
-                        <label class="form-check p-2 rounded border bg-white mb-0 w-100" style="cursor: pointer;">
-                            <input class="form-check-input ms-0 me-2" type="radio" name="betPeriod" id="betAnnual" value="annual" checked onchange="updateBetPrice()">
-                            <span class="small"><strong>Annuel</strong> (450 000 DZD/an)</span>
-                        </label>
-                    </div>
-                    <div class="col-6">
-                        <label class="form-check p-2 rounded border bg-white mb-0 w-100" style="cursor: pointer;">
-                            <input class="form-check-input ms-0 me-2" type="radio" name="betPeriod" id="betMonthly" value="monthly" onchange="updateBetPrice()">
-                            <span class="small"><strong>Mensuel</strong> (45 000 DZD/mois)</span>
-                        </label>
-                    </div>
-                </div>
-            `
-        },
-        exploitation: {
-            title: "DrainPilot",
-            subtitle: "Offre Régies & Entreprises — Système modulaire à la carte",
-            btnText: "Valider ma commande modulaire",
-            orgLabel: "Nom de la Régie Communale ou Service Municipal",
-            orgPlaceholder: "Régie Communale d'Assainissement",
-            emailLabel: "Adresse email du service",
-            emailPlaceholder: "technique@regie-assainissement.dz",
-            emailHelp: "",
-            renderSummary: () => `
-                <div class="d-flex justify-content-between align-items-center mb-2">
-                    <div>
-                        <span class="badge bg-success me-2">Régies & Entreprises</span>
-                        <span class="text-muted small">Système Modulaire communal</span>
-                    </div>
-                    <div class="h5 fw-bold text-success mb-0" id="modulaireTotalPrice">650 000 DZD / an</div>
-                </div>
-                <div class="d-flex flex-column gap-1 mb-2">
-                    <label class="form-check p-2 rounded border bg-white mb-0 d-flex justify-content-between align-items-center" style="cursor: pointer;">
-                        <div>
-                            <input class="form-check-input ms-0 me-2" type="checkbox" id="modA" checked onchange="calcModularTotal()">
-                            <span class="small fw-semibold">Module A — Application mobile</span>
-                        </div>
-                        <span class="badge bg-light text-dark border">250 000 DZD/an</span>
-                    </label>
-                    <label class="form-check p-2 rounded border bg-white mb-0 d-flex justify-content-between align-items-center" style="cursor: pointer;">
-                        <div>
-                            <input class="form-check-input ms-0 me-2" type="checkbox" id="modB" checked onchange="calcModularTotal()">
-                            <span class="small fw-semibold">Module B — Diagnostic autocurage & capacitaire</span>
-                        </div>
-                        <span class="badge bg-light text-dark border">200 000 DZD/an</span>
-                    </label>
-                    <label class="form-check p-2 rounded border bg-white mb-0 d-flex justify-content-between align-items-center" style="cursor: pointer;">
-                        <div>
-                            <input class="form-check-input ms-0 me-2" type="checkbox" id="modC" checked onchange="calcModularTotal()">
-                            <span class="small fw-semibold">Module C — Modélisation SWMM & MNT</span>
-                        </div>
-                        <span class="badge bg-light text-dark border">350 000 DZD/an</span>
-                    </label>
-                </div>
-                <label class="form-check p-2 rounded border bg-white mb-0" style="cursor: pointer;">
-                    <input class="form-check-input ms-0 me-2" type="checkbox" id="chkConvention" onchange="calcModularTotal()">
-                    <span class="small">Convention pour mission spécifique</span>
-                </label>
             `
         }
     };
 
     function setFormula(planKey) {
-        if (!FORMULAS[planKey]) planKey = 'demo';
+        // P6-02 : la Version Démo est l'unique formule proposée.
+        planKey = 'demo';
         document.getElementById('billingPlan').value = planKey;
 
         document.querySelectorAll('.formula-tab').forEach(tab => tab.classList.remove('active'));
@@ -158,63 +61,11 @@
         const summaryBox = document.getElementById('summaryBox');
         summaryBox.className = `summary-box ${planKey}-theme`;
         summaryBox.innerHTML = cfg.renderSummary();
-
-        if (planKey === 'exploitation') {
-            calcModularTotal();
-        }
-    }
-
-    function updateBetPrice() {
-        const isAnnual = document.getElementById('betAnnual').checked;
-        const priceEl = document.getElementById('betDisplayPrice');
-        if (isAnnual) {
-            priceEl.textContent = '450 000 DZD / an';
-        } else {
-            priceEl.textContent = '45 000 DZD / mois';
-        }
-    }
-
-    function calcModularTotal() {
-        const isConvention = document.getElementById('chkConvention') && document.getElementById('chkConvention').checked;
-        const priceEl = document.getElementById('modulaireTotalPrice');
-        const btnText = document.getElementById('btnSubmitText');
-
-        if (isConvention) {
-            priceEl.textContent = 'Sur convention';
-            btnText.textContent = 'Demander une convention personnalisée';
-            return;
-        }
-
-        const a = document.getElementById('modA') && document.getElementById('modA').checked;
-        const b = document.getElementById('modB') && document.getElementById('modB').checked;
-        const c = document.getElementById('modC') && document.getElementById('modC').checked;
-
-        if (a && b && c) {
-            priceEl.textContent = '650 000 DZD / an (Pack)';
-            btnText.textContent = 'Valider ma commande Pack Intégral';
-        } else {
-            let total = 0;
-            let count = 0;
-            if (a) { total += 250000; count++; }
-            if (b) { total += 200000; count++; }
-            if (c) { total += 350000; count++; }
-
-            if (count === 0) {
-                priceEl.textContent = '0 DZD';
-                btnText.textContent = 'Sélectionnez au moins un module';
-            } else {
-                priceEl.textContent = `${total.toLocaleString('fr-FR')} DZD / an`;
-                btnText.textContent = `Valider ma sélection (${count} module${count > 1 ? 's' : ''})`;
-            }
-        }
     }
 
     window.addEventListener('DOMContentLoaded', () => {
         const urlParams = new URLSearchParams(window.location.search);
-        const planParam = urlParams.get('plan');
-        const validPlans = ['demo', 'education', 'bet', 'exploitation'];
-        const initialPlan = (planParam && validPlans.includes(planParam.toLowerCase())) ? planParam.toLowerCase() : 'demo';
-        setFormula(initialPlan);
+        setFormula('demo');
 
         const emailParam = urlParams.get('email');
         if (emailParam) {
@@ -265,17 +116,7 @@
         }
 
         const plan = document.getElementById('billingPlan').value;
-        const orgType = plan === 'education' ? 'academique' : (plan === 'exploitation' ? 'regie' : 'bet');
-
-        if (plan === 'education') {
-            const emailVal = document.getElementById('email').value.trim().toLowerCase();
-            const isEdu = emailVal.includes('.edu') || emailVal.includes('.univ') || emailVal.includes('.ac.') || emailVal.includes('polytech');
-            if (!isEdu) {
-                alertMsg.textContent = "L'offre Académique & Recherche requiert une adresse email universitaire (.univ.dz, .edu...). Pour les bureaux d'études, veuillez sélectionner l'offre Bureau d'Études.";
-                alertBox.classList.remove('d-none');
-                return;
-            }
-        }
+        const orgType = 'bet';
 
         btnSubmit.disabled = true;
         const originalBtnText = btnSubmit.innerHTML;
@@ -292,7 +133,7 @@
                     full_name: document.getElementById('fullName').value.trim(),
                     org_name: document.getElementById('orgName').value.trim(),
                     billing_plan: plan,
-                    org_type: orgType
+                    org_type: orgType,
                 })
             });
 

@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-12-03
+Date de modification : 2026-12-13
 Objet : Sous-bassins, detection des orphelins et export INP du reseau (extrait de routes/network.py)
 ================================================================================
 """
@@ -218,8 +218,13 @@ def get_network_orphelins(
     import math
 
     import networkx as nx
-    import pyproj
     from src.domain.detecteur_clusters import trouver_exutoires_physiques
+    from src.domain.qualite_regards_isoles import (
+        analyser_regards_isoles,
+        convertisseur_wgs84,
+        noeuds_regards_depuis_graphe,
+    )
+    from src.qualite_seuils import config_effective as config_qualite_effective
 
     from api.routes.clusters import _get_graph
     from api.services.simulation_service import resoudre_gpkg_effectif_pour_projet
@@ -239,22 +244,12 @@ def get_network_orphelins(
                 "stats": {"noeuds_total": 0, "aretes_total": 0}}
 
     # --- Projection graphe (métrique) -> WGS84 ---
-    crs_src = G.graph.get('crs') or "EPSG:32631"
-    try:
-        transformer = pyproj.Transformer.from_crs(crs_src, "EPSG:4326", always_xy=True)
-    except Exception:
-        transformer = None
+    # Conversion unique du domaine (même que l'audit) ; sans CRS sur le
+    # graphe, coordonnées None (jamais de CRS de repli).
+    _conv = convertisseur_wgs84(G.graph.get('crs'))
 
     def _vers_wgs(x, y):
-        if x is None or y is None or transformer is None:
-            return None, None
-        try:
-            lon, lat = transformer.transform(float(x), float(y))
-            if not (math.isfinite(lon) and math.isfinite(lat)):
-                return None, None
-            return round(lat, 6), round(lon, 6)
-        except Exception:
-            return None, None
+        return _conv(x, y) if _conv is not None else (None, None)
 
     def _txt(v):
         """Chaîne sûre JSON : None pour NaN/None/vide."""
@@ -382,9 +377,21 @@ def get_network_orphelins(
 
     troncons_orphelins.sort(key=lambda t: (t["motif"], str(t["id"])))
 
+    # --- 3. Regards isolés & verdict (source unique P2-32) --------------
+    # Même fonction que le moteur d'audit et les synthèses : un regard est
+    # isolé s'il n'a aucune conduite raccordée (degré 0), le taux se calcule
+    # sur le nombre de regards et le verdict est plafonné au-delà du seuil.
+    _seuils_q = (config_qualite_effective(
+        getattr(project, "qualite_config", None)).get("seuils") or {})
+    _analyse_isoles = analyser_regards_isoles(
+        noeuds_regards_depuis_graphe(G, _vers_wgs), _seuils_q)
+    _eval_isoles = _analyse_isoles["evaluation"]
+
     return {
         "noeuds_orphelins": noeuds_orphelins,
         "troncons_orphelins": troncons_orphelins,
+        "regards_isoles": _analyse_isoles["anomalies"],
+        "verdict_regards_isoles": _eval_isoles,
         "stats": {
             "noeuds_total": int(G.number_of_nodes()),
             "aretes_total": int(G.number_of_edges()),
@@ -393,6 +400,9 @@ def get_network_orphelins(
             "troncons_orphelins": len(troncons_orphelins),
             "aretes_orphelines_composante": nb_aretes_orphelines,
             "composantes_sans_exutoire": nb_composantes,
+            "regards_total": _eval_isoles["nb_regards"],
+            "regards_isoles": _eval_isoles["nb_isoles"],
+            "regards_isoles_pct": _eval_isoles["pct"],
         },
     }
 
@@ -822,6 +832,11 @@ def export_network_inp(
     clean = re.sub(r'[^\w\-_.]+', '_', sans_accent)
     clean = re.sub(r'_+', '_', clean).strip('_') or "reseau_swmm"
     filename = f"{clean}.inp"
+
+    # Promesse Démo « Export .inp : limité » : filigrane d'évaluation.
+    from api.core.watermark import apply_inp_watermark
+
+    inp_content = apply_inp_watermark(inp_content, ctx.org)
 
     return PlainTextResponse(
         inp_content,

@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-19
+Date de modification : 2026-12-13
 Objet : Endpoints mobiles pour la saisie terrain d'anomalies et photos d'ouvrages (Multi-Tenant)
 ================================================================================
 """
@@ -14,11 +14,15 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from api import crud_terrain, schemas_terrain
-from api.core.security import TenantContext, require_role
+from api.core.security import TenantContext, require_feature, require_role
 from api.database import get_db
 from api.websocket import manager
 
-router = APIRouter(prefix="/terrain", tags=["Collecte Terrain"])
+router = APIRouter(
+    prefix="/terrain",
+    tags=["Collecte Terrain"],
+    dependencies=[Depends(require_feature("has_mobile_access"))],
+)
 
 # ============================================================
 # INSPECTIONS TERRAIN
@@ -27,7 +31,7 @@ router = APIRouter(prefix="/terrain", tags=["Collecte Terrain"])
 @router.post("/inspections", response_model=schemas_terrain.InspectionResponse, status_code=status.HTTP_201_CREATED)
 async def create_inspection(
     inspection: schemas_terrain.InspectionCreate,
-    ctx: TenantContext = Depends(require_role("engineer")),
+    ctx: TenantContext = Depends(require_role("field_operator")),
     db: Session = Depends(get_db)
 ):
     """Crée une nouvelle fiche d'inspection pour un équipement (cloisonné par organisation)."""
@@ -82,7 +86,7 @@ def get_inspections_for_object(
 @router.post("/incidents", response_model=schemas_terrain.IncidentResponse, status_code=status.HTTP_201_CREATED)
 async def create_incident(
     incident: schemas_terrain.IncidentCreate,
-    ctx: TenantContext = Depends(require_role("engineer")),
+    ctx: TenantContext = Depends(require_role("field_operator")),
     db: Session = Depends(get_db)
 ):
     """Signale un nouvel incident géolocalisé (cloisonné par organisation)."""

@@ -148,9 +148,9 @@ python run_api.py
 ```
 
 ### 3. Accès aux interfaces
-- **Cockpit Cartographique Leaflet HD** : `http://localhost:5002/`
-- **Documentation API Swagger Interactive** : `http://localhost:5002/docs`
-- **Sonde de Santé** : `http://localhost:5002/health`
+- **Cockpit Cartographique Leaflet HD** : `http://localhost:5004/`
+- **Documentation API Swagger Interactive** : `http://localhost:5004/docs`
+- **Sonde de Santé** : `http://localhost:5004/health`
 
 ---
 

@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-29
+Date de modification : 2026-12-13
 Objet : Endpoints d'authentification JWT, inscription, connexion et sessions
 ================================================================================
 """
@@ -13,14 +13,13 @@ import secrets
 from datetime import UTC, datetime, timedelta
 from typing import Optional, Tuple
 
-from config.settings import env
+from config.settings import env, settings
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from api.core.auth import (
     ACCESS_TOKEN_EXPIRE_MINUTES,
-    REFRESH_TOKEN_EXPIRE_DAYS,
     check_user_credentials,
     code_verification_valide,
     create_access_token,
@@ -30,10 +29,17 @@ from api.core.auth import (
     hacher_code_verification,
     is_academic_email,
 )
+from api.core.auth_cookies import (  # noqa: F401 — ré-exportés (main.py, tests)
+    _clear_auth_cookies,
+    _parametres_cookies,
+    _set_auth_cookies,
+)
 from api.core.mailer import send_activation_email
+from api.core.modules_souscrits import valider_modules_inscription
 from api.core.quotas import (
     normalize_plan_name,
 )
+from api.core.security import adhesions_actives
 from api.database import get_db
 from api.models import Organization, User
 from api.schemas_auth import (
@@ -59,11 +65,13 @@ router = APIRouter(prefix="/auth", tags=["Authentification & Multi-Tenant"])
 _RESEND_MIN_INTERVALLE_S = 60.0
 _RESEND_MAX_PAR_HEURE = 5
 _RESEND_FENETRE_S = 3600.0
+from api.core import anti_brute_force as abf  # noqa: E402
 from api.core.rate_limit import get_limiter as _get_limiter
 
 _RESEND_MIN = _get_limiter("resend_min", max_hits=1, window_s=_RESEND_MIN_INTERVALLE_S)
 _RESEND_HEURE = _get_limiter("resend_h", max_hits=_RESEND_MAX_PAR_HEURE, window_s=_RESEND_FENETRE_S)
 _LOGIN = _get_limiter("login", max_hits=10, window_s=300.0)
+_MSG_BLOCAGE = "Trop de tentatives de connexion. Veuillez patienter avant de réessayer."
 
 
 def _resend_autorise(email: str) -> Tuple[bool, int]:
@@ -92,62 +100,6 @@ def _code_dev_expose() -> bool:
     return env("APP_ENV", "development").strip().lower() != "production"
 
 
-def _parametres_cookies() -> Tuple[bool, str]:
-    """(secure, samesite) — P0-02 : Secure en production, SameSite configurable.
-
-    SameSite=None impose Secure=True (exigence navigateur).
-    """
-    prod = env("APP_ENV", "development").strip().lower() == "production"
-    samesite = env("COOKIE_SAMESITE", "lax").strip().lower()
-    if samesite not in ("lax", "strict", "none"):
-        samesite = "lax"
-    secure = prod or samesite == "none"
-    return secure, samesite
-
-
-def _set_auth_cookies(response: Response, access_token: str, refresh_token: Optional[str] = None):
-    """Injecte les cookies de session sécurisés (valides 7 jours)."""
-    secure, samesite = _parametres_cookies()
-    cookie_max_age = REFRESH_TOKEN_EXPIRE_DAYS * 24 * 3600
-    response.set_cookie(
-        key="access_token",
-        value=access_token,
-        max_age=cookie_max_age,
-        httponly=False,  # Permet la synchronisation avec le JavaScript client
-        samesite=samesite,
-        secure=secure,
-        path="/"
-    )
-    if refresh_token:
-        response.set_cookie(
-            key="refresh_token",
-            value=refresh_token,
-            max_age=cookie_max_age,
-            httponly=True,
-            samesite=samesite,
-            secure=secure,
-            path="/"
-        )
-    # P0-06 — jeton CSRF double-submit : lisible par le JS (httponly=False),
-    # renvoyé dans l'en-tête X-CSRF-Token des requêtes mutantes.
-    response.set_cookie(
-        key="csrf_token",
-        value=secrets.token_urlsafe(32),
-        max_age=cookie_max_age,
-        httponly=False,
-        samesite=samesite,
-        secure=secure,
-        path="/"
-    )
-
-
-def _clear_auth_cookies(response: Response):
-    """Supprime les cookies de session."""
-    response.delete_cookie(key="access_token", path="/")
-    response.delete_cookie(key="refresh_token", path="/")
-    response.delete_cookie(key="csrf_token", path="/")
-
-
 @router.get("/check-email")
 def check_email(
     email: str = Query(..., description="Adresse email à vérifier"),
@@ -171,7 +123,9 @@ def register(
     Crée un nouvel utilisateur et son organisation locataire (Workspace).
     Attribution automatique du rôle 'owner' sur la nouvelle organisation.
     """
-    clean_plan = normalize_plan_name(payload.billing_plan)
+    # P6-01 : en mode Démo, une seule formule existe et le compte est actif d'emblée.
+    est_demo = settings.est_mode_demo
+    clean_plan = "demo" if est_demo else normalize_plan_name(payload.billing_plan)
 
     # Règle d'éligibilité stricte pour l'offre éducation
     if clean_plan == "education" and not is_academic_email(payload.email):
@@ -183,6 +137,12 @@ def register(
                 "Pour les adresses professionnelles ou de bureaux d'études, veuillez sélectionner la formule BET ou Démo."
             ),
         )
+
+    # P0-22 : modules du plan exploitation (B exige C) — enregistrés, puis appliqués
+    try:
+        modules = valider_modules_inscription(clean_plan, payload.modules)
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e))
 
     code = f"{secrets.randbelow(1000000):06d}"
 
@@ -197,14 +157,42 @@ def register(
             billing_plan=clean_plan,
             org_type=payload.org_type,
             is_active=True,
-            email_verified=False,
+            email_verified=est_demo,
         )
+        org.modules_souscrits = modules
         user.verification_code = hacher_code_verification(code)
         user.verification_code_expires_at = datetime.now(UTC) + timedelta(minutes=15)
         user.verification_attempts = 0
         db.commit()
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+
+    if est_demo:
+        # P6-01 : pas de SMTP en mode Démo — session ouverte immédiatement.
+        user.verification_code = None
+        user.verification_code_expires_at = None
+        db.commit()
+        token_data = {"sub": user.id, "email": user.email, "org_id": org.id, "role": membership.role}
+        access_token = create_access_token(token_data)
+        refresh_token = create_refresh_token(token_data)
+        _set_auth_cookies(response, access_token, refresh_token)
+        return TokenResponse(
+            access_token=access_token,
+            refresh_token=refresh_token,
+            expires_in=ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+            user=UserSummary(
+                id=user.id, email=user.email, full_name=user.full_name,
+                is_active=user.is_active, is_superadmin=user.is_superadmin,
+                mot_de_passe_provisoire=bool(user.mot_de_passe_provisoire),
+                email_verified=True,
+            ),
+            organization=OrgSummary(
+                id=org.id, name=org.name, slug=org.slug,
+                billing_plan=org.billing_plan, billing_status=org.billing_status,
+                org_type=org.org_type, role=membership.role,
+            ),
+            requires_verification=False,
+        )
 
     # Expédition de l'email d'activation (réel ou simulé)
     send_activation_email(user.email, code, user.full_name)
@@ -222,6 +210,7 @@ def register(
             full_name=user.full_name,
             is_active=user.is_active,
             is_superadmin=user.is_superadmin,
+            mot_de_passe_provisoire=bool(user.mot_de_passe_provisoire),
             email_verified=user.email_verified,
         ),
         organization=OrgSummary(
@@ -294,7 +283,7 @@ def verify_email_code(
         db.commit()
 
     # Récupération de l'organisation
-    memberships = user.memberships
+    memberships = adhesions_actives(user)  # P0-21 : hors invitations en attente
     if not memberships:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Aucune organisation active rattachée.")
     primary_membership = memberships[0]
@@ -315,6 +304,7 @@ def verify_email_code(
             full_name=user.full_name,
             is_active=user.is_active,
             is_superadmin=user.is_superadmin,
+            mot_de_passe_provisoire=bool(user.mot_de_passe_provisoire),
             email_verified=user.email_verified,
         ),
         organization=OrgSummary(
@@ -372,6 +362,7 @@ def login(
     payload: LoginRequest,
     response: Response,
     db: Session = Depends(get_db),
+    request: Request = None,
 ):
     """
     Authentifie l'utilisateur par e-mail et mot de passe (vérification Argon2id).
@@ -388,8 +379,19 @@ def login(
             headers={"Retry-After": str(_retry_login)},
         )
 
+    # P0-04 — blocage progressif par couple (e-mail, IP) après 5 échecs,
+    # vérifié avant les identifiants (même un bon mot de passe est refusé).
+    _ip = request.client.host if request is not None and request.client else "inconnue"
+    _bloc = abf.secondes_de_blocage(_email_login, _ip)
+    if _bloc:
+        raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=_MSG_BLOCAGE,
+                            headers={"Retry-After": str(_bloc)})
+
     user, auth_status = check_user_credentials(db, payload.email, payload.password)
     if auth_status in ("not_found", "invalid_password"):
+        _duree = abf.enregistrer_echec(_email_login, _ip)
+        if _duree:
+            abf.journaliser_blocage(db, _email_login, _ip, _duree)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Identifiants incorrects. Veuillez vérifier vos accès ou créer un compte si ce n'est pas déjà fait.",
@@ -399,9 +401,10 @@ def login(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Ce compte utilisateur est inactif ou désactivé.",
         )
+    abf.reinitialiser(_email_login, _ip)  # identifiants valides
 
     # Récupération de l'adhésion par défaut
-    memberships = user.memberships
+    memberships = adhesions_actives(user)  # P0-21 : hors invitations en attente
     if not memberships:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -439,6 +442,7 @@ def login(
                 full_name=user.full_name,
                 is_active=user.is_active,
                 is_superadmin=user.is_superadmin,
+                mot_de_passe_provisoire=bool(user.mot_de_passe_provisoire),
                 email_verified=False,
             ),
             organization=OrgSummary(
@@ -471,6 +475,7 @@ def login(
             full_name=user.full_name,
             is_active=user.is_active,
             is_superadmin=user.is_superadmin,
+            mot_de_passe_provisoire=bool(user.mot_de_passe_provisoire),
             email_verified=True,
         ),
         organization=OrgSummary(

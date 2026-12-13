@@ -95,7 +95,6 @@ def test_clusters_corrections_anonymous_rejected():
         ("GET", "/api/v1/corrections/hybride/suggestable_fids"),
         ("GET", "/api/v1/corrections/profile/900101"),
         ("POST", "/api/v1/corrections/manuel/900101"),
-        ("POST", "/api/v1/corrections/automatique"),
     ]
     for method, url in unauth_urls:
         resp = client.request(method, url)

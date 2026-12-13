@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-08
+Date de modification : 2026-12-07
 Objet : Constantes hydrauliques, typologies de sol et scénarios pluviométriques SWMM
 ================================================================================
 """
@@ -212,15 +212,9 @@ _LEGACY_SCENARIOS = {
     }
 }
 
-SCENARIOS_PLUIE = {}
-try:
-    from src.domain.referentiel_pluvio import generer_scenarios_swmm_pour_station
-    SCENARIOS_PLUIE = generer_scenarios_swmm_pour_station("chlef_anrh_siege")
-except Exception as _e_scen:
-    logger.warning("Erreur chargement scénarios pluviométriques Chlef : %s", _e_scen)
+from src.domain.referentiel_pluvio import generer_scenarios_swmm_pour_station
 
-if not SCENARIOS_PLUIE:
-    SCENARIOS_PLUIE = _LEGACY_SCENARIOS
+SCENARIOS_PLUIE = generer_scenarios_swmm_pour_station("chlef_anrh_siege")
 
 TYPOLOGIES_OCCUPATION_SOL = {
     "centre_urbain_dense": {

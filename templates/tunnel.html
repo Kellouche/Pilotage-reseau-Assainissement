@@ -3,8 +3,9 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-08
-Objet : Interface de paramétrage de l'accès distant sécurisé
+Date de modification : 2026-12-10
+Objet : Tunnel de préparation en 4 étapes (diagnostic, nettoyage, bassins,
+        export SWMM) — rendu DOM sans injection HTML des données réseau
 ================================================================================
 -->
 <!DOCTYPE html>
@@ -167,16 +168,21 @@ Objet : Interface de paramétrage de l'accès distant sécurisé
             
             document.getElementById('btn-next').style.display = 'block';
             
+            // Sécurité (XSS) : type et troncon_id viennent du GPKG importé par
+            // l'utilisateur — jamais injectés en HTML, uniquement en textContent.
             const list = document.getElementById('anomalies-list');
-            list.innerHTML = '';
+            list.replaceChildren();
             (data.anomalies || []).forEach(a => {
-                list.innerHTML += `<li class="list-group-item d-flex justify-content-between align-items-center">
-                    ${a.type} - ${a.troncon_id}
-                    <button class="btn btn-sm btn-outline-primary" onclick="focusAnomalie('${a.troncon_id}')">Voir</button>
-                </li>`;
+                const li = document.createElement('li');
+                li.className = 'list-group-item';
+                li.textContent = `${a.type ?? ''} - ${a.troncon_id ?? ''}`;
+                list.appendChild(li);
             });
             if (!data.anomalies || data.anomalies.length === 0) {
-                list.innerHTML = '<li class="list-group-item text-success">Aucune anomalie !</li>';
+                const li = document.createElement('li');
+                li.className = 'list-group-item text-success';
+                li.textContent = 'Aucune anomalie !';
+                list.appendChild(li);
             }
             
         } catch(e) {
@@ -200,11 +206,16 @@ Objet : Interface de paramétrage de l'accès distant sécurisé
             const data = await res.json();
             
             const statsDiv = document.getElementById('bassins-stats');
-            statsDiv.innerHTML = `<div class="alert alert-info">
-                <strong>${data.clusters_crees} bassins créés</strong><br>
-                Exutoires : ${data.exutoires_physiques}<br>
-                Tronçons orphelins : ${data.troncons_orphelins}
-            </div>`;
+            const alerte = document.createElement('div');
+            alerte.className = 'alert alert-info';
+            const titre = document.createElement('strong');
+            titre.textContent = `${data.clusters_crees ?? 0} bassins créés`;
+            alerte.append(
+                titre, document.createElement('br'),
+                `Exutoires : ${data.exutoires_physiques ?? 0}`, document.createElement('br'),
+                `Tronçons orphelins : ${data.troncons_orphelins ?? 0}`,
+            );
+            statsDiv.replaceChildren(alerte);
             
             if (data.resultats) {
                 data.resultats.forEach(r => {

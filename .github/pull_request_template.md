@@ -5,7 +5,7 @@
 ## Checklist Definition of Done
 
 - [ ] Suite complète verte : `.venv\Scripts\pytest -q` (résultat noté dans la description)
-- [ ] Validation navigateur MCP effectuée si l'UI/workflow est touché (AGENTS.md §2.1)
+- [ ] Validation navigateur MCP effectuée si l'UI/workflow est touché (`CLAUDE.md` §4)
 - [ ] En-têtes de fichiers à jour (`Date de modification`) et règle des 600 lignes respectée
 - [ ] Pas de secret, credential ou donnée personnelle dans le diff
 - [ ] Documentation mise à jour (`docs/`, `README.md`) si comportement ou API modifié

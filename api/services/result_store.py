@@ -1,6 +1,10 @@
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
+
+Auteur : Dr Abdelhakim KELLOUCHE
+Date de création : 2026-11-12
+Date de modification : 2026-12-10
 Objet : ResultStore — couche métier de gestion des résultats de simulation.
 
 Étape 3C.2 — contrat au-dessus d'ArtifactStore (api/core/storage.py) :
@@ -315,7 +319,7 @@ class ResultStore:
             except ValueError as e:
                 raise ResultStoreError(f"ArtifactKind inconnu : {kind!r}") from e
         key = self.cle(ref, kind)
-        rapport = {"ref": {"org_id": ref.org_id, "project_id": ref.project_id,
+        rapport: Dict[str, Any] = {"ref": {"org_id": ref.org_id, "project_id": ref.project_id,
                            "simulation_id": ref.simulation_id},
                    "kind": kind.value, "key": key,
                    "present": False, "size": None, "sha256": None,

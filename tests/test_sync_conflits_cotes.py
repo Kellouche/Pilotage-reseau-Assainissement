@@ -40,7 +40,8 @@ PROJ_ID = "proj_sync_conflit"
 def ctx_sync_conflits():
     """Org + ingénieur + projet + regard/conduite rattachés au projet."""
     db = SessionLocal()
-    org = Organization(id=ORG_ID, name="Org Sync Conflits", slug="org-sync-conflits")
+    org = Organization(id=ORG_ID, name="Org Sync Conflits", slug="org-sync-conflits",
+                       billing_plan="exploitation", billing_status="active")
     user = User(
         id=USER_ID,
         email="eng@sync-conflits.dz",

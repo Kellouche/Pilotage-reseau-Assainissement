@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-11-08
- * Date de modification : 2026-11-08
+ * Date de modification : 2026-12-12
  * Objet : Rendu des couches de resultats SWMM (conduites, regards, raccordements orphelins)
  * ================================================================================
  */
@@ -296,16 +296,14 @@ window._rendreCouchesResultatsSimulation = function (ctx) {
                                     ${isFlooded ? `
                                         <tr><td style="color:#64748b; padding:2px 0;">Durée débordement :</td><td style="font-weight:700; text-align:right; color:#dc2626;">${(r.hours_flooded || 0).toFixed(2)} h</td></tr>
                                         <tr><td style="color:#64748b; padding:2px 0;">Débit de crête débordé :</td><td style="font-weight:700; text-align:right; color:#dc2626;">${(r.peak_flood_flow_cms || 0).toFixed(3)} m³/s</td></tr>
-                                        <tr><td style="color:#64748b; padding:2px 0;">Volume total inondé :</td><td style="font-weight:700; text-align:right; color:#dc2626;">${(r.flood_volume_m3 && r.flood_volume_m3 > 0) ? (r.flood_volume_m3 < 1.0 ? `${Number(r.flood_volume_m3).toFixed(2)} m³ (${Math.round(r.flood_volume_m3 * 1000)} L)` : `${Number(r.flood_volume_m3).toFixed(1)} m³`) : '< 0.05 m³'}</td></tr>
+                                        <tr><td style="color:#64748b; padding:2px 0;">Volume total inondé :</td><td style="font-weight:700; text-align:right; color:#dc2626;">${window.formaterVolumeDeborde(r.flood_volume_m3, true)}</td></tr>
                                     ` : ''}
                                 </table>
                                 ` : ''}
                                 ${dwfSectionHtml}
                             </div>
                         `;
-                        const volTooltipStr = (r && r.flood_volume_m3 && r.flood_volume_m3 > 0)
-                            ? (r.flood_volume_m3 < 1.0 ? `${Number(r.flood_volume_m3).toFixed(2)} m³` : `${Number(r.flood_volume_m3).toFixed(1)} m³`)
-                            : '< 0.05 m³';
+                        const volTooltipStr = window.formaterVolumeDeborde(r && r.flood_volume_m3, true);
                         const dwfTooltipExtra = dwfInj
                             ? `<br><span style="color:#38bdf8; font-size:10.5px;">💧 Débit DWF injecté : <b>${(parseFloat(dwfInj.debit_moyen_m3s || 0) * 1000).toFixed(2)} L/s</b> (${dwfInj.nature || 'domestique'}${dwfInj.code_apport ? ' · ' + dwfInj.code_apport : ''})</span>`
                             : '';
@@ -340,7 +338,7 @@ window._rendreCouchesResultatsSimulation = function (ctx) {
                 ? data.meta.raccordements_orphelins
                 : (window._ouvragesOrphelinsCandidatsSelectionnes || []);
             if (Array.isArray(raccOrph) && raccOrph.length > 0) {
-                raccOrph.forEach((ro) => {
+                raccOrph.forEach((ro, idxRo) => {
                     if (ro.regard_coord_wgs84 && ro.ouvrage_coord_wgs84) {
                         const rPt = ro.regard_coord_wgs84;
                         const oPt = ro.ouvrage_coord_wgs84;
@@ -422,6 +420,10 @@ window._rendreCouchesResultatsSimulation = function (ctx) {
                                 if (this.closePopup) this.closePopup();
                             }
                         });
+                        // P2-41 : identité du tronçon virtuel (retrouvé par « localiser » depuis l'expertise)
+                        const idVirtuel = ro.id_conduite_virtuelle
+                            || `C_RACC_${String(ro.ouvrage_id || ro.id || ('orph_' + (idxRo + 1))).trim().replace(/\.0$/, '').replace(/[\s;'",]+/g, '_')}_${idxRo + 1}`;
+                        polyRacc.feature = { type: 'Feature', properties: { link_id: idVirtuel, virtuel: true, ouvrage_id: ro.ouvrage_id || ro.id || null } };
                         couches.res_conduites.addLayer(polyRacc);
                         couches.res_regards.addLayer(markerActif);
                     }

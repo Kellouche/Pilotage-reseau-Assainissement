@@ -169,7 +169,7 @@ Avant exploitation (simulation ou analyse) : identifiants présents, géométrie
 
 | Méthode | Endpoint | Description |
 |---|---|---|
-| `POST` | `/api/v1/auth/register` | Création organisation + compte admin (201) |
+| `POST` | `/api/v1/auth/register` | Création organisation + compte admin (201) ; plan exploitation : `modules` (A mobile, B diagnostics, C SWMM & MNT ; B exige C, 422 sinon) — les routes d'un module non souscrit répondent 404 (P0-22) |
 | `POST` | `/api/v1/auth/verify-email` | Vérification email / activation |
 | `POST` | `/api/v1/auth/resend-code` | Renvoi du code de vérification |
 | `GET` | `/api/v1/auth/check-email` | Disponibilité d'un email |
@@ -194,11 +194,13 @@ CRUD regards/conduites/rejets sur le GPKG actif ; données servies en WGS84.
 | `POST` | `/api/v1/network/load-demo` · `/load-master` · `/reset` | Contextes réseau |
 | `POST` | `/api/v1/network/upload` | Import GeoPackage / `.inp` — param `crs` (code EPSG) **exigé** si le fichier ne déclare pas de projection ou si la détection `.inp` est incertaine ; la réponse expose `crs` + `crs_source` (`fichier`/`utilisateur`/heuristique) |
 | `GET` | `/api/v1/network/subcatchments` | Sous-bassins Voronoï en GeoJSON |
+| `GET` · `PUT` | `/api/v1/network/mapping-colonnes` | Correspondance des colonnes du GPKG actif (proposition automatique, choix enregistré, projection et unité) ; lecture `viewer`, écriture `engineer`, filtrée par `org_id` |
 | `GET` | `/api/v1/network/orphelins/geojson` | Regards orphelins persistés (GeoJSON) |
 | **`GET`** | **`/api/v1/network/orphelins`** | **Inventaire orphelins : nœuds isolés (degré 0) + tronçons hors graphe/sans exutoire, coords WGS84 + stats — alimente la file qualité de `/qualite`** |
 | `GET` | `/api/v1/network/orphelins/noeud/{id}/contexte?rayon_m=` | « Fine réseau » d'un nœud isolé : conduites dans le rayon **filées par compatibilité de pente** (rôle amont/aval/insertion, cotes radier → repli terrain IDW), nœud connecté le plus proche, nœuds riverains — GeoJSON EPSG:4326 |
 | `POST` | `/api/v1/network/orphelins/noeud/{id}/raccordement` | **Raccordement manuel** (`engineer`) : `{conduite_id, role: amont\|aval\|insertion}` — insère un tronçon de liaison dans le GPKG (insertion = coupure du tronçon candidat) ; liaison < 0,5 m refusée (doublon) ; caches purgés |
 | `GET` | `/api/v1/network/export/inp` | Export `.inp` du réseau courant |
+| `GET` | `/api/v1/network/export/geojson` | Export GeoJSON WGS84 du réseau courant (regards + canalisations, champ `type_objet`) ; plans BET/Régies hors essai, sinon 404 (P2-42) |
 
 ### 4.3 Qualité — `/api/v1/qualite`
 
@@ -214,7 +216,7 @@ CRUD regards/conduites/rejets sur le GPKG actif ; données servies en WGS84.
 
 ### 4.4 Corrections — `/api/v1/corrections`
 
-`POST /manuel/{fid}`, `GET /hybride/suggestable_fids`, `GET /hybride/suggest`, `GET /profile/{fid}`, `POST /automatique`.
+`POST /manuel/{fid}`, `GET /hybride/suggestable_fids`, `GET /hybride/suggest`, `GET /profile/{fid}`.
 
 ### 4.5 Clusters & graphe — `/api/v1/clusters`
 
@@ -272,7 +274,7 @@ CRUD + `/{id}/geojson`, `/{id}/elevation` (IDW), `/{id}/regards-terrain[/recalcu
 |---|---|
 | `/api/v1/artifacts` | `GET /download` (clé ou URL présignée) |
 | `/api/v1/audit` | `GET /logs[/{id}]`, `GET /regards/{id}/history`, `GET /conduites/{id}/history`, `GET /chain/verify`, `GET /export` (JSON/CSV) — **P2-23** : chaque entrée chaînée par SHA-256 (`chain_seq`/`prev_hash`/`entry_hash` par organisation), vérification `admin` + tâche beat quotidienne, export horodaté pour audit externe |
-| `/api/v1/organization` | `GET`/`POST`/`DELETE /collaborators` |
+| `/api/v1/organization` | `GET`/`POST`/`DELETE /collaborators` (P0-21 : compte existant → invitation en attente ; nouveau compte → mot de passe provisoire renvoyé une fois) ; `POST /invitations/{org_id}/accepter` `/invitations/{org_id}/refuser` (l’invité seul, 404 sinon) |
 | `/api/v1/license` | `GET /status` `/orders` `/proforma` (PDF) ; `POST /order` `/activate` |
 | `/api/v1/admin` | `GET /orders` `/organizations` ; `POST /orders/{id}/approve|reject` `/organizations/{id}/extend-trial` — **404 pour tout non-superadmin** |
 | `/api/v1/sync` | `GET /delta?since_version=&tables=` · `POST /push` · `POST /session` |

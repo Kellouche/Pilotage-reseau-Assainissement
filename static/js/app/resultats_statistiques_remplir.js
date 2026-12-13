@@ -1,7 +1,7 @@
 /**
  * Projet : DrainPilot 5.2 — Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
- * Date de création : 2026-11-27 | Date de modification : 2026-12-03
+ * Date de création : 2026-11-27 | Date de modification : 2026-12-12
  * Objet : Remplissage modale résultats simulation (extrait resultats_statistiques.js)
  */
 
@@ -11,6 +11,18 @@ window.remplirModalResultatsSimulation = function(data) {
     const meta = data.meta || {};
     const cRes = data.conduit_results || {};
     const nRes = data.node_results || {};
+    const boutonOrdreMission = document.getElementById('btn-res-ordre-mission');
+    if (boutonOrdreMission) {
+        const bmsInfo = typeof window._bmsInfoDeResultat === 'function'
+            ? window._bmsInfoDeResultat(data) : null;
+        const disponible = Boolean(bmsInfo);
+        boutonOrdreMission.disabled = !disponible;
+        boutonOrdreMission.title = disponible
+            ? 'Télécharger l’ordre de mission terrain BMS'
+            : 'Disponible uniquement pour une simulation basée sur un BMS ONM';
+        boutonOrdreMission.style.opacity = disponible ? '1' : '0.45';
+        boutonOrdreMission.style.cursor = disponible ? 'pointer' : 'not-allowed';
+    }
 
     // 1. En-tête : Badge bassin, Badge État du Réseau & Sous-titre
     const badgeBassin = document.getElementById('res-modal-badge-bassin');
@@ -66,12 +78,10 @@ window.remplirModalResultatsSimulation = function(data) {
     }
 
     // 2. Détection de criticité globale & Verdict Banner
-    let floodedCount = 0;
-    let surchargedNodesCount = 0;
-    Object.values(nRes).forEach(n => {
-        if (n.status === 'flooded' || (n.flooding_m3 && n.flooding_m3 > 0)) floodedCount++;
-        else if (n.status === 'surcharged') surchargedNodesCount++;
-    });
+    // P2-31 : compteurs du moteur (débordants ≠ en charge), plus de recomptage local
+    const cptReg = window.compteursRegardsMoteur(k, nRes);
+    const floodedCount = cptReg.debordants;
+    const surchargedNodesCount = cptReg.enChargeSeulement;
 
     let surchargedPipesCount = 0;
     let moderatePipesCount = 0;
@@ -95,7 +105,7 @@ window.remplirModalResultatsSimulation = function(data) {
 
     const qPeakVal = (typeof k.peak_outflow_m3s === 'number') ? k.peak_outflow_m3s : (typeof data.peak_outflow_m3s === 'number' ? data.peak_outflow_m3s : 0.0);
     if (vQpeak) vQpeak.textContent = window.formaterNombre(qPeakVal, 3) + ' m³/s';
-    if (vFlooded) vFlooded.textContent = floodedCount > 0 ? `${floodedCount} regard${floodedCount > 1 ? 's' : ''}` : (surchargedNodesCount > 0 ? `${surchargedNodesCount} en charge` : '0 (Aucun)');
+    if (vFlooded) vFlooded.textContent = `${floodedCount} débordant${floodedCount > 1 ? 's' : ''} · ${cptReg.enCharge} en charge`;
     const contErr = k.routing_continuity_error_pct || 0;
     if (vCont) vCont.textContent = (contErr > 0 ? '+' : '') + window.formaterNombre(contErr, 2) + ' %';
 
@@ -176,7 +186,7 @@ window.remplirModalResultatsSimulation = function(data) {
     // Sollicitation pluviométrique
     const pluvioStation = k.pluvio_station || meta.pluvio_station || 'Station ANRH Chlef Siège (010501)';
     const pluvioPeriode = k.pluvio_periode_retour || meta.pluvio_periode_retour || 'T = 10 ans (Décennale)';
-    const pluvioImax = k.pluvio_intensite_max_mmh !== undefined ? k.pluvio_intensite_max_mmh : (meta.pluvio_intensite_max_mmh || 74.9);
+    const pluvioImax = k.pluvio_intensite_max_mmh !== undefined ? k.pluvio_intensite_max_mmh : (meta.pluvio_intensite_max_mmh ?? null);
     const pluvioPtot = k.pluvio_hauteur_totale_mm || meta.pluvio_hauteur_totale_mm || 42.8;
     const pluvioMontana = k.pluvio_montana || meta.pluvio_montana || 'I(t) = 9.334 · t^(-0.745)';
 
@@ -185,7 +195,7 @@ window.remplirModalResultatsSimulation = function(data) {
     const pPer = document.getElementById('modal-kpi-pluvio-periode');
     if (pPer) pPer.textContent = pluvioPeriode;
     const pImax = document.getElementById('modal-kpi-pluvio-imax');
-    if (pImax) pImax.textContent = `${Number(pluvioImax).toFixed(1)} mm/h`;
+    if (pImax) pImax.textContent = pluvioImax != null ? `${Number(pluvioImax).toFixed(1)} mm/h` : '-- mm/h';
     const pPtot = document.getElementById('modal-kpi-pluvio-ptot');
     if (pPtot) pPtot.textContent = `${Number(pluvioPtot).toFixed(1)} mm`;
     const pMont = document.getElementById('modal-kpi-pluvio-montana');
@@ -466,7 +476,7 @@ window.remplirModalResultatsSimulation = function(data) {
                 }
 
                 const volFlood = Number(n.flood_volume_m3 || n.flooding_m3 || 0);
-                const volDebStr = volFlood > 0 ? `${volFlood.toFixed(1)} m³` : '0 m³';
+                const volDebStr = window.formaterVolumeDeborde(volFlood, isFlooded);
 
                 let badgeHtml = '';
                 if (isFlooded) {

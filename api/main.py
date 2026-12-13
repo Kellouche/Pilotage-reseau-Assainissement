@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-29
+Date de modification : 2026-12-13
 Objet : Application FastAPI principale, middlewares, CORS et montage des routeurs
 ================================================================================
 """
@@ -38,6 +38,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 
+from api.core.masquage_chemins import MasquageCheminsMiddleware
 from api.database import get_db, init_db
 from api.routes import (
     admin,
@@ -58,9 +59,11 @@ from api.routes import (
     jobs,
     layers,
     licensing,
+    mapping_colonnes,
     mnt,
     network,
     network_datasets,
+    network_export_geojson,
     network_geo,
     network_raccordement,
     organization,
@@ -112,11 +115,13 @@ async def lifespan(app: FastAPI):
                 logger.error("ERREUR DB: %s", e)
                 logger.warning("L'API démarrera sans DB (mode démo)")
 
-        # Warm-up asynchrone du graphe
+        # Warm-up asynchrone du graphe — P3-31 : sur les GPKG effectifs des
+        # projets actifs (clés réellement utilisées par les simulations),
+        # et non plus sur la clé « default » qu'aucun appel n'emploie.
         async def warmup_graph():
             try:
-                from api.routes.clusters import _get_graph
-                await asyncio.to_thread(_get_graph)
+                from api.services.prechauffage_graphe_service import prechauffer_graphes
+                await asyncio.to_thread(prechauffer_graphes)
                 logger.info("Cache graphe prêt")
             except Exception as e:
                 logger.error("ERREUR warmup graphe: %s", e)
@@ -161,8 +166,8 @@ origins = [o.strip() for o in _cors_origines_env.split(",") if o.strip()] or [
     "http://localhost:5000",
     "http://localhost:3000",
     "http://localhost:19006",
-    "http://localhost:5002",
-    "http://127.0.0.1:5002",
+    "http://localhost:5004",
+    "http://127.0.0.1:5004",
 ]
 
 app.add_middleware(
@@ -173,6 +178,10 @@ app.add_middleware(
     allow_headers=["Authorization", "Content-Type", "X-Requested-With", "X-CSRF-Token",
                    "X-Request-ID", "X-Organization-Id", "Accept"],
 )
+
+# P0-23 : aucune réponse JSON ne révèle un chemin absolu du serveur.
+app.add_middleware(MasquageCheminsMiddleware)
+
 
 @app.middleware("http")
 async def catch_cancelled_error_middleware(request: Request, call_next):
@@ -487,14 +496,11 @@ def favicon():
     return Response(status_code=204)
 
 
-@app.get("/pricing", response_class=HTMLResponse)
-@app.get("/tarifs", response_class=HTMLResponse)
+@app.get("/pricing", include_in_schema=False)
+@app.get("/tarifs", include_in_schema=False)
 def page_pricing():
-    """Grille des tarifs et offres en Dinars Algériens (DZD)."""
-    landing_path = Path("templates/landing.html")
-    if landing_path.exists():
-        return HTMLResponse(content=landing_path.read_text(encoding="utf-8"))
-    return RedirectResponse(url="/#tarifs", status_code=302)
+    """P6-02 : plus de grille tarifaire publique — seule la Version Démo existe."""
+    return RedirectResponse(url="/#essai", status_code=302)
 
 
 # ============================================================
@@ -597,15 +603,19 @@ def ready_check(db=Depends(get_db)):
             {"status": "unhealthy", "checks": checks}, status_code=503)
 
     # 2. Redis (broker + rate-limit partagé) — non bloquant (repli mémoire)
-    try:
-        from api.core.rate_limit import _client_redis
-        client = _client_redis()
-        if client is not None and client.ping():
-            checks["redis"] = {"status": "ok"}
-        else:
-            _degrade("redis", "client indisponible ou pas de réponse")
-    except Exception as e:
-        _degrade("redis", str(e)[:200])
+    # P6-01 : mode Démo = pas de Redis (limiteur en mémoire), sonde ignorée.
+    if settings.est_mode_demo:
+        checks["redis"] = {"status": "ignoré", "detail": "mode démo"}
+    else:
+        try:
+            from api.core.rate_limit import _client_redis
+            client = _client_redis()
+            if client is not None and client.ping():
+                checks["redis"] = {"status": "ok"}
+            else:
+                _degrade("redis", "client indisponible ou pas de réponse")
+        except Exception as e:
+            _degrade("redis", str(e)[:200])
 
     # 3. Stockage artefacts — sonde écriture/suppression d'une clé technique
     try:
@@ -619,15 +629,18 @@ def ready_check(db=Depends(get_db)):
         _degrade("storage", str(e)[:200])
 
     # 4. Worker Celery joignable — non bloquant (les jobs restent 'pending')
-    try:
-        from workers.celery_app import celery_app
-        reponses = celery_app.control.inspect(timeout=1.0).ping() or {}
-        if reponses:
-            checks["celery_workers"] = {"status": "ok", "workers": len(reponses)}
-        else:
-            _degrade("celery_workers", "aucun worker ne répond au ping")
-    except Exception as e:
-        _degrade("celery_workers", str(e)[:200])
+    if settings.est_mode_demo:
+        checks["celery_workers"] = {"status": "ignoré", "detail": "mode démo (tâches en processus)"}
+    else:
+        try:
+            from workers.celery_app import celery_app
+            reponses = celery_app.control.inspect(timeout=1.0).ping() or {}
+            if reponses:
+                checks["celery_workers"] = {"status": "ok", "workers": len(reponses)}
+            else:
+                _degrade("celery_workers", "aucun worker ne répond au ping")
+        except Exception as e:
+            _degrade("celery_workers", str(e)[:200])
 
     return {"status": pire, "checks": checks}  # degraded → 200 (service maintenu)
 
@@ -708,6 +721,7 @@ app.include_router(auth.router, prefix="/api/v1", tags=["Authentification & Mult
 app.include_router(auth_profile.router, prefix="/api/v1", tags=["Authentification — profil & clés API"])
 app.include_router(network_datasets.router, prefix="/api/v1", tags=["Réseau — datasets"])
 app.include_router(network_geo.router, prefix="/api/v1", tags=["Réseau — geo"])
+app.include_router(network_export_geojson.router, prefix="/api/v1", tags=["Réseau — export GeoJSON"])
 app.include_router(network_raccordement.router, prefix="/api/v1", tags=["Réseau — raccordement orphelins"])
 app.include_router(network.router, prefix="/api/v1", tags=["Réseau"])
 app.include_router(simulations.router, prefix="/api/v1", tags=["Simulations"])
@@ -731,7 +745,9 @@ app.include_router(mnt.router, prefix="/api/v1", tags=["MNT / DEM"])
 app.include_router(audit.router, prefix="/api/v1", tags=["Traçabilité / Audit"])
 app.include_router(jobs.router, prefix="/api/v1", tags=["Jobs & Tâches Asynchrones"])
 app.include_router(artifacts.router, prefix="/api/v1", tags=["Artefacts & Stockage"])
-app.include_router(licensing.router, prefix="/api/v1", tags=["Licences & Facturation B2B/B2G"])
+# Offres B2B/B2G masquées en mode Démo (API orpheline, 404).
+if not settings.est_mode_demo:
+    app.include_router(licensing.router, prefix="/api/v1", tags=["Licences & Facturation B2B/B2G"])
 app.include_router(admin.router, prefix="/api/v1", tags=["Console Opérateur SuperAdmin"])
 app.include_router(organization.router, prefix="/api/v1", tags=["Gestion d'Organisation & Équipe"])
 app.include_router(apports.router, prefix="/api/v1", tags=["Apports de temps sec (DWF)"])
@@ -740,6 +756,7 @@ app.include_router(apports_write.router, prefix="/api/v1", tags=["Apports DWF �
 app.include_router(garde_fou.router, prefix="/api/v1", tags=["Garde-fou hydraulicien"])
 app.include_router(aux_layers.router, prefix="/api/v1", tags=["Couches SIG satellite"])
 app.include_router(extractions.router, prefix="/api/v1", tags=["Extraction par pochoir"])
+app.include_router(mapping_colonnes.router, prefix="/api/v1", tags=["Réseau — mapping colonnes"])
 
 # Compat : reset_layers_cache est defini dans api/routes/layers.py
 from api.routes.layers import reset_layers_cache  # noqa: F401,E402

@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-27
+Date de modification : 2026-12-10
 Objet : Endpoints de validation et d'application des correctifs topologiques
 ================================================================================
 """
@@ -139,27 +139,3 @@ def correction_manuelle(
         db.commit()
         return {"status": "success", "message": f"{modifications} champ(s) mis a jour pour {fid}"}
     return {"status": "info", "message": "Aucune modification apportee"}
-
-
-
-
-@router.post("/automatique")
-def correction_automatique(
-    ctx: TenantContext = Depends(require_role("engineer")),
-    db: Session = Depends(get_db)
-):
-    """
-    Batch repair for obvious topology issues for the active organization.
-    """
-    conduites = db.query(Canalisation).filter(
-        Canalisation.org_id == ctx.org_id,
-        (Canalisation.id_amont is None) | (Canalisation.id_amont == "")
-    ).limit(50).all()
-
-    corrections_faites = 0
-    for conduite in conduites:
-        conduite.id_amont = "FIX_AUTO_AMONT"
-        corrections_faites += 1
-
-    db.commit()
-    return {"status": "success", "message": f"{corrections_faites} conduites corrigees automatiquement."}

@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-04-20
- * Date de modification : 2026-12-01
+ * Date de modification : 2026-12-12
  * Objet : Initialisation des calques réseau, styles graphiques et infobulles des ouvrages
  * ================================================================================
  */
@@ -25,7 +25,7 @@ function chargerDonneesInitiales() {
 
             // Montrer l'overlay de chargement bloquant : il reste affiché
             // jusqu'à la fin réelle de la sectorisation (failsafe 15 min).
-            montrerChargement(true, 'Chargement du projet et du réseau…', 15 * 60 * 1000);
+            montrerChargement(true, 'Lecture du réseau du projet (conduites, regards, ouvrages) dans le GeoPackage…', 15 * 60 * 1000);
 
             // === NETTOYAGE : sauvegarder l'état du réseau courant et tout vider ===
             const reseauActuel = (window._rawNetworkData && window._rawNetworkData.project_name)
@@ -68,7 +68,7 @@ function chargerDonneesInitiales() {
                     return r.json();
                 })
                 .then(d => {
-                    console.log('Données:', d.compteurs);
+                    if (window.annoncerReseauRecu) window.annoncerReseauRecu(d.compteurs); // P3-49 (remplace le console.log)
                     window._rawNetworkData = d;
 
                     // Mode local (réseau sans projection) : basculer le CRS
@@ -412,7 +412,7 @@ function chargerDonneesInitiales() {
                     
                     // 1. Partitionnement et tracé automatique immédiat des bassins versants (Exutoires)
                     if (window.majMessageChargement) {
-                        window.majMessageChargement('Analyse topologique et sectorisation des bassins versants…');
+                        window.majMessageChargement('Découpage du réseau en bassins versants, en remontant depuis chaque exutoire…');
                     }
                     if (typeof window.lancerPartitionnementBassins === 'function') {
                         window.lancerPartitionnementBassins(function(clusterData) {
@@ -427,34 +427,9 @@ function chargerDonneesInitiales() {
                                 if (window._resolverChargementReseau) window._resolverChargementReseau();
                                 return;
                             }
-                            // Rouvrir sur le dernier bassin consulté (par projet) s'il existe
-                            let aRestaureBassin = false;
-                            if (typeof window.restaurerDernierBassin === 'function') {
-                                try {
-                                    aRestaureBassin = !!window.restaurerDernierBassin();
-                                } catch (_) {}
-                            }
-
-                            // 3. Charger et restituer la dernière simulation SEULEMENT si aucun bassin spécifique n'a été restauré
-                            if (!aRestaureBassin) {
-                                if (window.majMessageChargement) {
-                                    window.majMessageChargement('Restauration de la dernière simulation…');
-                                }
-                                if (typeof chargerDerniereSimulation === 'function') {
-                                    chargerDerniereSimulation();
-                                }
-                            }
-                            // Met à jour le badge « N BV » avec le nombre
-                            // réel de bassins sectorisés (fini le « -- »).
-                            if (typeof window.mettreAJourIndicateurBassin === 'function') {
-                                window.mettreAJourIndicateurBassin(null, {});
-                            }
-                            montrerChargement(false);
-                            if (window._resolverChargementReseau) window._resolverChargementReseau();
-                            // Vérifier si une simulation est restaurée et réactiver les boutons si nécessaire
-                            if (typeof _desactiverBoutonsHydro === 'function') {
-                                setTimeout(() => _desactiverBoutonsHydro(), 500);
-                            }
+                            // Restauration du dernier bassin ou de la dernière simulation, voile
+                            // maintenu jusqu'à leur affichage (P3-48, carte_reseau_etat.js).
+                            window.finaliserChargementReseau();
                         }, null, false, false);
                     } else {
                         if (!window._chargementSnapshotEnCours && typeof chargerDerniereSimulation === 'function') {

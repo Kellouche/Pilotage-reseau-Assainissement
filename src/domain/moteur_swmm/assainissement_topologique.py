@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-08
+Date de modification : 2026-12-12
 Objet : Résolution altimétrique et assainissement topologique pour solveur SWMM 5.2
 ================================================================================
 """
@@ -15,6 +15,7 @@ import geopandas as gpd
 import networkx as nx
 import numpy as np
 import pandas as pd
+from src.domain.altimetrie_diagnostic import diagnostiquer_cotes, libelle_pente_uniforme
 from src.domain.moteur_swmm.constants import _clean_node_id
 
 logger = logging.getLogger("swmm_platform.moteur_swmm.assainissement_topologique")
@@ -32,6 +33,22 @@ def _profondeur_regard_bornee(row) -> float:
         return 2.0
     prof, _ = sanitiser_profondeur_m(brut)
     return prof if prof is not None else 2.0
+
+
+def _troncons_longueurs(canalisations: gpd.GeoDataFrame) -> List[Tuple[str, str, Optional[float]]]:
+    """(amont, aval, longueur m) de chaque conduite — longueur attributaire,
+    sinon géométrique (même règle que la propagation de pente)."""
+    troncons: List[Tuple[str, str, Optional[float]]] = []
+    for _, pipe in canalisations.iterrows():
+        l_cand = pipe.get("Longeur") or pipe.get("LONGUEUR") or pipe.get("Longueur") or pipe.get("length")
+        try:
+            longueur = float(l_cand) if l_cand and float(l_cand) > 0 else None
+        except (TypeError, ValueError):
+            longueur = None
+        if longueur is None and getattr(pipe, "geometry", None) is not None and not pipe.geometry.is_empty:
+            longueur = float(pipe.geometry.length)
+        troncons.append((_clean_node_id(pipe.get("ID_AMONT")), _clean_node_id(pipe.get("ID_AVAL")), longueur))
+    return troncons
 
 
 def _resoudre_altimetrie_noeuds(
@@ -121,7 +138,7 @@ def _resoudre_altimetrie_noeuds(
             # → voisin terrain le plus proche (ou médiane si sans coords)
             _codes_reseau = set(_coords_tous) | set(elevations.keys())
             for _, _p in canalisations.iterrows():
-                for _col in ("ID_AMANT", "ID_AVAL"):
+                for _col in ("ID_AMONT", "ID_AVAL"):
                     _cid = _clean_node_id(_p.get(_col))
                     if _cid:
                         _codes_reseau.add(_cid)
@@ -164,7 +181,10 @@ def _resoudre_altimetrie_noeuds(
         except Exception as _terr_err:
             logger.warning("Mode altimétrie terrain indisponible, repli pente : %s", _terr_err)
 
-    # Colonnes à VRAIE sémantique altimétrique uniquement.
+    # Cotes réelles du SIG (colonne retenue ci-dessus). P2-33 : ce test avait
+    # disparu avec l'option C (2533106) — le bloc était imbriqué dans le mode
+    # terrain, si bien que les cotes SIG n'étaient jamais utilisées.
+    if col_trouvee:
         for idx, r in regards.iterrows():
             nid = _clean_node_id(r.get("Code"), fallback=f"REG_{idx+1}")
             val = float(r[col_trouvee]) if pd.notna(r[col_trouvee]) else 100.0
@@ -194,6 +214,12 @@ def _resoudre_altimetrie_noeuds(
                 elif r_id == outfall_code and elevations:
                     elevations[r_id] = round(min(elevations.values()) - 1.0, 3)
 
+        # P2-33 : des cotes présentes ne sont pas forcément mesurées — une
+        # pente quasi identique sur tout le réseau trahit une altimétrie
+        # générée ; le libellé le dit (garde-fou et rapport le reprennent).
+        diag = diagnostiquer_cotes(elevations, _troncons_longueurs(canalisations))
+        if diag["statut"] == "uniforme":
+            return elevations, libelle_pente_uniforme(col_trouvee, diag)
         return elevations, f"Données réelles SIG ({col_trouvee})"
 
     # Pas de données altimétriques valides dans le SIG

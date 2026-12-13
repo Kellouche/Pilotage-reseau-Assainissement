@@ -123,7 +123,7 @@
 
 ```
 api/
-  main.py                          Application FastAPI (port 5002)
+  main.py                          Application FastAPI (port 5004 en développement)
   routes/
     network.py                     Upload GPKG/INP, benchmarks EPA, regards, conduites, rejets
     aux_layers.py                  Upload couches satellites (.shp, .gpkg, .zip), altimétrie IDW

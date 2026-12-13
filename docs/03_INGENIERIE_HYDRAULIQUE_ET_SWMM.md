@@ -94,6 +94,26 @@ $$f(t) = f_c + (f_0 - f_c) e^{-k t}$$
 
 Injection multi-profils (domestique, industriel, continu) avec réconciliation GPKG et sélecteur cartographique — endpoints `/api/v1/apports/*` (voir Doc 2 §4.7).
 
+### 2.4 Morphologie du bassin et transformation pluie-débit (P2-39)
+
+Chaque simulation produit `kpis.morphologie_bassin` (`src/domain/morphologie_bassin.py`, `transformation_pluie_debit.py`), calculé sur le **bassin modélisé** (bassin + zone tampon simulés) à partir du `.inp` exécuté et des vitesses SWMM ; les simulations antérieures le reçoivent à la consultation, recalculé depuis leur `.inp` conservé.
+
+- **Forme** : indice de compacité de Gravelius $K_c = 0{,}28\,P/\sqrt{A}$ (P en km, A en km²), rectangle équivalent, facteur de forme de Horton $R_f = A/L_b^2$, coefficient d'allongement $M = L/\sqrt{A}$ ($L$ = plus long cheminement hydraulique).
+- **Réseau** : plus long des plus courts chemins jusqu'à l'exutoire principal, dénivelé, pente pondérée $I = (\sum L_i / \sum L_i/\sqrt{I_i})^2$, densité de réseau.
+- **Temps de concentration** : $t_c = t_e + \sum L_i/V_i$ — temps d'entrée par onde cinématique (HEC-22, SI : $t_e = 6{,}943\,i^{-0,4}(nL/\sqrt{S})^{0,6}$) + parcours réseau avec les vitesses maximales SWMM. Kirpich ($t_c = 0{,}0195\,L^{0,77}S^{-0,385}$) est donné pour comparaison avec son domaine (≤ 45 ha, pente 3–10 %). La formule de Desbordes n'est pas utilisée : ses coefficients n'ont pas pu être vérifiés sur une source primaire.
+- **Décalages** : pic à pic mesuré depuis le **centre** du bloc de pluie de pointe (une pluie SWMM au pas Δt tient sa valeur de t à t+Δt), avec sa résolution ±(Δt/2 + pas de l'hydrogramme/2) ; décalage **barycentrique** (centre de masse du hyétogramme → de l'hydrogramme), indépendant du pas de la pluie.
+
+Mesures sur le réseau « Ville » (pluie de projet au pas de 15 min, 2026-12-12) :
+
+| Exutoire du bassin | A modélisée (ha) | $K_c$ | L (m) | $t_c$ (min) | Pic à pic (min) | Barycentrique (min) |
+|---|---|---|---|---|---|---|
+| 23 | 5,97 | 2,08 | 803 | 13,4 | 6,5 ± 8,0 | 12,6 |
+| 166 | 10,29 | 1,97 | 680 | 10,5 | 7,5 ± 8,0 | 11,0 |
+| 64_ouvrages_speciaux_346940 | 19,20 | 2,05 | 709 | 11,7 | 6,5 ± 8,0 | 14,9 |
+| 76 | 88,92 | 2,12 | 1 633 | 19,7 | 7,5 ± 8,0 | 18,9 |
+
+Lecture : le décalage pic à pic est le même pour tous les bassins (≈ 7 min) parce que $t_c$ est du même ordre que le pas de la pluie — le pic de débit suit le bloc de pointe ; seul le décalage barycentrique traduit la taille et la forme du bassin. Sur ce jeu, 97 % des conduites ont une pente de 1,00 % (cotes radier reconstituées) et tous les sous-bassins ont une pente de 0,50 % et 65 % d'imperméabilisation : la réponse de surface est la même d'un bassin à l'autre. Pente et largeur des sous-bassins issues du relief et pluie au pas de 5 min : P2-40.
+
 ---
 
 ## 3. Référentiel National Pluviométrique d'Algérie

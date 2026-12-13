@@ -149,9 +149,6 @@ MODULE_OBJECTS = {
     "scripts/db_check_sa.py": "Contrôle d'intégrité de la structure SQLAlchemy ORM",
     "scripts/generate_demo_network.py": "Génération d'un jeu de données synthétique pour le réseau de démonstration",
 
-    # Prototypes
-    "prototypes/hydraulic_tree_poc/run_trial.py": "Prototype d'arbre hydraulique et parcours orienté des graphes",
-
     # Workers
     "workers/__init__.py": "Package des workers asynchrones Celery",
     "workers/celery_app.py": "Instance et configuration de l'application Celery",

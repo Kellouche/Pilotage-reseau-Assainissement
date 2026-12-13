@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-12-02
-Date de modification : 2026-12-03
+Date de modification : 2026-12-10
 Objet : Paramétrage hydrologique par projet (P2-14) — Horton (f0, fc, k),
         taux d'imperméabilisation, pente et largeur des sous-bassins,
         buffer. Persisté sur projects.hydro_config ; les défauts du moteur
@@ -139,7 +139,10 @@ def resoudre_hydro_params(
                 provenance[cle] = "defaut"
             else:
                 try:
-                    valeur_importee = float(hydro_importes.get(cle))
+                    valeur_brute = hydro_importes.get(cle)
+                    if valeur_brute is None:
+                        raise TypeError("valeur importée absente")
+                    valeur_importee = float(valeur_brute)
                     identique_import = abs(params[cle] - valeur_importee) < 1e-9
                 except (TypeError, ValueError):
                     identique_import = False

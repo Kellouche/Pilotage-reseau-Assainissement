@@ -3,8 +3,9 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-30
+Date de modification : 2026-12-12
 Objet : Endpoints de contrôle qualité topologique et audit de connectivité
+        (P2-32 : verdict réseau centralisé avec les regards isolés).
 ================================================================================
 """
 
@@ -15,7 +16,6 @@ from typing import Any, Dict, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
-from src.analyse_qualite_gpkg import analyser_qualite_gpkg
 
 from api.core.security import TenantContext, require_role
 from api.database import get_db
@@ -28,6 +28,8 @@ router = APIRouter(prefix="/qualite", tags=["Qualité réseau"])
 # api/services/qualite_cache_service.py et endpoints dans
 # qualite_scores.py / qualite_conduites.py (règle modularité ≤600 lignes).
 # ---------------------------------------------------------------------------
+from src.domain.qualite_regards_isoles import calculer_verdict_qualite
+
 from api.services.qualite_cache_service import (  # noqa: F401
     STATUTS_ANOMALIE_VALIDES,
     _appliquer_statuts_anomalies,
@@ -238,9 +240,13 @@ async def analyser_qualite_reseau(
 
     try:
         contexte_terrain = _construire_contexte_terrain_qualite(db, ctx)
+        # P2-32 : graphe + audit exécutés dans le thread de travail (la
+        # construction du graphe est bloquante) ; graphe en cache partagé,
+        # même instance que /network/orphelins.
+        from api.routes.clusters import executer_audit_qualite
         rapport = await asyncio.to_thread(
-            analyser_qualite_gpkg, gpkg_target, project_name, contexte_terrain,
-            cfg_qualite)
+            executer_audit_qualite, gpkg_target, project_name,
+            contexte_terrain, cfg_qualite)
         rapport["_empreinte_aux"] = empreinte_aux
         rapport["_empreinte_config"] = emp_config
 
@@ -270,13 +276,19 @@ def diagnostic_tunnel(
     Endpoint allégé pour le tunnel de préparation.
     Renvoie le résumé des anomalies topologiques.
     """
+    vide: Dict[str, Any] = {"anomalies_count": 0, "orphelins_count": 0, "anomalies": []}
     try:
-        # Forcer la reconstruction pour avoir les anomalies fraîches
-        from api.routes.clusters import _get_graph, _reset_graph_cache
-        _reset_graph_cache()
-        G = _get_graph(db, org_id=ctx.org_id)
+        # Graphe résolu sur le GPKG actif de l'organisation. Son cache est
+        # content-adressé (SHA-256 du fichier) : un réseau modifié donne une
+        # nouvelle clé, inutile de vider le cache — l'ancien
+        # _reset_graph_cache() purgeait celui de TOUTES les organisations.
+        from api.routes.clusters import _get_graph
+        gpkg_path, _ = get_active_project_and_gpkg(db, ctx)
+        if gpkg_path is None or not gpkg_path.exists():
+            return vide
+        G = _get_graph(str(gpkg_path))
         if not G:
-            return {"anomalies_count": 0, "orphelins_count": 0, "anomalies": []}
+            return vide
 
         anomalies_topologiques = G.graph.get('anomalies_topologiques', [])
 
@@ -294,10 +306,11 @@ def diagnostic_tunnel(
             "orphelins_count": sum(1 for a in formatted_anomalies if a['type'] == 'noeud_orphelin'),
             "anomalies": formatted_anomalies
         }
-    except Exception as e:
-        import traceback
-        traceback.print_exc()
-        raise HTTPException(status_code=500, detail=str(e))
+    except Exception:
+        # Pas de texte d'exception renvoyé au client (fuite d'information).
+        logger.exception("Diagnostic qualité en échec")
+        raise HTTPException(status_code=500,
+                            detail="Diagnostic qualité indisponible")
 
 
 async def _assurer_rapport(db: Session, ctx: TenantContext, force_refresh: bool = False) -> Dict[str, Any]:
@@ -306,8 +319,8 @@ async def _assurer_rapport(db: Session, ctx: TenantContext, force_refresh: bool 
 
     gpkg_target, project_name = get_active_project_and_gpkg(db, ctx)
     if not gpkg_target or not gpkg_target.exists():
-        if _cache_qualite.get("rapport") is not None:
-            return _appliquer_statuts_anomalies(_cache_qualite["rapport"], db, ctx)
+        # P0-19 : jamais de repli sur le cache global (rapport d'une autre
+        # organisation possible) — stealth 404.
         raise HTTPException(
             status_code=404,
             detail="Aucun fichier réseau GeoPackage actif trouvé pour l'organisation."
@@ -362,9 +375,12 @@ async def _assurer_rapport(db: Session, ctx: TenantContext, force_refresh: bool 
 
     # 3. Recalcul complet via moteur V2.1
     contexte_terrain = _construire_contexte_terrain_qualite(db, ctx)
+    # P2-32 : graphe + audit dans le thread de travail (construction du
+    # graphe bloquante), graphe servi par le cache partagé.
+    from api.routes.clusters import executer_audit_qualite
     rapport = await asyncio.to_thread(
-        analyser_qualite_gpkg, gpkg_target, project_name, contexte_terrain,
-        cfg_qualite)
+        executer_audit_qualite, gpkg_target, project_name,
+        contexte_terrain, cfg_qualite)
     rapport["_empreinte_aux"] = empreinte_aux
     rapport["_empreinte_config"] = emp_config
     _sauvegarder_cache_disque(gpkg_target, rapport)
@@ -540,20 +556,6 @@ async def get_synthese_qualite(
     # Verdict : le pire score déterministe de TOUTES les dimensions
     # disponibles pilote le verdict (altimétrie incluse quand le contexte
     # terrain existe — score_qualite est alors un vrai pourcentage).
-    scores_durs = [s for s in (topologie, hydraulique, completude, geometrie, score_alti)
-                   if s is not None]
-    score_pire = min(scores_durs) if scores_durs else None
-    seuil_conforme = seuils_q.get("verdict_conforme_min", 95.0)
-    seuil_surveillance = seuils_q.get("verdict_surveillance_min", 80.0)
-    if score_pire is None:
-        verdict = "indetermine"
-    elif score_pire >= seuil_conforme:
-        verdict = "conforme"
-    elif score_pire >= seuil_surveillance:
-        verdict = "a_surveiller"
-    else:
-        verdict = "action_requise"
-
     # Fraîcheur : l'audit est « obsolète » si le réseau ou la config a
     # changé depuis sa production (empreintes comparées au cache) —
     # même règle que /qualite/resume.
@@ -570,14 +572,15 @@ async def get_synthese_qualite(
     except Exception:
         obsolete = None
 
-    # Verrou « conforme » : anomalies critiques ou déconnexions spatiales
-    # (identifiants d'extrémités suspects → modèle non fiable) interdisent
-    # le verdict favorable même si les scores agrégés restent bons.
-    if verdict == "conforme" and (
-        par_severite.get("critique", 0) > 0
-        or par_categorie.get("deconnexions_spatiales", 0) > 0
-    ):
-        verdict = "a_surveiller"
+    # Verdict réseau unique (P2-32, src/domain/qualite_regards_isoles.py) :
+    # pire score des dimensions, verrou « conforme » (critique ou
+    # déconnexions spatiales) et plafond regards isolés (seuil en % des
+    # regards, configurable). Même fonction que la synthèse légère.
+    _verdict_resultat = calculer_verdict_qualite(
+        scores, anomalies, stats.get("nb_regards") or 0, seuils_q,
+        rapport.get("controles"))
+    verdict = _verdict_resultat["verdict"]
+    evaluation_regards_isoles = _verdict_resultat["regards_isoles"]
 
     # Top 3 actions : catégories actives triées par impact (sévérité pondérée)
     poids_sev = cfg_qualite.get("poids_severite") or {"critique": 4, "majeure": 3, "mineure": 1, "informatif": 0}
@@ -604,6 +607,7 @@ async def get_synthese_qualite(
         "capacite_debit": "Contrôler la capacité de débit des tronçons",
         "donnees_manquantes": "Compléter l'altimétrie (campagne topo / récolement)",
         "identifiants_dupliques": "Dédupliquer les codes d'identification des nœuds",
+        "regards_isoles": "Raccorder les regards isolés (aucune conduite connectée)",
     }
     top_actions = [
         {
@@ -642,6 +646,11 @@ async def get_synthese_qualite(
                 "elements_penalises": (scores.get(dim) or {}).get("elements_penalises"),
                 "elements_evalues": (scores.get(dim) or {}).get("elements_evalues"),
                 "total_anomalies": (scores.get(dim) or {}).get("total_anomalies"),
+                # P2-32 : deux populations pour la topologie (P2-10).
+                "conduites_evaluees": (scores.get(dim) or {}).get("conduites_evaluees"),
+                "conduites_penalisees": (scores.get(dim) or {}).get("conduites_penalisees"),
+                "regards_evalues": (scores.get(dim) or {}).get("regards_evalues"),
+                "regards_penalises": (scores.get(dim) or {}).get("regards_penalises"),
             }
             for dim in ("topologie", "hydraulique", "completude", "geometrie", "altimetrie")
         },
@@ -659,6 +668,8 @@ async def get_synthese_qualite(
             "par_categorie": par_categorie,
         },
         "connectivite": stats.get("connectivite"),
+        "regards_isoles": evaluation_regards_isoles,
+        "controle_regards_isoles": _verdict_resultat["controle"],
         "top_actions": top_actions,
         # Traçabilité : seuils et grille de poids effectivement appliqués
         # (défauts ou surcharges du projet — voir GET /qualite/config).

@@ -75,7 +75,7 @@ documents sources conservés pour traçabilité dans `_archive_historique/`
 - **« Je découvre le produit »** (15 min) : `01` §1 → §3 → §4, puis `04` §1 pour lancer l'API.
 - **« Je dois intégrer l'API »** : `02` §1 → §3 → §4 (endpoint par endpoint), `02` §5 si mobile.
 - **« Je dois auditer un modèle hydraulique »** : `03` §5 (connectivité) → §6 (restauration `.inp`) → §7 (réconciliation) → `02` §4 (endpoint `/simulations/reconciliation`).
-- **« Je prends la main sur le code »** : `04` §1 → §4 (inventaire du dépôt) → `AGENTS.md` à la racine (règles opérationnelles).
+- **« Je prends la main sur le code »** : `04` §1 → §4 (inventaire du dépôt) → `CLAUDE.md` à la racine (règles opérationnelles) et `.claude/projet/` (vision, feuille de route, carte du code).
 
 ## Comment tirer le meilleur profit de chaque document
 

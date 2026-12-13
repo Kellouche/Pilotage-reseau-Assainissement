@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-24
-Date de modification : 2026-11-27
+Date de modification : 2026-12-12
 Objet : Endpoint GET /simulations/profil-en-long — profil en long hydraulique
         HGL (Phase 6.A), extrait de api/routes/simulations.py (découpage 600 lignes)
 ================================================================================
@@ -15,6 +15,7 @@ from typing import Any, Dict, Optional
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
+from api.core.modules_souscrits import JALONS_MODULE_B, module_actif
 from api.core.security import TenantContext, get_tenant_context
 from api.database import get_db
 
@@ -34,7 +35,10 @@ from api.routes.simulations_profil_etapes_suite import (
 )
 
 # Topo GPKG mutualisée (aussi utilisée par /recherche-element).
-from api.services.profil_topo_service import _charger_topo_pour_profil
+from api.services.profil_topo_service import (  # noqa: F401 — _terrain_aux_pour_profil ré-exporté
+    _charger_topo_pour_profil,
+    _terrain_aux_pour_profil,
+)
 from api.services.simulation_service import (
     ContexteSimulationIntrouvable,
     ProjetAmbigu,
@@ -57,52 +61,6 @@ router = APIRouter(prefix="/simulations", tags=["Simulations — Profil en long"
 # ============================================================
 # PROFIL EN LONG HYDRAULIQUE (Phase 6.A)
 # ============================================================
-
-def _terrain_aux_pour_profil(db, org_id: str, proj, topo: Dict[str, Any]):
-    """
-    P3 (docs/SHP.md §7) — localise l'artefact `regards_terrain` de la couche
-    altimétrie satellite active pour ce projet.
-
-    Retourne None si : pas de projet, pas de couche altimétrie OK, ou si
-    l'artefact est estampillé sur une AUTRE version du GPKG réseau
-    (meta.gpkg_sha256 ≠ sha du GPKG du profil) — jamais de terrain
-    interpolé servi pour un réseau périmé.
-    """
-    if proj is None or not (topo or {}).get("gpkg_sha"):
-        return None
-    try:
-        from api.models import ProjectAuxLayer
-        from api.services import aux_altimetrie_service as alt
-
-        couches = (
-            db.query(ProjectAuxLayer)
-            .filter(
-                ProjectAuxLayer.project_id == proj.id,
-                ProjectAuxLayer.org_id == org_id,
-                ProjectAuxLayer.type == "altimetrie_points",
-                ProjectAuxLayer.statut == "ok",
-            )
-            .order_by(ProjectAuxLayer.created_at.desc())
-            .limit(3)
-            .all()
-        )
-        for c in couches:
-            art = alt.charger_regards_terrain(org_id, proj.id, c.id)
-            if not art:
-                continue
-            meta = art.get("meta") or {}
-            if meta.get("gpkg_sha256") != topo["gpkg_sha"]:
-                logger.info(
-                    "Profil : artefact regards_terrain de la couche %s périmé "
-                    "(sha %s ≠ GPKG %s) — ignoré.",
-                    c.id, str(meta.get("gpkg_sha256"))[:12], topo["gpkg_sha"][:12],
-                )
-                continue
-            return {"layer": c, "artefact": art, "meta": meta}
-    except Exception as e:
-        logger.warning("Profil : recherche terrain satellite impossible : %s", e)
-    return None
-
 
 @router.get("/profil-en-long")
 def get_profil_en_long(
@@ -221,9 +179,10 @@ def get_profil_en_long(
         import networkx as nx
         from src.domain.moteur_swmm.constants import _clean_node_id
 
-        # Topologie + index regards : servis par le cache mémoire
-        # (_charger_topo_pour_profil) — ~10 s de construction une seule fois
-        # par version de GPKG au lieu de chaque appel.
+        # Topologie + index regards : graphe PARTAGÉ du cache `_get_graph`
+        # (P3-33 — construit une seule fois, disque + préchauffage, plus de
+        # reconstruction propre au profil ni de copie à chaque appel) et
+        # index regards en cache mémoire/disque. G est en lecture seule.
         _topo = _charger_topo_pour_profil(active_gpkg)
         _lap("topo")
         node_index = _topo["node_index"]
@@ -240,6 +199,7 @@ def get_profil_en_long(
         terrain_par_code = ((terrain_aux or {}).get("artefact") or {}).get("regards") or {}
 
         if len(G.edges) == 0:
+            G = G.copy()  # ne jamais muter le graphe partagé du cache
             for idx, c in canalisations.iterrows():
                 u = _clean_node_id(c.get("ID_AMONT"))
                 v = _clean_node_id(c.get("ID_AVAL"))
@@ -511,7 +471,11 @@ def get_profil_en_long(
         _n_liens_radier = 0
         _n_contre_pentes = 0
 
+        _diag_b = module_actif(getattr(tenant, "org", None), "B")  # P0-22
+
         def _jalon(cible, type_, severite, message, **kw):
+            if not _diag_b and type_ in JALONS_MODULE_B:
+                return  # diagnostic d'autocurage : module B non souscrit
             a = {"type": type_, "severite": severite, "message": message, **kw}
             cible["anomalies"].append(a)
             anomalies_liste.append({

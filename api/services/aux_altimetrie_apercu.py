@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-11-27
+Date de modification : 2026-12-12
 Objet : Aperçu des cotes terrain projet (constantes, médiane, sanitisation, calcul) (extrait de services/aux_altimetrie_service.py)
 ================================================================================
 """
@@ -62,15 +62,52 @@ def calculer_apercu_terrain(regards_gdf, canalisations_gdf, artefact) -> Dict[st
     """
     import pandas as pd
 
+    # Colonne « profondeur radier » : mapping utilisateur (attrs posés par
+    # _charger_contexte_altimetrie) > proposition sémantique automatique
+    # (PROFRADI, Profondeur…) > repli historique « Profondeur ».
+    col_prof = ((getattr(regards_gdf, "attrs", None) or {})
+                .get("col_profondeur_radier"))
+    if col_prof not in regards_gdf.columns:
+        col_prof = None
+    if col_prof is None:
+        try:
+            from src.domain.colonnes_semantiques import proposer_mapping_couche
+            _prop = proposer_mapping_couche(
+                "regards", "Point", list(regards_gdf.columns))
+            _cand = (_prop.get("profondeur_radier") or {}).get("colonne")
+            col_prof = _cand if _cand in regards_gdf.columns else "Profondeur"
+        except Exception:
+            col_prof = "Profondeur"
+    if col_prof not in regards_gdf.columns:
+        col_prof = None
+
+    # Colonne identifiant du nœud : même logique (mapping > proposition).
+    col_id = ((getattr(regards_gdf, "attrs", None) or {})
+              .get("col_id_noeud"))
+    if col_id not in regards_gdf.columns:
+        col_id = None
+    if col_id is None:
+        try:
+            from src.domain.colonnes_semantiques import proposer_mapping_couche
+            _prop_id = proposer_mapping_couche(
+                "regards", "Point", list(regards_gdf.columns))
+            _cand_id = (_prop_id.get("id") or {}).get("colonne")
+            col_id = _cand_id if _cand_id in regards_gdf.columns else "Code"
+        except Exception:
+            col_id = "Code"
+    if col_id not in regards_gdf.columns:
+        col_id = None
+
     profondeurs = []
     regards = {}
     for _, r in regards_gdf.iterrows():
-        codes = _normaliser_code_regard([r.get("Code")])
-        code = codes[0] if len(codes) else ""
+        codes = _normaliser_code_regard([r.get(col_id)] if col_id else [])
+        code: str = str(codes[0]) if len(codes) else ""
         if not code:
             continue
         try:
-            prof = float(r.get("Profondeur")) if pd.notna(r.get("Profondeur")) else None
+            prof = (float(r.get(col_prof))
+                    if col_prof and pd.notna(r.get(col_prof)) else None)
         except (TypeError, ValueError):
             prof = None
         prof = _sanitiser_profondeur_m(prof) if prof is not None else None
@@ -97,6 +134,7 @@ def calculer_apercu_terrain(regards_gdf, canalisations_gdf, artefact) -> Dict[st
             continue
         nb_terrain += 1
         prof = info["profondeur"]
+        prof_utilisee: Optional[float]
         if prof is not None:
             nb_prof_reelle += 1
             prof_utilisee = prof
@@ -122,7 +160,7 @@ def calculer_apercu_terrain(regards_gdf, canalisations_gdf, artefact) -> Dict[st
     for _, c in _lignes_canas:
         us = _normaliser_code_regard([c.get("ID_AMONT")])
         vs = _normaliser_code_regard([c.get("ID_AVAL")])
-        u, v = (us[0] if us else ""), (vs[0] if vs else "")
+        u, v = (str(us[0]) if len(us) else ""), (str(vs[0]) if len(vs) else "")
         ru, rv = par_regard.get(u), par_regard.get(v)
         if not ru or not rv:
             continue

@@ -72,7 +72,7 @@
 | « référentiel ANRH / ONA » | `static/js/app/rapport_sections.js:162-166` |
 | Données : `data/referentiel_pluviometrie_algerie.json` | `src/domain/referentiel_pluvio.py:18` |
 
-**Statut : ⚠️ À vérifier.** L'ANRH produit bien des données hydro (pluviométrie, IDF) — la référence est plausible. Mais : (a) la provenance exacte des données du JSON (source, millésime, station) doit être documentée ; (b) « courbes IDF **officielles** » est une formulation forte — à nuancer si la source n'est pas contractualisée.
+**Statut : ⚠️ Non confirmé pour les valeurs du projet.** L'ANRH publie des données et bulletins pluviométriques, mais aucune pièce consultée ne confirme les paramètres IDF du JSON station par station. « Courbes IDF officielles » et « certifié » ne doivent pas être employés pour ces valeurs en l'absence de source primaire.
 
 ## 5. Valeurs « réglementaires » sans norme citée ❌/⚠️
 
@@ -119,3 +119,21 @@ Des seuils sont présentés comme « réglementaires » ou « de l'art » sans r
 3. **ONA** : quelles mentions sont du contexte client (garder) vs de la pseudo-norme (corriger) ? Y a-t-il un document interne ONA citable ?
 4. **ANRH** : la provenance des données IDF/pluviométrie est-elle documentable ?
 5. **Seuils d'autocurage** : les présenter comme « règles de l'art paramétrables » plutôt que « réglementaires » ?
+
+## 8. Vérification du référentiel pluviométrique — 2026-12-07
+
+### Sources consultées et portée
+
+| Source | Ce qu'elle établit | Ce qu'elle ne valide pas |
+|---|---|---|
+| [ANRH — Produits et études](https://anrh.dz/produits/) | L'ANRH produit des données hydroclimatiques, cartes et études. | Aucun paramètre Montana/IDF du JSON n'y est rattaché à une station, une série ou un rapport précis. |
+| [ANRH — Pluviométrie](https://anrh.dz/pluviometrie/) | Publication de bulletins/flashs pluviométriques datés. | Ce contenu n'est pas une série longue de maxima annuels ni un tableau IDF stationnel. |
+| Benhattab, Bouvier & Meddi (2014), [DOI 10.7202/1027805ar](https://doi.org/10.7202/1027805ar) | Étude évaluée par les pairs d'analyse fréquentielle régionale des maxima journaliers annuels dans le bassin du Chéliff. | Elle ne fournit pas les courbes subjournalières ni les coefficients IDF/Montana des stations de ce JSON. |
+| Taibi, Meddi & Mahé (2015), [DOI 10.5194/piahs-369-175-2015](https://doi.org/10.5194/piahs-369-175-2015) | Analyse des pluies extrêmes dans le bassin du Chéliff sur 1971–2010. | Son objet est journalier/régional, pas la validation des paramètres IDF 15 min et P4h du JSON. |
+| Touaibia et al. (2022), [DOI 10.1201/9781003262640-21](https://doi.org/10.1201/9781003262640-21) | Chapitre consacré à l'établissement de courbes IDF en Algérie. | Les informations publiques consultables ne permettent pas d'associer les valeurs du projet aux stations listées. |
+
+### Conclusion de provenance
+
+Le fichier [referentiel_pluviometrie_algerie.json](../data/referentiel_pluviometrie_algerie.json) contient 12 stations, des codes, coordonnées, périodes d'observation et paramètres numériques. Son historique de provenance n'est pas traçable : les mentions UHBC/ANRH/ONM et les intitulés de documents qui s'y trouvaient n'étaient pas accompagnés de rapports, d'identifiants de série, de tableaux ou de liens vérifiables. Les codes et périodes d'observation sont donc eux aussi à confirmer, pas seulement les valeurs d'intensité.
+
+Le référentiel et l'interface marquent désormais ces éléments **provisoires et non vérifiés**. Les données numériques n'ont pas été remplacées par une extrapolation. Les périodes de retour sans paramètres complets sont omises; une averse illustrative n'est plus présentée comme une pluie T=20 ans. Une confirmation de l'ANRH/ONM devra fournir, pour chaque station, le code officiel, la série et son millésime, la méthode fréquentielle, la courbe IDF/tabulation des durées et les coefficients de Montana.

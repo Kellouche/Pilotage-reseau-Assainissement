@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-27
+Date de modification : 2026-12-12
 Objet : Génération textuelle des blocs et sections de modélisation du fichier .INP
 ================================================================================
 """
@@ -29,6 +29,7 @@ from src.domain.moteur_swmm.sections_inp_etapes_suite import (
     _ecrire_conduits_frontieres,
     _ecrire_coordinates,
     _ecrire_polygones_et_report,
+    _ecrire_tags_virtuels,
     _finaliser_meta_inp,
     _lignes_entete_inp,
 )
@@ -313,7 +314,14 @@ def generer_lignes_sections_inp(
     outfall_elev = node_elevs.get(outfall_code, 100.0)
 
     creer_exutoire_dedie = True
-    actual_outfall_name = f"OUT_{outfall_code}"
+    # P2-36 : le préfixe OUT_ est un marqueur d'exutoire, pas un préfixe à
+    # empiler. Un exutoire déjà nommé OUT_* (réimport d'un .inp exporté)
+    # garde son nom : OUT_55 reste OUT_55 à chaque aller-retour, et aucun
+    # nœud terminal doublon n'est créé.
+    actual_outfall_name = (outfall_code if str(outfall_code).startswith("OUT_")
+                           else f"OUT_{outfall_code}")
+    if actual_outfall_name == outfall_code:
+        creer_exutoire_dedie = False
     terminal_outfall_elev = round(outfall_elev - 0.05, 3)
 
     lines.append("[JUNCTIONS]")
@@ -342,7 +350,7 @@ def generer_lignes_sections_inp(
         lines.append(f"{nid:<16} {z_rad:<10.3f} 2.000      0.000      0.000      0.000")
         noeuds_traites.add(nid)
 
-    if outfall_code not in noeuds_traites:
+    if outfall_code != actual_outfall_name and outfall_code not in noeuds_traites:
         lines.append(f"{outfall_code:<16} {outfall_elev:<10.3f} 2.000      0.000      0.000      0.000")
         noeuds_traites.add(outfall_code)
     lines.append("")
@@ -526,6 +534,12 @@ def generer_lignes_sections_inp(
         "lines": lines,
         "regards": regards,
     })
+
+    # ------------------------------------------------------------------
+    # P2-36 : marquage des raccordements VIRTUELS (hypothèses de
+    # simulation) pour que la réimportation ne les matérialise pas.
+    # ------------------------------------------------------------------
+    _ecrire_tags_virtuels(lines, racc_orph_valides)
 
     meta = _construire_meta_inp({
         "_conv": _conv,

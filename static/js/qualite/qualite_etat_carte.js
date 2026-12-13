@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-11-24
- * Date de modification : 2026-12-05 (tri alpha + compteur bassins visibles/total)
+ * Date de modification : 2026-12-11 (P0-19 : état « aucun réseau » sans requêtes 404 ; P2-32 : libellé regards isolés)
  * Objet : État global, initialisation carte Leaflet, chargement données et synthèse — extrait de templates/qualite.html (découpage 600 lignes)
  * ================================================================================
  */
@@ -38,6 +38,7 @@ function libelleCategorie(cat) {
         'orphelins_troncons': 'Tronçon isolé (hors réseau / sans exutoire)',
         'donnees_manquantes': 'Altimétrie incomplète (cotes/points topo)',
         'identifiants_dupliques': 'Identifiants dupliqués (pollution de données)',
+        'regards_isoles': 'Regard isolé (aucune conduite raccordée)',
         'discontinuites_pose': 'Discontinuité de pose (PROF_FE)',
         'incoherences_amont_aval': 'Incohérence radier NGF amont/aval',
         'geometries_invalides': 'Géométrie invalide',
@@ -63,7 +64,8 @@ const ACTION_PAR_CATEGORIE = {
     'discontinuites_pose': 'Vérifier la continuité de pose (profondeurs PROF_FE)',
     'capacite_debit': 'Contrôler la capacité de débit des tronçons',
     'donnees_manquantes': 'Compléter l\'altimétrie (campagne topo / récolement)',
-    'identifiants_dupliques': 'Dédupliquer les codes d\'identification des nœuds'
+    'identifiants_dupliques': 'Dédupliquer les codes d\'identification des nœuds',
+    'regards_isoles': 'Raccorder les regards isolés (aucune conduite connectée)'
 };
 let _topActionGlobalHtml = null;
 
@@ -192,6 +194,14 @@ async function chargerDonneesQualite(forceRefresh = false) {
         const token = localStorage.getItem('swmm_access_token');
         const headers = token ? { 'Authorization': `Bearer ${token}` } : {};
 
+        // P0-19 : une organisation sans réseau actif n'a pas d'audit qualité
+        // (le serveur répond 404, sans jamais servir celui d'une autre
+        // organisation) — état vide explicite au lieu de 3 requêtes en échec.
+        if (!(await organisationAReseauActif(headers))) {
+            afficherEtatSansReseau();
+            return;
+        }
+
         // Les 3 requêtes sont indépendantes : on les lance EN PARALLÈLE
         // (avant, elles étaient séquentielles → temps d'attente doublé
         // sur un réseau de plusieurs milliers d'anomalies).
@@ -278,9 +288,12 @@ async function chargerEtFusionnerOrphelins(headers, orpFournie) {
         // Compteur topologique : orphelins visibles dans le KPI dédié
         const topoEl = document.getElementById('kpi-topo-detail');
         if (topoEl && _orphelinsStats) {
+            const dTopo = ((currentSynthese || {}).scores_detail || {}).topologie || {};
             const resolu = currentSynthese && currentSynthese.connectivite
                 ? `Résolu: ${currentSynthese.connectivite.taux_resolution_pct ?? 0}% · ` : '';
-            topoEl.textContent = `${resolu}Orphelins: ${_orphelinsStats.noeuds_orphelins ?? 0} nœuds / ${_orphelinsStats.troncons_orphelins ?? 0} tronçons`;
+            // Deux populations, deux dénominateurs (P2-32).
+            topoEl.textContent = `${resolu}Conduites : ${dTopo.conduites_penalisees ?? 0}/${dTopo.conduites_evaluees ?? '--'}`
+                + ` · Regards isolés : ${_orphelinsStats.regards_isoles ?? 0}/${_orphelinsStats.regards_total ?? 0}`;
         }
         if (!currentAnomaliesGeoJSON || !Array.isArray(currentAnomaliesGeoJSON.features)) return;
 
@@ -388,12 +401,20 @@ function afficherSynthese(syn) {
         if (d.elements_penalises == null || d.elements_evalues == null) return '';
         return ` — ${_fmt(d.elements_penalises)} pénalisés / ${_fmt(d.elements_evalues)} évalués`;
     };
+    // Topologie : deux populations distinctes (conduites et regards isolés),
+    // chacune rapportée à son propre dénominateur (P2-32).
+    const _fmtTopo = () => {
+        const d = detail.topologie || {};
+        if (d.conduites_evaluees == null && d.regards_evalues == null) return '';
+        return ` · Conduites : ${_fmt(d.conduites_penalisees ?? 0)}/${_fmt(d.conduites_evaluees ?? 0)}`
+            + ` · Regards isolés : ${_fmt(d.regards_penalises ?? 0)}/${_fmt(d.regards_evalues ?? 0)}`;
+    };
     document.getElementById('kpi-score-topo').textContent = `${scores.topologie ?? '--'}%`;
     const topoDetail = document.getElementById('kpi-topo-detail');
     if (syn.connectivite) {
-        topoDetail.textContent = `Résolu: ${syn.connectivite.taux_resolution_pct ?? 0}%` + _fmtDenom('topologie');
+        topoDetail.textContent = `Résolu: ${syn.connectivite.taux_resolution_pct ?? 0}%` + _fmtTopo();
     } else {
-        topoDetail.textContent = _fmtDenom('topologie').trim();
+        topoDetail.textContent = _fmtTopo().replace(/^ · /, '');
     }
 
     const alti = syn.altimetrie || {};

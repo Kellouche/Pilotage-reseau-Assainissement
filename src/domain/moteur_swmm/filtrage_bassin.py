@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-12-03
+Date de modification : 2026-12-12
 Objet : Extraction et filtrage topologique du sous-réseau amont d'un bassin versant
 ================================================================================
 """
@@ -235,6 +235,7 @@ def extraire_sous_reseau_bassin(
 
         clean_target_nodes = set(_clean_node_id(x) for x in target_nodes)
         clean_target_nodes.add(_clean_node_id(target_ex_id))
+        deja_relie = False
         if est_deporte and valider_raccordement_deporte and regard_proche:
             clean_target_nodes.add(_clean_node_id(regard_proche))
 
@@ -249,6 +250,24 @@ def extraire_sous_reseau_bassin(
         canalisations = canalisations[c_filter].copy()
 
         if est_deporte and valider_raccordement_deporte and regard_proche:
+            # P2-36 : ne pas doubler un lien déjà présent. Si le regard proche
+            # est déjà raccordé à l'ouvrage (conduite réelle entre les deux,
+            # dans un sens ou l'autre), le raccordement virtuel n'ajoute rien :
+            # sinon le modèle porte deux conduites parallèles et la capacité
+            # est artificiellement doublée après réimport.
+            _paire = {_clean_node_id(regard_proche), _clean_node_id(target_ex_id)}
+            deja_relie = any(
+                {_clean_node_id(c.get("ID_AMONT")),
+                 _clean_node_id(c.get("ID_AVAL"))} == _paire
+                for _, c in canalisations.iterrows()
+            )
+            if deja_relie:
+                logger.info(
+                    "Raccordement virtuel ignoré : %s déjà relié à %s",
+                    regard_proche, target_ex_id)
+
+        if (est_deporte and valider_raccordement_deporte and regard_proche
+                and not deja_relie):
             geom_line = None
             if G_topo.has_node(regard_proche) and G_topo.has_node(target_ex_id):
                 p1 = G_topo.nodes[regard_proche].get('geometry')

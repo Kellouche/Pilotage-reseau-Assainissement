@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-09
+Date de modification : 2026-12-11
 Objet : Extracteur de séries temporelles depuis le fichier binaire SWMM .out (Phase 6.B)
 ================================================================================
 """
@@ -11,6 +11,8 @@ Objet : Extracteur de séries temporelles depuis le fichier binaire SWMM .out (P
 import logging
 import os
 from typing import Any, Dict, List, Optional
+
+from src.domain.moteur_swmm.lecteur_out_vectorise import SeriesOutVectorisees
 
 logger = logging.getLogger("swmm_platform.moteur_swmm.timeseries_extractor")
 
@@ -310,10 +312,15 @@ def enrichir_timeseries_pluie(ts: Dict[str, Any], sim_data: Dict[str, Any]) -> D
     total_outflow_vol_m3 = round(total_outflow_vol_m3, 1)
 
     # Surface et pluie totale
-    total_surface_ha = float(meta.get("total_area_ha") or meta.get("surface_totale_ha") or 117.67)
-    total_precip_mm = float(meta.get("pluvio_hauteur_totale_mm") or 53.23)
-    total_rain_vol_m3 = round(total_surface_ha * total_precip_mm * 10.0, 1)
-    runoff_coef = round(total_outflow_vol_m3 / total_rain_vol_m3, 2) if total_rain_vol_m3 > 0 else 0.65
+    # P2-31 : aucune valeur de repli inventée — une donnée absente reste None
+    # (affichée « -- »), jamais la surface ou la pluie d'un autre réseau.
+    _surf = meta.get("total_area_ha") or meta.get("surface_totale_ha")
+    _precip = meta.get("pluvio_hauteur_totale_mm")
+    total_surface_ha = float(_surf) if _surf else None
+    total_precip_mm = float(_precip) if _precip else None
+    total_rain_vol_m3 = (round(total_surface_ha * total_precip_mm * 10.0, 1)
+                         if total_surface_ha and total_precip_mm else None)
+    runoff_coef = round(total_outflow_vol_m3 / total_rain_vol_m3, 2) if total_rain_vol_m3 else None
     lag_time_min = max(0, peak_outflow_min - peak_rain_min)
 
     ts["rainfall_series"] = new_rainfall_series
@@ -382,6 +389,14 @@ def extraire_series_temporelles(out_path: str, max_steps: int = 200, inp_path: O
                 logger.warning("Aucun pas de temps dans le fichier .out: %s", out_path)
                 return {"status": "EMPTY", "steps": []}
 
+            # P3-31 — lecture vectorisée du .out en une passe (valeurs float32
+            # identiques au toolkit) ; repli sur pyswmm si format inattendu.
+            try:
+                lecteur = SeriesOutVectorisees(out, out_path)
+            except Exception as e_vec:
+                logger.warning("Lecture vectorisée du .out impossible (%s) — repli pyswmm", e_vec)
+                lecteur = out
+
             n_times = len(times)
             # Échantillonnage régulier pour ne pas dépasser max_steps
             step_skip = max(1, n_times // max_steps)
@@ -400,7 +415,7 @@ def extraire_series_temporelles(out_path: str, max_steps: int = 200, inp_path: O
             link_caps: Dict[str, Dict[Any, float]] = {}
             for lid in out.links.keys():
                 try:
-                    link_caps[lid] = out.link_series(lid, LinkAttribute.CAPACITY)
+                    link_caps[lid] = lecteur.link_series(lid, LinkAttribute.CAPACITY)
                 except Exception:
                     pass
 
@@ -417,7 +432,7 @@ def extraire_series_temporelles(out_path: str, max_steps: int = 200, inp_path: O
             node_floods: Dict[str, Dict[Any, float]] = {}
             for nid in out.nodes.keys():
                 try:
-                    node_floods[nid] = out.node_series(nid, NodeAttribute.FLOODING_LOSSES)
+                    node_floods[nid] = lecteur.node_series(nid, NodeAttribute.FLOODING_LOSSES)
                 except Exception:
                     pass
 
@@ -425,7 +440,7 @@ def extraire_series_temporelles(out_path: str, max_steps: int = 200, inp_path: O
             outfall_flows: Dict[str, Dict[Any, float]] = {}
             for nid in outfall_nodes:
                 try:
-                    outfall_flows[nid] = out.node_series(nid, NodeAttribute.TOTAL_INFLOW)
+                    outfall_flows[nid] = lecteur.node_series(nid, NodeAttribute.TOTAL_INFLOW)
                 except Exception:
                     pass
 
@@ -507,7 +522,7 @@ def extraire_series_temporelles(out_path: str, max_steps: int = 200, inp_path: O
             try:
                 inverts_inp = _extraire_inverts_noeuds_inp(inp_path)
                 node_hydraulics = _compiler_hydraulique_noeuds(
-                    out, sampled_indices, times, inverts_inp)
+                    lecteur, sampled_indices, times, inverts_inp)
             except Exception as e_h:
                 logger.warning("Extraction hydraulique nœuds impossible: %s", e_h)
                 node_hydraulics = {}

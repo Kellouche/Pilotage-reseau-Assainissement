@@ -20,10 +20,7 @@
                                 Enregistrer
                             </button>
                         </div>
-                        <small style="color:#94a3b8;font-size:0.7rem;display:block;margin-top:6px;line-height:1.4;">
-                            <i class="fas fa-info-circle me-1" style="color:#a78bfa;"></i>
-                            Valeurs <b>par défaut — à valider</b> : paramètres génériques du moteur, à confirmer par un hydraulicien pour le projet. Priorité : réglage de cette requête &gt; config projet &gt; défauts moteur.
-                        </small>
+                        <small style="color:#94a3b8;font-size:0.7rem;display:block;margin-top:6px;line-height:1.4;"><i class="fas fa-info-circle me-1" style="color:#a78bfa;"></i> Valeurs par défaut du moteur, à valider par un hydraulicien.</small>
                     </div>
                 </div>
 
@@ -33,14 +30,7 @@
                         <input type="checkbox" id="sim-chk-occupation-sol" style="width: 16px; height: 16px; accent-color: #fbbf24;">
                         <span><b>Imperméabilisation par occupation du sol</b> — % imperv par sous-bassin depuis la couche SIG</span>
                     </label>
-                    <small style="color: #94a3b8; font-size: 0.7rem; display: block; margin-top: 6px; margin-left: 26px; line-height: 1.45;">
-                        <i class="fas fa-map me-1" style="color: #fbbf24;"></i>
-                        Recouvre chaque sous-bassin Voronoï avec la couche auxiliaire
-                        <b>occupation du sol</b> (polygones classés) : le % imperméabilisation
-                        devient spatialement variable au lieu du % global. Classes non
-                        répertoriées et zones non couvertes → valeur par défaut (tracée).
-                        Laisse décoché pour le % global ci-dessus.
-                    </small>
+                    <small style="color: #94a3b8; font-size: 0.7rem; display: block; margin-top: 6px; margin-left: 26px; line-height: 1.45;"><i class="fas fa-map me-1" style="color: #fbbf24;"></i> % imperméabilisé variable par sous-bassin, depuis la couche d'occupation du sol. Décoché : % global.</small>
                 </div>
 
                 <!-- P2-16 — Pente des sous-bassins depuis le MNT -->
@@ -49,13 +39,7 @@
                         <input type="checkbox" id="sim-chk-pente-mnt" style="width: 16px; height: 16px; accent-color: #38bdf8;">
                         <span><b>Pente des sous-bassins depuis le MNT</b> — pente moyenne par polygone au lieu de la valeur fixe</span>
                     </label>
-                    <small style="color: #94a3b8; font-size: 0.7rem; display: block; margin-top: 6px; margin-left: 26px; line-height: 1.45;">
-                        <i class="fas fa-mountain me-1" style="color: #38bdf8;"></i>
-                        Ajuste un plan altimétrique (couche <b>points cotés</b> → grille IDW)
-                        dans chaque sous-bassin Voronoï : la pente SWMM devient spatiale.
-                        Zones sans couverture ou relief trop bruité → valeur de repli
-                        ci-dessus (tracée). Laisse décoché pour la pente fixe.
-                    </small>
+                    <small style="color: #94a3b8; font-size: 0.7rem; display: block; margin-top: 6px; margin-left: 26px; line-height: 1.45;"><i class="fas fa-mountain me-1" style="color: #38bdf8;"></i> Pente moyenne par polygone, depuis les points cotés. Décoché : pente fixe.</small>
                 </div>
 
                 <!-- P2-17 — Seuils du bilan de continuité -->
@@ -71,12 +55,7 @@
                             <input type="number" id="sim-seuil-cont-bloq" step="0.5" min="0" placeholder="5.0" style="width: 64px; padding: 4px 6px; background: rgba(15,23,42,0.7); border: 1px solid rgba(148,163,184,0.3); border-radius: 6px; color: #e2e8f0; font-size: 0.78rem;"> %
                         </label>
                     </div>
-                    <small style="color: #94a3b8; font-size: 0.7rem; display: block; margin-top: 6px; line-height: 1.45;">
-                        <i class="fas fa-info-circle me-1" style="color: #fda4af;"></i>
-                        Erreur de continuité max (routage + ruissellement) au-delà du seuil
-                        <b>avertissement</b> → badge orange ; au-delà du seuil
-                        <b>bloquant</b> → rapport <b>non certifiable</b>. Vide = défauts 2 % / 5 %.
-                    </small>
+                    <small style="color: #94a3b8; font-size: 0.7rem; display: block; margin-top: 6px; line-height: 1.45;"><i class="fas fa-info-circle me-1" style="color: #fda4af;"></i> Avertissement : badge orange. Bloquant : rapport non certifiable. Vide = 2 % / 5 %.</small>
                 </div>
 
                 <!-- P2-20 — Comparaison Avant/Après curage -->
@@ -85,12 +64,7 @@
                         <input type="checkbox" id="sim-chk-comparaison-etat" style="width: 16px; height: 16px; accent-color: #14b8a6;">
                         <span><b>Comparer Avant / Après curage</b> — relance le calcul à l'état nominal et compare les KPIs</span>
                     </label>
-                    <small style="color: #94a3b8; font-size: 0.7rem; display: block; margin-top: 6px; margin-left: 26px; line-height: 1.45;">
-                        <i class="fas fa-code-compare me-1" style="color: #14b8a6;"></i>
-                        Double la durée de calcul. Sans effet si l'état du réseau
-                        est nominal (aucune altération). Compare pics, volumes et
-                        indicateurs de saturation avant/après curage.
-                    </small>
+                    <small style="color: #94a3b8; font-size: 0.7rem; display: block; margin-top: 6px; margin-left: 26px; line-height: 1.45;"><i class="fas fa-code-compare me-1" style="color: #14b8a6;"></i> Double la durée de calcul. Sans effet si l'état du réseau est nominal.</small>
                 </div>
 
                 <!-- Option C — Altimétrie terrain (SHP.md §7bis) -->
@@ -99,10 +73,5 @@
                         <input type="checkbox" id="sim-chk-altimetrie-terrain" style="width: 16px; height: 16px; accent-color: #10b981;">
                         <span><b>Altimétrie terrain</b> — cotes radier estimées depuis la topo IDW (couche satellite)</span>
                     </label>
-                    <small style="color: #94a3b8; font-size: 0.7rem; display: block; margin-top: 6px; margin-left: 26px; line-height: 1.45;">
-                        <i class="fas fa-mountain me-1" style="color: #10b981;"></i>
-                        Remplace le repère synthétique (100 m + pente) par <b>z_terrain − profondeur</b>.
-                        Profondeurs manquantes → médiane réseau (signalée). Couverture ≥ 95 % exigée,
-                        sinon refus explicite. <b>Estimation — ≠ mesures radier.</b> Laisse décoché pour le comportement standard.
-                    </small>
+                    <small style="color: #94a3b8; font-size: 0.7rem; display: block; margin-top: 6px; margin-left: 26px; line-height: 1.45;"><i class="fas fa-mountain me-1" style="color: #10b981;"></i> Cotes radier estimées (≠ mesures). Couverture ≥ 95 % exigée.</small>
                 </div>

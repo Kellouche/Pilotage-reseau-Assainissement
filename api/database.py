@@ -3,12 +3,13 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-12-03
+Date de modification : 2026-12-13
 Objet : Gestionnaire de connexions PostgreSQL / PostGIS et SQLite local
 ================================================================================
 """
 
 import logging
+from pathlib import Path
 
 from config.settings import DATABASE_URL, env, is_test_runtime, settings
 from sqlalchemy import create_engine, event, text
@@ -54,7 +55,19 @@ else:
     # P1-34 : en production, PostgreSQL est OBLIGATOIRE — aucun repli
     # silencieux vers SQLite (démarrage refusé si la base est injoignable).
     # En development, repli SQLite avec avertissement visible.
-    if settings.app_env == "production":
+    if settings.est_mode_demo:
+        # P6-01 : mode Démo — SQLite direct sur volume persistant, sans
+        # tentative PostgreSQL ni repli silencieux.
+        Path(DATABASE_URL.replace("sqlite:///", "", 1)).parent.mkdir(
+            parents=True, exist_ok=True)
+        engine = create_engine(
+            DATABASE_URL,
+            echo=False,
+            future=True,
+            connect_args={"check_same_thread": False, "timeout": 30},
+        )
+        logger.info("Mode DEMO : SQLite %s", DATABASE_URL)
+    elif settings.app_env == "production":
         engine = create_engine(
             DATABASE_URL,
             echo=settings.sql_echo,
@@ -237,6 +250,11 @@ def init_db():
             "CREATE UNIQUE INDEX IF NOT EXISTS uq_license_revocations_hash ON license_revocations (token_hash)",
             "CREATE INDEX IF NOT EXISTS ix_license_revocations_jti ON license_revocations (jti)",
             # P2-23 — chaînage infalsifiable du journal d'audit (migration douce)
+            # P0-21 — mot de passe provisoire et invitations en attente
+            "ALTER TABLE users ADD COLUMN mot_de_passe_provisoire BOOLEAN NOT NULL DEFAULT false",
+            "ALTER TABLE memberships ADD COLUMN invitation_en_attente BOOLEAN NOT NULL DEFAULT false",
+            # P0-22 — modules souscrits (plan exploitation), NULL = tous
+            "ALTER TABLE organizations ADD COLUMN modules_souscrits JSON",
             "ALTER TABLE audit_logs ADD COLUMN chain_seq INTEGER",
             "ALTER TABLE audit_logs ADD COLUMN prev_hash VARCHAR(64)",
             "ALTER TABLE audit_logs ADD COLUMN entry_hash VARCHAR(64)",

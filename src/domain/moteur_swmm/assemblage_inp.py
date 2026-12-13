@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-12-03
+Date de modification : 2026-12-12
 Objet : Compilation et assemblage du modèle hydrodynamique au format standard EPA SWMM 5.2 (.INP)
 ================================================================================
 """
@@ -17,10 +17,10 @@ import geopandas as gpd
 from src.domain.hydrologie import GenerateurHydrologie
 from src.domain.moteur_swmm.assainissement_topologique import _assainir_topologie_swmm
 from src.domain.moteur_swmm.constants import (
-    SCENARIOS_PLUIE,
     TYPOLOGIES_OCCUPATION_SOL,
 )
 from src.domain.moteur_swmm.filtrage_bassin import extraire_sous_reseau_bassin
+from src.domain.moteur_swmm.progression import nombre_fr, signaler_etape
 from src.domain.moteur_swmm.sections_inp import generer_lignes_sections_inp
 
 logger = logging.getLogger("swmm_platform.moteur_swmm.assemblage_inp")
@@ -126,17 +126,19 @@ def assembler_modele_inp_impl(
         **gh_kwargs,
     )
     st_id = station_id or "chlef_anrh_siege"
-    try:
-        from src.domain.referentiel_pluvio import generer_scenarios_swmm_pour_station
-        scenarios_actifs = generer_scenarios_swmm_pour_station(st_id)
-    except Exception:
-        scenarios_actifs = dict(SCENARIOS_PLUIE)
+    from src.domain.referentiel_pluvio import generer_scenarios_swmm_pour_station
+    scenarios_actifs = generer_scenarios_swmm_pour_station(st_id)
 
     if scenario_personnalise and isinstance(scenario_personnalise, dict):
         scenarios_actifs[scenario_key] = scenario_personnalise
 
-    if scenario_key not in scenarios_actifs:
+    if scenario_key == "decennale_chlef_orage":
         scenario_key = "pluie_decennale"
+
+    if scenario_key not in scenarios_actifs:
+        raise ValueError(
+            f"Scénario {scenario_key} indisponible pour la station {st_id}"
+        )
 
     scen = scenarios_actifs[scenario_key]
     duree_sim = duree_heures if (duree_heures and duree_heures > 0) else scen["duree_heures"]
@@ -186,6 +188,9 @@ def assembler_modele_inp_impl(
     }
 
     # Filtrage du sous-réseau par bassin
+    signaler_etape(
+        f"Extraction du bassin dans le réseau ({nombre_fr(len(canalisations))} conduites, "
+        f"{nombre_fr(len(regards))} regards) et raccordement à son exutoire…", 70)
     (
         regards,
         canalisations,
@@ -207,6 +212,9 @@ def assembler_modele_inp_impl(
     )
 
     # Découpage hydrologique
+    signaler_etape(
+        f"Sous-bassins versants (Voronoï) : {nombre_fr(len(regards))} regards et "
+        f"{nombre_fr(len(canalisations))} conduites retenus pour le modèle (bassin et zone tampon)…", 73)
     sb_gdf = None
     cache_sub_path = Path(str(gpkg_path)).with_suffix(".subcatchments_cache.json")
     if cluster_id is None and cache_sub_path.exists():
@@ -313,6 +321,7 @@ def assembler_modele_inp_impl(
         conventions_inp = None
 
     # Génération des sections
+    signaler_etape("Écriture du modèle SWMM (.inp) : cotes, sections, pluie de projet…", 76)
     lines, meta = generer_lignes_sections_inp(
         regards=regards,
         canalisations=canalisations,
