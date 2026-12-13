@@ -25,3 +25,11 @@ Tâches **conservées par Claude Code** : décisions sur les quotas et la sécur
 | E-01 | Tests d'isolation multi-tenant de `GET /network/export/geojson` (organisation B ne reçoit jamais le réseau de A) | fait (relu par Claude Code) |
 | E-02 | Tests des cas limites du même export (aucun projet, projet archivé, GPKG absent, couche manquante, CRS non WGS84) | fait (relu par Claude Code) |
 | E-03 | Contre-lecture indépendante de la matrice de [AUDIT_OFFRE_BET.md](AUDIT_OFFRE_BET.md) : confirmer ou contredire chaque ligne avec la preuve (fichier:ligne), sans rien modifier | fait (relu par Claude Code) |
+
+## Lot F — agent extérieur (après le correctif de `/mnt/analyser-bassins`)
+
+| Id | Tâche | État |
+|---|---|---|
+| F-01 | Tests de non-régression de `POST /mnt/analyser-bassins` (MNT valide → 200 et contours GeoJSON non vides ; fichier absent → 404 ; raster sans CRS → 400 ; `contour_interval` différent ; cache `source=cache` puis `force_refresh`) | à remettre à l'agent |
+| F-02 | Tests d'accès de la même route : rôle viewer refusé, anonyme refusé, module C non souscrit → 404 ; constat consigné sur le paramètre `dem_path` (chemin serveur libre fourni par l'appelant, cache global partagé entre organisations) — **constat seulement, sans correction** | à remettre à l'agent |
+| F-03 | Test du défaut 6 : export GeoJSON d'un GPKG dont les couches ne portent pas exactement les noms « regards » / « canalisations » — résultat mesuré (xfail strict si l'export est vide) | à remettre à l'agent |
