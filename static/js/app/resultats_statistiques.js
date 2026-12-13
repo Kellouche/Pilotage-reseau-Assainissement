@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-04-20
- * Date de modification : 2026-12-12 (P2-15 : carte thématique affichée à l'exploration ; P3-38 : localisation des tronçons par regards d'extrémité, couches imbriquées ; P2-31 : Imax sans valeur de repli)
+ * Date de modification : 2026-12-13 (P2-15 : carte thématique affichée à l'exploration ; P3-38 : localisation des tronçons par regards d'extrémité, couches imbriquées ; P2-31 : Imax sans valeur de repli)
  * Objet : Mise à jour des indicateurs décisionnels, débits hydrologiques et KPIs SWMM
  * ================================================================================
  */
@@ -61,7 +61,8 @@ window.mettreAJourIndicateursEtKpisSimulation = function(data) {
                 const _durBanner = document.getElementById('sim-duree-alert-banner');
                 if (_durBanner) {
                     const _da = k.duree_adequation;
-                    if (_da && _da.statut && _da.statut !== 'non_evaluable') {
+                    // Seuls les cas à signaler sont affichés : une durée suffisante ne produit aucun message.
+                    if (_da && _da.statut && _da.statut !== 'non_evaluable' && _da.statut !== 'suffisante') {
                         const _conf = {
                             'insuffisante': { col: '#ef4444', bg: 'rgba(239,68,68,0.12)', icone: 'fa-exclamation-triangle', titre: 'Durée de calcul insuffisante' },
                             'limite':       { col: '#f59e0b', bg: 'rgba(245,158,11,0.12)', icone: 'fa-exclamation-circle',   titre: 'Durée de calcul limite' },

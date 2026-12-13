@@ -1,0 +1,115 @@
+/*
+================================================================================
+Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
+Auteur : Dr Abdelhakim KELLOUCHE
+Date de création : 2026-12-13
+Date de modification : 2026-12-13
+Objet : P6-05 — modale « Nouvelle simulation » : fenêtre large, en-tête fixe avec
+        bouton Lancer, récapitulatif en direct, menu de volets à gauche.
+================================================================================
+*/
+.simmod-fenetre {
+    display: flex;
+    flex-direction: column;
+    width: min(1040px, 96vw);
+    height: min(760px, 92vh);
+    background: #1e293b;
+    color: #f8fafc;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 16px;
+    box-shadow: 0 25px 50px rgba(0, 0, 0, 0.6);
+    overflow: hidden;
+}
+
+/* ---------- En-tête ---------- */
+.simmod-entete {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 16px 22px;
+    background: #0f172a;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    flex-shrink: 0;
+}
+.simmod-entete-titre { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.simmod-entete-titre h5 { margin: 0; font-size: 1.05rem; font-weight: 700; }
+.simmod-entete-titre small { color: #94a3b8; font-size: 0.8rem; }
+.simmod-logo {
+    width: 38px; height: 38px; border-radius: 10px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(135deg, #0284c7, #0369a1); color: #fff; font-size: 18px;
+}
+.simmod-entete-actions { display: flex; align-items: center; gap: 10px; }
+.simmod-fermer {
+    width: 36px; height: 36px; border: none; border-radius: 8px;
+    background: transparent; color: #94a3b8; font-size: 18px; cursor: pointer;
+}
+.simmod-fermer:hover { background: rgba(255, 255, 255, 0.08); color: #fff; }
+
+/* ---------- Récapitulatif ---------- */
+.simmod-recap {
+    display: flex; flex-wrap: wrap; gap: 8px;
+    padding: 10px 22px;
+    background: #172033;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    flex-shrink: 0;
+}
+.simmod-puce {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 4px 12px; border-radius: 999px;
+    background: rgba(56, 189, 248, 0.1); border: 1px solid rgba(56, 189, 248, 0.25);
+    color: #e2e8f0; font-size: 0.8rem; font-weight: 600;
+}
+.simmod-puce i { color: #38bdf8; font-size: 0.75rem; }
+.simmod-puce.manquant { background: rgba(239, 68, 68, 0.1); border-color: rgba(239, 68, 68, 0.4); }
+.simmod-puce.manquant i { color: #f87171; }
+
+/* ---------- Corps : menu + contenu ---------- */
+.simmod-corps { display: flex; flex: 1; min-height: 0; }
+.simmod-nav {
+    width: 232px; flex-shrink: 0; padding: 14px 12px;
+    background: #172033; border-right: 1px solid rgba(255, 255, 255, 0.08);
+    overflow-y: auto;
+}
+.simmod-nav-groupe {
+    margin: 12px 8px 6px; font-size: 0.68rem; font-weight: 800;
+    letter-spacing: 0.08em; text-transform: uppercase; color: #64748b;
+}
+.simmod-nav-groupe:first-child { margin-top: 0; }
+.simmod-nav-item {
+    display: flex; align-items: center; gap: 10px; width: 100%;
+    padding: 9px 10px; margin-bottom: 2px;
+    border: none; border-radius: 8px; background: transparent;
+    color: #cbd5e1; font-size: 0.85rem; font-weight: 600; text-align: left; cursor: pointer;
+}
+.simmod-nav-item i { width: 16px; text-align: center; color: #64748b; }
+.simmod-nav-item:hover { background: rgba(255, 255, 255, 0.05); }
+.simmod-nav-item.actif { background: rgba(2, 132, 199, 0.22); color: #fff; }
+.simmod-nav-item.actif i { color: #38bdf8; }
+.simmod-nav-item.inactif { opacity: 0.45; }
+.simmod-nav-lib { flex: 1; }
+.simmod-nav-etat { font-size: 0.7rem; font-weight: 700; }
+.simmod-nav-etat.ok { color: #34d399; }
+.simmod-nav-etat.erreur { color: #f87171; }
+.simmod-nav-etat.alerte {
+    padding: 1px 7px; border-radius: 999px; background: #f59e0b; color: #1e293b;
+}
+
+.simmod-contenu { flex: 1; min-width: 0; padding: 22px 28px; overflow-y: auto; }
+.simmod-titre { margin: 0 0 2px; font-size: 1.1rem; font-weight: 700; }
+.simmod-sous { margin: 0 0 18px; color: #94a3b8; font-size: 0.84rem; }
+
+@media (max-width: 760px) {
+    .simmod-fenetre { height: 96vh; }
+    .simmod-corps { flex-direction: column; }
+    .simmod-nav {
+        width: auto; display: flex; gap: 4px; padding: 8px 10px;
+        border-right: none; border-bottom: 1px solid rgba(255, 255, 255, 0.08); overflow-x: auto;
+    }
+    .simmod-nav-groupe { display: none; }
+    .simmod-nav-item { width: auto; white-space: nowrap; margin: 0; }
+    .simmod-contenu { padding: 16px; }
+    .simmod-entete { padding: 12px 14px; }
+    .simmod-recap { padding: 8px 14px; }
+}
