@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-11-27
- * Date de modification : 2026-11-27
+ * Date de modification : 2026-12-13
  * Objet : Styles de la page d'accueil publique (landing)
  * ==============================================================================
  */
@@ -161,4 +161,12 @@
             color: #94a3b8;
             padding: 40px 0 30px;
             font-size: 0.9rem;
+        }
+
+        /* P6-08 : petit écran — le grand titre ne doit ni déborder ni être coupé. */
+        html, body { overflow-x: hidden; }
+        .hero-title, .hero-subtitle { overflow-wrap: anywhere; }
+        @media (max-width: 576px) {
+            .hero-title { font-size: 1.85rem; line-height: 1.2; letter-spacing: -0.02em; }
+            .hero-subtitle { font-size: 1.02rem; }
         }

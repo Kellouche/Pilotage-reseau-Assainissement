@@ -1,0 +1,35 @@
+/*
+================================================================================
+Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
+Auteur : Dr Abdelhakim KELLOUCHE
+Date de création : 2026-12-13
+Date de modification : 2026-12-13
+Objet : P6-08 — écran d'accueil du cockpit sur petit écran (voir ecran_mobile.js)
+================================================================================
+*/
+#dp-ecran-mobile {
+    position: fixed; inset: 0; z-index: 100000;
+    display: flex; align-items: center; justify-content: center;
+    padding: 24px; box-sizing: border-box; overflow-y: auto;
+    background: #0b1220; color: #e2e8f0;
+    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+}
+#dp-ecran-mobile .dp-em-carte { width: 100%; max-width: 420px; text-align: center; }
+#dp-ecran-mobile .dp-em-icone { font-size: 2.6rem; margin-bottom: 14px; }
+#dp-ecran-mobile h2 { font-size: 1.35rem; margin: 0 0 12px; color: #f8fafc; }
+#dp-ecran-mobile p { font-size: 0.98rem; line-height: 1.55; margin: 0 0 22px; color: #cbd5e1; }
+#dp-ecran-mobile .dp-em-lien {
+    display: block; word-break: break-all; font-size: 0.85rem; color: #38bdf8;
+    background: #111c33; border-radius: 10px; padding: 10px 12px; margin: 0 0 18px;
+}
+#dp-ecran-mobile button, #dp-ecran-mobile a.dp-em-bouton {
+    display: block; width: 100%; box-sizing: border-box; margin: 0 0 10px;
+    padding: 14px 16px; border-radius: 12px; font-size: 1rem; font-weight: 700;
+    border: 1px solid #1e3a5f; background: #111c33; color: #e2e8f0;
+    text-decoration: none; cursor: pointer;
+}
+#dp-ecran-mobile .dp-em-principal { background: #0284c7; border-color: #0284c7; color: #fff; }
+#dp-ecran-mobile .dp-em-discret {
+    background: transparent; border: none; color: #94a3b8; font-weight: 500;
+    text-decoration: underline; margin-top: 8px;
+}
