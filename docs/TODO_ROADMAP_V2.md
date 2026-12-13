@@ -572,6 +572,19 @@ Test « 72 h hors-ligne » sans perte ; 0 jeton en clair ; conflits tous arbitra
 
 ---
 
+## 7 bis. PHASE 6 — Version Démo (lancement début 2027)
+
+Objectif : n'exposer que la Version Démo (gratuite, 14 jours), sans PostgreSQL, pour mesurer la satisfaction. Plan : `APP_MODE=demo`.
+
+- [ ] **P6-01 · P0 · M — Mode Démo sans PostgreSQL** : `APP_MODE=demo` (SQLite sur volume, Celery eager, stockage disque, sans SMTP/Redis), inscription active d'emblée, `/ready` sans Redis/Celery. *(socle livré 2026-12-13 ; reste : purge 14 j, projet d'exemple, `docker-compose.demo.yml`)*
+- [ ] **P6-02 · P0 · M — Masquer les offres** (landing, inscription, barre haute, routes licence/proforma en mode démo).
+- [ ] **P6-03 · P0 · L — Promesses de la Démo tenues** (audit promesse → test, `tests/test_demo_promesses.py`, e2e).
+- [ ] **P6-04 · P1 · M — Mesure de la satisfaction** (widget avis/NPS, table `feedback`, export admin).
+- [ ] **P6-05 · P0 · M — Refonte de la modale de simulation** (onglets Obligatoire / Optionnel, bouton Lancer fixé en haut).
+- [ ] **P6-06 · P0 · M — Mise en ligne** (hébergement gratuit à disque persistant, sauvegarde, runbook, bêta fermée).
+
+---
+
 ## 8. Backlog (idées hors phase — ne pas démarrer sans décision)
 
 - Jumeau numérique, IoT/SCADA, RTC, qualité de l'eau (gel 2027 — `docs/04` §5.3).
@@ -683,6 +696,7 @@ Test « 72 h hors-ligne » sans perte ; 0 jeton en clair ; conflits tous arbitra
 | 2026-12-13 | P2-42 | Audit de l'offre BET (landing `#tarifs`) : 1 constat initial erroné corrigé (la voie `/run` synchrone n'existe que pour les tests, la production applique bien le plafond de 3 calculs) ; essai BET non annoncé donnant les droits complets → borné au périmètre Démo ; export GeoJSON réseau créé. Backlog ouvert (§8) | `docs/AUDIT_OFFRE_BET.md` |
 | 2026-12-13 | P2-42 | Correctif backlog (e) : `/mnt/analyser-bassins` renvoyait 500 sur tout MNT valide (`output_format='geojson'` → dict passé à `clipper_contours`) ; la route utilise `'gdf'`. Test `test_temoin_bet_analyse_mnt_aboutit` : xfail retiré, 200 mesuré. |
 | 2026-12-13 | P2-42 | Lot F rendu par l'agent extérieur et relu : tests de la route MNT (11 verts) ; 2 xfail stricts (cache MNT partagé entre organisations, couches GeoJSON non standard) ; `dem_path` libre consigné. Défauts au backlog (g)-(i), non corrigés. |
+| 2026-12-13 | P6-01 | Socle du mode Démo : `APP_MODE=demo` impose SQLite et l'exécution en processus, accepte la production sans PostgreSQL/SMTP (JWT exigé), inscription active d'emblée avec plan forcé `demo`, `/ready` sans Redis/Celery. Migrations Alembic vérifiées sur SQLite vierge (26 tables) ; démarrage à froid en production et inscription réelle testés ; 5 tests ajoutés ; suite complète verte, ruff OK. |
 | 2026-12-10 | — | **2 HTTP 500 de l'audit exhaustif corrigés** : `GET /qualite/diagnostic` (appel `_get_graph(db, org_id=…)` → GPKG actif de l'org ; suppression du `_reset_graph_cache()` qui purgeait le cache de graphe de toutes les orgs ; plus de texte d'exception renvoyé au client) ; `POST /corrections/automatique` **supprimé** (en plus du `is None` invalide en SQLAlchemy, il écrivait l'identifiant fictif `FIX_AUTO_AMONT` — référence vers un regard inexistant ; aucun appelant front/mobile) ; le rattachement passe par `POST /corrections/manuel/{fid}` | `tests/test_erreurs_500_qualite_corrections.py` (4 tests) ; validation navigateur `/tunnel` |
 | 2026-12-10 | P2-25, P2-26 | **Typage et couverture verrouillés** : mypy passe de 7 erreurs (`api/core`) + 29 (`api/services`) à **0 sur 54 fichiers**, config `[tool.mypy]` étendue, job CI `typecheck` ; P2-26 activé par `scripts/check_coverage.py` + rapport JSON en CI, seuils mesurés `api/core` 84,3 % (≥ 80) / `api/services` 78,0 % (≥ 70) sur 994 tests ; `storage.py` S3 couvert sans réseau, `mailer.py` 31 %→91 % | ce fichier §1/§4/§9 |
 

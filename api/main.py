@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-12-11
+Date de modification : 2026-12-13
 Objet : Application FastAPI principale, middlewares, CORS et montage des routeurs
 ================================================================================
 """
@@ -606,15 +606,19 @@ def ready_check(db=Depends(get_db)):
             {"status": "unhealthy", "checks": checks}, status_code=503)
 
     # 2. Redis (broker + rate-limit partagé) — non bloquant (repli mémoire)
-    try:
-        from api.core.rate_limit import _client_redis
-        client = _client_redis()
-        if client is not None and client.ping():
-            checks["redis"] = {"status": "ok"}
-        else:
-            _degrade("redis", "client indisponible ou pas de réponse")
-    except Exception as e:
-        _degrade("redis", str(e)[:200])
+    # P6-01 : mode Démo = pas de Redis (limiteur en mémoire), sonde ignorée.
+    if settings.est_mode_demo:
+        checks["redis"] = {"status": "ignoré", "detail": "mode démo"}
+    else:
+        try:
+            from api.core.rate_limit import _client_redis
+            client = _client_redis()
+            if client is not None and client.ping():
+                checks["redis"] = {"status": "ok"}
+            else:
+                _degrade("redis", "client indisponible ou pas de réponse")
+        except Exception as e:
+            _degrade("redis", str(e)[:200])
 
     # 3. Stockage artefacts — sonde écriture/suppression d'une clé technique
     try:
@@ -628,15 +632,18 @@ def ready_check(db=Depends(get_db)):
         _degrade("storage", str(e)[:200])
 
     # 4. Worker Celery joignable — non bloquant (les jobs restent 'pending')
-    try:
-        from workers.celery_app import celery_app
-        reponses = celery_app.control.inspect(timeout=1.0).ping() or {}
-        if reponses:
-            checks["celery_workers"] = {"status": "ok", "workers": len(reponses)}
-        else:
-            _degrade("celery_workers", "aucun worker ne répond au ping")
-    except Exception as e:
-        _degrade("celery_workers", str(e)[:200])
+    if settings.est_mode_demo:
+        checks["celery_workers"] = {"status": "ignoré", "detail": "mode démo (tâches en processus)"}
+    else:
+        try:
+            from workers.celery_app import celery_app
+            reponses = celery_app.control.inspect(timeout=1.0).ping() or {}
+            if reponses:
+                checks["celery_workers"] = {"status": "ok", "workers": len(reponses)}
+            else:
+                _degrade("celery_workers", "aucun worker ne répond au ping")
+        except Exception as e:
+            _degrade("celery_workers", str(e)[:200])
 
     return {"status": pire, "checks": checks}  # degraded → 200 (service maintenu)
 

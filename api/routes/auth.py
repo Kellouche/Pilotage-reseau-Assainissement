@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-12-12
+Date de modification : 2026-12-13
 Objet : Endpoints d'authentification JWT, inscription, connexion et sessions
 ================================================================================
 """
@@ -13,7 +13,7 @@ import secrets
 from datetime import UTC, datetime, timedelta
 from typing import Optional, Tuple
 
-from config.settings import env
+from config.settings import env, settings
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -123,7 +123,9 @@ def register(
     Crée un nouvel utilisateur et son organisation locataire (Workspace).
     Attribution automatique du rôle 'owner' sur la nouvelle organisation.
     """
-    clean_plan = normalize_plan_name(payload.billing_plan)
+    # P6-01 : en mode Démo, une seule formule existe et le compte est actif d'emblée.
+    est_demo = settings.est_mode_demo
+    clean_plan = "demo" if est_demo else normalize_plan_name(payload.billing_plan)
 
     # Règle d'éligibilité stricte pour l'offre éducation
     if clean_plan == "education" and not is_academic_email(payload.email):
@@ -155,7 +157,7 @@ def register(
             billing_plan=clean_plan,
             org_type=payload.org_type,
             is_active=True,
-            email_verified=False,
+            email_verified=est_demo,
         )
         org.modules_souscrits = modules
         user.verification_code = hacher_code_verification(code)
@@ -164,6 +166,33 @@ def register(
         db.commit()
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+
+    if est_demo:
+        # P6-01 : pas de SMTP en mode Démo — session ouverte immédiatement.
+        user.verification_code = None
+        user.verification_code_expires_at = None
+        db.commit()
+        token_data = {"sub": user.id, "email": user.email, "org_id": org.id, "role": membership.role}
+        access_token = create_access_token(token_data)
+        refresh_token = create_refresh_token(token_data)
+        _set_auth_cookies(response, access_token, refresh_token)
+        return TokenResponse(
+            access_token=access_token,
+            refresh_token=refresh_token,
+            expires_in=ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+            user=UserSummary(
+                id=user.id, email=user.email, full_name=user.full_name,
+                is_active=user.is_active, is_superadmin=user.is_superadmin,
+                mot_de_passe_provisoire=bool(user.mot_de_passe_provisoire),
+                email_verified=True,
+            ),
+            organization=OrgSummary(
+                id=org.id, name=org.name, slug=org.slug,
+                billing_plan=org.billing_plan, billing_status=org.billing_status,
+                org_type=org.org_type, role=membership.role,
+            ),
+            requires_verification=False,
+        )
 
     # Expédition de l'email d'activation (réel ou simulé)
     send_activation_email(user.email, code, user.full_name)

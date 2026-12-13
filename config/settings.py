@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-12-11
+Date de modification : 2026-12-13
 Objet : Configuration centralisée (pydantic-settings) — P1-10 / P1-13.
         Toutes les variables d'environnement applicatives sont déclarées ici ;
         les secrets acceptent la lecture via `<NOM>_FILE` (fichiers Docker
@@ -54,6 +54,10 @@ class Settings(BaseSettings):
 
     # ------------------------------------------------------------------ app
     app_env: Literal["development", "test", "production"] = "development"
+    # P6-01 : « demo » = déploiement mono-conteneur gratuit (SQLite sur volume,
+    # Celery eager, stockage disque, sans PostgreSQL/Redis/SMTP). « full » = SaaS complet.
+    app_mode: Literal["full", "demo"] = "full"
+    demo_db_path: str = "data/demo.db"
     app_name: str = "SWMM Platform POC"
     app_version: str = "0.1.0"
     app_description: str = (
@@ -166,6 +170,12 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def _composer_urls(self):
         """Compose les URLs dérivées quand la variable explicite est absente."""
+        if self.app_mode == "demo":
+            # Mode démo : SQLite imposé (aucune base PostgreSQL à payer), les
+            # tâches s'exécutent dans le processus (pas de Redis/worker).
+            self.database_url = f"sqlite:///{self.demo_db_path}"
+            self.storage_backend = "local"
+            self.celery_task_always_eager = True
         if not self.database_url:
             self.database_url = (
                 f"postgresql+psycopg2://{self.db_user}:{self.db_password}"
@@ -191,13 +201,14 @@ class Settings(BaseSettings):
             return self
 
         problemes = []
+        demo = self.app_mode == "demo"
         if not self.jwt_secret_key.strip():
             problemes.append("JWT_SECRET_KEY absent (openssl rand -hex 32)")
         elif len(self.jwt_secret_key.strip()) < 32:
             problemes.append("JWT_SECRET_KEY < 32 caractères")
-        if not self.db_password:
+        if not demo and not self.db_password:
             problemes.append("DB_PASSWORD absent")
-        if not (self.smtp_host and self.smtp_user and self.smtp_password):
+        if not demo and not (self.smtp_host and self.smtp_user and self.smtp_password):
             problemes.append("SMTP incomplet (SMTP_HOST/USER/PASSWORD requis)")
         if self.storage_backend.lower() == "s3" and not (
             self.aws_access_key_id and self.aws_secret_access_key
@@ -205,7 +216,7 @@ class Settings(BaseSettings):
             problemes.append("AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY requis (STORAGE_BACKEND=s3)")
         if self.api_reload:
             problemes.append("API_RELOAD=true interdit en production")
-        if self.celery_task_always_eager:
+        if self.celery_task_always_eager and not demo:
             problemes.append("CELERY_TASK_ALWAYS_EAGER=true interdit en production")
         if self.drainpilot_mode_demo_reseau:
             problemes.append("DRAINPILOT_MODE_DEMO_RESEAU=true interdit en production")
@@ -218,6 +229,11 @@ class Settings(BaseSettings):
         return self
 
     # Alias pratiques pour les constantes historiques
+    @property
+    def est_mode_demo(self) -> bool:
+        """Vrai pour le déploiement « Démo » (SQLite, offres masquées)."""
+        return self.app_mode == "demo"
+
     @property
     def mode_demo_reseau(self) -> bool:
         return self.drainpilot_mode_demo_reseau
