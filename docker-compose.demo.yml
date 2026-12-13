@@ -1,0 +1,41 @@
+# =============================================================================
+# DrainPilot 5.2 — docker-compose.demo.yml (P6-07)
+#
+# Déploiement « Version Démo » : UN seul conteneur, sans PostgreSQL, Redis,
+# MinIO ni worker. Base SQLite et artefacts sur un volume persistant (/data),
+# calculs exécutés dans le processus de l'API.
+#
+#   JWT_SECRET_KEY=$(openssl rand -hex 32) docker compose -f docker-compose.demo.yml up -d --build
+#
+# Sauvegarde / restauration : voir docs/RUNBOOK_DEMO.md.
+# Un seul worker uvicorn : SQLite n'admet pas l'écriture concurrente multi-process.
+# =============================================================================
+
+name: drainpilot-demo
+
+services:
+  demo:
+    build: .
+    image: drainpilot-demo:latest
+    restart: unless-stopped
+    ports:
+      - "${DEMO_PORT:-5002}:5002"
+    environment:
+      APP_MODE: demo
+      APP_ENV: production
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Définir JWT_SECRET_KEY (au moins 32 caractères)}
+      DEMO_DB_PATH: /data/demo.db
+      STORAGE_LOCAL_ROOT: /data/artifacts
+      UVICORN_WORKERS: "1"
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
+    volumes:
+      - demo-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request,sys;r=urllib.request.urlopen('http://127.0.0.1:5002/ready',timeout=6);sys.exit(0 if r.status==200 else 1)\" || exit 1"]
+      interval: 30s
+      timeout: 8s
+      start_period: 60s
+      retries: 3
+
+volumes:
+  demo-data:

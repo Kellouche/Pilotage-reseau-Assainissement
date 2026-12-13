@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-04-20
- * Date de modification : 2026-11-08
+ * Date de modification : 2026-12-13
  * Objet : Gestion des calques vectoriels, GeoJSON et styles graphiques
  * ================================================================================
  */
@@ -130,8 +130,8 @@
 
             // Récupération des incidents
             try {
-                const incidentsRes = await fetch('/api/v1/terrain/incidents');
-                if (incidentsRes.ok) {
+                const incidentsRes = await window.dpChargerIncidentsTerrain();
+                if (incidentsRes && incidentsRes.ok) {
                     const incidents = await incidentsRes.json();
                     incidents.forEach(inc => {
                         const marker = L.circleMarker([inc.latitude, inc.longitude], {
