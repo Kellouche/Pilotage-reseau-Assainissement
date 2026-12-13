@@ -31,7 +31,8 @@ package-lock.json
 *.db
 *.db-journal
 *.sqlite3
-data/
+data/*
+!data/referentiel_pluviometrie_algerie.json
 uploads/
 output/
 logs/
