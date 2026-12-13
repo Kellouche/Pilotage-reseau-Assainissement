@@ -207,14 +207,14 @@ jobs:
         run: python scripts/check_coverage.py --json coverage.json
       - name: Upload rapport de couverture
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: coverage-report
           path: coverage.xml
           if-no-files-found: ignore
       - name: Upload des artefacts de test en cas d'échec
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: pytest-artifacts
           path: |
@@ -303,7 +303,7 @@ jobs:
         run: npx playwright test
       - name: Traces Playwright en cas d'échec
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-traces
           path: test-results/
