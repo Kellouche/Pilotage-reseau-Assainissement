@@ -3,8 +3,8 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-12-06
-Objet : Modale intelligente de sélection de projet réseau, modèles certifiés EPA et téléversement
+Date de modification : 2026-12-14 (onglets de filtre retirés : exemples et import affichés ensemble)
+Objet : Modale de sélection de projet réseau : réseaux d'exemple, recherche et téléversement
 ================================================================================
 -->
 
@@ -25,18 +25,12 @@ Objet : Modale intelligente de sélection de projet réseau, modèles certifiés
                 <button onclick="montrerModalProjet(false)" aria-label="Fermer" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); color: #cbd5e1; width: 30px; height: 30px; border-radius: 8px; font-size: 18px; cursor: pointer; line-height: 1; display: flex; align-items: center; justify-content: center;">&times;</button>
             </div>
 
-            <!-- Barre de recherche & Filtres intelligents -->
+            <!-- Barre de recherche -->
             <div style="background: rgba(15, 23, 42, 0.65); padding: 10px 18px; border-bottom: 1px solid rgba(255, 255, 255, 0.08); display: flex; flex-wrap: wrap; align-items: center; gap: 10px;">
                 <div style="position: relative; flex: 0 1 340px; min-width: 200px; max-width: 100%;">
                     <i class="fas fa-search" style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: #64748b; font-size: 0.78rem;"></i>
-                    <input id="catalogue-search-input" type="text" placeholder="Rechercher un réseau, pompage, LID, rétention…" oninput="filtrerCatalogueDatasets()"
+                    <input id="catalogue-search-input" type="text" placeholder="Rechercher un réseau…" oninput="filtrerCatalogueDatasets()"
                            style="width: 100%; box-sizing: border-box; background: rgba(30, 41, 59, 0.9); border: 1px solid rgba(148, 163, 184, 0.25); border-radius: 8px; padding: 6px 10px 6px 30px; color: #f8fafc; font-size: 0.78rem; outline: none;">
-                </div>
-                <div id="catalogue-filter-tabs" style="display: flex; gap: 6px; flex-wrap: wrap;">
-                    <button type="button" class="cat-tab" data-cat="all" onclick="setCatalogueFilter('all', this)" style="background: rgba(255,255,255,0.05); color: #cbd5e1; border: 1px solid rgba(255,255,255,0.1); border-radius: 7px; padding: 5px 10px; font-size: 0.72rem; font-weight: 600; cursor: pointer;">Tous</button>
-                    <button type="button" class="cat-tab" data-cat="epa" onclick="setCatalogueFilter('epa', this)" style="background: rgba(255,255,255,0.05); color: #cbd5e1; border: 1px solid rgba(255,255,255,0.1); border-radius: 7px; padding: 5px 10px; font-size: 0.72rem; font-weight: 600; cursor: pointer;">Certifiés EPA</button>
-                    <button type="button" class="cat-tab active" data-cat="demo" onclick="setCatalogueFilter('demo', this)" style="background: #0284c7; color: white; border: 1px solid #38bdf8; border-radius: 7px; padding: 5px 10px; font-size: 0.72rem; font-weight: 700; cursor: pointer;">Démos &amp; Réels</button>
-                    <button type="button" class="cat-tab" data-cat="import" onclick="setCatalogueFilter('import', this)" style="background: rgba(255,255,255,0.05); color: #cbd5e1; border: 1px solid rgba(255,255,255,0.1); border-radius: 7px; padding: 5px 10px; font-size: 0.72rem; font-weight: 600; cursor: pointer;"><i class="fas fa-upload me-1"></i>Importer</button>
                 </div>
             </div>
 

@@ -327,11 +327,9 @@ def convertir_inp_vers_gpkg(
         crs_code = force_crs
         crs_source = "utilisateur"
     else:
-        # P6-10 — Un .inp ne déclare JAMAIS de projection : aucune n'est
-        # devinée d'après la plage des coordonnées (ni UTM 31, ni WGS84).
-        # Le GPKG est écrit sans CRS ; la route d'import applique le mode
-        # local (grille X/Y) si le repère est manifestement local, sinon
-        # demande la projection à l'utilisateur.
+        # P6-10 — Un .inp ne déclare JAMAIS de projection : aucune n'est devinée.
+        # GPKG écrit sans CRS ; la route d'import passe en mode local (grille X/Y)
+        # si le repère est manifestement local, sinon demande la projection.
         crs_code = None
         crs_source = "absent"
 

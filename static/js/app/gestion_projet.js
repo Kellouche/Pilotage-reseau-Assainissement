@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-04-20
- * Date de modification : 2026-12-14 (onglet EPA masqué sans modèle EPA)
+ * Date de modification : 2026-12-14 (onglets de filtre retirés : exemples et import affichés ensemble)
  * Objet : Catalogue des jeux de données, chargement démo, master et import INP/GPKG
  * ================================================================================
  */
@@ -16,15 +16,10 @@
             if (el) {
                 el.style.display = show ? 'flex' : 'none';
                 if (show) {
-                    // Ouverture : positionnée sur « Démos & Réels » avec
-                    // recherche vidée — l'utilisateur voit d'abord les
-                    // réseaux représentatifs avant les modèles EPA.
-                    _catalogueFilterCat = 'demo';
+                    // Ouverture : recherche vidée ; réseaux d'exemple et zone
+                    // d'import affichés ensemble, sans onglet de filtre (P6-10).
                     const q = document.getElementById('catalogue-search-input');
                     if (q) q.value = '';
-                    if (typeof window.setCatalogueFilter === 'function') {
-                        window.setCatalogueFilter('demo');
-                    }
                     chargerCatalogueDatasets();
                 }
             }
@@ -33,29 +28,12 @@
 
         let _catalogueDatasets = [];
         let _catalogueIsSuperAdmin = false;
-        let _catalogueFilterCat = 'demo';
-
-        window.setCatalogueFilter = function(cat, btn) {
-            _catalogueFilterCat = cat || 'all';
-            document.querySelectorAll('#catalogue-filter-tabs .cat-tab').forEach(el => {
-                const active = el.dataset.cat === _catalogueFilterCat;
-                el.style.background = active ? '#0284c7' : 'rgba(255,255,255,0.05)';
-                el.style.color = active ? 'white' : '#cbd5e1';
-                el.style.borderColor = active ? '#38bdf8' : 'rgba(255,255,255,0.1)';
-            });
-            const dsSec = document.getElementById('catalogue-datasets-section');
-            if (dsSec) dsSec.style.display = (_catalogueFilterCat === 'import') ? 'none' : 'block';
-            window.filtrerCatalogueDatasets();
-        };
 
         window.filtrerCatalogueDatasets = function() {
             const cont = document.getElementById('container-benchmark-datasets');
             if (!cont) return;
             const q = (document.getElementById('catalogue-search-input')?.value || '').trim().toLowerCase();
             const items = _catalogueDatasets.filter(ds => {
-                const estEpa = ds.category === 'epa_certified' || ds.is_official;
-                if (_catalogueFilterCat === 'epa' && !estEpa) return false;
-                if (_catalogueFilterCat === 'demo' && estEpa) return false;
                 if (!q) return true;
                 const hay = `${ds.title || ''} ${ds.short_name || ''} ${ds.description || ''} ${ds.badge || ''}`.toLowerCase();
                 return hay.includes(q);
@@ -167,7 +145,7 @@
                 }
 
                 if (res && res.datasets) {
-                    _catalogueDatasets = res.datasets; { const t = document.querySelector('.cat-tab[data-cat="epa"]'); if (t) t.style.display = res.datasets.some(d => d.category === 'epa_certified' || d.is_official) ? '' : 'none'; } // onglet EPA masqué sans modèle EPA (P6-10)
+                    _catalogueDatasets = res.datasets;
                     _catalogueIsSuperAdmin = Boolean(res.is_superadmin);
                     window.filtrerCatalogueDatasets();
                 }
