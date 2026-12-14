@@ -13,15 +13,19 @@ ENV PIP_NO_CACHE_DIR=1 \
 
 # Toutes les dépendances sont distribuées en wheels manylinux (rasterio,
 # psycopg2-binary, swmm-toolkit…) : aucune chaîne de compilation requise.
-# Le verrou requirements/*.txt est généré sous Windows : les extras
-# propres à Linux (ex. uvloop via uvicorn[standard]) n'y figurent pas.
-# On re-verrouille donc ici, sur la plateforme cible, avant l'installation.
-COPY requirements/ /tmp/requirements/
-RUN python -m venv /tmp/pt \
- && /tmp/pt/bin/pip install -q pip-tools \
- && /tmp/pt/bin/python -m piptools compile --generate-hashes --allow-unsafe \
-      --output-file=/tmp/req-runtime.txt /tmp/requirements/base.in \
- && pip install --prefix=/install -r /tmp/req-runtime.txt
+# Installation depuis le verrou requirements/base.txt (pip-compile, hashes
+# SHA-256) : les versions déployées sont exactement celles testées en CI.
+# --require-hashes : toute version non épinglée ou tout hash invalide fait
+# échouer le build. Les extras Linux (uvloop…) y figurent avec leur marqueur
+# d'environnement (`; sys_platform != "win32"`), évalué par pip à l'installation.
+# --no-compile : pas de .pyc générés par pip (le runtime tourne avec
+# PYTHONDONTWRITEBYTECODE=1). Nettoyage avant la copie vers le runtime :
+# dossiers de tests des dépendances (nom exactement `tests` ; `testing/`,
+# `test/` et `tests.py` sont conservés) et __pycache__ résiduels.
+COPY requirements/base.txt /tmp/requirements/base.txt
+RUN pip install --prefix=/install --require-hashes --no-compile -r /tmp/requirements/base.txt \
+ && find /install -type d -name tests -prune -exec rm -rf {} + \
+ && find /install -type d -name __pycache__ -prune -exec rm -rf {} +
 
 # ------------------------------------------------------------------ runtime
 FROM python:${PYTHON_VERSION}-slim AS runtime
@@ -31,7 +35,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     OPENBLAS_NUM_THREADS=1 \
     OMP_NUM_THREADS=1 \
     MKL_NUM_THREADS=1 \
-    NUMEXPR_NUM_THREADS=1
+    NUMEXPR_NUM_THREADS=1 \
+    MPLCONFIGDIR=/tmp/matplotlib
 
 # Libs système requises par les wheels binaires (rasterio/GDAL → libexpat,
 # PROJ/GEOS, curl pour boto3/HTTPS) — python:slim n'en fournit aucune.

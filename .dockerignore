@@ -55,9 +55,10 @@ secrets/
 .DS_Store
 Thumbs.db
 
-# Python
-__pycache__/
-*.py[cod]
+# Python (les motifs sans `**/` ne s'appliquent qu'à la racine du contexte)
+**/__pycache__/
+**/*.py[cod]
+**/.mypy_cache/
 .venv/
 venv/
 *.egg-info/
@@ -71,6 +72,19 @@ _*_tmp.py
 
 # Artefacts transitoires pytest (basetemp)
 pytest-cache-files-*/
+
+# Journaux et bases SQLite locaux (WAL/SHM = données de test, jamais dans l'image)
+**/*.db-wal
+**/*.db-shm
+**/*.db
+
+# Artefacts locaux de développement (captures de doc, rapports de test, caches)
+captures/
+test-results/
+.playwright-mcp/
+.coverage
+x/
+exports/
 
 # Configuration Claude Code (inutile dans l'image)
 .claude/
