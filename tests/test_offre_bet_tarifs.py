@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-12-13
-Date de modification : 2026-12-13
+Date de modification : 2026-12-14 (essai vers /register, connexion vers /login, P6-12)
 Objet : Test D-05 (audit offre BET) — cohérence tarifaire : les montants
         45 000 DZD / mois et 450 000 DZD / an du plan BET doivent être
         identiques dans licensing.py et proforma.py (à 12 mois : 450 000).
@@ -59,7 +59,7 @@ def test_landing_ne_montre_que_la_version_demo():
     for interdit in ("DZD", "proforma", "plan=bet", "plan=education",
                      "plan=exploitation", 'id="tarifs"'):
         assert interdit not in html, f"« {interdit} » ne doit plus figurer sur la landing"
-    assert 'id="essai"' in html and "/register" in html
+    assert 'id="essai"' in html and "/register" in html and "/login" in html  # P6-12 : essai → inscription, connexion → /login
 
 
 def test_landing_ne_promet_pas_le_mobile_hors_demo():

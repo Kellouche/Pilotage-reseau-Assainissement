@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-11-27
- * Date de modification : 2026-12-13
+ * Date de modification : 2026-12-14 (libellés de la refonte P6-12, logique inchangée)
  * Objet : Logique d'inscription / vérification email de la page de souscription
  * ================================================================================
  */
@@ -11,12 +11,12 @@
     const FORMULAS = {
         demo: {
             title: "DrainPilot",
-            subtitle: "Essai Démo (14 jours gratuits sans engagement)",
-            btnText: "Activer mon essai gratuit (14 jours)",
-            orgLabel: "Nom de votre organisation",
+            subtitle: "Essai de 14 jours, gratuit et sans engagement.",
+            btnText: "Créer mon compte et démarrer l'essai",
+            orgLabel: "Organisation",
             orgPlaceholder: "Bureau d'études ou service technique",
-            emailLabel: "Adresse email professionnelle",
-            emailPlaceholder: "nom@entreprise.com",
+            emailLabel: "Adresse e-mail professionnelle",
+            emailPlaceholder: "nom@organisme.dz",
             emailHelp: "",
             renderSummary: () => `
                 <div class="d-flex justify-content-between align-items-center">
@@ -160,7 +160,7 @@
                 document.getElementById('step-verify').classList.remove('d-none');
                 const formulaNav = document.querySelector('.formula-nav');
                 if (formulaNav) formulaNav.classList.add('d-none');
-                document.getElementById('orderSubtitle').textContent = "Validation de sécurité par code d'activation";
+                document.getElementById('orderSubtitle').textContent = "Dernière étape : validation de votre adresse e-mail.";
                 document.getElementById('verify-email-display').textContent = emailVal;
 
                 if (data.dev_code) {
@@ -197,7 +197,7 @@
         document.getElementById('step-register').classList.remove('d-none');
         const formulaNav = document.querySelector('.formula-nav');
         if (formulaNav) formulaNav.classList.remove('d-none');
-        document.getElementById('orderSubtitle').textContent = "Formulaire de commande & création d'organisation";
+        document.getElementById('orderSubtitle').textContent = "Essai de 14 jours, gratuit et sans engagement.";
     };
 
     window.renvoyerCodeActivation = async function() {

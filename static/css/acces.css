@@ -1,0 +1,156 @@
+/**
+ * ================================================================================
+ * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
+ * Auteur : Dr Abdelhakim KELLOUCHE
+ * Date de création : 2026-12-14
+ * Date de modification : 2026-12-14
+ * Objet : Pages d'accès (connexion, inscription) — écran partagé technique :
+ *         panneau réseau à gauche, formulaire sobre à droite (P6-12).
+ * ================================================================================
+ */
+
+:root {
+    --acces-nuit: #0c1b2e;
+    --acces-nuit-2: #12263f;
+    --acces-trait: #2c4a6e;
+    --acces-eau: #3aa0d8;
+    --acces-encre: #13243a;
+    --acces-texte: #3b4b5e;
+    --acces-discret: #6b7a8c;
+    --acces-bord: #ccd5df;
+    --acces-fond: #f5f7fa;
+    --acces-action: #0b5f94;
+    --acces-action-2: #094d78;
+    --acces-police: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+html, body { height: 100%; }
+body.acces {
+    margin: 0;
+    font-family: var(--acces-police);
+    color: var(--acces-encre);
+    background: #ffffff;
+    display: grid;
+    grid-template-columns: minmax(360px, 5fr) 6fr;
+    min-height: 100vh;
+}
+
+/* ------------------------------------------------------------------ */
+/* Panneau réseau (gauche)                                            */
+/* ------------------------------------------------------------------ */
+.acces-panneau {
+    position: relative;
+    background-color: var(--acces-nuit);
+    background-image:
+        linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px);
+    background-size: 32px 32px;
+    color: #dbe5ef;
+    padding: 40px 48px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+.acces-marque { display: flex; align-items: center; gap: 12px; text-decoration: none; color: inherit; }
+.acces-marque svg { flex-shrink: 0; }
+.acces-marque-nom { font-size: 1.15rem; font-weight: 600; letter-spacing: .2px; color: #ffffff; }
+.acces-marque-sous { font-size: .78rem; color: #8fa6bf; margin-top: 1px; }
+
+.acces-trace { flex: 1; display: flex; align-items: center; justify-content: center; padding: 24px 0; }
+.acces-trace svg { width: 100%; max-width: 460px; height: auto; }
+.acces-trace .branche { stroke: var(--acces-trait); stroke-width: 1.4; fill: none; }
+.acces-trace .collecteur { stroke: #4a7aa6; stroke-width: 2.2; fill: none; }
+.acces-trace .ecoulement {
+    stroke: var(--acces-eau); stroke-width: 2.2; fill: none;
+    stroke-dasharray: 6 14; animation: acces-flux 2.6s linear infinite;
+}
+.acces-trace .regard { fill: var(--acces-nuit); stroke: #6d93b8; stroke-width: 1.4; }
+.acces-trace .exutoire { fill: var(--acces-eau); }
+.acces-trace .etiquette { fill: #6f8aa6; font: 500 10px var(--acces-police); letter-spacing: .4px; }
+@keyframes acces-flux { to { stroke-dashoffset: -40; } }
+@media (prefers-reduced-motion: reduce) { .acces-trace .ecoulement { animation: none; } }
+
+.acces-faits { list-style: none; margin: 0; padding: 20px 0 0; border-top: 1px solid rgba(255,255,255,.09); }
+.acces-faits li { display: grid; grid-template-columns: 14px 1fr; gap: 10px; padding: 7px 0; font-size: .86rem; line-height: 1.45; color: #c3d1df; }
+.acces-faits li::before { content: ""; width: 7px; height: 7px; margin-top: 7px; border: 1.5px solid var(--acces-eau); border-radius: 50%; }
+.acces-faits strong { color: #ffffff; font-weight: 600; }
+.acces-pied { margin-top: 18px; font-size: .74rem; color: #6f8aa6; }
+
+/* ------------------------------------------------------------------ */
+/* Zone formulaire (droite)                                           */
+/* ------------------------------------------------------------------ */
+.acces-zone { display: flex; flex-direction: column; justify-content: center; padding: 48px 32px; background: #ffffff; }
+.acces-boite { width: 100%; max-width: 420px; margin: 0 auto; }
+.acces-marque-mobile { display: none; }
+
+.acces-onglets { display: flex; gap: 28px; border-bottom: 1px solid #e3e8ee; margin-bottom: 28px; }
+.acces-onglets a, .acces-onglets span {
+    padding: 0 0 11px; font-size: .9rem; font-weight: 500; color: var(--acces-discret);
+    text-decoration: none; border-bottom: 2px solid transparent; margin-bottom: -1px;
+}
+.acces-onglets a:hover { color: var(--acces-encre); }
+.acces-onglets [aria-current="page"] { color: var(--acces-encre); font-weight: 600; border-bottom-color: var(--acces-action); }
+
+.acces-titre { font-size: 1.45rem; font-weight: 600; letter-spacing: -.2px; margin: 0 0 6px; color: var(--acces-encre); }
+.acces-chapeau { font-size: .9rem; color: var(--acces-discret); margin: 0 0 24px; line-height: 1.5; }
+
+.acces label, .acces .form-label { display: block; font-size: .82rem; font-weight: 500; color: var(--acces-texte); margin-bottom: 6px; }
+.acces .form-control {
+    height: 44px; border: 1px solid var(--acces-bord); border-radius: 6px; font-size: .92rem;
+    color: var(--acces-encre); background: #ffffff; box-shadow: none; padding: 0 12px;
+}
+.acces .form-control::placeholder { color: #9aa7b5; }
+.acces .form-control:focus { border-color: var(--acces-action); box-shadow: 0 0 0 3px rgba(11,95,148,.15); }
+.acces .input-group .form-control { border-right: 0; }
+.acces .btn-oeil {
+    border: 1px solid var(--acces-bord); border-left: 0; border-radius: 0 6px 6px 0;
+    background: #ffffff; color: var(--acces-discret); width: 46px;
+}
+.acces .btn-oeil:hover { color: var(--acces-encre); background: var(--acces-fond); }
+.acces .form-text { font-size: .78rem; color: var(--acces-discret); }
+.acces-champ { margin-bottom: 18px; }
+.acces-ligne { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+
+.acces .btn-acces {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    width: 100%; height: 46px; border: 0; border-radius: 6px;
+    background: var(--acces-action); color: #ffffff; font-weight: 600; font-size: .95rem;
+    transition: background-color .15s ease;
+}
+.acces .btn-acces:hover, .acces .btn-acces:focus-visible { background: var(--acces-action-2); color: #ffffff; }
+.acces .btn-acces:disabled { background: #7d9db6; }
+.acces .btn-lien { background: none; border: 0; padding: 0; font-size: .84rem; font-weight: 500; color: var(--acces-action); }
+.acces .btn-lien:hover { text-decoration: underline; }
+.acces .btn-lien.discret { color: var(--acces-discret); }
+
+.acces .alert { border-radius: 6px; font-size: .85rem; padding: 10px 12px; border-width: 1px; line-height: 1.45; }
+.acces .alert-link { color: inherit; }
+
+.acces-bascule { margin-top: 26px; padding-top: 18px; border-top: 1px solid #e3e8ee; font-size: .86rem; color: var(--acces-discret); }
+.acces-bascule a { color: var(--acces-action); font-weight: 600; text-decoration: none; }
+.acces-bascule a:hover { text-decoration: underline; }
+
+/* Encart de formule injecté par register.js (summaryBox) : redondant avec le
+   sous-titre (essai de 14 jours, gratuit) — masqué, le script reste inchangé. */
+.acces .summary-box { display: none; }
+
+/* Code d'activation */
+.acces .code-activation {
+    height: 54px; text-align: center; font: 600 1.45rem/1 'IBM Plex Mono', ui-monospace, monospace; letter-spacing: 10px;
+}
+.acces-encart { border: 1px solid #dfe6ee; border-radius: 6px; background: var(--acces-fond); padding: 16px; }
+.acces-icone-ronde {
+    width: 48px; height: 48px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+    background: #e6f0f7; color: var(--acces-action); font-size: 20px; margin-bottom: 14px;
+}
+
+/* ------------------------------------------------------------------ */
+/* Écrans étroits : panneau réseau masqué, marque compacte            */
+/* ------------------------------------------------------------------ */
+@media (max-width: 900px) {
+    body.acces { grid-template-columns: 1fr; }
+    .acces-panneau { display: none; }
+    .acces-zone { justify-content: flex-start; padding: 32px 20px; }
+    .acces-marque-mobile { display: flex; align-items: center; gap: 10px; margin-bottom: 28px; color: var(--acces-encre); font-weight: 600; }
+    .acces-ligne { grid-template-columns: 1fr; gap: 0; }
+}
