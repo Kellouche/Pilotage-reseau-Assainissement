@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-12-13
-Date de modification : 2026-12-13
+Date de modification : 2026-12-14
 Objet : Tests D-01 (audit offre BET) — plafond de 15 000 regards sur chaque
         chemin d'import (GPKG, .inp, jeu de données) pour une organisation BET :
         15 000 accepté, 15 001 refusé (403 + message de quota).
@@ -171,7 +171,7 @@ def jeu_a_comptage(monkeypatch):
     def _regler(nb):
         catalogue = [dict(d) for d in network_datasets.AVAILABLE_DATASETS]
         for d in catalogue:
-            if d["id"] == "epa_example1":
+            if d["id"] == "demo_temoin":
                 d["nodes_count"] = nb
         monkeypatch.setattr(network_datasets, "AVAILABLE_DATASETS", catalogue)
     return _regler
@@ -179,13 +179,13 @@ def jeu_a_comptage(monkeypatch):
 
 def test_jeu_donnees_15000_regards_accepte(ctx_bet, jeu_a_comptage):
     jeu_a_comptage(PLAFOND_BET)
-    r = TestClient(app).post("/api/v1/network/load-dataset/epa_example1",
+    r = TestClient(app).post("/api/v1/network/load-dataset/demo_temoin",
                              headers=_entetes(ctx_bet["token"]))
     assert r.status_code == 200, r.text
 
 
 def test_jeu_donnees_15001_regards_refuse(ctx_bet, jeu_a_comptage):
     jeu_a_comptage(PLAFOND_BET + 1)
-    r = TestClient(app).post("/api/v1/network/load-dataset/epa_example1",
+    r = TestClient(app).post("/api/v1/network/load-dataset/demo_temoin",
                              headers=_entetes(ctx_bet["token"]))
     _verifier_refus_quota(r, PLAFOND_BET + 1)

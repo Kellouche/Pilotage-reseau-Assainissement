@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-12-11
+Date de modification : 2026-12-14
 Objet : Endpoints de gestion du réseau physique (nœuds, conduites, regards, exutoires)
 ================================================================================
 """
@@ -445,9 +445,9 @@ async def upload_network_gpkg(
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
                     detail=(
-                        "Projection indéterminée pour ce fichier .inp : les coordonnées "
-                        "ne correspondent à aucune signature reconnue (WGS84, UTM, Lambert) "
-                        "et ne sont pas manifestement locales. "
+                        "Projection indéterminée pour ce fichier .inp : le format .inp "
+                        "ne déclare pas de projection et les coordonnées ne sont pas "
+                        "manifestement locales. "
                         "Renvoyez le fichier avec le paramètre `crs` renseigné "
                         "(ex. crs=EPSG:32631), ou `crs_mode=local` pour un "
                         "réseau en coordonnées locales (mode sans fond de carte)."

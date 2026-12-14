@@ -94,5 +94,3 @@ CLAUDE.md
 # P6-07 : réseau d'exemple du mode Démo, attaché aux nouveaux comptes
 !data/demo_reseau.gpkg
 
-# Jeux EPA officiels du catalogue (domaine public, P0-16) ; caches derives exclus
-!data/benchmarks/epa_example*.gpkg

@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-12-03
+Date de modification : 2026-12-14
 Objet : Tests unitaires du parseur de fichiers SWMM .INP
 ================================================================================
 """
@@ -112,7 +112,9 @@ def test_convertir_inp_vers_gpkg(tmp_path):
     assert res["junctions_count"] == 3
     assert res["outfalls_count"] == 1
     assert res["subcatchments_count"] == 2
-    assert res["crs"] == "EPSG:32631"
+    # P6-10 : un .inp ne déclare pas de projection — aucune n'est devinée.
+    assert res["crs"] is None
+    assert res["crs_source"] == "absent"
 
     # Vérification des couches dans le GeoPackage
     layers = dict(pyogrio.list_layers(str(gpkg_out)))

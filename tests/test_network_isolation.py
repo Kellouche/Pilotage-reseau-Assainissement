@@ -82,7 +82,7 @@ def test_network_anonymous_rejected():
         ("GET", "/api/v1/network/regards"),
         ("GET", "/api/v1/network/conduites"),
         ("GET", "/api/v1/network/rejets"),
-        ("POST", "/api/v1/network/load-dataset/epa_example1"),
+        ("POST", "/api/v1/network/load-dataset/demo_temoin"),
         ("GET", "/api/v1/network/subcatchments"),
         ("GET", "/api/v1/network/orphelins/geojson"),
         ("GET", "/api/v1/network/export/inp"),

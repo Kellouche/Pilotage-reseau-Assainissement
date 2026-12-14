@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-12-12
+Date de modification : 2026-12-14
 Objet : Parseur et lecteur de fichiers de modélisation SWMM au format .INP
 ================================================================================
 """
@@ -326,12 +326,14 @@ def convertir_inp_vers_gpkg(
     elif force_crs:
         crs_code = force_crs
         crs_source = "utilisateur"
-    elif all_x and all_y:
-        crs_code, crs_source = detecter_crs_coordonnees_avec_source(
-            min(all_x), min(all_y), max(all_x), max(all_y))
     else:
-        crs_code = "EPSG:32631"
-        crs_source = "defaut"
+        # P6-10 — Un .inp ne déclare JAMAIS de projection : aucune n'est
+        # devinée d'après la plage des coordonnées (ni UTM 31, ni WGS84).
+        # Le GPKG est écrit sans CRS ; la route d'import applique le mode
+        # local (grille X/Y) si le repère est manifestement local, sinon
+        # demande la projection à l'utilisateur.
+        crs_code = None
+        crs_source = "absent"
 
     # Unités US : [COORDINATES]/[VERTICES]/[POLYGONS] sont en pieds comme
     # les cotes — conversion en mètres pour la cohérence des mesures

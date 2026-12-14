@@ -43,76 +43,10 @@ def _verifier_quotas_import(db: Session, org: Optional[Organization], nb_regards
 
 
 AVAILABLE_DATASETS = [
-    {
-        "id": "epa_example1",
-        "title": "Drainage de Site",
-        "short_name": "Drainage de Site",
-        "category": "epa_certified",
-        "badge": "EPA Certifié",
-        "badge_color": "#10b981",
-        "icon": "fa-tint",
-        "icon_color": "#38bdf8",
-        "description": "Modèle standard officiel US EPA 5.2. Drainage pluvial direct avec cotes de radier et écoulement gravitaire.",
-        "nodes_count": 7,
-        "pipes_count": 6,
-        "is_official": True
-    },
-    {
-        "id": "epa_example3",
-        "title": "Réseau Unitaire & Déversoirs",
-        "short_name": "Réseau Unitaire",
-        "category": "epa_certified",
-        "badge": "EPA Certifié",
-        "badge_color": "#10b981",
-        "icon": "fa-water",
-        "icon_color": "#a855f7",
-        "description": "Modèle de référence EPA pour l'analyse des surcharges, déversoirs d'orage (weir) et refoulements.",
-        "nodes_count": 9,
-        "pipes_count": 8,
-        "is_official": True
-    },
-    {
-        "id": "epa_example4",
-        "title": "Bassin de Rétention & Stockage",
-        "short_name": "Bassin de Rétention",
-        "category": "epa_certified",
-        "badge": "EPA Certifié",
-        "badge_color": "#10b981",
-        "icon": "fa-database",
-        "icon_color": "#f59e0b",
-        "description": "Modèle officiel de stockage / rétention (Storage Unit) avec régulation de débit par orifice de vidange.",
-        "nodes_count": 4,
-        "pipes_count": 2,
-        "is_official": True
-    },
-    {
-        "id": "epa_example5",
-        "title": "Station de Pompage & Refoulement",
-        "short_name": "Station de Pompage",
-        "category": "epa_certified",
-        "badge": "EPA Certifié",
-        "badge_color": "#10b981",
-        "icon": "fa-bolt",
-        "icon_color": "#ef4444",
-        "description": "Station de relevage équipée de pompes avec courbe caractéristique et conduite de refoulement sous pression.",
-        "nodes_count": 4,
-        "pipes_count": 2,
-        "is_official": True
-    },
-    {
-        "id": "epa_example6",
-        "title": "Techniques Alternatives LID",
-        "short_name": "Techniques LID",
-        "category": "epa_certified",
-        "badge": "EPA Certifié",
-        "badge_color": "#10b981",
-        "icon": "fa-leaf",
-        "icon_color": "#22c55e",
-        "description": "Infrastructures vertes et noues végétalisées (Low Impact Development) pour la temporisation des crues à la source.",
-        "nodes_count": 14,
-        "pipes_count": 13,
-        "is_official": True
-    },
+    # P6-10 — Les 5 « exemples EPA certifiés » ont été retirés : ce n'étaient
+    # pas des exemples EPA (modèles de tests pyswmm, unités US lues comme SI,
+    # pompe et LID perdus). Les exemples officiels EPA SWMM 5.2 seront
+    # réintroduits un par un, une fois leur conversion prouvée fidèle.
     {
         "id": "demo_temoin",
         "title": "Quartier Témoin (Démo Pratique)",
@@ -145,11 +79,6 @@ AVAILABLE_DATASETS = [
 
 
 CHEMINS_DATASETS = {
-    "epa_example1": "data/benchmarks/epa_example1_drainage.gpkg",
-    "epa_example3": "data/benchmarks/epa_example3_combined.gpkg",
-    "epa_example4": "data/benchmarks/epa_example4_storage.gpkg",
-    "epa_example5": "data/benchmarks/epa_example5_pumping.gpkg",
-    "epa_example6": "data/benchmarks/epa_example6_lid.gpkg",
     "demo_temoin": "data/demo_reseau.gpkg",
     "ville_complete": r"D:\IA Water Data Analysis\Assainissement\Assainissement_Ville.gpkg",
 }
@@ -191,7 +120,7 @@ def load_benchmark_dataset(
     ctx: TenantContext = Depends(require_role("admin")),
     db: Session = Depends(get_db)
 ):
-    """Charge l'un des jeux de données officiels EPA ou de démonstration pour l'organisation active."""
+    """Charge l'un des jeux de données du catalogue pour l'organisation active."""
     ds = next((d for d in AVAILABLE_DATASETS if d["id"] == dataset_id), None)
     if not ds:
         raise HTTPException(status_code=404, detail="Jeu de données introuvable.")
@@ -225,11 +154,8 @@ def load_benchmark_dataset(
     project.name = ds["title"]
     project.source_gpkg_key = str(target_path)
     version = _enregistrer_version_gpkg(db, project, target_path, filename_original=target_path.name)
-    # P6-10 — Les exemples EPA sont en coordonnées d'ingénierie, sans
-    # projection : même provenance qu'un import en mode local, pour que la
-    # carte affiche la grille X/Y au lieu du fond OpenStreetMap. Aucune
-    # unité n'est affirmée : ce sont des unités de dessin (ex. 6 : 400 m
-    # déclarés pour 2 653 unités géométriques).
+    # P6-10 — Un jeu du catalogue sans projection déclarée est servi en mode
+    # local (grille X/Y, sans fond OpenStreetMap), comme un import local.
     if version is not None:
         from api.services.gpkg_versions_crs import detecter_crs_gpkg
         if detecter_crs_gpkg(target_path) is None:

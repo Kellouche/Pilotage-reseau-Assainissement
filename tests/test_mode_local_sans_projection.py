@@ -157,17 +157,15 @@ def test_inp_coords_locales_auto_mode_local(db, ctx_reseau):
     assert v.crs_source == "local"
 
 
-def test_inp_coords_degres_auto_wgs84_puis_local_explicite(db, ctx_reseau):
-    """.inp en coords lat/lon → détection auto WGS84 (comportement
-    existant) ; crs_mode=local EXPLICITE → accepté en mode local malgré
-    la plage degrés (choix éclairé de l'utilisateur)."""
+def test_inp_coords_degres_requiert_choix_puis_local_explicite(db, ctx_reseau):
+    """.inp en coords plage lat/lon → plus de WGS84 deviné (P6-10) : la
+    projection est demandée ; crs_mode=local EXPLICITE → accepté en mode
+    local malgré la plage degrés (choix éclairé de l'utilisateur)."""
     client = TestClient(app)
     r = _upload(client, ctx_reseau["token"], "degres.inp",
                 INP_COORDS_DEGRES.encode("utf-8"))
-    assert r.status_code == 200, r.text
-    body = r.json()
-    assert body["mode_local"] is False
-    assert body["crs_source"] == "wgs84"
+    assert r.status_code == 400, r.text
+    assert "crs_mode=local" in r.json()["detail"]
 
     r2 = _upload(client, ctx_reseau["token"], "degres2.inp",
                  INP_COORDS_DEGRES.encode("utf-8"),

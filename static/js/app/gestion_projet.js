@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-04-20
- * Date de modification : 2026-12-11 (bouton du panneau multi-agents)
+ * Date de modification : 2026-12-14 (onglet EPA masqué sans modèle EPA)
  * Objet : Catalogue des jeux de données, chargement démo, master et import INP/GPKG
  * ================================================================================
  */
@@ -167,7 +167,7 @@
                 }
 
                 if (res && res.datasets) {
-                    _catalogueDatasets = res.datasets;
+                    _catalogueDatasets = res.datasets; { const t = document.querySelector('.cat-tab[data-cat="epa"]'); if (t) t.style.display = res.datasets.some(d => d.category === 'epa_certified' || d.is_official) ? '' : 'none'; } // onglet EPA masqué sans modèle EPA (P6-10)
                     _catalogueIsSuperAdmin = Boolean(res.is_superadmin);
                     window.filtrerCatalogueDatasets();
                 }
