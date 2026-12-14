@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-11-27
+Date de modification : 2026-12-14
 Objet : Étapes de génération des sections .INP (extrait verbatim de
          src/domain/moteur_swmm/sections_inp.py)
 ================================================================================
@@ -134,9 +134,10 @@ def _ecrire_raccordements_orphelins(ctx):
                 o_pt = ro.get("ouvrage_coord_wgs84") or ro.get("regard_coord_wgs84")
                 if o_pt and len(o_pt) == 2:
                     try:
-                        import pyproj
                         from shapely.geometry import Point
-                        proj_to_utm = pyproj.Transformer.from_crs("EPSG:4326", "EPSG:32631", always_xy=True).transform
+                        from src.domain.crs_affichage import transformateur_depuis_affichage
+                        # P6-10 — repère réel des regards (identité sans projection).
+                        proj_to_utm = transformateur_depuis_affichage(regards.crs)
                         pt_m = Point(proj_to_utm(float(o_pt[1]), float(o_pt[0])))
                         regards_bassin = regards[regards["Code"].apply(_clean_node_id).isin(clean_target_nodes)]
                         if not regards_bassin.empty:

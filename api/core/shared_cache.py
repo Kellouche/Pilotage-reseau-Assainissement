@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-30
-Date de modification : 2026-12-11
+Date de modification : 2026-12-14
 Objet : Cache de second niveau partagé (disque pickle) pour les gros objets
         — LOT P1-45 / ADR 0010. Les workers uvicorn d'un même conteneur
         partagent le système de fichiers : un objet sérialisé par l'un est
@@ -24,6 +24,10 @@ logger = logging.getLogger("swmm_platform.core.shared_cache")
 
 # Répertoire racine : data/.shared_cache/{namespace}/
 _RACINE = Path("data") / ".shared_cache"
+
+# Espace du graphe réseau, versionné : changer le suffixe quand la
+# construction du graphe change (P6-10 : réseaux sans projection).
+ESPACE_CACHE_GRAPHE = "graphe_reseau_v2"
 
 
 class SharedCache:

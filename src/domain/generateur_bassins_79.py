@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-12-03
+Date de modification : 2026-12-14
 Objet : Génération et calibration des bassins versants pour le scénario 79
 ================================================================================
 """
@@ -26,6 +26,7 @@ import networkx as nx
 from shapely import STRtree
 from shapely.geometry import MultiPoint, Point, Polygon
 from shapely.ops import voronoi_diagram
+from src.domain.crs_affichage import gdf_vers_affichage
 from src.domain.detecteur_clusters import (
     trouver_exutoires_physiques,
 )
@@ -161,7 +162,8 @@ def partitionner_79_bassins_versants(
 
     regards_gdf = gpd.read_file(str(gpkg_p), layer=regard_layer)
     pipes_gdf = gpd.read_file(str(gpkg_p), layer=pipe_layer) if pipe_layer else gpd.GeoDataFrame()
-    crs_metrique = regards_gdf.crs or "EPSG:32631"
+    # P6-10 — Sans projection : aucun CRS supposé, coordonnées du fichier.
+    crs_metrique = regards_gdf.crs
 
     # Index spatial des regards connectés pour l'audit des distances orphelins
     connected_points = []
@@ -308,7 +310,7 @@ def partitionner_79_bassins_versants(
 
     # 9. Export du fichier isolé des orphelins (GeoJSON) dans le dossier upload
     orphelins_geojson_path = gpkg_p.parent / "elements_orphelins.geojson"
-    gdf_orph_wgs84 = gdf_orphelins_regards.to_crs("EPSG:4326") if not gdf_orphelins_regards.empty else gpd.GeoDataFrame()
+    gdf_orph_wgs84 = gdf_vers_affichage(gdf_orphelins_regards) if not gdf_orphelins_regards.empty else gpd.GeoDataFrame()
     if not gdf_orph_wgs84.empty:
         try:
             gdf_orph_wgs84.to_file(str(orphelins_geojson_path), driver="GeoJSON")
@@ -317,10 +319,10 @@ def partitionner_79_bassins_versants(
             _log_part(f"[partitionnement] Erreur export orphelins.geojson: {e}", flush=True)
 
     # 10. Préparation des structures GeoJSON WGS84 pour l'API et le cache Web
-    gdf_bassins_wgs84 = gdf_bassins_79.to_crs("EPSG:4326")
+    gdf_bassins_wgs84 = gdf_vers_affichage(gdf_bassins_79)
     bassins_geojson = json.loads(gdf_bassins_wgs84.to_json(na="drop"))
 
-    gdf_voronoi_wgs84 = gdf_voronoi.to_crs("EPSG:4326")
+    gdf_voronoi_wgs84 = gdf_vers_affichage(gdf_voronoi)
     voronoi_geojson = json.loads(gdf_voronoi_wgs84.to_json(na="drop"))
 
     # Construction des 79 items de resultats pour le cockpit

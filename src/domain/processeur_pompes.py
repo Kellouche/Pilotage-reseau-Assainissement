@@ -4,7 +4,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-08
+Date de modification : 2026-12-14
 Objet : Modélisation hydraulique des postes de relevage et stations de pompage
 ================================================================================
 """
@@ -38,7 +38,8 @@ class ProcesseurPompes:
             return self.toutes_pompes
 
         try:
-            gdf_proj = stations_gdf.to_crs(TARGET_CRS)
+            # P6-10 — sans projection : coordonnées du fichier, aucun UTM supposé.
+            gdf_proj = stations_gdf if stations_gdf.crs is None else stations_gdf.to_crs(TARGET_CRS)
 
             for idx, ligne in gdf_proj.iterrows():
                 if (ligne.geometry

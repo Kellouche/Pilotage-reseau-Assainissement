@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-12-11
-Date de modification : 2026-12-11
+Date de modification : 2026-12-14
 Objet : Invalidation ciblée des caches graphe réseau / clusters (P3-31,
         piste 3). Remplace le vidage global `_reset_graph_cache()` qui, à
         chaque import d'une organisation, purgeait les graphes de TOUTES
@@ -133,7 +133,8 @@ def invalider_caches_gpkg(chemins: Iterable[Any], force: bool = False) -> Dict[s
             if empreintes[norm]:
                 cles_disque.add(f"{empreintes[norm]}|{brut}")
 
-    partage = get_shared_cache("graphe_reseau", max_items=16)
+    from api.core.shared_cache import ESPACE_CACHE_GRAPHE
+    partage = get_shared_cache(ESPACE_CACHE_GRAPHE, max_items=16)
     for cle in cles_disque:
         bilan["disque"] += partage.invalidate(cle)
 

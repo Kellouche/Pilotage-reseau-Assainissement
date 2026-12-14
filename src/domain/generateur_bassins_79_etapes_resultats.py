@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-11-27
+Date de modification : 2026-12-14
 Objet : Étape de formatage des résultats 79 bassins (extrait verbatim de
          src/domain/generateur_bassins_79.py)
 ================================================================================
@@ -18,6 +18,7 @@ os.environ.setdefault("OMP_NUM_THREADS", "1")
 
 import geopandas as gpd
 from shapely.geometry import Point, mapping
+from src.domain.crs_affichage import gdf_vers_affichage
 
 
 def _etape_resultats_formatted(ctx):
@@ -64,7 +65,7 @@ def _etape_resultats_formatted(ctx):
         if 'x' in ex_info and 'y' in ex_info:
             try:
                 pt_ex = Point(float(ex_info['x']), float(ex_info['y']))
-                gdf_ex_pt = gpd.GeoSeries([pt_ex], crs=crs_metrique).to_crs("EPSG:4326")
+                gdf_ex_pt = gdf_vers_affichage(gpd.GeoSeries([pt_ex], crs=crs_metrique))
                 ex_geom = gdf_ex_pt.iloc[0]
                 cluster_features.append({
                     "type": "Feature",

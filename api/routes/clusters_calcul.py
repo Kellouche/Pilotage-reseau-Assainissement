@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-12-10
+Date de modification : 2026-12-14
 Objet : Moteur de calcul des clusters/bassins : detection, persistance, taches de fond (extrait de routes/clusters.py)
 ================================================================================
 """
@@ -23,6 +23,7 @@ from api.models import Project
 from api.routes.clusters import (
     _CLUSTERS_CACHE,
     _CLUSTERS_LOCK,
+    VERSION_CACHE_CLUSTERS,
     _get_clusters_disk_cache_path,
     _get_graph,
     _json_safe,
@@ -166,6 +167,7 @@ def _calculate_clusters(db: Session, persist: bool = True, chemin_gpkg: Optional
                 with open(disk_path, encoding="utf-8") as f:
                     cached_res = json.load(f)
                 if (cached_res.get("clusters_crees") and cached_res.get("resultats")
+                        and cached_res.get("version_cache") == VERSION_CACHE_CLUSTERS
                         and (cached_res.get("exutoire_overrides_hash") or "") == emp_overrides):
                     _CLUSTERS_CACHE[cache_key] = cached_res
                     _CLUSTERS_CACHE[norm_key] = cached_res
@@ -185,6 +187,7 @@ def _calculate_clusters(db: Session, persist: bool = True, chemin_gpkg: Optional
                     with open(disk_path, encoding="utf-8") as f:
                         cached_res = json.load(f)
                     if (cached_res.get("clusters_crees") and cached_res.get("resultats")
+                        and cached_res.get("version_cache") == VERSION_CACHE_CLUSTERS
                             and (cached_res.get("exutoire_overrides_hash") or "") == emp_overrides):
                         _CLUSTERS_CACHE[cache_key] = cached_res
                         _CLUSTERS_CACHE[norm_key] = cached_res
@@ -554,6 +557,7 @@ def _calculate_clusters(db: Session, persist: bool = True, chemin_gpkg: Optional
     nb_orphelins = total_edges - nb_connectes
 
     final_res = {
+        "version_cache": VERSION_CACHE_CLUSTERS,
         "status": "success",
         "exutoires_physiques": len(exutoires_physiques),
         "cycles_neutralises": len(cycles_casses),

@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-12-11 (P3-37 : ouvrage implanté au droit d'un regard = « déjà en place », sans coût de raccordement)
+Date de modification : 2026-12-14 (P3-37 : ouvrage implanté au droit d'un regard = « déjà en place », sans coût de raccordement)
 Objet : Détection, isolement et traitement des tronçons et ouvrages orphelins
 ================================================================================
 """
@@ -142,13 +142,6 @@ def detecter_ouvrages_orphelins_proches(
     if not target_c:
         return {"cluster_id": cluster_id, "nb_ouvrages_trouves": 0, "ouvrages": []}
 
-    to_wgs, to_utm = entree.get("to_wgs"), entree.get("to_utm")
-    if to_wgs is None or to_utm is None:
-        to_wgs, to_utm = _obtenir_reprojecteurs("EPSG:32631", "EPSG:4326")
-        if not to_utm or not to_wgs:
-            return {"cluster_id": cluster_id, "nb_ouvrages_trouves": 0, "ouvrages": []}
-        entree["to_wgs"], entree["to_utm"] = to_wgs, to_utm
-
     # 2. Obtenir les couches du GeoPackage (couche regards lue une seule fois)
     import pyogrio
     if entree.get("layers") is None:
@@ -170,6 +163,22 @@ def detecter_ouvrages_orphelins_proches(
             logger.error("Erreur lecture regards: %s", e)
             return {"cluster_id": cluster_id, "nb_ouvrages_trouves": 0, "ouvrages": []}
     gdf_r = entree["gdf_r"]
+
+    # P6-10 — Repères dérivés du CRS réel des regards : affichage ↔ fichier.
+    # Sans projection (mode local) : identité, jamais d'UTM 31 supposé.
+    to_wgs, to_utm = entree.get("to_wgs"), entree.get("to_utm")
+    if to_wgs is None or to_utm is None:
+        from src.domain.crs_affichage import (
+            transformateur_depuis_affichage,
+            transformateur_vers_affichage,
+        )
+        try:
+            to_wgs = transformateur_vers_affichage(gdf_r.crs)
+            to_utm = transformateur_depuis_affichage(gdf_r.crs)
+        except Exception as e:
+            logger.error("Erreur reprojecteurs: %s", e)
+            return {"cluster_id": cluster_id, "nb_ouvrages_trouves": 0, "ouvrages": []}
+        entree["to_wgs"], entree["to_utm"] = to_wgs, to_utm
 
     # 3. Filtrer précisément les regards du cluster par les conduites réelles du
     # sous-bassin — résultat mis en cache par cluster (union + filtrage ~0,1-0,5 s)

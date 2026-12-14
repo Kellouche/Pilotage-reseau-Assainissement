@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-12-12
+Date de modification : 2026-12-14
 Objet : Étapes finales de génération des sections .INP (extrait verbatim de
          src/domain/moteur_swmm/sections_inp.py)
 ================================================================================
@@ -173,8 +173,8 @@ def _ecrire_coordinates(ctx):
             coords_wgs = ro.get("ouvrage_coord_wgs84")
             if coords_wgs and len(coords_wgs) == 2:
                 try:
-                    from src.domain.ouvrages_orphelins import _obtenir_reprojecteurs
-                    _, to_utm = _obtenir_reprojecteurs("EPSG:32631", "EPSG:4326")
+                    from src.domain.crs_affichage import transformateur_depuis_affichage
+                    to_utm = transformateur_depuis_affichage(regards.crs)  # P6-10
                     if to_utm:
                         pt_orph = to_utm(coords_wgs[1], coords_wgs[0])
                 except Exception:

@@ -100,3 +100,46 @@ def test_reseau_temoin_reste_projete(ctx):
     assert r.status_code == 200, r.text
     corps = client.get("/api/v1/layers", headers=ctx["headers"]).json()
     assert corps["mode_local"] is False
+
+
+@pytest.mark.parametrize("jeu", JEUX_EPA)
+def test_graphe_complet_sans_projection(jeu):
+    """Sans projection, le graphe garde toutes les conduites (avant P6-10 :
+    reprojection UTM 31 forcée → regards perdus, 0 tronçon connecté)."""
+    from src.domain.graphe_reseau import construire_graphe
+    chemin = CHEMINS_DATASETS[jeu]
+    G = construire_graphe(chemin)
+    assert G.graph.get("crs") is None
+    assert G.number_of_edges() == len(gpd.read_file(chemin, layer="canalisations"))
+
+
+def _coordonnees(geom, acc):
+    if geom and isinstance(geom[0], int | float):
+        acc.append((geom[0], geom[1]))
+        return
+    for g in geom:
+        _coordonnees(g, acc)
+
+
+@pytest.mark.parametrize("jeu", ["epa_example1", "epa_example6"])
+def test_bassins_dans_les_coordonnees_du_fichier(tmp_path, db, jeu):
+    """Bassins et exutoires sont servis dans les unités du fichier, jamais
+    convertis en degrés via un UTM 31 supposé (sinon le réseau s'écrase en
+    un point près de l'origine de la grille)."""
+    import shutil
+
+    from api.routes.clusters_calcul import _calculate_clusters
+    chemin = tmp_path / Path(CHEMINS_DATASETS[jeu]).name
+    shutil.copy(CHEMINS_DATASETS[jeu], chemin)
+    xmin, ymin, xmax, ymax = gpd.read_file(chemin, layer="regards").total_bounds
+    marge = max(xmax - xmin, ymax - ymin)
+
+    res = _calculate_clusters(db, persist=False, chemin_gpkg=str(chemin))
+    assert res["clusters_crees"] == 1
+    acc = []
+    for f in res["bassins_geojson"]["features"] + res["resultats"][0]["geojson"]["features"]:
+        if f.get("geometry"):
+            _coordonnees(f["geometry"]["coordinates"], acc)
+    assert acc
+    for x, y in acc:
+        assert xmin - marge <= x <= xmax + marge and ymin - marge <= y <= ymax + marge, (x, y)

@@ -289,64 +289,45 @@
             return v.toPrecision(2);
         }
 
-        // Grille X/Y : lignes + étiquettes de coordonnées dans chaque tuile.
-        // NB : createTile est une MÉTHODE (pas une option) → GridLayer.extend.
+        // Grille X/Y (P6-10) : UN seul SVG plein cadre, redessiné à chaque
+        // déplacement — lignes au pas « rond » (~100 px), étiquettes X en haut
+        // et Y à gauche uniquement (plus de répétition par tuile). Placé sous
+        // le mapPane : le réseau et les contrôles restent au-dessus.
         function _creerGrilleLocale(carteRef) {
-            return new (L.GridLayer.extend({
-                options: { tileSize: 256, updateWhenZooming: false, keepBuffer: 1, minZoom: -12, maxZoom: 24 }, // zoom < 0 (P6-10)
-                createTile: function (coords) {
-                    const tile = document.createElement('div');
-                    tile.style.cssText = 'width:256px;height:256px;'; // position : .leaflet-tile (absolute)
-                    const z = coords.z;
-                    const nw = carteRef.unproject([coords.x * 256, coords.y * 256], z);
-                    const se = carteRef.unproject([(coords.x + 1) * 256, (coords.y + 1) * 256], z);
-                    const x0 = Math.min(nw.lng, se.lng), x1 = Math.max(nw.lng, se.lng);
-                    const y0 = Math.min(nw.lat, se.lat), y1 = Math.max(nw.lat, se.lat);
-                    const pa = carteRef.project(L.latLng(0, 0), z);
-                    const pb = carteRef.project(L.latLng(0, 1), z);
-                    const pxUnite = Math.abs(pb.x - pa.x) || 1;
-                    const pas = _pasGrilleNice(80 / pxUnite);
-                    const NS = 'http://www.w3.org/2000/svg';
-                    const svg = document.createElementNS(NS, 'svg');
-                    svg.setAttribute('width', '256'); svg.setAttribute('height', '256');
-                    svg.setAttribute('viewBox', '0 0 256 256');
-                    svg.style.cssText = 'position:absolute;inset:0;pointer-events:none;';
-                    const dLignes = [];
-                    const etiquette = (gx, gy, txt, ancres) => {
-                        const t = document.createElementNS(NS, 'text');
-                        t.setAttribute('x', gx); t.setAttribute('y', gy);
-                        t.setAttribute('fill', '#94a3b8'); t.setAttribute('font-size', '9');
-                        t.setAttribute('font-family', 'monospace'); t.setAttribute('opacity', '0.85');
-                        t.textContent = txt; svg.appendChild(t);
-                    };
-                    // Graduations X (lignes verticales)
-                    for (let x = Math.ceil(x0 / pas) * pas; x <= x1 + pas * 1e-6; x += pas) {
-                        const pH = carteRef.project(L.latLng(y0, x), z);
-                        const pB = carteRef.project(L.latLng(y1, x), z);
-                        const vx = pH.x - coords.x * 256;
-                        if (vx < -2 || vx > 258) continue;
-                        dLignes.push(`M${vx.toFixed(1)},${(pH.y - coords.y * 256).toFixed(1)} L${vx.toFixed(1)},${(pB.y - coords.y * 256).toFixed(1)}`);
-                        etiquette(vx + 2, 10, 'X=' + _fmtCoordLocale(x));
+            const NS = 'http://www.w3.org/2000/svg';
+            return new (L.Layer.extend({
+                onAdd: function (map) {
+                    this._svg = document.createElementNS(NS, 'svg');
+                    this._svg.setAttribute('class', 'grille-locale');
+                    this._svg.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;';
+                    map.getContainer().insertBefore(this._svg, map.getContainer().firstChild);
+                    map.on('move zoom zoomend moveend viewreset resize', this._dessiner, this);
+                    this._dessiner();
+                },
+                onRemove: function (map) {
+                    map.off('move zoom zoomend moveend viewreset resize', this._dessiner, this);
+                    if (this._svg) this._svg.remove();
+                    this._svg = null;
+                },
+                _dessiner: function () {
+                    const svg = this._svg; if (!svg) return;
+                    const t = carteRef.getSize(), b = carteRef.getBounds();
+                    const p0 = carteRef.project([0, 0]), p1 = carteRef.project([0, 1]); // non arrondi (= échelle)
+                    const pas = _pasGrilleNice(100 / (Math.abs(p1.x - p0.x) || 1));
+                    let d = '', txt = '';
+                    const lbl = (x, y, s, ancre) => `<text x="${x}" y="${y}" text-anchor="${ancre}" fill="#475569" font-size="10" font-family="monospace" paint-order="stroke" stroke="#e2e8f0" stroke-width="3">${s}</text>`;
+                    for (let x = Math.ceil(b.getWest() / pas) * pas; x <= b.getEast(); x += pas) {
+                        const px = carteRef.latLngToContainerPoint([b.getNorth(), x]).x.toFixed(1);
+                        d += `M${px},0V${t.y}`;
+                        if (px > 70 && px < t.x - 70) txt += lbl(px, 14, _fmtCoordLocale(x), 'middle');
                     }
-                    // Graduations Y (lignes horizontales)
-                    for (let y = Math.ceil(y0 / pas) * pas; y <= y1 + pas * 1e-6; y += pas) {
-                        const pG = carteRef.project(L.latLng(y, x0), z);
-                        const pD = carteRef.project(L.latLng(y, x1), z);
-                        const hy = pG.y - coords.y * 256;
-                        if (hy < -2 || hy > 258) continue;
-                        dLignes.push(`M${(pG.x - coords.x * 256).toFixed(1)},${hy.toFixed(1)} L${(pD.x - coords.x * 256).toFixed(1)},${hy.toFixed(1)}`);
-                        etiquette(2, hy - 2, 'Y=' + _fmtCoordLocale(y));
+                    for (let y = Math.ceil(b.getSouth() / pas) * pas; y <= b.getNorth(); y += pas) {
+                        const py = carteRef.latLngToContainerPoint([y, b.getWest()]).y.toFixed(1);
+                        d += `M0,${py}H${t.x}`;
+                        if (py > 90 && py < t.y - 40) txt += lbl(6, Number(py) - 3, _fmtCoordLocale(y), 'start');
                     }
-                    if (dLignes.length) {
-                        const path = document.createElementNS(NS, 'path');
-                        path.setAttribute('d', dLignes.join(' '));
-                        path.setAttribute('stroke', 'rgba(100,116,139,0.35)');
-                        path.setAttribute('stroke-width', '1');
-                        path.setAttribute('fill', 'none');
-                        svg.appendChild(path);
-                    }
-                    tile.appendChild(svg);
-                    return tile;
+                    svg.innerHTML = `<path d="${d}" stroke="rgba(100,116,139,0.35)" stroke-width="1" fill="none"/>` +
+                        lbl(t.x - 8, t.y - 30, 'X →', 'end') + lbl(6, 76 + 14, 'Y ↑', 'start') + txt;
                 }
             }))();
         }
@@ -410,7 +391,7 @@
                         carte.removeLayer(window._fondOSM);
                     } // Mention OSM comptée deux fois à l'init : la retirer sans fond (P6-10).
                     if (carte.attributionControl) carte.attributionControl.removeAttribution('© OpenStreetMap');
-                    carte.options.crs = L.CRS.Simple;
+                    carte.options.crs = L.CRS.Simple; carte.setMinZoom(-12); // zoom 0 = 1 px/unité
                     if (!window._grilleLocale) window._grilleLocale = _creerGrilleLocale(carte);
                     if (!carte.hasLayer(window._grilleLocale)) window._grilleLocale.addTo(carte);
                     if (!window._ctrlEchelleLocale) {
@@ -425,7 +406,7 @@
                         carte.removeControl(window._ctrlEchelleLocale);
                         window._ctrlEchelleLocale = null;
                     }
-                    carte.options.crs = L.CRS.EPSG3857;
+                    carte.options.crs = L.CRS.EPSG3857; carte.setMinZoom(0);
                     if (window._fondOSM && !carte.hasLayer(window._fondOSM)) {
                         window._fondOSM.addTo(carte);
                     }

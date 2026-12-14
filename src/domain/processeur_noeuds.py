@@ -4,7 +4,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-08
+Date de modification : 2026-12-14
 Objet : Traitement géométrique et hydraulique des regards, jonctions et exutoires
 ================================================================================
 """
@@ -37,6 +37,7 @@ class ProcesseurNoeuds:
     ) -> Tuple[gpd.GeoDataFrame, int]:
         """Traite tous les types de nœuds."""
         self.tous_noeuds = []
+        self.couches_projetees = 0
 
         self._traiter_couche(regards_gdf, 'R', 'JUNCTION', 'HFERMSOL')
         self._traiter_couche(rejets_gdf, 'OUT', 'OUTFALL')
@@ -54,7 +55,9 @@ class ProcesseurNoeuds:
                 [d['x'] for d in self.tous_noeuds],
                 [d['y'] for d in self.tous_noeuds]
             ),
-            crs=TARGET_CRS
+            # P6-10 — Réseau sans projection (mode local) : coordonnées brutes,
+            # aucun CRS inventé (jamais d'UTM 31 par défaut).
+            crs=TARGET_CRS if self.couches_projetees else None
         )
 
         logger.info(f"Total: {len(noeuds_gdf)} nœuds collectés")
@@ -72,7 +75,11 @@ class ProcesseurNoeuds:
             return
 
         try:
-            gdf_proj = gdf.to_crs(TARGET_CRS)
+            if gdf.crs is None:
+                gdf_proj = gdf  # mode local : unités du fichier conservées
+            else:
+                gdf_proj = gdf.to_crs(TARGET_CRS)
+                self.couches_projetees += 1
             type_original = obtenir_type_original(prefixe)
 
             for idx, ligne in gdf_proj.iterrows():

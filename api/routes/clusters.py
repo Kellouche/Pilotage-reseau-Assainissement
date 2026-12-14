@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-12-11
+Date de modification : 2026-12-14
 Objet : Endpoints de sectorisation, détection de bassins et sous-bassins
 ================================================================================
 """
@@ -148,8 +148,8 @@ def _charger_ou_construire_graphe(cache_key: str, chemin_gpkg: Optional[str]):
     # LOT P1-45 — second niveau partagé (disque pickle) : un worker
     # ayant déjà construit ce graphe (même sha256|chemin) le sert
     # aux autres sans recalcul ni redémarrage.
-    from api.core.shared_cache import get_shared_cache
-    _partage = get_shared_cache("graphe_reseau", max_items=16)
+    from api.core.shared_cache import ESPACE_CACHE_GRAPHE, get_shared_cache
+    _partage = get_shared_cache(ESPACE_CACHE_GRAPHE, max_items=16)
     G_partage = _partage.get(cache_key)
     if G_partage is not None:
         _memoriser_graphe(cache_key, G_partage)
@@ -198,6 +198,11 @@ _CLUSTERS_CACHE = {}
 _CLUSTERS_LOCK = threading.Lock()
 
 
+# Version du cache disque des bassins : à changer quand les géométries
+# produites changent (P6-10 : affichage sans projection supposée).
+VERSION_CACHE_CLUSTERS = "p6-10"
+
+
 def _get_clusters_disk_cache_path(chemin_gpkg: Optional[str]) -> Optional[Path]:
     if not chemin_gpkg:
         return None
@@ -223,8 +228,8 @@ def _reset_graph_cache():
     _CLUSTERS_CACHE.clear()
     # LOT P1-45 — le rebuild admin invalide aussi le second niveau disque.
     try:
-        from api.core.shared_cache import get_shared_cache
-        get_shared_cache("graphe_reseau").invalidate_all()
+        from api.core.shared_cache import ESPACE_CACHE_GRAPHE, get_shared_cache
+        get_shared_cache(ESPACE_CACHE_GRAPHE).invalidate_all()
     except Exception:
         pass
     _set_graph_status("pending")

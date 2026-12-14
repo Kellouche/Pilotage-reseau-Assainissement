@@ -4,7 +4,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-08
+Date de modification : 2026-12-14
 Objet : Traitement géométrique et hydraulique des tronçons et canalisations
 ================================================================================
 """
@@ -39,7 +39,8 @@ class ProcesseurConduites:
             return self.toutes_conduites
 
         try:
-            gdf_proj = canalisations_gdf.to_crs(TARGET_CRS)
+            # P6-10 — sans projection : coordonnées du fichier, aucun UTM supposé.
+            gdf_proj = canalisations_gdf if canalisations_gdf.crs is None else canalisations_gdf.to_crs(TARGET_CRS)
             compteur_id = 0
             nb_ignores = 0
 

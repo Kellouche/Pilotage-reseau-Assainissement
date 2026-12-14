@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-11-27
+Date de modification : 2026-12-14
 Objet : Étapes du partitionnement 79 bassins versants (extrait verbatim de
          src/domain/generateur_bassins_79.py)
 ================================================================================
@@ -19,9 +19,9 @@ import math
 import re
 from collections import Counter
 
-import pyproj
 from shapely.geometry import MultiPolygon, Point, Polygon, mapping
 from shapely.ops import transform, unary_union
+from src.domain.crs_affichage import transformateur_vers_affichage
 from src.domain.moteur_swmm import _clean_node_id
 
 
@@ -329,7 +329,7 @@ def _etape_classification_conduites(ctx):
     pipes_gdf = ctx["pipes_gdf"]
 
     try:
-        transformer_to_wgs84 = pyproj.Transformer.from_crs(crs_metrique, "EPSG:4326", always_xy=True).transform
+        transformer_to_wgs84 = transformateur_vers_affichage(crs_metrique)  # P6-10
 
         if not pipes_gdf.empty:
             for idx, row in pipes_gdf.iterrows():

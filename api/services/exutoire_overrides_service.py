@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-12-03
-Date de modification : 2026-12-03
+Date de modification : 2026-12-14
 Objet : Overrides manuels d'exutoires (P2-21) — exclusions et exutoires
         secondaires persistés par projet, inventaire API et snap spatial.
 ================================================================================
@@ -126,12 +126,9 @@ def snap_noeud_proche(G: nx.DiGraph, lng: float, lat: float,
     if not G or G.number_of_nodes() == 0:
         return None
     try:
-        from pyproj import Transformer
-        crs = G.graph.get("crs")
-        if crs is None:
-            return None
-        transformer = Transformer.from_crs("EPSG:4326", crs, always_xy=True)
-        x, y = transformer.transform(float(lng), float(lat))
+        from src.domain.crs_affichage import transformateur_depuis_affichage
+        # P6-10 — sans projection, le clic carte est déjà en unités du fichier.
+        x, y = transformateur_depuis_affichage(G.graph.get("crs"))(float(lng), float(lat))
     except Exception:
         return None
 

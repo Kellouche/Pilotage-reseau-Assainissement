@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-12-13
+Date de modification : 2026-12-14
 Objet : Sous-bassins, detection des orphelins et export INP du reseau (extrait de routes/network.py)
 ================================================================================
 """
@@ -458,6 +458,9 @@ def contexte_noeud_orphelin(
     if x is None or y is None:
         raise HTTPException(status_code=404, detail="Nœud sans géométrie")
 
+    # P6-10 — Réseau sans projection : aucune reprojection (identité),
+    # jamais d'UTM 31 supposé.
+    _sans_projection = not G.graph.get('crs')
     crs_src = str(G.graph.get('crs') or "EPSG:32631")
 
     # --- Conduites dans le rayon (couches métriques mutualisées) ---
@@ -485,6 +488,9 @@ def contexte_noeud_orphelin(
         transformer_node = pyproj.Transformer.from_crs(crs_src, "EPSG:4326", always_xy=True)
     except Exception:
         pass
+
+    if _sans_projection:
+        transformer = transformer_node = None
 
     def _wgs(geom, trans=None):
         trans = trans or transformer

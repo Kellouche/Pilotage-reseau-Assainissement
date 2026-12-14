@@ -16,7 +16,7 @@ from pathlib import Path
 import api.routes.clusters as clusters
 import networkx as nx
 import pytest
-from api.core.shared_cache import get_shared_cache
+from api.core.shared_cache import ESPACE_CACHE_GRAPHE, get_shared_cache
 from api.main import app
 from api.services.gpkg_versions import sha256_fichier
 from api.services.invalidation_graphe_service import invalider_caches_gpkg
@@ -44,7 +44,7 @@ def _gpkg(tmp_path: Path, nom: str, contenu: bytes) -> Path:
 
 def _memoriser(cle: str, G) -> None:
     clusters._GRAPH_CACHES[cle] = G
-    get_shared_cache("graphe_reseau", max_items=16).put(cle, G)
+    get_shared_cache(ESPACE_CACHE_GRAPHE, max_items=16).put(cle, G)
 
 
 def test_contenu_inchange_conserve_contenu_modifie_evince(tmp_path, caches_vides):
@@ -63,10 +63,10 @@ def test_contenu_inchange_conserve_contenu_modifie_evince(tmp_path, caches_vides
     bilan = invalider_caches_gpkg([a])
     assert bilan == {"graphes": 1, "disque": 1, "clusters": 0}
     assert cle_a_v1 not in clusters._GRAPH_CACHES
-    assert get_shared_cache("graphe_reseau").get(cle_a_v1) is None
+    assert get_shared_cache(ESPACE_CACHE_GRAPHE).get(cle_a_v1) is None
     # L'autre GPKG n'est jamais touché.
     assert cle_b in clusters._GRAPH_CACHES
-    assert get_shared_cache("graphe_reseau").get(cle_b) is not None
+    assert get_shared_cache(ESPACE_CACHE_GRAPHE).get(cle_b) is not None
 
 
 def test_fichier_disparu_evince(tmp_path, caches_vides):
@@ -82,10 +82,10 @@ def test_force_evince_aussi_entree_disque_hors_memoire(tmp_path, caches_vides):
     """Un autre worker a pu écrire l'entrée disque sans passer par ce processus."""
     a = _gpkg(tmp_path, "a.gpkg", b"x")
     cle = _cle(a)
-    get_shared_cache("graphe_reseau", max_items=16).put(cle, nx.DiGraph())
+    get_shared_cache(ESPACE_CACHE_GRAPHE, max_items=16).put(cle, nx.DiGraph())
     bilan = invalider_caches_gpkg([a], force=True)
     assert bilan["disque"] == 1
-    assert get_shared_cache("graphe_reseau").get(cle) is None
+    assert get_shared_cache(ESPACE_CACHE_GRAPHE).get(cle) is None
 
 
 def test_chemin_relatif_et_absolu_equivalents(tmp_path, caches_vides, monkeypatch):
@@ -182,5 +182,5 @@ def test_import_et_rebuild_n_evincent_pas_les_autres_organisations(tmp_path, cac
     assert r.status_code == 200, r.text
 
     assert clusters._GRAPH_CACHES.get(cle_b) is G_b
-    assert get_shared_cache("graphe_reseau").get(cle_b) is not None
+    assert get_shared_cache(ESPACE_CACHE_GRAPHE).get(cle_b) is not None
     assert clusters._CLUSTERS_CACHE.get(str(autre)) == {"bassins": "B"}
