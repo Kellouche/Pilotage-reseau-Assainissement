@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-12-11
+Date de modification : 2026-12-14
 Objet : Catalogue de jeux de donnees et chargement reseau (demo, master, benchmark) (extrait de routes/network.py)
 ================================================================================
 """
@@ -224,7 +224,16 @@ def load_benchmark_dataset(
 
     project.name = ds["title"]
     project.source_gpkg_key = str(target_path)
-    _enregistrer_version_gpkg(db, project, target_path, filename_original=target_path.name)
+    version = _enregistrer_version_gpkg(db, project, target_path, filename_original=target_path.name)
+    # P6-10 — Les exemples EPA sont en coordonnées d'ingénierie, sans
+    # projection : même provenance qu'un import en mode local, pour que la
+    # carte affiche la grille X/Y au lieu du fond OpenStreetMap. Aucune
+    # unité n'est affirmée : ce sont des unités de dessin (ex. 6 : 400 m
+    # déclarés pour 2 653 unités géométriques).
+    if version is not None:
+        from api.services.gpkg_versions_crs import detecter_crs_gpkg
+        if detecter_crs_gpkg(target_path) is None:
+            version.crs_source = "local"
     project.nodes_count = ds["nodes_count"]
     project.pipes_count = ds["pipes_count"]
     db.commit()

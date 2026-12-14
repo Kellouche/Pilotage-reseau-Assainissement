@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-04-20
- * Date de modification : 2026-11-29
+ * Date de modification : 2026-12-14
  * Objet : Utilitaires de formatage monétaire DZD, cockpit view, overlays et menus navbar
  * ================================================================================
  */
@@ -293,10 +293,10 @@
         // NB : createTile est une MÉTHODE (pas une option) → GridLayer.extend.
         function _creerGrilleLocale(carteRef) {
             return new (L.GridLayer.extend({
-                options: { tileSize: 256, updateWhenZooming: false, keepBuffer: 1 },
+                options: { tileSize: 256, updateWhenZooming: false, keepBuffer: 1, minZoom: -12, maxZoom: 24 }, // zoom < 0 (P6-10)
                 createTile: function (coords) {
                     const tile = document.createElement('div');
-                    tile.style.cssText = 'width:256px;height:256px;position:relative;';
+                    tile.style.cssText = 'width:256px;height:256px;'; // position : .leaflet-tile (absolute)
                     const z = coords.z;
                     const nw = carteRef.unproject([coords.x * 256, coords.y * 256], z);
                     const se = carteRef.unproject([(coords.x + 1) * 256, (coords.y + 1) * 256], z);
@@ -399,7 +399,7 @@
         }
 
         // Bascule à chaud EPSG:3857 ↔ CRS.Simple (voir note ci-dessus).
-        window.basculerModeReseauLocal = function (actif, unite) {
+        window.basculerModeReseauLocal = function (actif, unite, bbox) {
             actif = !!actif;
             if (unite === 'ft' || unite === 'm') window._uniteReseau = unite;
             if (window._carteModeLocal === actif) return;
@@ -408,7 +408,8 @@
                 if (actif) {
                     if (window._fondOSM && carte.hasLayer(window._fondOSM)) {
                         carte.removeLayer(window._fondOSM);
-                    }
+                    } // Mention OSM comptée deux fois à l'init : la retirer sans fond (P6-10).
+                    if (carte.attributionControl) carte.attributionControl.removeAttribution('© OpenStreetMap');
                     carte.options.crs = L.CRS.Simple;
                     if (!window._grilleLocale) window._grilleLocale = _creerGrilleLocale(carte);
                     if (!carte.hasLayer(window._grilleLocale)) window._grilleLocale.addTo(carte);
@@ -430,12 +431,11 @@
                     }
                 }
                 _badgeModeLocal(actif);
-                const bb = _lireBboxMode(actif);
-                if (bb) {
-                    try { carte.fitBounds(bb, { padding: [40, 40], maxZoom: actif ? 20 : 17 }); } catch (_) {}
-                } else {
-                    carte.setView(actif ? [0, 0] : [36.15, 1.33], actif ? 2 : 15);
-                }
+                // P6-10 — reset:true : origine pixel de l'ancien CRS périmée (grille partielle).
+                const bb = (Array.isArray(bbox) && bbox.length === 2) ? bbox : _lireBboxMode(actif);
+                const b = bb ? L.latLngBounds(bb) : null;
+                carte.setView(b ? b.getCenter() : (actif ? [0, 0] : [36.15, 1.33]), b ? Math.min(carte.getBoundsZoom(
+                    b, false, L.point(80, 80)), actif ? 20 : 17) : (actif ? 2 : 15), { reset: true });
                 setTimeout(() => { try { carte.invalidateSize(); } catch (_) {} }, 60);
             } catch (e) {
                 console.warn('[carte] bascule mode local impossible :', e);
