@@ -416,8 +416,9 @@ def test_carte_cas_b_meme_voronoi_que_simulation(tmp_path):
     assert carte["total_area_ha"] == pytest.approx(meta["total_area_ha"], abs=0.01)
 
 
-def test_cas_b_bassin_cellules_identiques_a_la_carte(tmp_path):
-    """Simulation par bassin : cellules du réseau complet sélectionnées, jamais redessinées."""
+def test_cas_b_bassin_cellules_issues_du_reseau_complet(tmp_path):
+    """Simulation par bassin : cellules du réseau complet sélectionnées puis seulement
+    découpées par l'enveloppe du bassin (P2-43 option 2), jamais redessinées."""
     from api.services.sous_bassins_carte_service import sous_bassins_voronoi_carte
     from src.domain.detecteur_clusters import trouver_exutoires_physiques
     from src.domain.graphe_reseau import construire_graphe
@@ -434,7 +435,8 @@ def test_cas_b_bassin_cellules_identiques_a_la_carte(tmp_path):
     assert 0 < len(sbs) < len(surfaces_carte)
     assert set(sbs) <= set(surfaces_carte)
     for sid, (_exutoire, aire) in sbs.items():
-        assert aire == pytest.approx(surfaces_carte[sid], abs=1e-3), sid
+        assert aire <= surfaces_carte[sid] + 1e-4, sid  # découpe : jamais d'extension
+    assert sum(a for _, a in sbs.values()) == pytest.approx(meta["total_area_ha"], abs=0.01)
 
 
 def test_cas_b_pochoir_applique_carte_et_simulation(tmp_path):

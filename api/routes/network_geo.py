@@ -26,6 +26,7 @@ from api.database import get_db
 from api.models import Project
 from api.services.sous_bassins_carte_service import (
     lire_cache_sous_bassins,
+    sous_bassins_du_bassin_projet,
     sous_bassins_voronoi_carte,
 )
 from api.services.sous_bassins_carte_service import (
@@ -40,13 +41,13 @@ router = APIRouter(prefix="/network", tags=["Réseau"])
 @router.get("/subcatchments")
 def get_network_subcatchments(
     snapshot: Optional[str] = None,
+    cluster_id: Optional[str] = Query(None, max_length=200), bassin_ref: Optional[str] = Query(None, max_length=200),
+    buffer_m: Optional[float] = Query(None, gt=0, le=500), valider_raccordement: bool = True,
     ctx: TenantContext = Depends(require_role("viewer")),
     db: Session = Depends(get_db)
 ):
-    """
-    Génère et retourne les sous-bassins versants élémentaires (Subcatchments)
-    au format GeoJSON pour le réseau actif du projet de l'organisation.
-    """
+    """Sous-bassins (GeoJSON) du réseau actif ; avec `cluster_id`/`bassin_ref` : exactement ceux de
+    la simulation du bassin, mêmes `buffer_m` et `valider_raccordement` (P2-43 option 2)."""
 
     from api.services.gpkg_versions import GpkgSimulationError, resoudre_snapshot_pour_lecture
     from api.services.simulation_service import resoudre_gpkg_effectif_pour_projet
@@ -74,6 +75,8 @@ def get_network_subcatchments(
             "message": "Aucun réseau chargé pour ce projet."
         }
 
+    if cluster_id or bassin_ref:
+        return sous_bassins_du_bassin_projet(db, project, gpkg_path, cluster_id, bassin_ref, buffer_m, valider_raccordement)
     # Cache au format courant uniquement (couche 'sous_bassins' validée).
     cache_sub_path = gpkg_path.with_suffix(".subcatchments_cache.json")
     cache = lire_cache_sous_bassins(gpkg_path, cache_sub_path)

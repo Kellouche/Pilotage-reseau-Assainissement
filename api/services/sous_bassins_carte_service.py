@@ -133,3 +133,119 @@ def sous_bassins_voronoi_carte(gpkg_path: Path, layers: list) -> dict:
         "subcatchments_count": len(sb),
         **trace_voronoi(None),
     }
+
+
+def _anomalies_couche(trace: dict, e: Exception) -> dict:
+    """Réponse cas C : aucun polygone servi, anomalies détaillées."""
+    return {"type": "FeatureCollection", "features": [], "total_area_ha": 0.0,
+            "subcatchments_count": 0, **trace, "valide": False,
+            "anomalies": getattr(e, "anomalies", [str(e)]), "message": str(e)}
+
+
+def sous_bassins_bassin_carte(
+    gpkg_path: Path,
+    cluster_id: str,
+    tampon_m: float,
+    largeur_m: Optional[float] = None,
+    valider_raccordement: bool = True,
+) -> dict:
+    """Sous-bassins d'un bassin sélectionné : exactement ceux de sa simulation.
+
+    Même lecture des couches, même extraction du bassin (graphe et exutoires
+    résolus comme la simulation), même source (couche 'sous_bassins' filtrée
+    au cas A ; Voronoï du réseau complet découpé par l'enveloppe du bassin
+    au cas B, P2-43 option 2). Pas de cache : dépend du bassin et du tampon.
+    """
+    from src.domain.hydrologie import GenerateurHydrologie
+    from src.domain.moteur_swmm.filtrage_bassin import extraire_sous_reseau_bassin
+    from src.domain.moteur_swmm.sous_bassins_gpkg import (
+        COUCHE_SOUS_BASSINS,
+        SOURCE_GPKG,
+        SousBassinsInvalidesError,
+        charger_sous_bassins_valides,
+        decrire_methode_delimitation,
+        filtrer_sur_bassin,
+        ids_noeuds_reseau,
+    )
+    from src.domain.moteur_swmm.sous_bassins_voronoi_bassin import (
+        lire_couches_reseau,
+        voronoi_du_bassin,
+    )
+
+    couches = lire_couches_reseau(gpkg_path)
+    regards, canalisations = couches["regards"], couches["canalisations"]
+    trace = trace_voronoi(None)
+    try:
+        sb_couche = charger_sous_bassins_valides(gpkg_path, regards, ids_noeuds_reseau(
+            regards, couches["rejets"], couches["stations_relevage"]))
+        if sb_couche is not None:
+            trace = {"subcatchments_source": SOURCE_GPKG, "subcatchments_layer": COUCHE_SOUS_BASSINS,
+                     "subcatchments_methode": decrire_methode_delimitation(SOURCE_GPKG, COUCHE_SOUS_BASSINS)}
+        regards_b, canal_b, outfall_code, target_ex_id, bassin_nom, _, _ = extraire_sous_reseau_bassin(
+            gpkg_path=gpkg_path, cluster_id=cluster_id, regards=regards, canalisations=canalisations,
+            rejets=couches["rejets"], G_topo=None, exutoires_map=None,
+            valider_raccordement_deporte=valider_raccordement, pente_moyenne_pct=None)
+        if sb_couche is not None:
+            ids_regards = ids_noeuds_reseau(regards_b)
+            sb, avertissements, _ = filtrer_sur_bassin(
+                sb_couche[0], ids_regards | {str(n) for n in (outfall_code, target_ex_id) if n},
+                ids_regards)
+            avertissements = list(sb_couche[1]) + avertissements
+        else:
+            gh = GenerateurHydrologie(tampon_buffer_m=tampon_m, largeur_m=largeur_m)
+            sb, avertissements = voronoi_du_bassin(
+                gpkg_path, regards, canalisations, regards_b, canal_b, gh, decouper=True)
+    except SousBassinsInvalidesError as e:
+        logger.warning("[subcatchments] bassin %s : %s", cluster_id, e)
+        return _anomalies_couche(trace, e)
+    base = {"cluster_id": str(cluster_id), "bassin_nom": bassin_nom, "tampon_m": tampon_m,
+            "subcatchments_warnings": avertissements, **trace}
+    if sb.empty:
+        return {"type": "FeatureCollection", "features": [], "total_area_ha": 0.0,
+                "subcatchments_count": 0, **base}
+    sub_wgs84 = sb.to_crs("EPSG:4326") if sb.crs is not None and str(sb.crs) != "EPSG:4326" else sb
+    return {
+        **json.loads(sub_wgs84.to_json(na="drop")),
+        "total_area_ha": round(float(sb["area_ha"].sum()), 4),
+        "subcatchments_count": len(sb),
+        **base,
+    }
+
+
+def sous_bassins_du_bassin_projet(db, project, gpkg_path: Path, cluster_id: Optional[str],
+                                  bassin_ref: Optional[str], buffer_m: Optional[float],
+                                  valider_raccordement: bool) -> dict:
+    """Bassin résolu et tampon effectif comme la simulation (/simulations/run).
+
+    `bassin_ref` prioritaire (même résolution que /simulations/run) ; tampon
+    = `buffer_m` sinon défaut moteur (la simulation reçoit toujours un tampon
+    explicite) ; largeur selon la config hydrologique du projet.
+    Bassin introuvable → 404 (stealth).
+    """
+    from fastapi import HTTPException
+    from src.domain.moteur_swmm import MoteurSWMM
+
+    from api.services.bassin_reference import resoudre_bassin
+    from api.services.hydro_config_service import resoudre_hydro_params
+
+    cid = cluster_id
+    if bassin_ref:
+        res = resoudre_bassin(db=db, network_id=project.id if project else None,
+                              ref=bassin_ref, gpkg_path=gpkg_path)
+        if res.statut in ("AMBIGU", "NON_TROUVE"):
+            raise HTTPException(status_code=404, detail="Ressource introuvable")
+        if res.cluster_id_moteur is not None:
+            cid = res.cluster_id_moteur
+    if cid is None or str(cid).strip() == "":
+        raise HTTPException(status_code=404, detail="Ressource introuvable")
+    tampon = float(buffer_m) if buffer_m else float(MoteurSWMM().tampon_buffer_m)
+    largeur = None
+    try:
+        hp, _prov = resoudre_hydro_params(project)
+        largeur = float(hp["largeur_m"]) if hp.get("largeur_m") else None
+    except Exception as e:
+        logger.warning("[subcatchments] config hydrologique illisible : %s", e)
+    try:
+        return sous_bassins_bassin_carte(gpkg_path, cid, tampon, largeur, valider_raccordement)
+    except ValueError as e:
+        raise HTTPException(status_code=500, detail=f"Erreur lecture couches GPKG: {e}") from e

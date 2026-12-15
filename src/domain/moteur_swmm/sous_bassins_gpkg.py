@@ -532,14 +532,15 @@ def generer_sous_bassins_voronoi(
     regards: gpd.GeoDataFrame,
     canalisations: gpd.GeoDataFrame,
     gh: Any,
+    exutoires_retenus: Optional[Set[str]] = None,
 ) -> gpd.GeoDataFrame:
     """Mécanisme Voronoï unique, partagé par la carte et la simulation (cas B).
 
     Les projets issus d'une extraction par pochoir sont clipés à la couche
     'pochoir' (bassin étudié) plutôt qu'à l'enveloppe de tampons.
     """
-    return gh.generer_sous_bassins(
-        regards, canalisations, emprise_bassin=emprise_pochoir(gpkg_path, regards.crs))
+    return gh.generer_sous_bassins(regards, canalisations, exutoires_retenus=exutoires_retenus,
+                                   emprise_bassin=emprise_pochoir(gpkg_path, regards.crs))
 
 
 def cle_regard_voronoi(idx: Any, row: pd.Series) -> str:

@@ -13,7 +13,6 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple, Union
 
 import geopandas as gpd
-import pandas as pd
 from src.domain.hydrologie import GenerateurHydrologie
 from src.domain.moteur_swmm.assainissement_topologique import _assainir_topologie_swmm
 from src.domain.moteur_swmm.constants import (
@@ -26,11 +25,8 @@ from src.domain.moteur_swmm.sous_bassins_gpkg import (
     SOURCE_GPKG,
     SOURCE_VORONOI,
     charger_sous_bassins_valides,
-    cle_regard_voronoi,
     filtrer_sur_bassin,
-    generer_sous_bassins_voronoi,
     ids_noeuds_reseau,
-    selectionner_voronoi_bassin,
 )
 from src.domain.moteur_swmm.sous_bassins_trace import (
     completer_et_tracer_gpkg,
@@ -38,6 +34,7 @@ from src.domain.moteur_swmm.sous_bassins_trace import (
     tracer_sous_bassins,
     verifier_exutoires_dans_inp,
 )
+from src.domain.moteur_swmm.sous_bassins_voronoi_bassin import lire_couches_reseau, voronoi_du_bassin
 
 logger = logging.getLogger("swmm_platform.moteur_swmm.assemblage_inp")
 
@@ -171,21 +168,12 @@ def assembler_modele_inp_impl(
         canalisations = canalisations_gdf.copy()
         rejets = gpd.GeoDataFrame()
     else:
-        layers = gpd.list_layers(str(gpkg_path))["name"].tolist()
-        regard_layer = next((l for l in layers if "regard" in l.lower()), None)
-        pipe_layer = next((l for l in layers if any(k in l.lower() for k in ["canalisat", "conduit", "pipe", "troncon"]) and "désaffect" not in l.lower() and "desaffect" not in l.lower()), None)
-        rejet_layer = next((l for l in layers if any(k in l.lower() for k in ["rejet", "exutoire", "outfall"])), None)
-        station_layer = next((l for l in layers if any(k in l.lower() for k in ["station", "pompe", "relevage"])), None)
-        ouvrages_layer = next((l for l in layers if any(k in l.lower() for k in ["ouvrage", "special", "speciaux"])), None)
-
-        if not regard_layer or not pipe_layer:
-            raise ValueError("Le fichier GeoPackage doit contenir les couches regards et canalisations.")
-
-        regards = gpd.read_file(str(gpkg_path), layer=regard_layer)
-        canalisations = gpd.read_file(str(gpkg_path), layer=pipe_layer)
-        rejets = gpd.read_file(str(gpkg_path), layer=rejet_layer) if rejet_layer else gpd.GeoDataFrame()
-        stations_relevage = gpd.read_file(str(gpkg_path), layer=station_layer) if station_layer else gpd.GeoDataFrame()
-        ouvrages_speciaux = gpd.read_file(str(gpkg_path), layer=ouvrages_layer) if ouvrages_layer else gpd.GeoDataFrame()
+        # Détection des couches partagée avec la carte (/network/subcatchments).
+        _couches = lire_couches_reseau(gpkg_path)
+        regards, canalisations = _couches["regards"], _couches["canalisations"]
+        rejets = _couches["rejets"]
+        stations_relevage = _couches["stations_relevage"]
+        ouvrages_speciaux = _couches["ouvrages_speciaux"]
 
     # Inventaire initial SIG pour le bilan de réconciliation 1:1 (Chantier 2)
     repart_mat = canalisations["MATERIAU"].value_counts().to_dict() if "MATERIAU" in canalisations.columns else {}
@@ -257,22 +245,13 @@ def assembler_modele_inp_impl(
         signaler_etape(
             f"Sous-bassins versants (Voronoï) : {nombre_fr(len(regards))} regards et "
             f"{nombre_fr(len(canalisations))} conduites retenus pour le modèle (bassin et zone tampon)…", 73)
-        # Même mécanisme que la carte (/network/subcatchments) : Voronoï
-        # générés sur le réseau complet puis sélectionnés pour le bassin,
-        # pour que les cellules ne changent pas de forme selon le périmètre.
-        sb_gdf, _sans_cellule = selectionner_voronoi_bassin(generer_sous_bassins_voronoi(
-            gpkg_path, regards_complets, canalisations_completes, gh_local), regards)
-        _avert_voronoi = []
-        if _sans_cellule:
-            # Regards absents du réseau complet (exutoire isolé reconstitué) :
-            # cellules générées sur le seul bassin, signalées.
-            _avert_voronoi.append(
-                f"{len(_sans_cellule)} regard(s) du bassin absent(s) du réseau complet : "
-                "cellules Voronoï générées sur le seul bassin pour ces regards.")
-            _complement, _ = selectionner_voronoi_bassin(generer_sous_bassins_voronoi(
-                gpkg_path, regards, canalisations, gh_local),
-                regards[[cle_regard_voronoi(i, r) in _sans_cellule for i, r in regards.iterrows()]])
-            sb_gdf = pd.concat([sb_gdf, _complement], ignore_index=True)
+        # Même mécanisme que la carte (/network/subcatchments?cluster_id=) :
+        # Voronoï du réseau complet, sélectionnés pour le bassin puis découpés
+        # par l'enveloppe urbaine propre au bassin (P2-43 option 2). Sans
+        # bassin, aucune découpe : comportement historique (Golden Master).
+        sb_gdf, _avert_voronoi = voronoi_du_bassin(
+            gpkg_path, regards_complets, canalisations_completes, regards, canalisations,
+            gh_local, decouper=cluster_id is not None)
 
         sb_trace = {"source": SOURCE_VORONOI, "couche": None,
                     "provenance": provenance_voronoi(gh_local, source_imperv, hydro_provenance),

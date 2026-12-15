@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-08
+Date de modification : 2026-12-15
 Objet : Tests d'invariance des résultats hydrauliques entre scénarios A et B
 ================================================================================
 """
@@ -21,7 +21,18 @@ def test_resolution_cluster_id_variants():
     Rebaselinage 2026-11 : 86.54 -> 89.27 ha. Les stations de relèvement avec
     refoulement sortant (SR_HC, 434) ne sont plus des exutoires terminaux :
     leurs bassins d'aspiration et leurs têtes de refoulement sont rattachés
-    au bassin de l'ouvrage aval, ce qui ajoute ~2.73 ha de surface."""
+    au bassin de l'ouvrage aval, ce qui ajoute ~2.73 ha de surface.
+
+    Rebaselinage 2026-12 (P2-43 option 2) : 89.27 -> 74.72 ha. Les cellules
+    Voronoï sont générées sur le réseau complet puis découpées par l'enveloppe
+    urbaine propre au bassin (tampon 35 m, union, comblement des vides).
+    L'ancienne génération sur le seul bassin comptait 14.55 ha déjà attribués
+    aux bassins voisins (double comptage supprimé) ; la génération complète
+    sans découpe donnait 104.77 ha (29.96 ha de vides entre bassins comblés
+    par l'enveloppe globale). Intersection exacte mesurée : 74.81 ha, dont
+    0.09 ha de parties détachées des regards écartées (6 cellules, signalées).
+    Tolérance ±0.05 ha : arrondis à 4 décimales sur 362 cellules et précision
+    des intersections géométriques."""
     gpkg_path = Path(__file__).resolve().parent / "data" / "network_Assainissement_Ville.gpkg"
     if not gpkg_path.exists():
         pytest.skip("GeoPackage de test non présent")
@@ -37,7 +48,7 @@ def test_resolution_cluster_id_variants():
             duree_heures=2.0,
             pente_moyenne_pct=1.0
         )
-        assert meta["total_area_ha"] == 89.27, f"Pour variant {var}, surface attendue 89.27 ha mais reçu {meta['total_area_ha']}"
+        assert meta["total_area_ha"] == pytest.approx(74.72, abs=0.05), f"Pour variant {var}, surface attendue 74.72 ha mais reçu {meta['total_area_ha']}"
         assert "25_ouvrages_speciaux" in meta["bassin_nom"], f"Pour variant {var}, nom attendu contenant 25_ouvrages_speciaux mais reçu {meta['bassin_nom']}"
 
 def test_invariance_scenarios_ab_complet():
