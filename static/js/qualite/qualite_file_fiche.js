@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-11-24
- * Date de modification : 2026-11-29 (garde zoomToShowLayer anti-crash markercluster + hook candidats)
+ * Date de modification : 2026-12-15 (P6-10 : seuils de zoom convertis pour la grille X/Y d'un réseau sans projection)
  * Objet : File de navigation, contexte réseau fin, fiche anomalie, zoom, changement de statut — extrait de templates/qualite.html (découpage 600 lignes)
  * ================================================================================
  */
@@ -54,7 +54,7 @@ function mettreAJourCompteurQueue() {
 // Rayon adapté à l'échelle : très resserré en zoom fort, plus large
 // quand la carte est dézoomée pour garder un contexte lisible.
 function rayonContexteReseau() {
-    const z = map ? map.getZoom() : 16;
+    const z = zoomWebEquivalent(); // seuils pensés pour la carte web (P6-10)
     if (z >= 17) return 20;
     if (z >= 15) return 40;
     return 80;
@@ -443,7 +443,7 @@ function afficherFicheAnomalie(item, centrerCarte = false) {
 // Fonctions de Zoom et Surbrillance Cartographique
 function zoomerVueGlobale() {
     if (globalBoundsReseau && globalBoundsReseau.isValid()) {
-        map.fitBounds(globalBoundsReseau, { padding: [30, 30], maxZoom: 16, animate: false });
+        map.fitBounds(globalBoundsReseau, { padding: [30, 30], maxZoom: zoomCarte(16), animate: false });
     }
 }
 
@@ -466,15 +466,15 @@ function zoomerSurAnomalieActive() {
     if (item.marker && clusterGroup && _marqueurDansCluster) {
         try {
             clusterGroup.zoomToShowLayer(item.marker, () => {
-                map.flyTo(latLng, Math.max(map.getZoom(), 18), { duration: 0.6 });
+                map.flyTo(latLng, Math.max(map.getZoom(), zoomCarte(18)), { duration: 0.6 });
                 try { item.marker.openPopup(); } catch (e) { /* marqueur re-clus* */ }
             });
         } catch (e) {
             // Marqueur sorti du cluster (filtre changé pendant l'animation)
-            map.flyTo(latLng, Math.max(map.getZoom(), 18), { duration: 0.6 });
+            map.flyTo(latLng, Math.max(map.getZoom(), zoomCarte(18)), { duration: 0.6 });
         }
     } else {
-        map.flyTo(latLng, Math.max(map.getZoom(), 18), { duration: 0.6 });
+        map.flyTo(latLng, Math.max(map.getZoom(), zoomCarte(18)), { duration: 0.6 });
     }
 }
 

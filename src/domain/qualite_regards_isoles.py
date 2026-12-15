@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-12-11
-Date de modification : 2026-12-11
+Date de modification : 2026-12-15 (P6-10 : coordonnées d'affichage aussi sans projection)
 Objet : Source unique des regards isolés (nœud regard sans aucune conduite
         raccordée) et de leur effet sur le verdict qualité (P2-32).
         Détection, seuil en % du nombre de regards et plafonnement du verdict,
@@ -94,22 +94,20 @@ def noeuds_regards_depuis_graphe(
 
 def convertisseur_wgs84(crs_source: Any):
     """
-    Fabrique un callable (x, y) -> (lat, lon) arrondis en WGS84, ou None.
+    Fabrique un callable (x, y) -> (lat, lon) arrondis dans le repère
+    d'affichage de la carte, ou None si la transformation est impossible.
 
-    Conversion unique partagée par /network/orphelins et l'audit. Sans CRS
-    source (ou si la transformation est impossible), retourne None : les
-    appelants laissent alors les coordonnées à None — jamais de CRS de
-    repli inventé.
+    Conversion unique partagée par /network/orphelins et l'audit, alignée
+    sur `src.domain.crs_affichage` : WGS84 si le réseau déclare une
+    projection ; sans projection (P6-10), les coordonnées du fichier, que la
+    carte affiche sur sa grille X/Y — jamais de CRS de repli inventé.
     """
-    if not crs_source:
-        return None
     import math
 
-    try:
-        import pyproj
+    from src.domain.crs_affichage import transformateur_vers_affichage
 
-        transformer = pyproj.Transformer.from_crs(
-            str(crs_source), "EPSG:4326", always_xy=True)
+    try:
+        transformer = transformateur_vers_affichage(crs_source or None)
     except Exception:
         return None
 
@@ -117,7 +115,7 @@ def convertisseur_wgs84(crs_source: Any):
         if x is None or y is None:
             return None, None
         try:
-            lon, lat = transformer.transform(float(x), float(y))
+            lon, lat = transformer(float(x), float(y))
         except Exception:
             return None, None
         if not (math.isfinite(lon) and math.isfinite(lat)):

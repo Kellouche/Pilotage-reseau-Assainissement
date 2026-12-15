@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-11-24
- * Date de modification : 2026-12-11 (P0-19 : état « aucun réseau » sans requêtes 404 ; P2-32 : libellé regards isolés)
+ * Date de modification : 2026-12-15 (P6-10 : réseau sans projection — repère et emprise appliqués avant les anomalies, voir qualite_mode_local.js)
  * Objet : État global, initialisation carte Leaflet, chargement données et synthèse — extrait de templates/qualite.html (découpage 600 lignes)
  * ================================================================================
  */
@@ -96,10 +96,12 @@ function initLeafletMap() {
         maxZoom: 19
     });
 
-    L.control.layers({
+    const controleFonds = L.control.layers({
         "Plan Standard (OSM)": osm,
         "Satellite (Esri)": satellite
     }, null, { position: 'topleft' }).addTo(map);
+    // Retirés si le réseau n'a pas de projection (qualite_mode_local.js).
+    window._qualiteFonds = { osm, satellite, controle: controleFonds };
 
     // Groupe Clusterisé MarkerCluster avec stylage personnalisé par sévérité
     clusterGroup = L.markerClusterGroup({
@@ -154,6 +156,10 @@ function initEventHandlers() {
             zoomerSurAnomalieActive();
         }
     });
+
+    // Le guide déplié réduit la hauteur de la carte : Leaflet doit la relire.
+    const guide = document.querySelector('details.guide-lire');
+    if (guide) guide.addEventListener('toggle', () => map && map.invalidateSize());
 
     document.getElementById('btn-prev').addEventListener('click', () => naviguerQueue(-1));
     document.getElementById('btn-next').addEventListener('click', () => naviguerQueue(1));
@@ -213,6 +219,9 @@ async function chargerDonneesQualite(forceRefresh = false) {
         const promesseGeojson = fetch(geoUrl, { headers, credentials: 'include' });
         const promesseOrphelins = fetch('/api/v1/network/orphelins', { headers, credentials: 'include' })
             .then(r => (r.ok ? r.json() : null)).catch(() => null);
+        // Mode (projeté ou sans projection) et emprise du réseau : la carte
+        // doit être dans le bon repère AVANT de poser les anomalies.
+        const promesseReseau = qualiteChargerReseau(headers);
 
         // A. Synthèse immédiate (KPIs affichés sans attendre la cartographie)
         const respSyn = await promesseSynthese;
@@ -237,6 +246,7 @@ async function chargerDonneesQualite(forceRefresh = false) {
             throw new Error(`Erreur GeoJSON (${detail})`);
         }
         currentAnomaliesGeoJSON = await respGeo.json();
+        qualiteAppliquerReseau(await promesseReseau);
 
         // C. Orphelins réseau (regards isolés + tronçons hors graphe) —
         // endpoint /api/v1/network/orphelins, fusionnés en pseudo-anomalies
@@ -566,8 +576,8 @@ function filtrerEtMettreAJourCarte() {
         if (i < file.length) {
             setTimeout(suite, 0);
         } else if (bounds.isValid() && file.length > 0) {
-            globalBoundsReseau = bounds;
-            map.fitBounds(bounds, { padding: [30, 30], maxZoom: 16, animate: false });
+            globalBoundsReseau = qualiteEmpriseReseau() || bounds;
+            map.fitBounds(bounds, { padding: [30, 30], maxZoom: zoomCarte(16), animate: false });
         }
     };
     suite();
