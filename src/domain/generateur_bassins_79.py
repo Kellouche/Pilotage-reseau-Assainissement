@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-12-03
+Date de modification : 2026-12-15
 Objet : Génération et calibration des bassins versants pour le scénario 79
 ================================================================================
 """
@@ -76,6 +76,7 @@ def partitionner_79_bassins_versants(
     exclus_exutoires: Optional[Any] = None,
     exutoires_secondaires: Optional[Any] = None,
     exutoire_overrides_hash: str = "",
+    couches: Optional[Any] = None,
 ) -> Dict[str, Any]:
     """
     Construit les 79 macro-bassins versants urbains et intègre pour chacun
@@ -94,7 +95,7 @@ def partitionner_79_bassins_versants(
         raise FileNotFoundError(f"GeoPackage introuvable : {gpkg_path}")
 
     _log_part(f"[partitionnement] Construction du graphe depuis {gpkg_p.name}...", flush=True)
-    G = construire_graphe(str(gpkg_p))
+    G = construire_graphe(str(gpkg_p), **({"couches": couches} if couches is not None else {}))  # P2-44 : None → historique
     # Attribution : exutoires physiques + nœuds morts (exutoires implicites).
     # Un fragment connecté aboutissant à un nœud sans sortie n'est PAS orphelin :
     # il est rattaché à son exutoire implicite et soumis à revue.
@@ -152,9 +153,12 @@ def partitionner_79_bassins_versants(
               f"({sum(1 for i in exutoires_bassins.values() if i.get('type') == 'exutoire_implicite')} implicites significatifs).", flush=True)
 
     # 3. Charger les couches Regards et Canalisations du GPKG
-    layers = gpd.list_layers(str(gpkg_p))['name'].tolist()
-    regard_layer = next((l for l in layers if 'regard' in l.lower()), None)
-    pipe_layer = next((l for l in layers if any(k in l.lower() for k in ['canalisat', 'conduit', 'pipe', 'troncon']) and 'désaffect' not in l.lower() and 'desaffect' not in l.lower()), None)
+    if couches is not None:
+        regard_layer, pipe_layer = couches.nom("regards"), couches.nom("canalisations")
+    else:
+        layers = gpd.list_layers(str(gpkg_p))['name'].tolist()
+        regard_layer = next((l for l in layers if 'regard' in l.lower()), None)
+        pipe_layer = next((l for l in layers if any(k in l.lower() for k in ['canalisat', 'conduit', 'pipe', 'troncon']) and 'désaffect' not in l.lower() and 'desaffect' not in l.lower()), None)
 
     if not regard_layer:
         raise ValueError("Couche Regards introuvable dans le GeoPackage.")

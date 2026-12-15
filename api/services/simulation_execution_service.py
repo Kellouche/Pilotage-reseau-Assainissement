@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-12-12
+Date de modification : 2026-12-15
 Objet : Exécution des simulations : sauvegarde/persistance DB, moteur SWMM (PySWMM), réponse métier, contexte de simulation.
 ================================================================================
 """
@@ -439,17 +439,16 @@ def executer_moteur_swmm(
     garde_fou_config: Optional[Dict[str, Any]] = None,
     controle_interruption=None,
 ) -> Dict[str, Any]:
-    """
-    Point d'entrée métier unique : prépare le scénario (BMS) puis exécute
+    """Point d'entrée métier unique : prépare le scénario (BMS) puis exécute
     MoteurSWMM (EPA SWMM via PySWMM) et applique la correction de pic.
-    `params` est un mapping aux noms de champs de SimulationRunRequest.
-    """
+    `params` est un mapping aux noms de champs de SimulationRunRequest."""
+    from src.domain.couches.resolution import resolution_depuis_transmission
     from src.domain.moteur_swmm import MoteurSWMM
 
     scenario_bms_dict, eff = preparer_scenario_bms(params)
-
     moteur = MoteurSWMM()
     resultat = moteur.executer_simulation(
+        couches=resolution_depuis_transmission(gpkg_path, params.get("couches")),  # P2-44
         gpkg_path=gpkg_path,
         scenario_key=eff["scenario_key"],
         duree_heures=eff["duree_heures"],

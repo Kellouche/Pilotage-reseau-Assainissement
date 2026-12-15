@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-12-12
+Date de modification : 2026-12-15
 Objet : Endpoints de contrôle qualité topologique et audit de connectivité
         (P2-32 : verdict réseau centralisé avec les regards isolés).
 ================================================================================
@@ -282,11 +282,11 @@ def diagnostic_tunnel(
         # content-adressé (SHA-256 du fichier) : un réseau modifié donne une
         # nouvelle clé, inutile de vider le cache — l'ancien
         # _reset_graph_cache() purgeait celui de TOUTES les organisations.
-        from api.routes.clusters import _get_graph
         gpkg_path, _ = get_active_project_and_gpkg(db, ctx)
         if gpkg_path is None or not gpkg_path.exists():
             return vide
-        G = _get_graph(str(gpkg_path))
+        from api.services.couches_operation import graphe_org
+        G = graphe_org(db, ctx.org_id, gpkg_path)
         if not G:
             return vide
 

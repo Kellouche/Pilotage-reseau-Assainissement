@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-12-10
+Date de modification : 2026-12-15
 Objet : Moteur de calcul des clusters/bassins : detection, persistance, taches de fond (extrait de routes/clusters.py)
 ================================================================================
 """
@@ -145,6 +145,13 @@ def _calculate_clusters(db: Session, persist: bool = True, chemin_gpkg: Optional
     from api.services.exutoire_overrides_service import resoudre_contexte_exutoires
     projet_cible, exclus_exutoires, exutoires_secondaires, emp_overrides = \
         resoudre_contexte_exutoires(db, chemin_gpkg, logger_fn=_log_cluster)
+    # P2-44 — couches du projet : même graphe que la simulation ; l'empreinte
+    # du mappage entre dans les clés de cache (mémoire et disque).
+    from api.services.couches_operation import couches_du_chemin_projet
+    couches = (couches_du_chemin_projet(db, projet_cible, chemin_gpkg)
+               if projet_cible is not None and chemin_gpkg and Path(chemin_gpkg).exists() else None)
+    if couches is not None:
+        emp_overrides = f"{emp_overrides or ''}|couches={couches.empreinte[:16]}"
 
     global _CLUSTERS_CACHE, _CLUSTERS_LOCK
     suffixe_cache = f"|ovr={emp_overrides}" if emp_overrides else ""
@@ -200,7 +207,7 @@ def _calculate_clusters(db: Session, persist: bool = True, chemin_gpkg: Optional
                         chemin_gpkg, sauvegarder_gpkg=False,
                         exclus_exutoires=exclus_exutoires,
                         exutoires_secondaires=exutoires_secondaires,
-                        exutoire_overrides_hash=emp_overrides)
+                        exutoire_overrides_hash=emp_overrides, couches=couches)
                     if disk_path and disk_path.exists():
                         with open(disk_path, encoding="utf-8") as f:
                             cached_res = json.load(f)
@@ -211,7 +218,7 @@ def _calculate_clusters(db: Session, persist: bool = True, chemin_gpkg: Optional
                     _log_cluster(f"[clusters] Erreur partitionnement: {e}", flush=True)
 
     # Récupérer le graphe (depuis le cache ou construit pour ce gpkg)
-    G = _get_graph(chemin_gpkg)
+    G = _get_graph(chemin_gpkg, **({"couches": couches} if couches is not None else {}))
 
     if G is None or G.number_of_nodes() == 0:
         return {

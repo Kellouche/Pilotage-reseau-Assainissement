@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-24
-Date de modification : 2026-12-12
+Date de modification : 2026-12-15
 Objet : Endpoint GET /simulations/profil-en-long — profil en long hydraulique
         HGL (Phase 6.A), extrait de api/routes/simulations.py (découpage 600 lignes)
 ================================================================================
@@ -183,7 +183,7 @@ def get_profil_en_long(
         # (P3-33 — construit une seule fois, disque + préchauffage, plus de
         # reconstruction propre au profil ni de copie à chaque appel) et
         # index regards en cache mémoire/disque. G est en lecture seule.
-        _topo = _charger_topo_pour_profil(active_gpkg)
+        _topo = _charger_topo_pour_profil(active_gpkg, db=db, proj=proj)
         _lap("topo")
         node_index = _topo["node_index"]
         canalisations = _topo["canalisations"]

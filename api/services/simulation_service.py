@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-11
-Date de modification : 2026-12-12
+Date de modification : 2026-12-15
 Objet : Service métier unique de simulation hydraulique SWMM.
 
 Orchestre la résolution du projet/GPKG, la préparation du scénario (BMS inclus),
@@ -387,6 +387,13 @@ def executer_en_async(
             "layer_id": pente_mnt_params.get("layer_id"),
             "grid": pente_mnt_params.get("grid_path"),
         }
+    # P2-44 — couches de la simulation (CouchesNonConfigurees → job en échec
+    # avec le message de configuration) ; un mappage = une clé de cache.
+    from api.services.couches_operation import couches_transmises, resolution_pour_operation
+    _couches, _couches_info = resolution_pour_operation(db, proj, gpkg_path, "simulation")
+    if _couches is not None:
+        _extra_cache_hydro["couches"] = _couches.empreinte
+    params_exec["couches"] = couches_transmises(_couches)
     param_hash, params_dict = generer_cle_cache_simulation(
         gpkg_path, _ns, extra_params=_extra_cache_hydro,
         gpkg_sha256=_sha_gpkg_connu)

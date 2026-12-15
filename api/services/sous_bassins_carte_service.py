@@ -34,7 +34,7 @@ def trace_voronoi(couche: Optional[str]) -> dict:
     }
 
 
-def sous_bassins_couche_gpkg(gpkg_path: Path, layers: list, cache_sub_path: Path) -> dict:
+def sous_bassins_couche_gpkg(gpkg_path: Path, layers: list, cache_sub_path: Path, couches=None) -> dict:
     """Sert la couche 'sous_bassins' validée (cas A) ou ses anomalies (cas C).
 
     En cas C, aucun polygone n'est servi (ni Voronoï de remplacement) et la
@@ -49,20 +49,23 @@ def sous_bassins_couche_gpkg(gpkg_path: Path, layers: list, cache_sub_path: Path
         ids_noeuds_reseau,
     )
 
-    def _lire(mots: tuple) -> gpd.GeoDataFrame:
+    def _lire(mots: tuple, role: str) -> gpd.GeoDataFrame:
+        if couches is not None:  # P2-44 : configuration qui fait foi
+            return couches.lire(role)
         nom = next((n for n in layers if any(k in n.lower() for k in mots)), None)
         return gpd.read_file(str(gpkg_path), layer=nom) if nom else gpd.GeoDataFrame()
 
-    regards = _lire(("regard",))
-    noeuds = ids_noeuds_reseau(
-        regards, _lire(("rejet", "exutoire", "outfall")), _lire(("station", "pompe", "relevage")))
+    regards = _lire(("regard",), "regards")
+    noeuds = ids_noeuds_reseau(regards, _lire(("rejet", "exutoire", "outfall"), "rejets"),
+                               _lire(("station", "pompe", "relevage"), "stations_relevage"))
+    couche = couches.nom("sous_bassins") if couches is not None else COUCHE_SOUS_BASSINS
     trace = {
         "subcatchments_source": SOURCE_GPKG,
-        "subcatchments_layer": COUCHE_SOUS_BASSINS,
-        "subcatchments_methode": decrire_methode_delimitation(SOURCE_GPKG, COUCHE_SOUS_BASSINS),
+        "subcatchments_layer": couche,
+        "subcatchments_methode": decrire_methode_delimitation(SOURCE_GPKG, couche),
     }
     try:
-        sb, avertissements = charger_sous_bassins_valides(gpkg_path, regards, noeuds)
+        sb, avertissements = charger_sous_bassins_valides(gpkg_path, regards, noeuds, couches)
     except SousBassinsInvalidesError as e:
         logger.warning("[subcatchments] %s", e)
         return {"type": "FeatureCollection", "features": [], "total_area_ha": 0.0,
@@ -78,6 +81,8 @@ def sous_bassins_couche_gpkg(gpkg_path: Path, layers: list, cache_sub_path: Path
         "subcatchments_warnings": avertissements,
         "cache_version": VERSION_CACHE_SOUS_BASSINS,
     }
+    if couches is not None:  # cache fichier partagé : comportement historique seulement
+        return res
     try:
         with open(cache_sub_path, "w", encoding="utf-8") as f:
             json.dump(res, f, ensure_ascii=False)
@@ -101,7 +106,7 @@ def lire_cache_sous_bassins(gpkg_path: Path, cache_sub_path: Path) -> Optional[d
         return None
 
 
-def sous_bassins_voronoi_carte(gpkg_path: Path, layers: list) -> dict:
+def sous_bassins_voronoi_carte(gpkg_path: Path, layers: list, couches=None) -> dict:
     """Cas B : Voronoï générés par le même mécanisme que la simulation.
 
     `generer_sous_bassins_voronoi` avec le tampon par défaut du moteur et
@@ -115,15 +120,18 @@ def sous_bassins_voronoi_carte(gpkg_path: Path, layers: list) -> dict:
 
     vide = {"type": "FeatureCollection", "features": [], "total_area_ha": 0.0,
             "subcatchments_count": 0, **trace_voronoi(None)}
-    regard_layer = next((n for n in layers if "regard" in n.lower()), None)
-    pipe_layer = next((n for n in layers
-                       if any(k in n.lower() for k in ("canalisat", "conduit", "pipe", "troncon"))
-                       and "désaffect" not in n.lower() and "desaffect" not in n.lower()), None)
+    if couches is not None:  # P2-44 : configuration qui fait foi
+        regard_layer, pipe_layer = couches.nom("regards"), couches.nom("canalisations")
+    else:
+        regard_layer = next((n for n in layers if "regard" in n.lower()), None)
+        pipe_layer = next((n for n in layers
+                           if any(k in n.lower() for k in ("canalisat", "conduit", "pipe", "troncon"))
+                           and "désaffect" not in n.lower() and "desaffect" not in n.lower()), None)
     if not regard_layer:
         return vide
     regards = gpd.read_file(str(gpkg_path), layer=regard_layer)
     canalisations = gpd.read_file(str(gpkg_path), layer=pipe_layer) if pipe_layer else gpd.GeoDataFrame()
-    sb = generer_sous_bassins_voronoi(gpkg_path, regards, canalisations, GenerateurHydrologie())
+    sb = generer_sous_bassins_voronoi(gpkg_path, regards, canalisations, GenerateurHydrologie(), couches=couches)
     if sb.empty:
         return vide
     sub_wgs84 = sb.to_crs("EPSG:4326") if sb.crs is not None and str(sb.crs) != "EPSG:4326" else sb
@@ -148,6 +156,7 @@ def sous_bassins_bassin_carte(
     tampon_m: float,
     largeur_m: Optional[float] = None,
     valider_raccordement: bool = True,
+    couches=None,
 ) -> dict:
     """Sous-bassins d'un bassin sélectionné : exactement ceux de sa simulation.
 
@@ -172,19 +181,20 @@ def sous_bassins_bassin_carte(
         voronoi_du_bassin,
     )
 
-    couches = lire_couches_reseau(gpkg_path)
-    regards, canalisations = couches["regards"], couches["canalisations"]
+    lues = lire_couches_reseau(gpkg_path, couches)  # P2-44 : None → historique
+    regards, canalisations = lues["regards"], lues["canalisations"]
+    couche_sb = couches.nom("sous_bassins") if couches is not None else COUCHE_SOUS_BASSINS
     trace = trace_voronoi(None)
     try:
         sb_couche = charger_sous_bassins_valides(gpkg_path, regards, ids_noeuds_reseau(
-            regards, couches["rejets"], couches["stations_relevage"]))
+            regards, lues["rejets"], lues["stations_relevage"]), couches)
         if sb_couche is not None:
-            trace = {"subcatchments_source": SOURCE_GPKG, "subcatchments_layer": COUCHE_SOUS_BASSINS,
-                     "subcatchments_methode": decrire_methode_delimitation(SOURCE_GPKG, COUCHE_SOUS_BASSINS)}
+            trace = {"subcatchments_source": SOURCE_GPKG, "subcatchments_layer": couche_sb,
+                     "subcatchments_methode": decrire_methode_delimitation(SOURCE_GPKG, couche_sb)}
         regards_b, canal_b, outfall_code, target_ex_id, bassin_nom, _, _ = extraire_sous_reseau_bassin(
             gpkg_path=gpkg_path, cluster_id=cluster_id, regards=regards, canalisations=canalisations,
-            rejets=couches["rejets"], G_topo=None, exutoires_map=None,
-            valider_raccordement_deporte=valider_raccordement, pente_moyenne_pct=None)
+            rejets=lues["rejets"], G_topo=None, exutoires_map=None,
+            valider_raccordement_deporte=valider_raccordement, pente_moyenne_pct=None, couches=couches)
         if sb_couche is not None:
             ids_regards = ids_noeuds_reseau(regards_b)
             sb, avertissements, _ = filtrer_sur_bassin(
@@ -194,7 +204,7 @@ def sous_bassins_bassin_carte(
         else:
             gh = GenerateurHydrologie(tampon_buffer_m=tampon_m, largeur_m=largeur_m)
             sb, avertissements = voronoi_du_bassin(
-                gpkg_path, regards, canalisations, regards_b, canal_b, gh, decouper=True)
+                gpkg_path, regards, canalisations, regards_b, canal_b, gh, decouper=True, couches=couches)
     except SousBassinsInvalidesError as e:
         logger.warning("[subcatchments] bassin %s : %s", cluster_id, e)
         return _anomalies_couche(trace, e)
@@ -245,7 +255,10 @@ def sous_bassins_du_bassin_projet(db, project, gpkg_path: Path, cluster_id: Opti
         largeur = float(hp["largeur_m"]) if hp.get("largeur_m") else None
     except Exception as e:
         logger.warning("[subcatchments] config hydrologique illisible : %s", e)
+    from api.services.couches_operation import couches_du_chemin_projet  # P2-44
+    couches = couches_du_chemin_projet(db, project, gpkg_path, "carte") if project is not None else None
     try:
-        return sous_bassins_bassin_carte(gpkg_path, cid, tampon, largeur, valider_raccordement)
+        return sous_bassins_bassin_carte(gpkg_path, cid, tampon, largeur, valider_raccordement,
+                                         **({"couches": couches} if couches is not None else {}))
     except ValueError as e:
         raise HTTPException(status_code=500, detail=f"Erreur lecture couches GPKG: {e}") from e

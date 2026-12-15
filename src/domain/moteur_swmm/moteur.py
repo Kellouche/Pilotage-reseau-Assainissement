@@ -130,6 +130,7 @@ class MoteurSWMM:
         hydro_provenance: Optional[Dict[str, Any]] = None,
         occupation_sol: Optional[Dict[str, Any]] = None,
         pente_mnt: Optional[Dict[str, Any]] = None,
+        couches: Optional[Any] = None,
     ) -> Tuple[str, Dict[str, Any]]:
         """
         Génère l'intégralité du contenu textuel conforme au standard EPA SWMM 5.2 .inp.
@@ -163,6 +164,7 @@ class MoteurSWMM:
             hydro_provenance=hydro_provenance,
             occupation_sol=occupation_sol,
             pente_mnt=pente_mnt,
+            couches=couches,
         )
         self._last_regards = regards_used.copy()
         self._last_canalisations = canalisations_used.copy()
@@ -222,6 +224,7 @@ class MoteurSWMM:
         seuils_continuite: Optional[Dict[str, Any]] = None,
         sensibilite_oat: Optional[bool] = None,
         controle_interruption=None,
+        couches: Optional[Any] = None,
     ) -> Dict[str, Any]:
         """
         Exécute la simulation complète avec pyswmm et extrait les KPIs hydrauliques.
@@ -233,7 +236,7 @@ class MoteurSWMM:
             signaler_etape("Topologie du réseau : chargement du graphe des liaisons conduites–regards…", 66)
             try:
                 from api.routes.clusters import _get_graph
-                G_topo_cached = _get_graph(str(gpkg_path))
+                G_topo_cached = _get_graph(str(gpkg_path), **({"couches": couches} if couches is not None else {}))
             except Exception:
                 pass
 
@@ -263,6 +266,7 @@ class MoteurSWMM:
             hydro_provenance=hydro_provenance,
             occupation_sol=occupation_sol,
             pente_mnt=pente_mnt,
+            couches=couches,
         )
 
         # Paramétrage garde-fou du projet : propagé dans meta pour que

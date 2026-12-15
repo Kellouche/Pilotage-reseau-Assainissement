@@ -209,14 +209,18 @@ def client_demo():
 def test_route_bassin_transmet_les_parametres_de_simulation(client_demo, monkeypatch):
     import api.services.sous_bassins_carte_service as service
     client, headers = client_demo
-    appels = []
+    appels, options = [], []
     monkeypatch.setattr(service, "sous_bassins_bassin_carte",
-                        lambda *a: appels.append(a) or {"type": "FeatureCollection", "features": []})
+                        lambda *a, **k: appels.append(a) or options.append(k)
+                        or {"type": "FeatureCollection", "features": []})
 
     r = client.get("/api/v1/network/subcatchments?cluster_id=7", headers=headers)
     assert r.status_code == 200
     _, cid, tampon, _, valider = appels[-1]
     assert (cid, tampon, valider) == ("7", 35.0, True)  # défauts de /simulations/run
+    # P2-44 M5a : le jeu démo (producteur à noms fixes) a une configuration
+    # `valide`, transmise à la carte comme à la simulation.
+    assert options[-1]["couches"].nom("regards")
 
     r = client.get("/api/v1/network/subcatchments?cluster_id=7&buffer_m=45&valider_raccordement=false",
                    headers=headers)

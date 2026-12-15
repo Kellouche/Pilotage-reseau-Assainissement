@@ -68,6 +68,7 @@ def assembler_modele_inp_impl(
     hydro_provenance: Optional[Dict[str, Any]] = None,
     occupation_sol: Optional[Dict[str, Any]] = None,
     pente_mnt: Optional[Dict[str, Any]] = None,
+    couches: Optional[Any] = None,
 ) -> Tuple[str, Dict[str, Any], gpd.GeoDataFrame, gpd.GeoDataFrame]:
     """
     Génère l'intégralité du contenu textuel conforme au standard EPA SWMM 5.2 .inp.
@@ -169,7 +170,7 @@ def assembler_modele_inp_impl(
         rejets = gpd.GeoDataFrame()
     else:
         # Détection des couches partagée avec la carte (/network/subcatchments).
-        _couches = lire_couches_reseau(gpkg_path)
+        _couches = lire_couches_reseau(gpkg_path, couches)  # P2-44 : None → historique
         regards, canalisations = _couches["regards"], _couches["canalisations"]
         rejets = _couches["rejets"]
         stations_relevage = _couches["stations_relevage"]
@@ -199,7 +200,7 @@ def assembler_modele_inp_impl(
     # réseau complet avant filtrage (cas C → SousBassinsInvalidesError,
     # jamais de bascule silencieuse vers Voronoï).
     sb_couche = charger_sous_bassins_valides(
-        gpkg_path, regards, ids_noeuds_reseau(regards, rejets, stations_relevage))
+        gpkg_path, regards, ids_noeuds_reseau(regards, rejets, stations_relevage), couches)
     regards_complets, canalisations_completes = regards, canalisations
 
     # Filtrage du sous-réseau par bassin
@@ -223,7 +224,8 @@ def assembler_modele_inp_impl(
         G_topo=G_topo,
         exutoires_map=exutoires_map,
         valider_raccordement_deporte=valider_raccordement_deporte,
-        pente_moyenne_pct=pente_moyenne_pct
+        pente_moyenne_pct=pente_moyenne_pct,
+        couches=couches,
     )
 
     # Découpage hydrologique — cas A : couche GPKG 'sous_bassins' ;
@@ -241,6 +243,8 @@ def assembler_modele_inp_impl(
         sb_gdf, sb_trace = completer_et_tracer_gpkg(
             sb_gdf, gh_local, active_imperv, source_imperv, hydro_provenance,
             _avert_couche + _avert_bassin, _comptes)
+        if couches is not None:  # P2-44 : nom réel de la couche affectée au rôle
+            sb_trace["couche"] = couches.nom("sous_bassins")
     else:
         signaler_etape(
             f"Sous-bassins versants (Voronoï) : {nombre_fr(len(regards))} regards et "
@@ -251,7 +255,7 @@ def assembler_modele_inp_impl(
         # bassin, aucune découpe : comportement historique (Golden Master).
         sb_gdf, _avert_voronoi = voronoi_du_bassin(
             gpkg_path, regards_complets, canalisations_completes, regards, canalisations,
-            gh_local, decouper=cluster_id is not None)
+            gh_local, decouper=cluster_id is not None, couches=couches)
 
         sb_trace = {"source": SOURCE_VORONOI, "couche": None,
                     "provenance": provenance_voronoi(gh_local, source_imperv, hydro_provenance),
