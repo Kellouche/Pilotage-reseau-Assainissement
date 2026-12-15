@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-12-11
+Date de modification : 2026-12-15
 Objet : Endpoints de gestion du réseau physique (nœuds, conduites, regards, exutoires)
 ================================================================================
 """
@@ -30,18 +30,18 @@ router = APIRouter(prefix="/network", tags=["Réseau"])
 
 
 def _enregistrer_version_gpkg(db: Session, project, gpkg_path, filename_original=None,
-                              created_by_id=None, strict: bool = False):
-    """
-    Enregistre le GeoPackage comme version immuable (étape 3B).
-    strict=True : un GPKG invalide fait échouer la requête (HTTP 400).
-    Les erreurs de stockage sont journalisées sans bloquer le flux legacy.
-    """
+                              created_by_id=None, strict: bool = False, producteur=None):
+    """Enregistre le GeoPackage comme version immuable (étape 3B) puis sa
+    configuration de couches (P2-44 M4, `producteur` = noms fixes → valide).
+    strict=True : GPKG invalide → HTTP 400 ; erreurs de stockage journalisées."""
+    from api.services.couches_config_cycle import assurer_configuration_version
     from api.services.gpkg_versions import GpkgInvalide, enregistrer_version_gpkg
     try:
-        return enregistrer_version_gpkg(
-            db, project, gpkg_path,
-            filename_original=filename_original, created_by_id=created_by_id,
-        )
+        version = enregistrer_version_gpkg(db, project, gpkg_path, filename_original=filename_original,
+                                           created_by_id=created_by_id)
+        version._couches_config_resume = assurer_configuration_version(
+            db, project, version, gpkg_path, producteur)
+        return version
     except GpkgInvalide as e:
         if strict:
             raise HTTPException(status_code=400, detail=f"GeoPackage invalide : {e}")
@@ -565,7 +565,7 @@ async def upload_network_gpkg(
         db, project, target_path,
         filename_original=file.filename,
         created_by_id=getattr(tenant_ctx.user, "id", None) if tenant_ctx else None,
-        strict=True,
+        strict=True, producteur="inp" if fname_lower.endswith(".inp") else None,
     )
 
     # Provenance CRS de la version : 'local' (sans projection), 'utilisateur',
@@ -653,8 +653,8 @@ async def upload_network_gpkg(
         "nb_regards": inventaire.get("nb_regards"),
         "nb_conduites": inventaire.get("nb_conduites"),
         "nb_rejets": inventaire.get("nb_rejets"),
+        "couches_config": getattr(version, "_couches_config_resume", None),
     }
-
 
     try:
         from api.routes.qualite import reinitialiser_cache_qualite

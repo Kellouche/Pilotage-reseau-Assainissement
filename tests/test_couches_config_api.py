@@ -4,7 +4,7 @@ Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-12-15
 Date de modification : 2026-12-15
-Objet : P2-44 (M3) — routes /api/v1/network/couches-config : proposition,
+Objet : P2-44 (M3, M4) — routes /api/v1/network/couches-config : proposition,
         enregistrement, validation, refus (422), droits (viewer), copie dans
         la version GPKG, réouverture, et isolation multi-tenant : deux
         organisations important le MÊME fichier (même SHA-256, même GPKG
@@ -81,12 +81,14 @@ def _role(payload, code):
     return next(r for r in payload["roles"] if r["role"] == code)
 
 
-def test_get_propose_sans_enregistrer(client, gpkg):
+def test_get_propose_et_migre_si_certain(client, gpkg):
     h, _ = _organisation(gpkg)
     data = client.get(URL, headers=h).json()
     assert data["statut"] == "ok"
-    assert data["configuration"]["persistee"] is False
+    # M4 : correspondance certaine → migration automatique persistée et tracée.
+    assert data["configuration"]["persistee"] is True
     assert data["configuration"]["statut"] == "migre_auto"
+    assert data["configuration"]["motif"] == "migration_automatique"
     assert _role(data, "regards")["couche"] == "regards"
     assert _role(data, "canalisations")["couche"] == "canalisations"
     assert data["validation"]["operations"]["simulation"] is True
@@ -181,18 +183,18 @@ def test_meme_fichier_deux_organisations_configurations_independantes(client, tm
     r = client.put(URL, json={"roles": {"regards": {"couche": "layer_0"},
                                         "canalisations": {"couche": "canalisations"}}}, headers=ha)
     assert r.status_code == 200
-    data_b = client.get(URL, headers=hb).json()
-    assert data_b["configuration"]["persistee"] is False  # rien ne fuit de A vers B
-    assert _role(data_b, "regards")["couche"] == "regards"
-
     db = SessionLocal()
-    try:
+    try:  # rien ne fuit de A vers B avant toute lecture par B
         assert db.get(Project, ids_b["projet"]).couches_config is None
         vb = db.get(GpkgVersion, db.get(Project, ids_b["projet"]).gpkg_version_id)
         assert vb.couches_config is None
         assert resolution_projet(db, db.get(Project, ids_b["projet"]), Path(b)).provenance == "historique"
     finally:
         db.close()
+    data_b = client.get(URL, headers=hb).json()
+    # B obtient SA propre migration (regards), jamais le choix manuel de A (layer_0).
+    assert data_b["configuration"]["statut"] == "migre_auto"
+    assert _role(data_b, "regards")["couche"] == "regards"
 
 
 def test_sans_projet_reponse_absente(client):

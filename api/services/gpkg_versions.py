@@ -180,7 +180,12 @@ def valider_gpkg(path: Path) -> Dict[str, Any]:
             meta["nb_rejets"] = _compter_lignes(conn.cursor(), couche_rejets)
 
         if raisons:
-            raise GpkgInvalide(raisons)
+            # P2-44 (M4) : noms non reconnus → détection multicritère si le
+            # réglage est actif (configuration « à valider »), sinon refus.
+            from api.services.couches_config_cycle import import_non_bloquant, meta_import_detection
+            if not import_non_bloquant():
+                raise GpkgInvalide(raisons)
+            return meta_import_detection(path, couches)
         return meta
     except GpkgInvalide:
         raise
