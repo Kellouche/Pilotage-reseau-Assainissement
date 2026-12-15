@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-12-13
+Date de modification : 2026-12-15
 Objet : Sous-bassins, detection des orphelins et export INP du reseau (extrait de routes/network.py)
 ================================================================================
 """
@@ -24,6 +24,14 @@ from api.core.security import (
 )
 from api.database import get_db
 from api.models import Project
+from api.services.sous_bassins_carte_service import (
+    lire_cache_sous_bassins,
+    sous_bassins_du_bassin_projet,
+    sous_bassins_voronoi_carte,
+)
+from api.services.sous_bassins_carte_service import (
+    sous_bassins_couche_gpkg as _sous_bassins_couche_gpkg,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -33,14 +41,13 @@ router = APIRouter(prefix="/network", tags=["Réseau"])
 @router.get("/subcatchments")
 def get_network_subcatchments(
     snapshot: Optional[str] = None,
+    cluster_id: Optional[str] = Query(None, max_length=200), bassin_ref: Optional[str] = Query(None, max_length=200),
+    buffer_m: Optional[float] = Query(None, gt=0, le=500), valider_raccordement: bool = True,
     ctx: TenantContext = Depends(require_role("viewer")),
     db: Session = Depends(get_db)
 ):
-    """
-    Génère et retourne les sous-bassins versants élémentaires (Subcatchments)
-    au format GeoJSON pour le réseau actif du projet de l'organisation.
-    """
-    from src.domain.hydrologie import GenerateurHydrologie
+    """Sous-bassins (GeoJSON) du réseau actif ; avec `cluster_id`/`bassin_ref` : exactement ceux de
+    la simulation du bassin, mêmes `buffer_m` et `valider_raccordement` (P2-43 option 2)."""
 
     from api.services.gpkg_versions import GpkgSimulationError, resoudre_snapshot_pour_lecture
     from api.services.simulation_service import resoudre_gpkg_effectif_pour_projet
@@ -68,95 +75,28 @@ def get_network_subcatchments(
             "message": "Aucun réseau chargé pour ce projet."
         }
 
-    # Vérification cache rapide sur disque
+    if cluster_id or bassin_ref:
+        return sous_bassins_du_bassin_projet(db, project, gpkg_path, cluster_id, bassin_ref, buffer_m, valider_raccordement)
+    # Cache au format courant uniquement (couche 'sous_bassins' validée).
     cache_sub_path = gpkg_path.with_suffix(".subcatchments_cache.json")
-    if cache_sub_path.exists():
-        try:
-            if cache_sub_path.stat().st_mtime >= gpkg_path.stat().st_mtime:
-                with open(cache_sub_path, encoding="utf-8") as f:
-                    return json.load(f)
-        except Exception as e:
-            logger.error(f"[subcatchments] Erreur lecture cache: {e}")
+    cache = lire_cache_sous_bassins(gpkg_path, cache_sub_path)
+    if cache is not None:
+        return cache
+
+    from src.domain.moteur_swmm.sous_bassins_gpkg import COUCHE_SOUS_BASSINS
 
     try:
         layers = gpd.list_layers(str(gpkg_path))['name'].tolist()
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Erreur lecture couches GPKG: {e}")
 
-    # Si la couche sous_bassins_voronoi existe déjà dans le GPKG, l'utiliser directement
-    if "sous_bassins_voronoi" in layers:
-        try:
-            subcatchments = gpd.read_file(str(gpkg_path), layer="sous_bassins_voronoi")
-            sub_wgs84 = subcatchments.to_crs("EPSG:4326") if subcatchments.crs is not None and str(subcatchments.crs) != "EPSG:4326" else subcatchments
-            geojson = json.loads(sub_wgs84.to_json(na="drop"))
-            total_area_ha = round(float(subcatchments['area_ha'].sum()), 4) if 'area_ha' in subcatchments else 0.0
-            res = {
-                **geojson,
-                "total_area_ha": total_area_ha,
-                "subcatchments_count": len(subcatchments)
-            }
-            with open(cache_sub_path, "w", encoding="utf-8") as f:
-                json.dump(res, f, ensure_ascii=False)
-            return res
-        except Exception as e:
-            logger.error(f"[subcatchments] Erreur lecture couche sous_bassins_voronoi: {e}")
-
-    regard_layer = next((l for l in layers if 'regard' in l.lower()), None)
-    pipe_layer = next((l for l in layers if any(k in l.lower() for k in ['canalisat', 'conduit', 'pipe', 'troncon']) and 'désaffect' not in l.lower() and 'desaffect' not in l.lower()), None)
-
-    if not regard_layer:
-        return {
-            "type": "FeatureCollection",
-            "features": [],
-            "total_area_ha": 0.0,
-            "subcatchments_count": 0
-        }
-
-    regards_gdf = gpd.read_file(str(gpkg_path), layer=regard_layer)
-    canalisations_gdf = gpd.read_file(str(gpkg_path), layer=pipe_layer) if pipe_layer else gpd.GeoDataFrame()
-
-    # Projets issus d'une extraction par pochoir : la couche 'pochoir'
-    # délimite le bassin versant étudié — les sous-bassins Voronoï sont
-    # alors clipés à cette emprise (et non à l'enveloppe de buffers,
-    # qui déborde du bassin puisque les objets sont exportés entiers).
-    emprise_bassin = None
-    pochoir_layer = next(
-        (l for l in layers if 'pochoir' in l.lower()), None)
-    if pochoir_layer:
-        try:
-            pg = gpd.read_file(str(gpkg_path), layer=pochoir_layer)
-            if isinstance(pg, gpd.GeoDataFrame) and not pg.empty:
-                if pg.crs is None and regards_gdf.crs is not None:
-                    pg = pg.set_crs(regards_gdf.crs)
-                elif pg.crs is not None and regards_gdf.crs is not None \
-                        and str(pg.crs) != str(regards_gdf.crs):
-                    pg = pg.to_crs(regards_gdf.crs)
-                emprise_bassin = pg.union_all()
-        except Exception as e:
-            logger.info(f"[subcatchments] Emprise pochoir illisible: {e}")
-            emprise_bassin = None
-
-    gh = GenerateurHydrologie()
-    subcatchments = gh.generer_sous_bassins(
-        regards_gdf, canalisations_gdf, emprise_bassin=emprise_bassin)
-
-    if subcatchments.empty:
-        return {
-            "type": "FeatureCollection",
-            "features": [],
-            "total_area_ha": 0.0,
-            "subcatchments_count": 0
-        }
-
-    sub_wgs84 = subcatchments.to_crs("EPSG:4326") if subcatchments.crs is not None and str(subcatchments.crs) != "EPSG:4326" else subcatchments
-    geojson = json.loads(sub_wgs84.to_json(na="drop"))
-    total_area_ha = round(float(subcatchments['area_ha'].sum()), 4)
-
-    return {
-        **geojson,
-        "total_area_ha": total_area_ha,
-        "subcatchments_count": len(subcatchments)
-    }
+    # Cas A / C : couche 'sous_bassins' — même chargeur et mêmes contrôles
+    # que la simulation (géométries et source identiques carte / modèle).
+    if COUCHE_SOUS_BASSINS in layers:
+        return _sous_bassins_couche_gpkg(gpkg_path, layers, cache_sub_path)
+    # Cas B : même générateur Voronoï que la simulation ; la couche
+    # persistée 'sous_bassins_voronoi' n'est jamais servie.
+    return sous_bassins_voronoi_carte(gpkg_path, layers)
 
 
 @router.get("/orphelins/geojson")

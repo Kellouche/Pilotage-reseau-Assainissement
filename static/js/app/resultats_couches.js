@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-04-20
- * Date de modification : 2026-11-27
+ * Date de modification : 2026-12-15
  * Objet : Calques cartographiques de résultats : flèches de sens, sous-bassins et focus
  * ================================================================================
  */
@@ -162,16 +162,13 @@ window.addEventListener('DOMContentLoaded', initSaaSNavbar);
             // créer 10 500 infobulles et 21 000 écouteurs freeze le navigateur et consomme la RAM.
             const attacherInteractions = estFiltre || (count <= 300);
 
+            // Vue bassin : cellules de la simulation du bassin, mises en valeur.
+            const styleBase = estFiltre
+                ? { color: '#10b981', weight: 2.2, opacity: 0.85, fillColor: '#10b981', fillOpacity: 0.38, dashArray: null }
+                : { color: '#059669', weight: 1.5, opacity: 0.85, fillColor: '#10b981', fillOpacity: 0.18, dashArray: '4, 4' };
             L.geoJSON(fc, {
                 pane: 'voronoiPane',
-                style: {
-                    color: '#059669',
-                    weight: 1.5,
-                    opacity: 0.85,
-                    fillColor: '#10b981',
-                    fillOpacity: 0.18,
-                    dashArray: '4, 4'
-                },
+                style: styleBase,
                 onEachFeature: (feature, layer) => {
                     if (!attacherInteractions) return;
                     const p = feature.properties || {};
@@ -212,90 +209,59 @@ window.addEventListener('DOMContentLoaded', initSaaSNavbar);
                         if (_activeGlobalTooltip === this.getTooltip()) {
                             _activeGlobalTooltip = null;
                         }
-                        layer.setStyle({ fillOpacity: 0.18, weight: 1.5, color: '#059669' });
+                        layer.setStyle(styleBase);
                     });
                 }
             }).addTo(couches.subcatchments);
         };
 
         /**
-         * Filtre les sous-bassins Voronoï pour le bassin sélectionné :
-         * un SB appartient au bassin si son exutoire (`outlet`) est un
-         * nœud (u/v) des conduites du cluster affiché. clusterId = null
-         * → vue réseau complet. Si l'appartenance est indéterminable
-         * (bassin manuel sans edges cluster), on conserve la vue totale.
+         * Sous-bassins du bassin sélectionné (P2-43 option 2) : la carte
+         * recharge exactement les géométries de la simulation de ce bassin
+         * depuis /network/subcatchments?cluster_id=…, avec le même bassin
+         * (bassin_ref), le même tampon et la même option de raccordement que
+         * la requête de simulation. clusterId = null → vue réseau complet.
          */
+        window._sousBassinsBassinCid = null;
         window.filtrerSousBassinsPourBassin = function(clusterId) {
-            const fc = window._sousBassinsFC;
-            if (!fc || !fc.features || !fc.features.length) return;
             const cid = (clusterId === null || clusterId === undefined || clusterId === '') ? null : String(clusterId);
+            window._sousBassinsBassinCid = cid;
             if (!cid) {
-                window._rendreSousBassins(fc, false);
+                const fc = window._sousBassinsFC;
+                if (fc && fc.features && fc.features.length) window._rendreSousBassins(fc, false);
                 return;
             }
-            // Jointure SB ↔ bassin : les deux portent `id_bassin`
-            // (ex. cluster id_bassin=6 « Zone 04 » ↔ SB id_bassin=6.0).
-            // L'`outlet` d'un SB est son propre nœud d'exutoire — il ne
-            // doit PAS être comparé aux nœuds du bassin.
-            const idsBassins = new Set();
-            const exutoiresBassins = new Set();
-            // cid peut être positionnel (« 3 »), « exutoire:<id> » ou une
-            // basin_ref — on accepte les trois espaces d'identité.
-            const cidExutoire = cid.toLowerCase().startsWith('exutoire:')
-                ? cid.slice('exutoire:'.length) : '';
-            const gl = window._activeClusterLayer || (typeof couches !== 'undefined' ? couches.bassins : null);
-            if (gl && gl.eachLayer) {
-                gl.eachLayer(function(layer) {
-                    const ft = layer.feature;
-                    if (!ft || !ft.properties) return;
-                    const pr = ft.properties;
-                    const match = String(pr.cluster_id) === cid
-                        || (cidExutoire && String(pr.exutoire_id) === cidExutoire)
-                        || String(pr.bassin_ref || '') === cid
-                        || String(pr.bassin_ref || '') === ('exutoire:' + cidExutoire);
-                    if (!match) return;
-                    // Seules les features « bassin » portent id_bassin /
-                    // exutoire_id (les marqueurs exutoire et conduites
-                    // du même cluster_id n'ont pas id_bassin).
-                    if (pr.id_bassin !== undefined && pr.id_bassin !== null && pr.id_bassin !== '') {
-                        idsBassins.add(Number(pr.id_bassin));
-                    }
-                    if (pr.exutoire_id !== undefined && pr.exutoire_id !== null && pr.exutoire_id !== '') {
-                        exutoiresBassins.add(String(pr.exutoire_id));
-                    }
+            const params = new URLSearchParams({ cluster_id: cid });
+            const selSim = document.getElementById('sim-select-bassin');
+            const optSim = selSim ? Array.from(selSim.options).find(o => o.value === cid) : null;
+            if (optSim && optSim.dataset && optSim.dataset.bassinRef) params.set('bassin_ref', optSim.dataset.bassinRef);
+            if (window._activeBufferM && window._activeBufferM > 0) params.set('buffer_m', String(window._activeBufferM));
+            const chkRacc = document.getElementById('sim-chk-valider-raccordement');
+            if (chkRacc && !chkRacc.checked) params.set('valider_raccordement', 'false');
+            let url = '/api/v1/network/subcatchments?' + params.toString();
+            if (typeof window._urlAvecSnapshot === 'function') url = window._urlAvecSnapshot(url);
+
+            // Jamais les cellules du réseau complet présentées comme celles du bassin.
+            couches.subcatchments.clearLayers();
+            const badge = document.getElementById('badge-subcatchments-count');
+            if (badge) badge.innerText = 'Calcul des sous-bassins du bassin…';
+            const token = localStorage.getItem('swmm_access_token');
+            const headers = token ? { 'Authorization': `Bearer ${token}` } : {};
+            fetch(url, { headers, credentials: 'include' })
+                .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+                .then(fc => {
+                    if (window._sousBassinsBassinCid !== cid) return; // sélection changée entre-temps
+                    (fc.features || []).forEach(f => {
+                        f.properties = f.properties || {};
+                        f.properties.cluster_selection = cid;
+                    });
+                    window._rendreSousBassins(fc, true);
+                    if (badge && (!fc.features || !fc.features.length)) badge.innerText = '0 SB';
+                })
+                .catch(err => {
+                    console.warn('Sous-bassins du bassin indisponibles :', err);
+                    if (badge && window._sousBassinsBassinCid === cid) badge.innerText = 'Sous-bassins indisponibles';
                 });
-            }
-            if (!idsBassins.size && !exutoiresBassins.size) {
-                // Calque cluster pas encore chargé (ordre de chargement) :
-                // une seule reprise différée, sinon vue réseau complet.
-                if (!window._filtreSbRetry) {
-                    window._filtreSbRetry = true;
-                    setTimeout(function() {
-                        window._filtreSbRetry = false;
-                        window.filtrerSousBassinsPourBassin(clusterId);
-                    }, 4000);
-                }
-                window._rendreSousBassins(fc, false);
-                return;
-            }
-            const feats = fc.features.filter(function(f) {
-                const p = f.properties || {};
-                const ibOk = p.id_bassin !== undefined && p.id_bassin !== null && p.id_bassin !== ''
-                    && idsBassins.has(Number(p.id_bassin));
-                const exOk = p.exutoire_id !== undefined && p.exutoire_id !== null
-                    && String(p.exutoire_id) !== 'orphelin'
-                    && exutoiresBassins.has(String(p.exutoire_id));
-                return ibOk || exOk;
-            });
-            const aire = feats.reduce(function(acc, f) {
-                return acc + (parseFloat(f.properties && f.properties.area_ha) || 0);
-            }, 0);
-            window._rendreSousBassins({
-                type: 'FeatureCollection',
-                features: feats,
-                subcatchments_count: feats.length,
-                total_area_ha: Math.round(aire * 10000) / 10000
-            }, true);
         };
 
         window.chargerEtAfficherSousBassins = function() {
@@ -308,8 +274,10 @@ window.addEventListener('DOMContentLoaded', initSaaSNavbar);
                 .then(r => r.json())
                 .then(fc => {
                     window._sousBassinsFC = fc;
-                    window._rendreSousBassins(fc, false);
-                    if (window._selectedClusterId) {
+                    if (!window._selectedClusterId) window._rendreSousBassins(fc, false);
+                    // Bassin déjà demandé à la route : pas de second calcul.
+                    if (window._selectedClusterId
+                        && window._sousBassinsBassinCid !== String(window._selectedClusterId)) {
                         window.filtrerSousBassinsPourBassin(window._selectedClusterId);
                     }
                 })
