@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-11-24
- * Date de modification : 2026-12-06 (filtres responsive : wrap + flex)
+ * Date de modification : 2026-12-15 (zone de travail en flex : la carte ne déborde plus sous la fenêtre)
  * Objet : Layout cockpit qualité (en-tête, synthèse, split-screen, panneaux, filtres, file) — extrait de templates/qualite.html (découpage 600 lignes)
  * ================================================================================
  */
@@ -46,6 +46,14 @@ body {
     overflow: hidden;
     height: 100vh;
     width: 100vw;
+    /* Colonne : la zone de travail prend la hauteur laissée par l'en-tête,
+       les indicateurs et le guide (replié ou déplié). */
+    display: flex;
+    flex-direction: column;
+}
+
+.header, .kpi-bar, .guide-lire {
+    flex-shrink: 0;
 }
 
 /* En-tête Cockpit Qualité */
@@ -219,7 +227,8 @@ body {
 /* Disposition Split-Screen */
 .workspace-split {
     display: flex;
-    height: calc(100vh - 104px);
+    flex: 1 1 auto;
+    min-height: 0;
     width: 100vw;
     position: relative;
 }
