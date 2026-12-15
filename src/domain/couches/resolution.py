@@ -162,6 +162,21 @@ def resolution_depuis_config(gpkg_path: Path, config: Mapping,
     return ResolutionCouches(gpkg_path, affs, provenance, resoudre_colonne)
 
 
+def resolution_depuis_transmission(gpkg_path: Path, transmise: Optional[Mapping]) -> Optional[ResolutionCouches]:
+    """Reconstruit la résolution transmise par l'API (ResolutionCouches.en_dict(),
+    sérialisable pour Celery) sur le GPKG effectivement lu. None → None
+    (comportement historique). L'empreinte doit être conservée : sinon la
+    transmission a été altérée et elle est refusée (ValueError)."""
+    if not transmise:
+        return None
+    affs = [_affectation(r, d) for r, d in (transmise.get("roles") or {}).items() if (d or {}).get("couche")]
+    res = ResolutionCouches(gpkg_path, affs, transmise.get("provenance") or A_VALIDER)
+    attendue = transmise.get("empreinte")
+    if attendue and attendue != res.empreinte:
+        raise ValueError("Configuration des couches transmise incohérente (empreinte).")
+    return res
+
+
 def config_initiale(detection: Mapping[str, DetectionRole],
                     historique: Optional[ResolutionCouches] = None) -> Dict:
     """Configuration proposée avant toute validation utilisateur.

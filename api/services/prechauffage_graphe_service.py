@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-12-10
-Date de modification : 2026-12-12
+Date de modification : 2026-12-15
 Objet : P3-31 — préchauffage du graphe réseau sur les clés réellement
         utilisées par les simulations (GPKG effectif des projets actifs)
 ================================================================================
@@ -81,9 +81,14 @@ def prechauffer_graphes(limite: Optional[int] = None) -> List[str]:
     db = SessionLocal()
     try:
         chemins: List[str] = []
+        couches_par_chemin: dict = {}  # P2-44 : même clé de cache que les routes
         for pid in projets_a_prechauffer(db, limite):
             try:
-                chemin = resoudre_gpkg_effectif_pour_projet(db, db.get(Project, pid))
+                projet = db.get(Project, pid)
+                chemin = resoudre_gpkg_effectif_pour_projet(db, projet)
+                if chemin is not None and str(chemin) not in chemins:
+                    from api.services.couches_operation import resolution_pour_operation
+                    couches_par_chemin[str(chemin)] = resolution_pour_operation(db, projet, chemin, "graphe")[0]
             except Exception as exc:
                 logger.warning("Préchauffage graphe : GPKG du projet %s non résolu (%s)", pid, exc)
                 continue
@@ -95,7 +100,8 @@ def prechauffer_graphes(limite: Optional[int] = None) -> List[str]:
     prets: List[str] = []
     for chemin_gpkg in chemins:
         try:
-            _get_graph(chemin_gpkg)
+            couches = couches_par_chemin.get(chemin_gpkg)
+            _get_graph(chemin_gpkg, **({"couches": couches} if couches is not None else {}))
             prets.append(chemin_gpkg)
         except Exception as exc:
             logger.warning("Préchauffage graphe ignoré pour %s : %s", chemin_gpkg, exc)

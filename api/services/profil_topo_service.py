@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-24
-Date de modification : 2026-12-12
+Date de modification : 2026-12-15
 Objet : Chargement topo GPKG mutualisé (graphe + index regards) pour le profil
         en long hydraulique et la recherche d'éléments réseau — cache LRU
         P3-33 — le graphe vient du cache partagé `_get_graph` (mémoire +
@@ -161,7 +161,7 @@ def _entree_index(gpkg_path: Path) -> Dict[str, Any]:
         return entree
 
 
-def _charger_topo_pour_profil(gpkg_path: Path, avec_graphe: bool = True) -> Dict[str, Any]:
+def _charger_topo_pour_profil(gpkg_path: Path, avec_graphe: bool = True, db=None, proj=None) -> Dict[str, Any]:
     """
     Retourne {node_index, G, canalisations, gpkg_sha, crs} pour un GPKG.
 
@@ -173,8 +173,8 @@ def _charger_topo_pour_profil(gpkg_path: Path, avec_graphe: bool = True) -> Dict
     entree = _entree_index(Path(gpkg_path))
     G = None
     if avec_graphe:
-        from api.routes.clusters import _get_graph
-        G = _get_graph(str(gpkg_path))
+        from api.services.couches_operation import graphe_org  # P2-44 : couches du projet
+        G = graphe_org(db, None, gpkg_path, project=proj)
     return {
         "node_index": entree["node_index"],
         "G": G,

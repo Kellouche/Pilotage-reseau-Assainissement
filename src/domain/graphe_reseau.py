@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-08
+Date de modification : 2026-12-15
 Objet : Modélisation du réseau d'assainissement sous forme de graphe orienté (NetworkX)
 ================================================================================
 """
@@ -359,10 +359,12 @@ class ConstructeurGrapheReseau:
             G.graph['conventions_decouvertes'] = conventions
         return G
 
-def construire_graphe(chemin_gpkg: str = None) -> nx.DiGraph:
+def construire_graphe(chemin_gpkg: str = None, couches=None) -> nx.DiGraph:
     """
     Point d'entrée global. Charge les données depuis le GeoPackage
     et construit le graphe en utilisant les processeurs de noeuds et conduites.
+    `couches` (P2-44, ResolutionCouches) : configuration qui fait foi ;
+    None → recherche historique par fragments de noms, inchangée.
     """
     from pathlib import Path
     from typing import Optional
@@ -396,12 +398,17 @@ def construire_graphe(chemin_gpkg: str = None) -> nx.DiGraph:
                 return nom
         return None
 
-    couche_regards = _trouver_couche(['regard'])
-    couche_rejets = _trouver_couche(['rejet', 'outfall', 'exutoire'])
-    couche_ouvrages = _trouver_couche(['ouvrage'])
-    couche_stations = _trouver_couche(['station', 'pompage', 'relevage'])
-    couche_step = _trouver_couche(['step', 'epuration'])
-    couche_canalisations = _trouver_couche(['canalisat', 'conduit', 'pipe', 'troncon'], exclusions=['désaffect', 'desaffect'])
+    if couches is not None:
+        couche_regards, couche_rejets = couches.nom("regards"), couches.nom("rejets")
+        couche_ouvrages, couche_stations = couches.nom("ouvrages_speciaux"), couches.nom("stations_relevage")
+        couche_step, couche_canalisations = couches.nom("step"), couches.nom("canalisations")
+    else:
+        couche_regards = _trouver_couche(['regard'])
+        couche_rejets = _trouver_couche(['rejet', 'outfall', 'exutoire'])
+        couche_ouvrages = _trouver_couche(['ouvrage'])
+        couche_stations = _trouver_couche(['station', 'pompage', 'relevage'])
+        couche_step = _trouver_couche(['step', 'epuration'])
+        couche_canalisations = _trouver_couche(['canalisat', 'conduit', 'pipe', 'troncon'], exclusions=['désaffect', 'desaffect'])
 
     # 1. Charger les couches
     try:

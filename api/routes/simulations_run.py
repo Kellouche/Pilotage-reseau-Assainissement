@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-12-11
+Date de modification : 2026-12-15
 Objet : Execution native SWMM (/simulations/run) et dernier resultat (/latest) (extrait de api/routes/simulations.py)
 ================================================================================
 """
@@ -250,6 +250,12 @@ def run_native_swmm_simulation(
             "layer_id": pente_mnt_params.get("layer_id"),
             "grid": pente_mnt_params.get("grid_path"),
         }
+    # P2-44 — couches de la simulation (configuration qui fait foi, sinon
+    # historique ; 409 si inutilisable) ; un mappage = une clé de cache.
+    from api.services.couches_operation import couches_transmises, resolution_ou_409
+    _couches, _couches_info = resolution_ou_409(db, proj, gpkg_path, "simulation") if proj else (None, {})
+    if _couches is not None:
+        _extra_cache["couches"] = _couches.empreinte
     param_hash, params_dict = _generer_cle_cache_simulation(
         gpkg_path, payload, extra_params=_extra_cache,
         gpkg_sha256=_sha_gpkg_connu)
@@ -358,12 +364,14 @@ def run_native_swmm_simulation(
                 params_exec["cotes_validations"] = cotes_validees_dict
         except Exception as e_vmap:
             logger.warning("Erreur chargement cotes validées pour simulation: %s", e_vmap)
+        params_exec["couches"] = couches_transmises(_couches)
         resultat = _executer_moteur_swmm(
             gpkg_path, params_exec, execution_mode="sync",
             garde_fou_config=getattr(proj, "garde_fou_config", None))
         resultat["source_gpkg"] = str(gpkg_path.resolve())
         resultat["project_name"] = project_name or gpkg_path.stem
         resultat["param_hash"] = param_hash
+        resultat.setdefault("meta", {})["couches"] = {**_couches_info, "empreinte": _couches.empreinte if _couches else None}
         try:
             _ident_nom = (_identite_bassin_du_cache(gpkg_path, str(payload.bassin_ref or payload.cluster_id or cluster_id_effectif)) or {}).get("nom")
             if _ident_nom and not str(_ident_nom).strip().isdigit():

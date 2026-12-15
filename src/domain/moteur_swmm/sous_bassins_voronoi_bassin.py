@@ -41,12 +41,19 @@ logger = logging.getLogger("swmm_platform.moteur_swmm.sous_bassins_voronoi_bassi
 _RAYON_CELLULE_VIDE_M = 5.0
 
 
-def lire_couches_reseau(gpkg_path: Path) -> Dict[str, gpd.GeoDataFrame]:
+def lire_couches_reseau(gpkg_path: Path, couches: Optional[Any] = None) -> Dict[str, gpd.GeoDataFrame]:
     """Couches réseau du GPKG, détectées comme à l'assemblage du modèle.
 
     Clés : regards, canalisations, rejets, stations_relevage, ouvrages_speciaux.
     Lève ValueError si les couches regards ou canalisations manquent.
+    `couches` (P2-44, ResolutionCouches) : configuration qui fait foi, lue
+    rôle par rôle ; None → recherche historique par fragments, inchangée.
     """
+    if couches is not None:
+        if not couches.nom("regards") or not couches.nom("canalisations"):
+            raise ValueError("Le fichier GeoPackage doit contenir les couches regards et canalisations.")
+        roles = ("regards", "canalisations", "rejets", "stations_relevage", "ouvrages_speciaux")
+        return {r: couches.lire(r) for r in roles}
     layers = gpd.list_layers(str(gpkg_path))["name"].tolist()
 
     def _premiere(mots, exclure=()) -> Optional[str]:
@@ -85,9 +92,10 @@ def enveloppe_du_bassin(
     regards_bassin: gpd.GeoDataFrame,
     canalisations_bassin: gpd.GeoDataFrame,
     tampon_m: float,
+    couches: Optional[Any] = None,
 ) -> Optional[Any]:
     """Pochoir s'il existe, sinon enveloppe urbaine propre au bassin."""
-    poch = emprise_pochoir(gpkg_path, regards_bassin.crs)
+    poch = emprise_pochoir(gpkg_path, regards_bassin.crs, couches)
     if poch is not None and not poch.is_empty:
         return poch
     return enveloppe_urbaine(
@@ -176,6 +184,7 @@ def voronoi_du_bassin(
     canalisations_bassin: gpd.GeoDataFrame,
     gh: Any,
     decouper: bool,
+    couches: Optional[Any] = None,
 ) -> Tuple[gpd.GeoDataFrame, List[str]]:
     """Sous-bassins Voronoï du périmètre simulé et avertissements.
 
@@ -186,7 +195,7 @@ def voronoi_du_bassin(
     # l'enveloppe du réseau complet (formes identiques, calcul allégé).
     cles = {cle_regard_voronoi(i, r) for i, r in regards_bassin.iterrows()} if decouper else None
     sb, sans_cellule = selectionner_voronoi_bassin(generer_sous_bassins_voronoi(
-        gpkg_path, regards_complets, canalisations_completes, gh, cles), regards_bassin)
+        gpkg_path, regards_complets, canalisations_completes, gh, cles, couches), regards_bassin)
     avertissements: List[str] = []
     if sans_cellule:
         # Regards absents du réseau complet (exutoire isolé reconstitué) :
@@ -195,7 +204,7 @@ def voronoi_du_bassin(
             f"{len(sans_cellule)} regard(s) du bassin absent(s) du réseau complet : "
             "cellules Voronoï générées sur le seul bassin pour ces regards.")
         complement, _ = selectionner_voronoi_bassin(generer_sous_bassins_voronoi(
-            gpkg_path, regards_bassin, canalisations_bassin, gh),
+            gpkg_path, regards_bassin, canalisations_bassin, gh, couches=couches),
             regards_bassin[[cle_regard_voronoi(i, r) in sans_cellule
                             for i, r in regards_bassin.iterrows()]])
         attrs = dict(sb.attrs)
@@ -206,7 +215,7 @@ def voronoi_du_bassin(
 
     points = _points_regards(regards_bassin)
     enveloppe = enveloppe_du_bassin(gpkg_path, regards_bassin, canalisations_bassin,
-                                    float(gh.tampon_buffer_m))
+                                    float(gh.tampon_buffer_m), couches)
     sb, stats = decouper_par_enveloppe(sb, enveloppe, points, gh)
     _indicateurs_emprise(sb, points)
     ecartee_ha = stats["surface_ecartee_m2"] / 10000.0

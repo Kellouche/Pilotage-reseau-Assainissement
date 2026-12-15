@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-12-11
+Date de modification : 2026-12-15
 Objet : Endpoints scores/statistiques qualite, validation incrementale, export CSV et etat du cache (extraits de routes/qualite.py ; P2-32 : verdict partage avec regards isolés).
 ================================================================================
 """
@@ -337,8 +337,8 @@ def _calculer_scores_bassins(db: Session, ctx: TenantContext,
     G = None
     if gpkg_path:
         try:
-            from api.routes.clusters import _get_graph
-            G = _get_graph(str(gpkg_path))
+            from api.services.couches_operation import graphe_org
+            G = graphe_org(db, ctx.org_id, gpkg_path, project=project)
         except Exception as exc:
             logger.warning("[scores-bassins] graphe indisponible : %s", exc)
 

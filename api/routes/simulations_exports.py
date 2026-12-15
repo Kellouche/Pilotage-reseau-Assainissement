@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-12-11
+Date de modification : 2026-12-15
 Objet : Endpoints d'export et de génération de documents : INP, RPT, PDF diagnostic, ordre de mission BMS, réconciliation (extraits de simulations.py).
 ================================================================================
 """
@@ -121,10 +121,12 @@ def download_latest_inp(
         try:
             from src.domain.moteur_swmm import MoteurSWMM
             moteur = MoteurSWMM()
+            from api.services.couches_operation import couches_du_chemin_projet
             content, meta = moteur.assembler_modele_inp(
                 gpkg_path=active_gpkg,
                 cluster_id=cluster_id,
-                pente_moyenne_pct=1.0
+                pente_moyenne_pct=1.0,
+                couches=couches_du_chemin_projet(db, proj, active_gpkg, "simulation") if proj else None,
             )
             bassin_nom = meta.get("bassin_nom") or meta.get("cluster_nom") or cluster_id
         except Exception as e:

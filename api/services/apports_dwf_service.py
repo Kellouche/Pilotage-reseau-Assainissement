@@ -4,7 +4,7 @@ Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-12
-Date de modification : 2026-12-10
+Date de modification : 2026-12-15
 Objet : LOT P1.3/P1.4 — Résolution et validation des apports DWF pour une
         simulation
 
@@ -288,7 +288,7 @@ def preparer_apports_pour_simulation(
                         candidats_cid.insert(0, str(_ref))
             c_nodes = set()
             for _cid_c in candidats_cid:
-                c_nodes = _noeuds_cluster_gpkg(Path(gpkg_path), _cid_c)
+                c_nodes = _noeuds_cluster_gpkg(Path(gpkg_path), _cid_c, db, proj)
                 if c_nodes:
                     break
             if c_nodes:

@@ -80,8 +80,11 @@ def decrire_methode_delimitation(source: Optional[str], couche: Optional[str] = 
     return gabarit.format(couche=couche or COUCHE_SOUS_BASSINS)
 
 
-def couche_sous_bassins_presente(gpkg_path: Path) -> bool:
-    """Indique si le GeoPackage contient la couche 'sous_bassins'."""
+def couche_sous_bassins_presente(gpkg_path: Path, couches: Any = None) -> bool:
+    """Indique si le GeoPackage contient la couche 'sous_bassins' (P2-44 :
+    avec une configuration, le rôle `sous_bassins` affecté fait foi)."""
+    if couches is not None:
+        return bool(couches.nom("sous_bassins"))
     try:
         return COUCHE_SOUS_BASSINS in gpd.list_layers(str(gpkg_path))["name"].tolist()
     except Exception as e:
@@ -507,11 +510,11 @@ def ids_noeuds_reseau(*couches: Optional[gpd.GeoDataFrame]) -> Set[str]:
     return ids
 
 
-def emprise_pochoir(gpkg_path: Path, crs_ref: Any) -> Optional[Any]:
-    """Emprise de la couche 'pochoir' (bassin versant extrait), ou None."""
+def emprise_pochoir(gpkg_path: Path, crs_ref: Any, couches: Any = None) -> Optional[Any]:
+    """Emprise de la couche 'pochoir' (rôle `pochoir` si configuration), ou None."""
     try:
-        couches = gpd.list_layers(str(gpkg_path))["name"].tolist()
-        nom = next((c for c in couches if "pochoir" in c.lower()), None)
+        noms = gpd.list_layers(str(gpkg_path))["name"].tolist() if couches is None else []
+        nom = couches.nom("pochoir") if couches is not None else next((c for c in noms if "pochoir" in c.lower()), None)
         if not nom:
             return None
         pg = gpd.read_file(str(gpkg_path), layer=nom)
@@ -532,7 +535,7 @@ def generer_sous_bassins_voronoi(
     regards: gpd.GeoDataFrame,
     canalisations: gpd.GeoDataFrame,
     gh: Any,
-    exutoires_retenus: Optional[Set[str]] = None,
+    exutoires_retenus: Optional[Set[str]] = None, couches: Any = None,
 ) -> gpd.GeoDataFrame:
     """Mécanisme Voronoï unique, partagé par la carte et la simulation (cas B).
 
@@ -540,7 +543,7 @@ def generer_sous_bassins_voronoi(
     'pochoir' (bassin étudié) plutôt qu'à l'enveloppe de tampons.
     """
     return gh.generer_sous_bassins(regards, canalisations, exutoires_retenus=exutoires_retenus,
-                                   emprise_bassin=emprise_pochoir(gpkg_path, regards.crs))
+                                   emprise_bassin=emprise_pochoir(gpkg_path, regards.crs, couches))
 
 
 def cle_regard_voronoi(idx: Any, row: pd.Series) -> str:
@@ -571,7 +574,7 @@ def selectionner_voronoi_bassin(
 def charger_sous_bassins_valides(
     gpkg_path: Path,
     noeuds_reseau: gpd.GeoDataFrame,
-    ids_reseau: Set[str],
+    ids_reseau: Set[str], couches: Any = None,
 ) -> Optional[Tuple[gpd.GeoDataFrame, List[str]]]:
     """Point d'entrée commun carte / simulation.
 
@@ -579,13 +582,14 @@ def charger_sous_bassins_valides(
     si elle est présente mais inexploitable (cas C). Sinon (cas A)
     retourne (sous-bassins validés du réseau complet, avertissements).
     """
-    if not couche_sous_bassins_presente(gpkg_path):
+    if not couche_sous_bassins_presente(gpkg_path, couches):
         return None
+    couche = couches.nom("sous_bassins") if couches is not None else COUCHE_SOUS_BASSINS
     try:
-        sb_brut = gpd.read_file(str(gpkg_path), layer=COUCHE_SOUS_BASSINS)
+        sb_brut = gpd.read_file(str(gpkg_path), layer=couche)
     except Exception as e:
-        raise SousBassinsInvalidesError([f"lecture impossible : {e}"]) from e
+        raise SousBassinsInvalidesError([f"lecture impossible : {e}"], couche) from e
     sb, anomalies, avertissements = valider_sous_bassins(sb_brut, noeuds_reseau, ids_reseau)
     if anomalies:
-        raise SousBassinsInvalidesError(anomalies)
+        raise SousBassinsInvalidesError(anomalies, couche)
     return sb, avertissements
