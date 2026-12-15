@@ -193,7 +193,7 @@ CRUD regards/conduites/rejets sur le GPKG actif ; données servies en WGS84.
 | `POST` | `/api/v1/network/load-dataset/{id}` | Active un dataset comme projet courant |
 | `POST` | `/api/v1/network/load-demo` · `/load-master` · `/reset` | Contextes réseau |
 | `POST` | `/api/v1/network/upload` | Import GeoPackage / `.inp` — param `crs` (code EPSG) **exigé** si le fichier ne déclare pas de projection ou si la détection `.inp` est incertaine ; la réponse expose `crs` + `crs_source` (`fichier`/`utilisateur`/heuristique) |
-| `GET` | `/api/v1/network/subcatchments` | Sous-bassins Voronoï en GeoJSON |
+| `GET` | `/api/v1/network/subcatchments` | Sous-bassins en GeoJSON — couche GPKG `sous_bassins` prioritaire si présente et valide (`subcatchments_source=GPKG_EXISTANT`), sinon génération Voronoï (`VORONOI_GENERE`) par le même générateur que la simulation (emprise pochoir, tampon par défaut) — la couche persistée `sous_bassins_voronoi` n'est jamais servie ; couche invalide (dont multipolygone à plusieurs parties) → aucun polygone, `valide=false` + `anomalies` (même chargeur que la simulation, P2-43) |
 | `GET` · `PUT` | `/api/v1/network/mapping-colonnes` | Correspondance des colonnes du GPKG actif (proposition automatique, choix enregistré, projection et unité) ; lecture `viewer`, écriture `engineer`, filtrée par `org_id` |
 | `GET` | `/api/v1/network/orphelins/geojson` | Regards orphelins persistés (GeoJSON) |
 | **`GET`** | **`/api/v1/network/orphelins`** | **Inventaire orphelins : nœuds isolés (degré 0) + tronçons hors graphe/sans exutoire, coords WGS84 + stats — alimente la file qualité de `/qualite`** |

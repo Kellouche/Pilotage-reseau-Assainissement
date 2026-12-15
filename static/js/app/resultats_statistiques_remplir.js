@@ -1,7 +1,7 @@
 /**
  * Projet : DrainPilot 5.2 — Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
- * Date de création : 2026-11-27 | Date de modification : 2026-12-12
+ * Date de création : 2026-11-27 | Date de modification : 2026-12-15
  * Objet : Remplissage modale résultats simulation (extrait resultats_statistiques.js)
  */
 
@@ -578,7 +578,15 @@ window.remplirModalResultatsSimulation = function(data) {
         const currentVal = window._activeBufferM || (data.meta && data.meta.buffer_m) || 35.0;
         const curve = data.buffer_sensitivity.curve || [];
         const mGrid = document.getElementById('modal-sim-buffer-tiles-grid');
-        if (mGrid && curve.length > 0) {
+        // P2-43 — surfaces issues de la couche GPKG : le tampon Voronoï ne
+        // délimite rien, l'analyse est sans objet (motif affiché tel quel).
+        if (mGrid && data.buffer_sensitivity.statut === 'non_applicable') {
+            const motif = document.createElement('div');
+            motif.style.cssText = 'grid-column: 1/-1; color: #94a3b8; font-size: 0.8rem; padding: 6px 0;';
+            motif.textContent = [(data.meta && data.meta.subcatchments_methode) || '',
+                data.buffer_sensitivity.motif || ''].filter(Boolean).join(' ');
+            mGrid.replaceChildren(motif);
+        } else if (mGrid && curve.length > 0) {
             let htmlGrid = '';
             curve.forEach(c => {
                 const isRec = c.is_recommended || (Math.round(c.buffer_m) === 45);
