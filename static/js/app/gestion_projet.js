@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-04-20
- * Date de modification : 2026-12-11 (bouton du panneau multi-agents)
+ * Date de modification : 2026-12-15 (P6-13 : audit post-import sans écran parasite)
  * Objet : Catalogue des jeux de données, chargement démo, master et import INP/GPKG
  * ================================================================================
  */
@@ -208,9 +208,12 @@
         // uniquement si aucun audit n'existe pour la version courante
         // (404) ou si l'audit est obsolète (empreinte réseau/config
         // modifiée) — jamais de relance si l'audit est à jour.
+        // P6-13 : true si l'utilisateur part vers Qualité ; dialogue montré une fois le réseau chargé.
         window.proposerAuditQualiteApresChargement = async function() {
             try {
-                const r = await fetch('/api/v1/qualite/resume', { credentials: 'include' });
+                const reqResume = fetch('/api/v1/qualite/resume', { credentials: 'include' }).catch(e => e);
+                if (window.transitionEcran) await window.transitionEcran.attendreFinChargement();
+                const r = await reqResume; if (r instanceof Error) throw r;
                 let besoin = false;
                 let obsolete = false;
                 if (r.status === 404) {
@@ -220,7 +223,7 @@
                     obsolete = d.obsolete === true;
                     besoin = obsolete;
                 }
-                if (!besoin || typeof window.dialogueConfirmer !== 'function') return;
+                if (!besoin || typeof window.dialogueConfirmer !== 'function') return false;
                 const ok = await window.dialogueConfirmer({
                     titre: obsolete ? 'Audit qualité obsolète' : 'Audit qualité recommandé',
                     type: 'confirmation',
@@ -230,17 +233,13 @@
                     libelleValider: 'Lancer l\'audit',
                     libelleIgnorer: 'Plus tard'
                 });
-                if (ok && typeof window.lancerAuditQualiteDepuisSimulation === 'function') {
-                    // Audit lancé depuis le prompt post-import : à la fin,
-                    // basculer sur la vue Qualité pour montrer les résultats
-                    // (contrairement au bouton « Auditer » de la modale
-                    // simulation qui reste sur place).
-                    await window.lancerAuditQualiteDepuisSimulation();
-                    if (typeof window.basculerVueCockpit === 'function') {
-                        window.basculerVueCockpit('qualite');
-                    }
+                // Audit puis vue Qualité sous un même overlay, sans repasser par le cockpit.
+                if (ok && typeof window.auditerPuisOuvrirQualite === 'function') {
+                    await window.auditerPuisOuvrirQualite();
+                    return true;
                 }
             } catch (_) { /* silencieux : la proposition ne doit jamais gêner */ }
+            return false;
         };
 
         // Téléversement réseau avec gestion explicite de la projection :
@@ -371,8 +370,9 @@
                 montrerModalProjet(false);
                 window._modalProjetFermeeExplicite = true;
                 chargerDonneesInitiales();
-                if (ext === 'inp') _ouvrirHistoriqueBassinApresChargement();
-                window.proposerAuditQualiteApresChargement();
+                window.proposerAuditQualiteApresChargement().then(versQualite => {
+                    if (ext === 'inp' && !versQualite) _ouvrirHistoriqueBassinApresChargement();
+                });
 
                 // Verdict d'import : ne notifier que les couches non
                 // reconnues (actionnable) — le succès est visible sur la

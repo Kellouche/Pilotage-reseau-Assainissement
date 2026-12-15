@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-11-27
- * Date de modification : 2026-12-12
+ * Date de modification : 2026-12-15 (P6-13 : résultats ouverts avant la fermeture de la modale)
  * Objet : Declenchement de la simulation SWMM et gestion DWF dans le lancement (extrait de static/js/app/simulation_ui.js)
  * ================================================================================
  */
@@ -267,7 +267,6 @@
                 return r.json();
             })
             .then(data => {
-                arreterOverlaySimulation();
                 btn.disabled = false;
                 btn.innerHTML = '<i class="fas fa-redo me-2"></i> Relancer la simulation';
                 if (data && data.cached) {
@@ -362,23 +361,20 @@
                     afficherResultatsSimulation(data, true);
                 }
 
-                // Fermeture automatique de la fenêtre modale de simulation
+                // P6-13 : écran cible d'abord (modale des résultats si l'ouverture
+                // automatique est active), puis fermeture de la modale de réglage et
+                // de l'overlay dans la même tâche — la carte n'apparaît jamais entre les deux.
+                if (ouvrirResultatsAuto) window.ouvrirModalResultatsSimulation();
                 if (typeof window.fermerModalSimulation === 'function') {
                     window.fermerModalSimulation();
                 }
+                arreterOverlaySimulation();
 
                 // En mode sans ouverture automatique, afficher directement la zone simulée.
                 if (!ouvrirResultatsAuto && typeof window.zoomerSurZoneSimulee === 'function') {
                     setTimeout(() => {
                         window.zoomerSurZoneSimulee(data, 19);
                     }, 100);
-                }
-
-                // Ouverture automatique de la fenêtre dédiée des résultats si préférence active (par défaut activée)
-                if (ouvrirResultatsAuto) {
-                    setTimeout(() => {
-                        window.ouvrirModalResultatsSimulation();
-                    }, 350);
                 }
             })
             .catch(err => {

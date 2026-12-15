@@ -221,11 +221,15 @@
         return { historyId: '', optionValue: null };
     }
 
-    window.ouvrirSimulationOuHistorique = function () {
+    // avantOuverture (P6-13) : fermeture de l'écran source, appelée seulement
+    // au moment d'ouvrir la modale suivante (pas de carte entre les deux).
+    window.ouvrirSimulationOuHistorique = function (avantOuverture) {
+        const fermerSource = () => { if (typeof avantOuverture === 'function') avantOuverture(); avantOuverture = null; };
         const res = _resoudreBassinPourSimulation();
         const cidStr = res.historyId;
         if (!cidStr) {
             if (typeof window.ouvrirModalSimulation === 'function') window.ouvrirModalSimulation();
+            fermerSource();
             return;
         }
         const token = localStorage.getItem('swmm_access_token');
@@ -243,10 +247,12 @@
                         window.ouvrirModalSimulation();
                     }
                 }
+                fermerSource();
             })
             .catch(() => {
                 _preselectionnerBassinPourModal(res.optionValue);
                 if (typeof window.ouvrirModalSimulation === 'function') window.ouvrirModalSimulation();
+                fermerSource();
             });
     };
 

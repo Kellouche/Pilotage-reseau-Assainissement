@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-04-20
- * Date de modification : 2026-11-29
+ * Date de modification : 2026-12-15
  * Objet : Utilitaires de formatage monétaire DZD, cockpit view, overlays et menus navbar
  * ================================================================================
  */
@@ -622,8 +622,8 @@
         // (25 s par défaut ; le chargement projet/sectorisation passe une
         // durée longue — l'overlay doit rester jusqu'à la fin réelle).
         function montrerChargement(afficher, message = 'Chargement des données...', timeoutMs = 25000) {
-            const overlay = document.getElementById('loading-overlay');
-            if (!overlay) return;
+            const overlay = document.getElementById('loading-overlay'); if (!overlay) return;
+            if (!afficher && window._verrouTransition > 0) return; // P6-13 : verrou de transition (transitions_ecran.js)
             const txtEl = document.getElementById('loading-overlay-text');
             if (txtEl && message) txtEl.textContent = message;
             if (afficher) {
@@ -664,9 +664,9 @@
         // ============================================================
         // BASCULE DE VUES DU COCKPIT (CARTO <-> QUALITÉ SANS RECHARGEMENT)
         // ============================================================
-        window.basculerVueCockpit = function(vue) {
-            const tabCarto = document.getElementById('tab-nav-carto');
-            const tabQualite = document.getElementById('tab-nav-qualite');
+        window.basculerVueCockpit = function(vue, options) { // options.sansIframe (P6-13) : page Qualité chargée par l'appelant
+            document.documentElement.classList.remove('demarrage-qualite');
+            const tabCarto = document.getElementById('tab-nav-carto'), tabQualite = document.getElementById('tab-nav-qualite');
             const workspace = document.getElementById('app-workspace');
             const containerQ = document.getElementById('container-qualite-cockpit');
             const iframeQ = document.getElementById('iframe-qualite');
@@ -692,7 +692,7 @@
                 if (containerQ) {
                     containerQ.style.display = 'block';
                     containerQ.style.height = '100vh';
-                    if (iframeQ && (!iframeQ.src || iframeQ.src === 'about:blank' || !iframeQ.src.includes('/qualite'))) {
+                    if (iframeQ && !(options && options.sansIframe) && (!iframeQ.src || iframeQ.src === 'about:blank' || !iframeQ.src.includes('/qualite'))) {
                         // L'analyse qualité peut être longue (audit complet du
                         // réseau) : overlay de chargement jusqu'au load de l'iframe.
                         if (typeof montrerChargement === 'function') {

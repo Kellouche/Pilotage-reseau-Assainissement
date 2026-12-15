@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-21
-Date de modification : 2026-12-13 (accès au panneau multi-agents)
+Date de modification : 2026-12-15 (P6-13 : « Relancer » sans écran intermédiaire)
 Objet : Fenêtre dédiée Haute Définition de restitution des résultats de simulation
         SWMM 5.2 (Tableau de bord, KPIs, Détails par ouvrage, Diagnostic IA & Travaux)
 ================================================================================
@@ -473,7 +473,7 @@ Objet : Fenêtre dédiée Haute Définition de restitution des résultats de sim
                 <span>Résolution hydraulique certifiée SWMM 5.2 · Invariance scientifique absolue</span>
             </div>
             <div style="display: flex; gap: 10px;">
-                <button onclick="fermerModalResultatsSimulation(); ouvrirSimulationOuHistorique();" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.15); color: #cbd5e1; padding: 8px 16px; border-radius: 8px; cursor: pointer; font-size: 0.8rem; font-weight: 600; display: flex; align-items: center; gap: 6px;">
+                <button onclick="ouvrirSimulationOuHistorique(fermerModalResultatsSimulation);" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.15); color: #cbd5e1; padding: 8px 16px; border-radius: 8px; cursor: pointer; font-size: 0.8rem; font-weight: 600; display: flex; align-items: center; gap: 6px;">
                     <i class="fas fa-rotate"></i> Relancer une simulation
                 </button>
                 <button onclick="window.afficherResultatsSurCarte()" style="background: linear-gradient(135deg, #0284c7, #0369a1); border: none; color: white; padding: 8px 22px; border-radius: 8px; cursor: pointer; font-size: 0.82rem; font-weight: 700; display: flex; align-items: center; gap: 8px; box-shadow: 0 4px 14px rgba(2, 132, 199, 0.4);">
