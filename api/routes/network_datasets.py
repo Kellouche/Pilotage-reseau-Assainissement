@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-12-11
+Date de modification : 2026-12-15
 Objet : Catalogue de jeux de donnees et chargement reseau (demo, master, benchmark) (extrait de routes/network.py)
 ================================================================================
 """
@@ -224,7 +224,8 @@ def load_benchmark_dataset(
 
     project.name = ds["title"]
     project.source_gpkg_key = str(target_path)
-    _enregistrer_version_gpkg(db, project, target_path, filename_original=target_path.name)
+    _enregistrer_version_gpkg(db, project, target_path, filename_original=target_path.name,
+                              producteur="jeu_donnees")
     project.nodes_count = ds["nodes_count"]
     project.pipes_count = ds["pipes_count"]
     db.commit()
@@ -288,7 +289,7 @@ def load_demo_network(
 
     project.name = "Projet Démo — Quartier Témoin"
     project.source_gpkg_key = str(demo_path)
-    _enregistrer_version_gpkg(db, project, demo_path, filename_original=demo_path.name)
+    _enregistrer_version_gpkg(db, project, demo_path, filename_original=demo_path.name, producteur="demo")
     project.nodes_count = 59
     project.pipes_count = 58
     project.outfalls_count = 1
@@ -358,7 +359,8 @@ def load_master_network(
 
     project.name = "Réseau Ville (Projet Réel)"
     project.source_gpkg_key = str(master_path)
-    _enregistrer_version_gpkg(db, project, master_path, filename_original=master_path.name)
+    _enregistrer_version_gpkg(db, project, master_path, filename_original=master_path.name,
+                              producteur="master")
     project.nodes_count = 11000
     project.pipes_count = 11000
     db.commit()

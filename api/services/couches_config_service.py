@@ -4,7 +4,7 @@ Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-12-15
 Date de modification : 2026-12-15
-Objet : P2-44 (M3) — service de configuration des couches GPKG du projet
+Objet : P2-44 (M3, M4) — service de configuration des couches GPKG du projet
         actif : inventaire, détection, configuration (projects.couches_config
         + copie dans gpkg_versions.couches_config), validation, statut, et
         helper unique resolution_projet() qui construit la ResolutionCouches
@@ -128,7 +128,11 @@ def _payload(gpkg: Path, project: Project, cfg: Dict, persistee: bool, inventair
         "statut": "ok", "gpkg": gpkg.name,
         "configuration": {"statut": cfg.get("statut"), "persistee": persistee,
                           "valide_le": cfg.get("valide_le"), "empreinte": resolution.empreinte,
-                          "exclusions": cfg.get("exclusions") or {}},
+                          "exclusions": cfg.get("exclusions") or {},
+                          # M4 — traçabilité du cycle de vie (badge en M6)
+                          "motif": cfg.get("motif"), "provenance": cfg.get("provenance"),
+                          "migre_le": cfg.get("migre_le"), "reportee_depuis": cfg.get("reportee_depuis"),
+                          "precedente_statut": (cfg.get("precedente") or {}).get("statut")},
         "roles": _roles_payload(cfg, resolution, detection),
         "inventaire": [c.en_dict() for c in inventaire],
         "validation": rapport.en_dict(),
@@ -147,16 +151,34 @@ def _contexte(db: Session, ctx: TenantContext):
 
 
 def construire_payload(db: Session, ctx: TenantContext) -> Dict[str, Any]:
-    """GET : configuration persistée, ou proposition issue de la détection."""
-    project, gpkg, _version, absent = _contexte(db, ctx)
+    """GET : configuration persistée (si établie sur le schéma courant), sinon
+    proposition issue de la détection. M4 : une configuration périmée (schéma
+    modifié) n'est jamais servie comme affectation ; un ancien projet sans
+    configuration est migré et tracé si la correspondance est certaine."""
+    from api.services.couches_config_cycle import (
+        MOTIF_SIGNATURE,
+        configuration_perimee,
+        migrer_si_certain,
+    )
+    project, gpkg, version, absent = _contexte(db, ctx)
     if absent:
         return absent
     inventaire = inventorier(gpkg)
     detection = detecter(gpkg, inventaire)
-    cfg = getattr(project, "couches_config", None)
-    if cfg and cfg.get("roles") is not None:
+    signature = signature_schema(inventaire)
+    cfg = getattr(project, "couches_config", None) or {}
+    persistee = cfg.get("roles") is not None
+    if persistee and not configuration_perimee(cfg, signature):
         return _payload(gpkg, project, cfg, True, inventaire, detection)
     proposition = config_initiale(detection, resolution_historique(gpkg, "moteur"))
+    if persistee:  # schéma modifié : ancienne affectation non servie
+        proposition.update({"motif": MOTIF_SIGNATURE, "precedente": {
+            "statut": cfg.get("statut"), "signature_schema": cfg.get("signature_schema")}})
+        return _payload(gpkg, project, proposition, False, inventaire, detection)
+    migree = migrer_si_certain(proposition, version, signature)
+    if migree is not None:
+        _persister(db, project, version, migree)
+        return _payload(gpkg, project, migree, True, inventaire, detection)
     return _payload(gpkg, project, proposition, False, inventaire, detection)
 
 
