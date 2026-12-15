@@ -39,6 +39,12 @@ ci-dessus (en arrière-plan, sans reload, logs dans `logs/api_server.log`), puis
 Skill dédiée : `/demarrer-api`. Les serveurs de validation lancés dans un worktree utilisent un autre port libre
 (`API_PORT=50xx`) et sont arrêtés par leur PID à la fin.
 
+**Règle Docker (sans demander)** : si Docker Desktop est installé (sur ce poste : `D:\Docker\Desktop\Docker Desktop.exe`)
+et que `docker info` ne répond pas, le démarrer soi-même, puis attendre que `docker info` réponde, avant toute tâche
+qui touche au conteneur (`docker compose`, images) ou qui a besoin de PostgreSQL/PostGIS, Redis ou MinIO.
+Si Docker n'est **pas installé**, ne pas l'installer : chercher une autre solution (serveur local avec repli SQLite,
+services natifs) et le signaler au propriétaire.
+
 Skills disponibles : `/demarrer-api`, `/livrer`, `/tache-roadmap`, `/valider-ui`.
 Sous-agents : `relecteur-hydraulique`, `auditeur-multitenant`, `validateur-navigateur`, `gardien-conventions`.
 
