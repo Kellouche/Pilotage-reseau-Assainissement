@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-11-27
- * Date de modification : 2026-11-27
+ * Date de modification : 2026-12-15 (affichage mobile : titre proportionnel, barre de navigation sur une ligne)
  * Objet : Styles de la page d'accueil publique (landing)
  * ==============================================================================
  */
@@ -161,4 +161,70 @@
             color: #94a3b8;
             padding: 40px 0 30px;
             font-size: 0.9rem;
+        }
+
+        /* Titre : taille proportionnelle à la largeur, plafonnée à 3,2rem —
+           les mots longs (« d'assainissement ») tiennent sur un téléphone. */
+        .hero-title {
+            font-size: clamp(1.6rem, 0.85rem + 4vw, 3.2rem);
+            overflow-wrap: break-word;
+        }
+        .btn-cta-dark,
+        .btn-auth-subtle {
+            white-space: nowrap;
+        }
+
+        /* Téléphone : barre de navigation sur une ligne, marges resserrées. */
+        @media (max-width: 575.98px) {
+            .navbar-landing {
+                padding: 10px 0;
+            }
+            .brand-logo {
+                font-size: 1.15rem;
+            }
+            .navbar-landing .btn-auth-subtle {
+                padding: 6px 8px;
+                font-size: 0.9rem;
+            }
+            .navbar-landing .btn-cta-dark {
+                padding: 8px 12px;
+                font-size: 0.9rem;
+            }
+            .hero-section {
+                padding: 40px 0 44px;
+            }
+            .pill-badge {
+                font-size: 0.78rem;
+                padding: 6px 12px;
+            }
+            .hero-subtitle {
+                font-size: 1.05rem;
+            }
+            .hero-section .btn-cta-dark {
+                white-space: normal;
+                justify-content: center;
+            }
+        }
+
+        /* Très petits écrans (320 px) : icône de connexion masquée. */
+        @media (max-width: 379.98px) {
+            .navbar-landing .container {
+                padding-left: 10px;
+                padding-right: 10px;
+            }
+            .brand-logo {
+                font-size: 1.05rem;
+            }
+            .brand-logo i {
+                margin-right: 5px;
+            }
+            .navbar-landing .btn-auth-subtle i {
+                display: none;
+            }
+            .navbar-landing .btn-auth-subtle {
+                padding: 6px 4px;
+            }
+            .navbar-landing .btn-cta-dark {
+                padding: 8px 10px;
+            }
         }
