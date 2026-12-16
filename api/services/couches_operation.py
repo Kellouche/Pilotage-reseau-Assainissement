@@ -136,7 +136,7 @@ def graphe_org(db, org_id: Optional[str], chemin_gpkg, operation: str = "graphe"
     return _get_graph(chemin, **({"couches": couches} if couches is not None else {}))
 
 
-def resolution_carte(db, project, gpkg_path) -> Tuple[Optional[ResolutionCouches], Dict[str, Any]]:
+def resolution_carte(db, project, gpkg_path) -> Tuple[Optional[ResolutionCouches], Optional[Dict[str, Any]]]:
     """Carte (M5b) : jamais bloquée. Sans configuration utilisable ni noms
     reconnus, comportement historique (None) et signalement dans `info`."""
     try:
