@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-12-10
+Date de modification : 2026-12-13
 Objet : Logique d'authentification, hachage de mots de passe et gestion des tokens
 ================================================================================
 """
@@ -340,6 +340,11 @@ def create_user_with_org(
     )
     session.add(initial_project)
     session.commit()
+
+    # P6-07 : en mode Démo, le projet initial reçoit le réseau d'exemple.
+    if settings.est_mode_demo:
+        from api.services.projet_exemple_service import attacher_reseau_exemple
+        attacher_reseau_exemple(session, initial_project, user.id)
 
     logger.info("Utilisateur créé : id=%s email=%s org_id=%s slug=%s role=%s", user.id, user.email, org.id, org.slug, role)
     return user, org, membership

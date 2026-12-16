@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-04-20
- * Date de modification : 2026-12-12
+ * Date de modification : 2026-12-13
  * Objet : Initialisation des calques réseau, styles graphiques et infobulles des ouvrages
  * ================================================================================
  */
@@ -358,8 +358,8 @@ function chargerDonneesInitiales() {
                     });
 
                     // Fetch incidents
-                    fetch('/api/v1/terrain/incidents')
-                        .then(r => r.json())
+                    window.dpChargerIncidentsTerrain()
+                        .then(r => (r ? r.json() : []))
                         .then(incidents => {
                             if (Array.isArray(incidents)) {
                                 incidents.forEach(inc => {

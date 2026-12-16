@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-04-20
- * Date de modification : 2026-11-08
+ * Date de modification : 2026-12-13
  * Objet : Système de notifications visuelles et alertes d'ingénierie
  * ================================================================================
  */
@@ -339,8 +339,8 @@
             .catch(err => console.error('Erreur lors du chargement de l\'historique', err));
 
         // Fetch recent incidents of the day on page load
-        fetch('/api/v1/terrain/incidents')
-            .then(res => res.json())
+        window.dpChargerIncidentsTerrain()
+            .then(res => (res ? res.json() : []))
             .then(incidents => {
                 const incidentsList = document.getElementById('incidents-list');
                 const countSpan = document.getElementById('incident-count');
