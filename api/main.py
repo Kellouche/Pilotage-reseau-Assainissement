@@ -138,6 +138,9 @@ async def lifespan(app: FastAPI):
 
         asyncio.create_task(warmup_graph())
         asyncio.create_task(warmup_layers())
+        if settings.est_mode_demo:  # P6-07 : purge des essais échus (sans beat)
+            from api.services.purge_demo_service import boucle_purge_demo
+            asyncio.create_task(boucle_purge_demo())
 
     yield
     if not _is_test:

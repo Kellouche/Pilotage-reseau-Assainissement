@@ -380,6 +380,7 @@ def test_promesse_inscription_demo_sans_paiement(monkeypatch):
     [
         ("get", "/api/v1/terrain/inspections"),
         ("get", "/api/v1/sync/delta"),
+        ("get", "/api/v1/simulations/bms/ordre-mission-pdf"),
     ],
 )
 def test_promesse_acces_mobile_exclu_de_la_demo(db, org_demo, methode, chemin):

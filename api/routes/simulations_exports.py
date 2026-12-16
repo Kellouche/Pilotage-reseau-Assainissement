@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-12-15
+Date de modification : 2026-12-13
 Objet : Endpoints d'export et de génération de documents : INP, RPT, PDF diagnostic, ordre de mission BMS, réconciliation (extraits de simulations.py).
 ================================================================================
 """
@@ -19,7 +19,7 @@ from fastapi.responses import PlainTextResponse
 from sqlalchemy.orm import Session
 
 from api.core.modules_souscrits import require_module
-from api.core.security import TenantContext, get_tenant_context
+from api.core.security import TenantContext, get_tenant_context, require_feature
 from api.core.watermark import apply_inp_watermark, apply_texte_watermark, watermark_label
 from api.database import get_db
 from api.routes.simulations_contexte import (
@@ -261,7 +261,8 @@ def get_simulation_reconciliation(
 # ORDRE DE MISSION TERRAIN BMS (PDF POUR ÉQUIPES D'ASTREINTE ONA)
 # ============================================================
 
-@router.get("/bms/ordre-mission-pdf")
+# P6-07 : ordre de mission = équipes terrain → plan avec accès mobile (404 sinon).
+@router.get("/bms/ordre-mission-pdf", dependencies=[Depends(require_feature("has_mobile_access"))])
 def telecharger_ordre_mission_bms_pdf(
     cluster_id: Optional[str] = None,
     db: Session = Depends(get_db),

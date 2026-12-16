@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-12-30
+Date de modification : 2026-12-13
 Objet : Instance et configuration de l'application Celery
 ================================================================================
 """
@@ -27,6 +27,15 @@ logger = logging.getLogger("swmm_platform.workers.celery")
 broker_url = _env("CELERY_BROKER_URL") or _env("REDIS_URL") or settings.celery_broker_url
 result_backend = _env("CELERY_RESULT_BACKEND") or settings.celery_result_backend
 always_eager = _env("CELERY_TASK_ALWAYS_EAGER", "False").lower() in ("1", "true", "yes")
+if settings.est_mode_demo:
+    # P6-07 : mode Démo = ni Redis ni worker. Les tâches s'exécutent dans le
+    # processus de l'API, quelle que soit la variable d'environnement (un
+    # conteneur sans .env l'omet) ; courtier et résultats restent en mémoire.
+    always_eager = True
+    if not (_env("CELERY_BROKER_URL") or _env("REDIS_URL")):
+        broker_url = "memory://"
+    if not _env("CELERY_RESULT_BACKEND"):
+        result_backend = "cache+memory://"
 
 celery_app = Celery(
     "swmm_platform_worker",

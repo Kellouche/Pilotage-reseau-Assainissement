@@ -91,3 +91,7 @@ coverage.json
 .claude/settings.local.json
 .kilo/
 .devin/
+
+# Sauvegardes de la Démo (contiennent des comptes) — jamais versionnées
+demo-sauvegarde*.tgz
+demo-*.tgz
