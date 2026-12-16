@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-11
-Date de modification : 2026-12-15
+Date de modification : 2026-12-16
 Objet : Service métier unique de simulation hydraulique SWMM.
 
 Orchestre la résolution du projet/GPKG, la préparation du scénario (BMS inclus),
@@ -313,7 +313,11 @@ def executer_en_async(
             db, proj, dwf_actif=params_exec.get("dwf_actif"),
             version_meta=version_meta, gpkg_path=gpkg_path,
             dwf_compatibles_seulement=bool(params_exec.get("dwf_compatibles_seulement")),
-            user_id=getattr(sim, "user_id", None))
+            user_id=getattr(sim, "user_id", None),
+            # P3-53 : apports filtrés par bassin, comme le chemin synchrone.
+            # Sans ce filtre, un apport hors du bassin (ou d'un réseau
+            # précédent) faisait échouer la simulation du bassin.
+            cluster_id=cluster_id_effectif)
     except Exception:
         sim.status = "failed"
         db.commit()
