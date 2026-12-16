@@ -3,12 +3,15 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-11-27
- * Date de modification : 2026-12-12
+ * Date de modification : 2026-12-16
  * Objet : Declenchement de la simulation SWMM et gestion DWF dans le lancement (extrait de static/js/app/simulation_ui.js)
  * ================================================================================
  */
 
         window.declencherSimulationSWMM = function() {
+            // P3-53 : mode express lu au lancement (le drapeau est remis à
+            // false dès le retour synchrone, avant la fin du calcul).
+            const _modeExpress = !!window._lancementExpressActif;
             const scen = document.getElementById('sim-select-scenario').value;
             const duree = parseFloat(document.getElementById('sim-select-duree').value);
             const pasRoutage = parseInt(document.getElementById('sim-select-step').value);
@@ -408,6 +411,11 @@
                 } else {
                     statusDiv.innerHTML = `<span style="color: #ef4444;"><i class="fas fa-exclamation-triangle me-1"></i> Erreur : ${err.message}</span>`;
                 }
+                // P3-53 : en mode express la fenêtre de simulation est
+                // fermée, l'échec doit s'afficher ailleurs.
+                if (_modeExpress && typeof window._signalerEchecExpress === 'function') {
+                    window._signalerEchecExpress(err);
+                }
                 if (typeof window.mettreAJourIndicateurBassin === 'function') {
                     window.mettreAJourIndicateurBassin(clusterId, { status: 'selected' });
                 }
@@ -520,6 +528,13 @@
             try { window._selectedClusterId = cid; } catch (_) {}
             if (mainSel) mainSel.value = cid;
 
+            // P3-53 : apports DWF à réconcilier signalés avant le lancement.
+            const _verifier = (typeof window._verifierDwfAvantExpress === 'function')
+                ? window._verifierDwfAvantExpress(cid) : Promise.resolve(true);
+            _verifier.then(lancer => { if (lancer) _lancerExpressSurBassin(cid); });
+        };
+
+        function _lancerExpressSurBassin(cid) {
             // 3. Remettre TOUS les champs de la modale à leurs défauts
             //    (la modale peut contenir des réglages d'une session
             //    antérieure — la promesse « sans régler » doit être vraie).
