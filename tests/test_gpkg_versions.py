@@ -95,13 +95,18 @@ def test_validation_gpkg_invalide_fichier_texte(tmp_path):
         gv.valider_gpkg(f)
 
 
-def test_validation_gpkg_sans_couches_requises(tmp_path):
-    """SQLite valide + gpkg_contents mais sans couche 'regard' → invalide."""
+def test_validation_gpkg_sans_couches_requises(tmp_path, monkeypatch):
+    """SQLite valide + gpkg_contents mais sans couche 'regard' : refusé si
+    l'import non bloquant est désactivé ; accepté avec la détection des
+    couches (configuration à valider) dans le réglage par défaut (P2-44 M6)."""
     import geopandas as gpd
+    from config.settings import settings
     from shapely.geometry import Point
     f = tmp_path / "incomplet.gpkg"
     gpd.GeoDataFrame({"x": [1]}, geometry=[Point(0, 0)], crs="EPSG:4326").to_file(
         f, layer="parcelles", driver="GPKG")
+    assert gv.valider_gpkg(f)["detection_couches"] is True
+    monkeypatch.setattr(settings, "couches_import_non_bloquant", False)
     with pytest.raises(gv.GpkgInvalide) as ei:
         gv.valider_gpkg(f)
     assert any("regard" in r or "canalisat" in r for r in ei.value.raisons)

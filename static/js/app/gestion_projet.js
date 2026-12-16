@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-04-20
- * Date de modification : 2026-12-11 (bouton du panneau multi-agents)
+ * Date de modification : 2026-12-16 (P2-44 M6 : fenêtre de configuration des couches après import)
  * Objet : Catalogue des jeux de données, chargement démo, master et import INP/GPKG
  * ================================================================================
  */
@@ -372,25 +372,12 @@
                 window._modalProjetFermeeExplicite = true;
                 chargerDonneesInitiales();
                 if (ext === 'inp') _ouvrirHistoriqueBassinApresChargement();
-                window.proposerAuditQualiteApresChargement();
-
-                // Verdict d'import : ne notifier que les couches non
-                // reconnues (actionnable) — le succès est visible sur la
-                // carte et audité dans l'onglet Qualité.
-                const inv = data.inventaire;
-                const manquants = inv ? [
-                    !inv.couche_regards && 'regards',
-                    !inv.couche_canalisations && 'canalisations',
-                    !inv.couche_rejets && 'rejets',
-                ].filter(Boolean) : [];
-                if (manquants.length && typeof window.dialogueNotifier === 'function') {
-                    window.dialogueNotifier({
-                        titre: 'Import du réseau',
-                        type: 'warning',
-                        message: `Objets détectés : <b>${inv.nb_regards ?? '—'}</b> regards · <b>${inv.nb_conduites ?? '—'}</b> canalisations · <b>${inv.nb_rejets ?? '—'}</b> rejets. ` +
-                            `Couches non reconnues : ${manquants.join(', ')} — vérifiez le rapport Qualité.`
-                    });
-                }
+                // P2-44 (M6) : couches non validées : la fenêtre « Configuration
+                // des couches GPKG » s'ouvre ; l'audit qualité n'est alors
+                // proposé qu'après la validation (sinon 409).
+                const cfgCouches = typeof window.verifierConfigurationCouches === 'function'
+                    ? window.verifierConfigurationCouches({ apresImport: true }) : Promise.resolve(false);
+                cfgCouches.then(ouverte => { if (!ouverte) window.proposerAuditQualiteApresChargement(); });
             } catch (err) {
                 window.dialogueAlerte('Erreur téléversement : ' + err.message, 'erreur');
                 montrerChargement(false);

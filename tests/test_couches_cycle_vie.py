@@ -3,9 +3,9 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-12-15
-Date de modification : 2026-12-15
+Date de modification : 2026-12-16
 Objet : P2-44 (M4) — cycle de vie de la configuration des couches :
-        import non bloquant (réglage désactivé → refus inchangé ; activé →
+        import non bloquant (réglage désactivé : refus inchangé ; activé, défaut depuis M6 :
         accepté « à valider »), quota jamais contourné par un renommage,
         report sur une version au schéma identique, invalidation tracée sur
         schéma modifié, producteurs à noms fixes (.inp, démo) → valide,
@@ -115,7 +115,8 @@ def _projet(ids):
 # Import : réglage désactivé (défaut) / activé
 # ---------------------------------------------------------------------------
 
-def test_reglage_desactive_refus_inchange(client, org, tmp_path):
+def test_reglage_desactive_refus_inchange(client, org, tmp_path, monkeypatch):
+    monkeypatch.setattr(settings, "couches_import_non_bloquant", False)  # défaut True depuis M6
     h, _ = org
     r = _envoyer(client, h, _reseau(tmp_path / "eng.gpkg", "junctions", "pipes"))
     assert r.status_code == 400

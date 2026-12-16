@@ -3,18 +3,23 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-12-13
+Date de modification : 2026-12-16
 Objet : Panneau latéral d'ingénierie : calques réseau physique, hydrologie et sélection de bassin
 ================================================================================
 -->
     
     <div id="sidebar">
-        <!-- En-tête Sidebar : ligne 1 = titre, ligne 2 = nom du bassin / stats (pleine largeur), ligne 3 = bouton Mapping des colonnes pleine largeur -->
+        <!-- En-tête Sidebar : ligne 1 = titre, ligne 2 = nom du bassin / stats (pleine largeur), lignes 3 et 4 = boutons Couches GPKG et Mapping des colonnes pleine largeur -->
         <div style="border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 8px;">
             <div style="font-weight: 800; font-size: 0.95rem; color: #f8fafc; display: flex; align-items: center; gap: 8px;">
                 <i class="fas fa-layer-group" style="color: #38bdf8;"></i> Panneau d'ingénierie
             </div>
             <div id="mini-stats" style="margin-top: 6px; font-size: 0.72rem; color: #94a3b8; background: rgba(255,255,255,0.06); padding: 4px 8px; border-radius: 4px; overflow-wrap: anywhere;">Chargement...</div>
+            <button type="button" id="btn-config-couches" title="Configuration des couches GPKG (rôle de chaque couche : regards, canalisations, rejets...)"
+                    onclick="if(typeof window.ouvrirConfigurationCouches==='function')window.ouvrirConfigurationCouches();"
+                    style="width:100%;margin-top:6px;background:rgba(56,189,248,0.12);border:1px solid rgba(56,189,248,0.3);color:#7dd3fc;border-radius:6px;padding:5px 8px;font-size:0.78rem;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;">
+                <i class="fas fa-layer-group"></i> Couches GPKG
+            </button>
             <button type="button" id="btn-mapping-colonnes" title="Mapping des colonnes du GPKG (champs détectés, projection, unité)"
                     onclick="if(typeof window.ouvrirMappingColonnes==='function')window.ouvrirMappingColonnes();"
                     style="width:100%;margin-top:6px;background:rgba(56,189,248,0.12);border:1px solid rgba(56,189,248,0.3);color:#7dd3fc;border-radius:6px;padding:5px 8px;font-size:0.78rem;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;">

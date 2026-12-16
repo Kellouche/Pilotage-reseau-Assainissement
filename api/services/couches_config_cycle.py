@@ -3,10 +3,10 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-12-15
-Date de modification : 2026-12-15
+Date de modification : 2026-12-16
 Objet : P2-44 (M4) — cycle de vie de la configuration des couches GPKG :
         import non bloquant (derrière le réglage couches_import_non_bloquant,
-        désactivé jusqu'à M5), configuration `valide` des producteurs à noms
+        activé par défaut depuis M6), configuration `valide` des producteurs à noms
         fixes (.inp, démo, jeux de données), report sur une nouvelle version
         au schéma identique, invalidation tracée sur changement de schéma, et
         migration automatique des anciens projets (correspondance certaine
@@ -48,7 +48,7 @@ def _maintenant() -> str:
 
 def import_non_bloquant() -> bool:
     """Vrai si l'import accepte un GPKG aux noms de couches non reconnus.
-    Désactivé par défaut tant que les modules ne lisent pas le résolveur (M5)."""
+    Activé par défaut depuis M6 (fenêtre de configuration des couches)."""
     return bool(getattr(settings, "couches_import_non_bloquant", False))
 
 
