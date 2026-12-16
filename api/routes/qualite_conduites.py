@@ -3,8 +3,9 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-11-30
+Date de modification : 2026-12-15
 Objet : Endpoints de consultation et correction d'attributs de conduites (GPKG RW, noeuds candidats, contexte reseau) — extraits de routes/qualite.py.
+        P2-44 (M5b) : couches désignées par la configuration validée (opération qualite).
 ================================================================================
 """
 
@@ -20,6 +21,7 @@ from sqlalchemy.orm import Session
 from api.core.security import TenantContext, require_role
 from api.database import get_db
 from api.routes.qualite import definir_statut_anomalie_par_cle
+from api.services.couches_operation import couches_qualite
 from api.services.qualite_cache_service import (
     _cache_topologie,
     get_active_project_and_gpkg,
@@ -44,8 +46,11 @@ def _connecter_gpkg_rw(gpkg_file: Path) -> sqlite3.Connection:
     return conn
 
 
-def _resoudre_table_canalisations_gpkg(conn: sqlite3.Connection) -> Optional[str]:
-    """Trouve le nom exact de la couche de canalisations dans le GPKG."""
+def _resoudre_table_canalisations_gpkg(conn: sqlite3.Connection, couches=None) -> Optional[str]:
+    """Trouve le nom exact de la couche de canalisations dans le GPKG
+    (P2-44 : celle de la configuration validée si elle est fournie)."""
+    if couches is not None:
+        return couches.nom("canalisations")
     cur = conn.cursor()
     cur.execute("SELECT table_name FROM gpkg_contents WHERE data_type='features'")
     tables = [r[0] for r in cur.fetchall()]
@@ -134,8 +139,9 @@ def modifier_attributs_conduite(
 
     # 1. Mise à jour dans le GeoPackage SQLite
     try:
+        couches = couches_qualite(db, ctx.org_id, gpkg_file)[0]  # 409 avant toute connexion RW
         conn = _connecter_gpkg_rw(gpkg_file)
-        table_name = _resoudre_table_canalisations_gpkg(conn)
+        table_name = _resoudre_table_canalisations_gpkg(conn, couches)
         if not table_name:
             conn.close()
             raise HTTPException(status_code=500, detail="Couche canalisations introuvable dans le GeoPackage.")
@@ -233,8 +239,9 @@ def inverser_sens_conduite(
     gpkg_file = Path(gpkg_path)
 
     try:
+        couches = couches_qualite(db, ctx.org_id, gpkg_file)[0]  # 409 avant toute connexion RW
         conn = _connecter_gpkg_rw(gpkg_file)
-        table_name = _resoudre_table_canalisations_gpkg(conn)
+        table_name = _resoudre_table_canalisations_gpkg(conn, couches)
         if not table_name:
             conn.close()
             raise HTTPException(status_code=500, detail="Couche canalisations introuvable dans le GeoPackage.")
@@ -313,16 +320,17 @@ def inverser_sens_conduite(
     }
 
 
-def _obtenir_topologie_cachee(gpkg_file: Path):
+def _obtenir_topologie_cachee(gpkg_file: Path, couches=None):
     """Charge ou réutilise le résolveur topologique et les couches du GPKG.
 
     Retourne (resolveur, pipes, regards, rejets)."""
     global _cache_topologie
     import geopandas as gpd
+    from src.analyse_qualite_couches import couches_audit
     from src.analyse_qualite_gpkg import _construire_resolveur, _vers_metres_gdf
 
-    try:
-        mtime = gpkg_file.stat().st_mtime
+    try:  # P2-44 (M5b) : le mappage des couches fait partie de la clé
+        mtime = f"{gpkg_file.stat().st_mtime}|{couches.empreinte if couches is not None else 'historique'}"
     except Exception:
         mtime = 0
 
@@ -334,15 +342,13 @@ def _obtenir_topologie_cachee(gpkg_file: Path):
 
     try:
         layers = gpd.list_layers(str(gpkg_file))["name"].tolist()
-        pipe_layer = next((l for l in layers if any(k in l.lower() for k in ["canalisat", "conduit", "pipe", "troncon"]) and "désaffect" not in l.lower() and "desaffect" not in l.lower()), None)
-        regard_layer = next((l for l in layers if "regard" in l.lower()), None)
-        rejet_layer = next((l for l in layers if any(k in l.lower() for k in ["rejet", "exutoire", "outfall"])), None)
+        regard_layer, pipe_layer, rejet_layer, annexes = couches_audit(layers, couches)
 
         pipes = gpd.read_file(str(gpkg_file), layer=pipe_layer) if pipe_layer else None
         regards = gpd.read_file(str(gpkg_file), layer=regard_layer) if regard_layer else gpd.GeoDataFrame()
         rejets = gpd.read_file(str(gpkg_file), layer=rejet_layer) if rejet_layer else gpd.GeoDataFrame()
 
-        resolveur = _construire_resolveur(regards, rejets, gpkg_file, layers)
+        resolveur = _construire_resolveur(regards, rejets, gpkg_file, layers, annexes=annexes)
 
         _cache_topologie["gpkg_path"] = str(gpkg_file)
         _cache_topologie["mtime"] = mtime
@@ -359,10 +365,10 @@ def _obtenir_topologie_cachee(gpkg_file: Path):
         return None, None, None, None
 
 
-def _obtenir_couches_metriques(gpkg_file: Path):
+def _obtenir_couches_metriques(gpkg_file: Path, couches=None):
     """Garantit le cache chaud et retourne les couches en CRS métrique
     (pipes_m, regards_m, rejets_m) pour les calculs de distance."""
-    _obtenir_topologie_cachee(gpkg_file)
+    _obtenir_topologie_cachee(gpkg_file, couches)
     return (_cache_topologie["pipes_m"], _cache_topologie["regards_m"],
             _cache_topologie["rejets_m"])
 
@@ -407,7 +413,8 @@ def obtenir_noeuds_candidats_conduite(
         raise HTTPException(status_code=404, detail="Fichier GeoPackage du réseau introuvable.")
 
     gpkg_file = Path(gpkg_path)
-    resolv, pipes, _regards, _rejets = _obtenir_topologie_cachee(gpkg_file)
+    couches = couches_qualite(db, ctx.org_id, gpkg_file)[0]
+    resolv, pipes, _regards, _rejets = _obtenir_topologie_cachee(gpkg_file, couches)
     if resolv is None or pipes is None or pipes.empty:
         raise HTTPException(status_code=500, detail="Impossible d'initialiser le résolveur topologique.")
 
@@ -456,7 +463,8 @@ def contexte_reseau_local_conduite(
         raise HTTPException(status_code=404, detail="Fichier GeoPackage du réseau introuvable.")
 
     gpkg_file = Path(gpkg_path)
-    resolv, pipes, _regards, _rejets = _obtenir_topologie_cachee(gpkg_file)
+    couches = couches_qualite(db, ctx.org_id, gpkg_file)[0]
+    resolv, pipes, _regards, _rejets = _obtenir_topologie_cachee(gpkg_file, couches)
     if resolv is None or pipes is None or pipes.empty:
         raise HTTPException(status_code=500, detail="Impossible d'initialiser le résolveur topologique.")
 
@@ -464,7 +472,7 @@ def contexte_reseau_local_conduite(
     if p is None or pos < 0:
         raise HTTPException(status_code=404, detail=f"Conduite {id_conduite} introuvable.")
 
-    pipes_m, regards_m, rejets_m = _obtenir_couches_metriques(gpkg_file)
+    pipes_m, regards_m, rejets_m = _obtenir_couches_metriques(gpkg_file, couches)
     if pipes_m is None or pipes_m.empty:
         raise HTTPException(status_code=500, detail="Couches métriques indisponibles.")
 

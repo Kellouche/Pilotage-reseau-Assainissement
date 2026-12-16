@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-12-13
-Date de modification : 2026-12-13
+Date de modification : 2026-12-15
 Objet : Test F-03 - export GeoJSON du réseau quand les couches du GPKG ne
         s'appellent pas exactement « regards » / « canalisations » :
         résultat mesuré sur GET /api/v1/network/export/geojson.
@@ -80,11 +80,11 @@ def _get(jeton: str):
 
 @pytest.mark.xfail(
     strict=True,
-    reason="F-03 : l'export GeoJSON ne reconnaît que les noms de couches "
-           "exacts « regards » / « canalisations » "
-           "(api/routes/network_export_geojson.py:29) ; un GPKG aux couches "
-           "« noeuds » / « troncons » renvoie 0 entité alors que le réseau "
-           "existe (mesuré : 0 au lieu de 3).")
+    reason="F-03 : sans configuration des couches validée, un GPKG aux couches "
+           "« noeuds » / « troncons » n'est pas exportable — depuis P2-44 (M5b) "
+           "la route renvoie 409 couches_a_configurer (auparavant 200 avec 0 "
+           "entité). Avec une configuration validée, l'export est complet : "
+           "tests/test_couches_m5b.py::test_export_geojson_selon_configuration.")
 def test_export_gpkg_couches_renommees_non_vide(contexte_bet):
     """Un GPKG dont les couches s'appellent « noeuds » / « troncons » doit
     encore exporter le réseau (le fichier contient bien des entités)."""

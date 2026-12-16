@@ -3,8 +3,9 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-12-13
-Date de modification : 2026-12-13
-Objet : Export GeoJSON du réseau (regards + canalisations) réservé aux plans BET et Régies (P2-42)
+Date de modification : 2026-12-15
+Objet : Export GeoJSON du réseau (regards + canalisations) réservé aux plans BET et Régies (P2-42) ;
+        P2-44 (M5b) : couches de la configuration validée (opération export, 409 si inutilisable)
 ================================================================================
 """
 
@@ -60,12 +61,18 @@ def exporter_reseau_geojson(
     gpkg = resoudre_gpkg_effectif_pour_projet(db, projet)
     if not gpkg or not gpkg.exists():
         raise HTTPException(status_code=404, detail="Ressource introuvable")
+    # P2-44 (M5b) : configuration validée → couches des rôles ; None → noms
+    # exacts historiques ; ni l'un ni l'autre → 409 couches_a_configurer.
+    from api.services.couches_operation import resolution_ou_409
+    resolution, _info = resolution_ou_409(db, projet, gpkg, "export")
 
     try:
         couches = set(gpd.list_layers(str(gpkg))["name"].tolist())
         entites = []
         for nom_couche, type_objet in _COUCHES_RESEAU:
-            if nom_couche not in couches:
+            if resolution is not None:
+                nom_couche = resolution.nom(nom_couche)  # rôle = nom historique
+            if not nom_couche or nom_couche not in couches:
                 continue
             gdf = gpd.read_file(str(gpkg), layer=nom_couche)
             if gdf.crs is not None and str(gdf.crs) != "EPSG:4326":

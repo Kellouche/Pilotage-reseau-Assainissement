@@ -15,6 +15,8 @@ Objet : P2-44 (M5a) — résolution des couches transmise aux modules selon
         - sinon, opération bloquée (HTTP 409 couches_a_configurer).
         Le projet est toujours celui de la requête, déjà filtré par org_id :
         aucune configuration n'est jamais recherchée par chemin ou SHA.
+        M5b : la carte n'est jamais bloquée (resolution_carte) ; la qualité
+        résout le projet actif de l'organisation (couches_qualite).
 ================================================================================
 """
 import logging
@@ -132,3 +134,29 @@ def graphe_org(db, org_id: Optional[str], chemin_gpkg, operation: str = "graphe"
         couches = resolution_ou_409(db, project, chemin_gpkg, operation)[0]
     chemin = str(chemin_gpkg) if chemin_gpkg else None
     return _get_graph(chemin, **({"couches": couches} if couches is not None else {}))
+
+
+def resolution_carte(db, project, gpkg_path) -> Tuple[Optional[ResolutionCouches], Optional[Dict[str, Any]]]:
+    """Carte (M5b) : jamais bloquée. Sans configuration utilisable ni noms
+    reconnus, comportement historique (None) et signalement dans `info`."""
+    try:
+        return resolution_pour_operation(db, project, gpkg_path, "carte")
+    except CouchesNonConfigurees as e:
+        return None, e.en_detail()
+    except Exception as e:  # GPKG illisible : la carte garde son repli historique
+        logger.warning("[couches] résolution carte impossible (%s) : %s", gpkg_path, e)
+        return None, None
+
+
+def couches_qualite(db, org_id: Optional[str], gpkg_path) -> Tuple[Optional[ResolutionCouches], str]:
+    """Qualité (M5b) : résolution du projet actif de l'organisation (même
+    règle que get_active_project_and_gpkg) ; 409 si inutilisable.
+    Retourne (résolution | None, empreinte pour les clés de cache)."""
+    from api.models import Project
+    if db is None or not org_id or not gpkg_path or not Path(str(gpkg_path)).exists():
+        return None, empreinte_couches(None)
+    project = db.query(Project).filter(Project.org_id == org_id, Project.is_archived.is_(False)).first()
+    if project is None:
+        return None, empreinte_couches(None)
+    couches = resolution_ou_409(db, project, gpkg_path, "qualite")[0]
+    return couches, empreinte_couches(couches)
