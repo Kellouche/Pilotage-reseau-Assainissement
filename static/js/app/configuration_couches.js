@@ -4,7 +4,7 @@
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-12-16
  * Date de modification : 2026-12-16
- * Objet : P2-44 (M6) : fenêtre « Configuration des couches GPKG » (affectation
+ * Objet : P2-44 (M6), refonte P3-51 : fenêtre « Couches du GeoPackage » (affectation
  *        rôle vers couche, redétection, enregistrement, validation) et
  *        signalement : pastille sur le bouton « Couches GPKG » du panneau
  *        d'ingénierie, bandeau discret tant que la configuration n'est pas
@@ -22,6 +22,7 @@
     let _choix = {};
     let _modal = null;
     let _occupe = false;
+    let _volet = 'regards';  // rôle (ou « controle ») affiché à droite
     let _auditEnAttente = false;  // audit qualité proposé après la validation d'un import
     let _auditApresFermeture = false;  // proposition reportée : la fenêtre était ouverte
 
@@ -59,34 +60,32 @@
     // Fenêtre
     // ------------------------------------------------------------------
 
-    function _bouton(id, libelle, principal) {
-        const style = principal
-            ? 'background:#0284c7;border:none;color:#fff;font-weight:700;'
-            : 'background:transparent;border:1px solid rgba(255,255,255,0.16);color:#cbd5e1;';
-        return `<button type="button" id="${id}" style="${style}border-radius:8px;padding:8px 15px;font-size:0.8rem;cursor:pointer;">${libelle}</button>`;
-    }
-
     function _construireModal() {
         if (_modal) return _modal;
         _modal = document.createElement('div');
         _modal.id = 'modal-config-couches';
-        _modal.style.cssText = 'display:none;position:fixed;inset:0;background:rgba(2,6,23,0.78);backdrop-filter:blur(5px);z-index:4100;align-items:center;justify-content:center;';
         _modal.innerHTML = `
-            <div role="dialog" aria-modal="true" aria-labelledby="cc-titre" style="background:#1e293b;border:1px solid rgba(255,255,255,0.16);border-radius:14px;width:94%;max-width:820px;max-height:88vh;box-shadow:0 25px 60px rgba(0,0,0,0.65);display:flex;flex-direction:column;overflow:hidden;">
-                <div style="display:flex;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid rgba(255,255,255,0.1);">
-                    <i class="fas fa-layer-group" style="color:#38bdf8;font-size:17px;"></i>
-                    <div style="flex:1;">
-                        <div id="cc-titre" style="font-weight:800;font-size:0.95rem;color:#f8fafc;">Configuration des couches GPKG</div>
-                        <div style="font-size:0.75rem;color:#94a3b8;">Indiquez quelle couche du GeoPackage joue chaque rôle, puis validez. Regards et canalisations sont obligatoires.</div>
+            <div class="simmod-fenetre" role="dialog" aria-modal="true" aria-labelledby="cc-titre">
+                <div class="simmod-entete">
+                    <div class="simmod-entete-titre">
+                        <div class="simmod-logo"><i class="fas fa-layer-group"></i></div>
+                        <div style="min-width:0;">
+                            <h5 id="cc-titre">Couches du GeoPackage</h5>
+                            <small id="cc-sous-titre">Indiquez quelle couche joue chaque rôle, puis validez.</small>
+                        </div>
                     </div>
-                    <button type="button" id="cc-fermer" title="Fermer" aria-label="Fermer" style="background:transparent;border:none;color:#94a3b8;font-size:20px;cursor:pointer;line-height:1;padding:2px 6px;">&times;</button>
+                    <div class="simmod-entete-actions">
+                        <button type="button" id="cc-redetecter" class="cc-btn" title="Recalculer la proposition automatique"><i class="fas fa-rotate"></i> Redétecter</button>
+                        <button type="button" id="cc-enregistrer" class="cc-btn" title="Enregistrer sans appliquer"><i class="fas fa-floppy-disk"></i> Enregistrer</button>
+                        <button type="button" id="cc-valider" class="cc-btn principal"><i class="fas fa-check"></i> Valider</button>
+                        <button type="button" id="cc-fermer" class="simmod-fermer" title="Fermer" aria-label="Fermer"><i class="fas fa-times"></i></button>
+                    </div>
                 </div>
-                <div id="cc-corps" style="padding:14px 18px;overflow-y:auto;flex:1;"></div>
-                <div style="display:flex;align-items:center;gap:10px;padding:12px 18px;border-top:1px solid rgba(255,255,255,0.1);background:rgba(15,23,42,0.5);flex-wrap:wrap;">
-                    <div id="cc-message" role="status" style="flex:1;min-width:200px;font-size:0.76rem;color:#cbd5e1;"></div>
-                    ${_bouton('cc-redetecter', '<i class="fas fa-rotate"></i> Redétecter', false)}
-                    ${_bouton('cc-enregistrer', 'Enregistrer', false)}
-                    ${_bouton('cc-valider', '<i class="fas fa-check"></i> Valider', true)}
+                <div id="cc-recap" class="simmod-recap" aria-live="polite"></div>
+                <div id="cc-message" role="status"></div>
+                <div class="simmod-corps">
+                    <nav id="cc-nav" class="simmod-nav" role="tablist" aria-label="Rôles des couches" aria-orientation="vertical"></nav>
+                    <div id="cc-contenu" class="simmod-contenu" role="tabpanel"></div>
                 </div>
             </div>`;
         document.body.appendChild(_modal);
@@ -95,16 +94,28 @@
         _modal.querySelector('#cc-redetecter').addEventListener('click', redetecter);
         _modal.querySelector('#cc-enregistrer').addEventListener('click', () => enregistrer(false));
         _modal.querySelector('#cc-valider').addEventListener('click', () => enregistrer(true));
-        _modal.querySelector('#cc-corps').addEventListener('change', (e) => {
-            const sel = e.target.closest('.cc-select');
-            if (!sel) return;
-            _choix[sel.dataset.role] = sel.value;
+        _modal.querySelector('#cc-nav').addEventListener('click', (e) => {
+            const item = e.target.closest('.simmod-nav-item');
+            if (!item) return;
+            _volet = item.dataset.volet;
             _rendre();
         });
-        _modal.querySelector('#cc-corps').addEventListener('click', (e) => {
+        _modal.querySelector('#cc-contenu').addEventListener('click', (e) => {
+            const carte = e.target.closest('.cc-carte');
+            if (carte) {
+                const groupe = carte.closest('.cc-cartes');
+                _choix[groupe.dataset.role] = carte.dataset.couche || '';
+                _rendre();
+                const coche = _modal.querySelector('.cc-carte[aria-checked="true"]');
+                if (coche) coche.focus();
+                return;
+            }
             if (!e.target.closest('.cc-mapping-colonnes')) return;
             fermer();
             if (typeof window.ouvrirMappingColonnes === 'function') window.ouvrirMappingColonnes();
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && _modal.style.display === 'flex') fermer();
         });
         return _modal;
     }
@@ -114,38 +125,56 @@
         if (!el) return;
         el.textContent = texte || '';
         el.style.color = couleur || '#cbd5e1';
+        el.classList.toggle('visible', !!texte);
     }
 
     function _rendre() {
         if (!_modal || !_donnees) return;
-        _modal.querySelector('#cc-corps').innerHTML = window.CouchesRendu.corps(_donnees, _choix, _modifiee());
+        const R = window.CouchesRendu;
+        const modifiee = _modifiee();
+        const roles = _donnees.roles || [];
+        if (_volet !== 'controle' && !roles.some(r => r.role === _volet)) _volet = R.voletInitial(_donnees, _choix);
+        _modal.querySelector('#cc-sous-titre').textContent = R.nomFichier(_donnees) + ' · une couche par rôle, puis Valider';
+        _modal.querySelector('#cc-recap').innerHTML = R.recap(_donnees, _choix, modifiee);
+        _modal.querySelector('#cc-nav').innerHTML = R.menu(_donnees, _choix, _volet, modifiee);
+        const role = roles.find(r => r.role === _volet);
+        _modal.querySelector('#cc-contenu').innerHTML = role
+            ? R.panneauRole(role, _donnees.inventaire, _choix[role.role] || '')
+            : R.panneauControle(_donnees, _choix, modifiee);
     }
 
     function _occuper(oui) {
         _occupe = oui;
         if (!_modal) return;
-        ['#cc-redetecter', '#cc-enregistrer', '#cc-valider'].forEach(s => {
-            _modal.querySelector(s).disabled = oui;
-            _modal.querySelector(s).style.opacity = oui ? '0.55' : '1';
-        });
+        ['#cc-redetecter', '#cc-enregistrer', '#cc-valider'].forEach(s => { _modal.querySelector(s).disabled = oui; });
+    }
+
+    function _attente(html) {
+        _modal.querySelector('#cc-recap').innerHTML = '';
+        _modal.querySelector('#cc-nav').innerHTML = '';
+        _modal.querySelector('#cc-contenu').innerHTML = `<div style="color:#94a3b8;padding:30px;text-align:center;">${html}</div>`;
     }
 
     function _absent(data) {
-        _modal.querySelector('#cc-corps').innerHTML = `<div style="color:#94a3b8;padding:20px;text-align:center;">${
-            window.CouchesRendu.echapper((data && data.raison) || 'Configuration des couches indisponible.')}</div>`;
+        _attente(window.CouchesRendu.echapper((data && data.raison) || 'Configuration des couches indisponible.'));
+    }
+
+    /** Charge les données et choisit le volet de départ. */
+    function _charger(data) {
+        _donnees = data;
+        _choix = _choixDepuis(_donnees);
+        _volet = window.CouchesRendu.voletInitial(_donnees, _choix);
+        _rendre();
     }
 
     async function ouvrir() {
         _construireModal();
         _modal.style.display = 'flex';
         _message('');
-        _modal.querySelector('#cc-corps').innerHTML =
-            '<div style="color:#94a3b8;padding:20px;text-align:center;"><i class="fas fa-spinner fa-spin"></i> Analyse des couches du GPKG...</div>';
+        _attente('<i class="fas fa-spinner fa-spin"></i> Analyse des couches du GPKG...');
         const r = await _appel('GET');
         if (!r.ok || r.data.statut !== 'ok') { _absent(r.data); return; }
-        _donnees = r.data;
-        _choix = _choixDepuis(_donnees);
-        _rendre();
+        _charger(r.data);
         _majSignal(_donnees);
     }
 
@@ -176,9 +205,7 @@
         try {
             const r = await _appel('POST', '/detecter');
             if (!r.ok || r.data.statut !== 'ok') { _message(_erreur(r), '#f87171'); return; }
-            _donnees = r.data;
-            _choix = _choixDepuis(_donnees);
-            _rendre();
+            _charger(r.data);
             _message('Proposition recalculée. Rien n\'est enregistré tant que vous ne cliquez pas sur Enregistrer ou Valider.');
         } finally {
             _occuper(false);
@@ -220,6 +247,7 @@
             if (!val.ok) {
                 const d = val.data && val.data.detail;
                 if (d && d.validation) _donnees.validation = d.validation;
+                _volet = 'controle';  // montrer pourquoi la validation est refusée
                 _rendre();
                 _majSignal(_donnees);
                 _message(_erreur(val), '#f87171');
@@ -227,6 +255,7 @@
             }
             _donnees = val.data;
             _choix = _choixDepuis(_donnees);
+            _volet = 'controle';  // bilan : constats et opérations possibles
             _rendre();
             _majSignal(_donnees);
             // Correctif D1 : ne jamais annoncer une opération que la validation refuse.

@@ -36,6 +36,7 @@ network_map.html
 !data/benchmarks/*.gpkg
 !tests/data/golden_dataset/*.gpkg
 !tests/data/*.gpkg
+!data/epreuves_mappage/*.gpkg
 *.sqlite
 *.sqlite3
 *.db

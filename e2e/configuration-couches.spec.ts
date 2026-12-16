@@ -9,19 +9,28 @@
  *         layer_2, fabriqué à la volée depuis le Golden Master), ouverture
  *         automatique de la fenêtre, affectation des rôles, validation, carte
  *         et bassins disponibles, bandeau retiré, réouverture par le bouton
- *         du panneau (affectation restaurée), puis simulation.
+ *         du panneau (affectation restaurée), puis simulation. P3-51 : choix
+ *         par le menu des rôles et les cartes de couches.
  * ================================================================================
  */
 import { execFileSync } from 'child_process';
 import * as os from 'os';
 import * as path from 'path';
-import { expect, test } from '@playwright/test';
+import { expect, Locator, test } from '@playwright/test';
 import { lancerSimulation, ouvrirModaleSimulation, premierBassin, provisionSession, urlDeBase } from './helpers';
 
 /** Interpréteur Python du projet (E2E_PYTHON pour un worktree sans .venv local). */
 function python(): string {
   if (process.env.E2E_PYTHON) return process.env.E2E_PYTHON;
   return process.platform === 'win32' ? '.venv\\Scripts\\python.exe' : 'python';
+}
+
+/** Choisit la couche d'un rôle : volet du menu, puis carte de la couche (refonte P3-51). */
+async function choisirCouche(fenetre: Locator, role: string, couche: string): Promise<void> {
+  await fenetre.locator(`#cc-nav [data-volet="${role}"]`).click();
+  const carte = fenetre.locator(`.cc-cartes[data-role="${role}"] .cc-carte[data-couche="${couche}"]`);
+  await carte.click();
+  await expect(carte).toHaveAttribute('aria-checked', 'true');
 }
 
 test('GPKG aux couches anonymes : configuration des couches puis simulation', async ({ page, request }) => {
@@ -44,12 +53,14 @@ test('GPKG aux couches anonymes : configuration des couches puis simulation', as
   // Ouverture automatique juste après l'import (configuration non validée).
   const fenetre = page.locator('#modal-config-couches');
   await expect(fenetre).toBeVisible({ timeout: 90_000 });
-  await expect(fenetre.locator('select[data-role="regards"]')).toBeVisible({ timeout: 30_000 });
-  await expect(fenetre).toContainText('layer_2');
+  await expect(fenetre.locator('#cc-nav [data-volet="regards"]')).toBeVisible({ timeout: 30_000 });
+  // Rôle obligatoire sans couche signalé dans le menu.
+  await expect(fenetre.locator('#cc-nav .simmod-nav-etat.erreur').first()).toBeVisible();
 
-  await fenetre.locator('select[data-role="regards"]').selectOption('layer_1');
-  await fenetre.locator('select[data-role="canalisations"]').selectOption('layer_0');
-  await fenetre.locator('select[data-role="rejets"]').selectOption('layer_2');
+  await choisirCouche(fenetre, 'regards', 'layer_1');
+  await choisirCouche(fenetre, 'canalisations', 'layer_0');
+  await choisirCouche(fenetre, 'rejets', 'layer_2');
+  await expect(fenetre.locator('#cc-puce-statut')).toContainText('Choix non enregistrés');
   await fenetre.locator('#cc-valider').click();
   await expect(fenetre.locator('#cc-message')).toContainText('Configuration validée', { timeout: 30_000 });
   await fenetre.locator('#cc-fermer').click();
@@ -66,10 +77,23 @@ test('GPKG aux couches anonymes : configuration des couches puis simulation', as
 
   // Réouverture par le bouton permanent : affectation restaurée.
   await page.locator('#btn-config-couches').click();
-  await expect(fenetre.locator('select[data-role="regards"]')).toHaveValue('layer_1', { timeout: 30_000 });
-  await expect(fenetre.locator('select[data-role="canalisations"]')).toHaveValue('layer_0');
+  await expect(fenetre.locator('#cc-nav [data-volet="regards"]')).toBeVisible({ timeout: 30_000 });
+  await fenetre.locator('#cc-nav [data-volet="regards"]').click();
+  await expect(fenetre.locator('.cc-carte[data-couche="layer_1"]')).toHaveAttribute('aria-checked', 'true');
+  await fenetre.locator('#cc-nav [data-volet="canalisations"]').click();
+  await expect(fenetre.locator('.cc-carte[data-couche="layer_0"]')).toHaveAttribute('aria-checked', 'true');
   await expect(fenetre).toContainText('Validée');
   await fenetre.locator('#cc-fermer').click();
+
+  // Fenêtre des colonnes (P3-51) : couches nommées par leur rôle, un champ par ligne.
+  await page.evaluate(() => (window as any).ouvrirMappingColonnes());
+  const colonnes = page.locator('#modal-mapping-colonnes');
+  await expect(colonnes.locator('#mc-nav')).toContainText('Regards', { timeout: 30_000 });
+  await expect(colonnes.locator('#mc-corps select').first()).toBeVisible();
+  await colonnes.locator('#mc-nav [data-volet="reglages"]').click();
+  await expect(colonnes.locator('#mc-projection')).toBeVisible();
+  await colonnes.locator('#mc-fermer').click();
+  await expect(colonnes).toBeHidden();
 
   // Simulation sur le réseau configuré.
   await expect.poll(

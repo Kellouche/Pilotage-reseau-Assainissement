@@ -3,12 +3,14 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-12-07
- * Date de modification : 2026-12-12
+ * Date de modification : 2026-12-16
  * Objet : Mapping sémantique des colonnes GPKG — modale de validation des
  *        champs détectés automatiquement (src/domain/colonnes_semantiques.py
  *        côté backend). S'ouvre une fois quand aucun mapping n'est enregistré ;
  *        réouvrable à tout moment via le bouton « Colonnes » du panneau
  *        d'ingénierie. Persiste le choix + projection + unité de mesure.
+ *        P3-51 : fenêtre refaite sur le modèle de « Nouvelle simulation »
+ *        (rendu dans mapping_colonnes_rendu.js).
  * ================================================================================
  */
 (function () {
@@ -42,41 +44,38 @@
     }
 
     // ------------------------------------------------------------------
-    // Construction de la modale
+    // Fenêtre (refonte P3-51, modèle « Nouvelle simulation »)
     // ------------------------------------------------------------------
+
+    let _choix = {};      // {couche: {theme: colonne}} tel qu'affiché
+    let _reglages = { projection: '', unite: 'm' };
+    let _roles = [];      // rôles des couches (configuration des couches GPKG)
+    let _volet = 'reglages';
 
     function _construireModal() {
         if (_modal) return _modal;
         _modal = document.createElement('div');
         _modal.id = 'modal-mapping-colonnes';
-        _modal.style.cssText = 'display:none;position:fixed;inset:0;background:rgba(2,6,23,0.78);backdrop-filter:blur(5px);z-index:4100;align-items:center;justify-content:center;';
         _modal.innerHTML = `
-            <div role="dialog" aria-modal="true" style="background:#1e293b;border:1px solid rgba(255,255,255,0.16);border-radius:14px;width:94%;max-width:860px;max-height:88vh;box-shadow:0 25px 60px rgba(0,0,0,0.65);display:flex;flex-direction:column;overflow:hidden;">
-                <div style="display:flex;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid rgba(255,255,255,0.1);">
-                    <i class="fas fa-table-columns" style="color:#38bdf8;font-size:17px;"></i>
-                    <div style="flex:1;">
-                        <div style="font-weight:800;font-size:0.95rem;color:#f8fafc;">Mapping des colonnes du réseau</div>
-                        <div style="font-size:0.75rem;color:#94a3b8;" id="mc-sous-titre">Vérifiez la signification proposée de chaque champ détecté.</div>
+            <div class="simmod-fenetre" role="dialog" aria-modal="true" aria-labelledby="mc-titre">
+                <div class="simmod-entete">
+                    <div class="simmod-entete-titre">
+                        <div class="simmod-logo"><i class="fas fa-table-columns"></i></div>
+                        <div style="min-width:0;">
+                            <h5 id="mc-titre">Colonnes du réseau</h5>
+                            <small id="mc-sous-titre">Signification des champs de chaque couche</small>
+                        </div>
                     </div>
-                    <button type="button" id="mc-fermer" title="Fermer" style="background:transparent;border:none;color:#94a3b8;font-size:20px;cursor:pointer;line-height:1;padding:2px 6px;">&times;</button>
+                    <div class="simmod-entete-actions">
+                        <button type="button" id="mc-ignorer" class="cc-btn" title="Fermer sans enregistrer">Ignorer</button>
+                        <button type="button" id="mc-enregistrer" class="cc-btn principal"><i class="fas fa-check"></i> Enregistrer</button>
+                        <button type="button" id="mc-fermer" class="simmod-fermer" title="Fermer" aria-label="Fermer"><i class="fas fa-times"></i></button>
+                    </div>
                 </div>
-                <div id="mc-corps" style="padding:16px 18px;overflow-y:auto;flex:1;"></div>
-                <div style="display:flex;align-items:center;gap:14px;padding:12px 18px;border-top:1px solid rgba(255,255,255,0.1);background:rgba(15,23,42,0.5);flex-wrap:wrap;">
-                    <div style="display:flex;align-items:center;gap:8px;font-size:0.8rem;color:#cbd5e1;">
-                        <label for="mc-projection">Projection :</label>
-                        <input id="mc-projection" type="text" style="background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.16);border-radius:6px;color:#f8fafc;padding:5px 9px;font-size:0.78rem;width:230px;" placeholder="EPSG:32631">
-                    </div>
-                    <div style="display:flex;align-items:center;gap:8px;font-size:0.8rem;color:#cbd5e1;">
-                        <label for="mc-unite">Unité :</label>
-                        <select id="mc-unite" style="background:#1e293b;border:1px solid rgba(255,255,255,0.16);border-radius:6px;color:#f8fafc;padding:5px 9px;font-size:0.78rem;">
-                            <option value="m">mètres (m)</option>
-                            <option value="mm">millimètres (mm)</option>
-                            <option value="cm">centimètres (cm)</option>
-                        </select>
-                    </div>
-                    <div style="flex:1;"></div>
-                    <button type="button" id="mc-ignorer" style="background:transparent;border:1px solid rgba(255,255,255,0.16);color:#cbd5e1;border-radius:8px;padding:8px 16px;font-size:0.82rem;cursor:pointer;">Ignorer</button>
-                    <button type="button" id="mc-enregistrer" style="background:#0284c7;border:none;color:#fff;border-radius:8px;padding:8px 18px;font-size:0.82rem;font-weight:700;cursor:pointer;"><i class="fas fa-check me-1"></i>Enregistrer le mapping</button>
+                <div id="mc-recap" class="simmod-recap" aria-live="polite"></div>
+                <div class="simmod-corps">
+                    <nav id="mc-nav" class="simmod-nav" role="tablist" aria-label="Couches du réseau" aria-orientation="vertical"></nav>
+                    <div id="mc-corps" class="simmod-contenu" role="tabpanel"></div>
                 </div>
             </div>`;
         document.body.appendChild(_modal);
@@ -84,82 +83,102 @@
         _modal.querySelector('#mc-fermer').addEventListener('click', fermer);
         _modal.querySelector('#mc-ignorer').addEventListener('click', fermer);
         _modal.querySelector('#mc-enregistrer').addEventListener('click', enregistrer);
+        _modal.querySelector('#mc-nav').addEventListener('click', (e) => {
+            const item = e.target.closest('.simmod-nav-item');
+            if (!item) return;
+            _volet = item.dataset.volet;
+            _rendre();
+        });
+        const corps = _modal.querySelector('#mc-corps');
+        corps.addEventListener('change', (e) => {
+            const sel = e.target.closest('.mc-select');
+            if (sel) { (_choix[sel.dataset.couche] = _choix[sel.dataset.couche] || {})[sel.dataset.theme] = sel.value; _rendre(); return; }
+            if (e.target.id === 'mc-unite') { _reglages.unite = e.target.value; _rendreRecap(); }
+        });
+        corps.addEventListener('input', (e) => {
+            if (e.target.id === 'mc-projection') { _reglages.projection = e.target.value.trim(); _rendreRecap(); }
+        });
+        corps.addEventListener('click', (e) => {
+            const rep = e.target.closest('.mc-reprendre');
+            if (rep) { (_choix[rep.dataset.couche] = _choix[rep.dataset.couche] || {})[rep.dataset.theme] = rep.dataset.colonne; _rendre(); return; }
+            if (e.target.closest('.mc-vers-couches') && typeof window.ouvrirConfigurationCouches === 'function') {
+                fermer();
+                window.ouvrirConfigurationCouches();
+            }
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && _modal.style.display === 'flex') fermer();
+        });
         return _modal;
     }
 
-    function _badgeConfiance(c) {
-        const styles = {
-            haute: 'background:rgba(52,211,153,0.16);color:#34d399;',
-            moyenne: 'background:rgba(251,191,36,0.16);color:#fbbf24;',
-            basse: 'background:rgba(148,163,184,0.18);color:#94a3b8;',
-        };
-        const labels = { haute: 'auto', moyenne: 'auto ?', basse: 'à vérifier' };
-        if (!c) return '';
-        return `<span style="font-size:0.62rem;padding:1px 6px;border-radius:8px;${styles[c] || styles.basse}">${labels[c] || c}</span>`;
-    }
-
-    function _rendreCorps(data) {
-        const corps = _modal.querySelector('#mc-corps');
-        const gpkg = data.gpkg ? ` — ${data.gpkg}` : '';
-        _modal.querySelector('#mc-sous-titre').textContent =
-            `Champs détectés automatiquement pour ${gpkg || 'le réseau actif'}. Modifiez si nécessaire puis enregistrez.`;
-
-        let html = '';
-        (data.couches || []).forEach((couche, iC) => {
-            const geom = (couche.geom || '').replace('Multi', '');
-            html += `<div style="margin-bottom:18px;">
-                <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
-                    <span style="font-weight:700;font-size:0.82rem;color:#e2e8f0;">${_echapper(couche.nom)}</span>
-                    <span style="font-size:0.65rem;color:#94a3b8;background:rgba(255,255,255,0.07);padding:1px 7px;border-radius:8px;">${_echapper(geom)}</span>
-                </div>
-                <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;">`;
-            Object.entries(couche.themes || {}).forEach(([cle, t]) => {
-                const options = ['<option value="">— non mappé —</option>']
-                    .concat(couche.colonnes.map(col => {
-                        const sel = (t.colonne === col) ? ' selected' : '';
-                        return `<option value="${_echapper(col)}"${sel}>${_echapper(col)}</option>`;
-                    }));
-                html += `<div style="display:flex;flex-direction:column;gap:3px;">
-                    <label style="font-size:0.72rem;color:#94a3b8;display:flex;align-items:center;gap:6px;">
-                        ${_echapper(t.label)} ${_badgeConfiance(t.choix_utilisateur ? null : t.confiance)}
-                    </label>
-                    <select class="mc-select" data-couche="${_echapper(couche.nom)}" data-theme="${_echapper(cle)}"
-                            style="background:#0f172a;border:1px solid rgba(255,255,255,0.16);border-radius:6px;color:#f8fafc;padding:6px 8px;font-size:0.78rem;width:100%;">
-                        ${options.join('')}
-                    </select>
-                </div>`;
-            });
-            html += `</div></div>`;
+    function _etatInitial(d) {
+        _choix = {};
+        (d.couches || []).forEach(c => {
+            _choix[c.nom] = {};
+            Object.entries(c.themes || {}).forEach(([cle, t]) => { _choix[c.nom][cle] = t.colonne || ''; });
         });
-        if (!html) html = '<div style="color:#94a3b8;font-size:0.85rem;">Aucune couche thématique détectée dans ce GPKG.</div>';
-        corps.innerHTML = html;
-
-        _modal.querySelector('#mc-projection').value =
-            (data.meta && data.meta.projection) || data.projection_detectee || '';
-        _modal.querySelector('#mc-unite').value =
-            (data.meta && data.meta.unite) || 'm';
+        _reglages = {
+            projection: (d.meta && d.meta.projection) || d.projection_detectee || '',
+            unite: (d.meta && d.meta.unite) || 'm',
+        };
     }
 
-    function _echapper(s) {
-        return String(s == null ? '' : s)
-            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-            .replace(/"/g, '&quot;');
+    function _modifiee() {
+        if (!_donnees) return false;
+        const meta = _donnees.meta || {};
+        if ((_reglages.projection || '') !== (meta.projection || _donnees.projection_detectee || '')) return true;
+        if ((_reglages.unite || 'm') !== (meta.unite || 'm')) return true;
+        return (_donnees.couches || []).some(c => Object.entries(c.themes || {})
+            .some(([cle, t]) => ((_choix[c.nom] || {})[cle] || '') !== (t.colonne || '')));
     }
 
-    function ouvrir() {
+    function _rendreRecap() {
+        _modal.querySelector('#mc-recap').innerHTML = window.MappingRendu.recap(_donnees, _choix, _reglages, _modifiee());
+    }
+
+    function _rendre() {
+        if (!_modal || !_donnees) return;
+        const R = window.MappingRendu;
+        const couches = _donnees.couches || [];
+        if (_volet !== 'reglages' && !couches.some(c => c.nom === _volet)) _volet = R.voletInitial(_donnees, _choix, _roles);
+        _modal.querySelector('#mc-sous-titre').textContent = (_donnees.gpkg && !/^[0-9a-f]{64}\.gpkg$/i.test(_donnees.gpkg)
+            ? _donnees.gpkg : 'GeoPackage du projet actif') + ' · une colonne par information, puis Enregistrer';
+        _rendreRecap();
+        _modal.querySelector('#mc-nav').innerHTML = R.menu(_donnees, _choix, _volet, _roles);
+        const couche = couches.find(c => c.nom === _volet);
+        _modal.querySelector('#mc-corps').innerHTML = couche
+            ? R.panneauCouche(couche, _choix, _roles)
+            : (couches.length ? '' : R.panneauVide()) + R.panneauReglages(_donnees, _reglages);
+    }
+
+    async function _chargerRoles() {
+        // Rôles des couches (P2-44) : libellés et ordre du menu. Facultatif.
+        try {
+            const headers = _token() ? { 'Authorization': 'Bearer ' + _token() } : {};
+            const r = await fetch('/api/v1/network/couches-config', { headers: headers, credentials: 'include' });
+            const d = r.ok ? await r.json() : null;
+            _roles = (d && d.statut === 'ok' && d.roles) || [];
+        } catch (e) { _roles = []; }
+    }
+
+    async function ouvrir() {
         _construireModal();
         _modal.style.display = 'flex';
-        if (!_donnees) {
-            _modal.querySelector('#mc-corps').innerHTML =
-                '<div style="color:#94a3b8;padding:20px;text-align:center;"><i class="fas fa-spinner fa-spin"></i> Analyse des couches…</div>';
-            _get().then(d => {
-                if (!d || d.statut !== 'ok') { fermer(); return; }
-                _donnees = d;
-                _rendreCorps(d);
-            });
-        } else {
-            _rendreCorps(_donnees);
+        _modal.querySelector('#mc-recap').innerHTML = '';
+        _modal.querySelector('#mc-nav').innerHTML = '';
+        _modal.querySelector('#mc-corps').innerHTML =
+            '<div style="color:#94a3b8;padding:30px;text-align:center;"><i class="fas fa-spinner fa-spin"></i> Analyse des couches...</div>';
+        const [d] = await Promise.all([_get(), _chargerRoles()]);
+        if (!d || d.statut !== 'ok') {
+            _modal.querySelector('#mc-corps').innerHTML = `<div style="color:#94a3b8;padding:30px;text-align:center;">${
+                window.MappingRendu.echapper((d && d.raison) || 'Mapping des colonnes indisponible : aucun réseau GPKG actif.')}</div>`;
+            return;
         }
+        _donnees = d;
+        _etatInitial(d);
+        _volet = window.MappingRendu.voletInitial(d, _choix, _roles);
+        _rendre();
     }
 
     function fermer() {
@@ -170,25 +189,18 @@
         if (!_donnees) return;
         const btn = _modal.querySelector('#mc-enregistrer');
         btn.disabled = true;
-        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Enregistrement…';
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Enregistrement...';
         try {
             const couches = {};
-            _modal.querySelectorAll('.mc-select').forEach(sel => {
-                const nom = sel.dataset.couche, theme = sel.dataset.theme;
-                if (!sel.value) return;
-                (couches[nom] = couches[nom] || {})[theme] = sel.value;
-            });
-            const payload = {
-                couches: couches,
-                meta: {
-                    projection: _modal.querySelector('#mc-projection').value.trim(),
-                    unite: _modal.querySelector('#mc-unite').value,
-                }
-            };
-            const res = await _put(payload);
+            Object.entries(_choix).forEach(([nom, themes]) => Object.entries(themes).forEach(([theme, col]) => {
+                if (col) (couches[nom] = couches[nom] || {})[theme] = col;
+            }));
+            const res = await _put({ couches: couches, meta: { projection: _reglages.projection, unite: _reglages.unite } });
             if (res && res.statut === 'ok') {
                 _donnees.mapping_enregistre = true;
+                _donnees = null;  // relu à la prochaine ouverture (états « votre choix »)
                 _signalerBouton(0);
+                fermer();
                 if (typeof window.dialogueNotifier === 'function') {
                     window.dialogueNotifier({
                         titre: 'Mapping enregistré',
@@ -196,16 +208,13 @@
                         type: 'succes'
                     });
                 }
-                fermer();
             } else {
                 const detail = (res && res.erreurs || []).join('\n') || 'Enregistrement refusé.';
-                if (typeof window.dialogueAlerte === 'function') {
-                    window.dialogueAlerte(detail, 'erreur');
-                }
+                if (typeof window.dialogueAlerte === 'function') window.dialogueAlerte(detail, 'erreur');
             }
         } finally {
             btn.disabled = false;
-            btn.innerHTML = '<i class="fas fa-check me-1"></i>Enregistrer le mapping';
+            btn.innerHTML = '<i class="fas fa-check"></i> Enregistrer';
         }
     }
 
