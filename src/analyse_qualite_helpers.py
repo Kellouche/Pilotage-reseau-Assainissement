@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-11-27
+Date de modification : 2026-12-15
 Objet : Helpers audit qualite GPKG : nettoyage ids, colonnes, resolveur noeuds (extrait de src/analyse_qualite_gpkg.py)
 ================================================================================
 """
@@ -164,7 +164,8 @@ def _points_extremite(geom: Any) -> List[tuple]:
 
 def _construire_resolveur(regards: Any, rejets: Any, gpkg_path: Path,
                           layers: List[str],
-                          conventions: Optional[Dict[str, Any]] = None
+                          conventions: Optional[Dict[str, Any]] = None,
+                          annexes: Optional[List[str]] = None
                           ) -> Optional[ResoluteurNoeuds]:
     """
     Construit le résolveur canonique de nœuds (même source que le graphe de
@@ -211,13 +212,13 @@ def _construire_resolveur(regards: Any, rejets: Any, gpkg_path: Path,
     _ajouter_couche(rejets)
 
     # Stations de relèvement, STEP et ouvrages spéciaux : nœuds à part entière
-    for lyr in layers:
-        low = str(lyr).lower()
-        if any(k in low for k in ("station", "step", "ouvrage")):
-            try:
-                _ajouter_couche(gpd.read_file(str(gpkg_path), layer=lyr))
-            except Exception:
-                continue
+    # (P2-44 M5b : `annexes` désignées par la configuration ; None → historique)
+    from src.analyse_qualite_couches import annexes_historiques
+    for lyr in (annexes if annexes is not None else annexes_historiques(layers)):
+        try:
+            _ajouter_couche(gpd.read_file(str(gpkg_path), layer=lyr))
+        except Exception:
+            continue
 
     if not noeuds:
         return None

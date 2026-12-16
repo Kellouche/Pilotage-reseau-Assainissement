@@ -30,6 +30,7 @@ router = APIRouter(prefix="/qualite", tags=["Qualité réseau"])
 # ---------------------------------------------------------------------------
 from src.domain.qualite_regards_isoles import calculer_verdict_qualite
 
+from api.services.couches_operation import couches_qualite
 from api.services.qualite_cache_service import (  # noqa: F401
     STATUTS_ANOMALIE_VALIDES,
     _appliquer_statuts_anomalies,
@@ -46,9 +47,7 @@ from api.services.qualite_cache_service import (  # noqa: F401
     get_active_project_and_gpkg,
     reinitialiser_cache_qualite,
 )
-from api.services.qualite_config_service import (  # noqa: F401
-    config_effective as config_qualite_effective,
-)
+from api.services.qualite_config_service import config_effective as config_qualite_effective  # noqa: F401
 from api.services.qualite_config_service import (
     config_pour_contexte,
     empreinte_config,
@@ -214,6 +213,7 @@ async def analyser_qualite_reseau(
     empreinte_aux = _empreinte_couches_aux(db, ctx)
     _proj_q, cfg_qualite = config_pour_contexte(db, ctx)
     emp_config = empreinte_config(config_qualite_effective(cfg_qualite))
+    couches_q = couches_qualite(db, ctx.org_id, gpkg_target)[0]  # P2-44 M5b : 409 hors du try
 
     # Déduplication des rafales : le frontend « Recalculer l'audit » appelle
     # /synthese puis /anomalies.geojson à la suite avec force_refresh=true ;
@@ -246,7 +246,7 @@ async def analyser_qualite_reseau(
         from api.routes.clusters import executer_audit_qualite
         rapport = await asyncio.to_thread(
             executer_audit_qualite, gpkg_target, project_name,
-            contexte_terrain, cfg_qualite)
+            contexte_terrain, cfg_qualite, couches_q)
         rapport["_empreinte_aux"] = empreinte_aux
         rapport["_empreinte_config"] = emp_config
 
@@ -380,7 +380,7 @@ async def _assurer_rapport(db: Session, ctx: TenantContext, force_refresh: bool 
     from api.routes.clusters import executer_audit_qualite
     rapport = await asyncio.to_thread(
         executer_audit_qualite, gpkg_target, project_name,
-        contexte_terrain, cfg_qualite)
+        contexte_terrain, cfg_qualite, couches_qualite(db, ctx.org_id, gpkg_target)[0])
     rapport["_empreinte_aux"] = empreinte_aux
     rapport["_empreinte_config"] = emp_config
     _sauvegarder_cache_disque(gpkg_target, rapport)

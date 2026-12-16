@@ -3,8 +3,9 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-12-12
+Date de modification : 2026-12-15
 Objet : Outil d'analyse qualité et de validation des couches GeoPackage
+        (P2-44 M5b : couches choisies par src/analyse_qualite_couches.py)
 ================================================================================
 """
 
@@ -23,6 +24,7 @@ logger = logging.getLogger(__name__)
 
 import geopandas as gpd
 import pandas as pd
+from src.analyse_qualite_couches import couches_audit
 from src.analyse_qualite_helpers import (  # noqa: F401
     _clean_id,
     _col_val,
@@ -72,7 +74,7 @@ DIMENSIONS_SCORES = {
 def analyser_qualite_gpkg(gpkg_path: Path, project_name: str = "Projet Actif",
                           contexte_terrain: Optional[Dict[str, Any]] = None,
                           config_qualite: Optional[Dict[str, Any]] = None,
-                          graphe: Optional[Any] = None
+                          graphe: Optional[Any] = None, couches: Optional[Any] = None
                           ) -> Dict[str, Any]:
     """
     Exécute un audit de qualité géométrique, attributaire et topologique
@@ -97,9 +99,7 @@ def analyser_qualite_gpkg(gpkg_path: Path, project_name: str = "Projet Actif",
         raise FileNotFoundError(f"Fichier GeoPackage introuvable : {gpkg_path}")
 
     layers = gpd.list_layers(str(gpkg_path))["name"].tolist()
-    regard_layer = next((l for l in layers if "regard" in l.lower()), None)
-    pipe_layer = next((l for l in layers if any(k in l.lower() for k in ["canalisat", "conduit", "pipe", "troncon"]) and "désaffect" not in l.lower() and "desaffect" not in l.lower()), None)
-    rejet_layer = next((l for l in layers if any(k in l.lower() for k in ["rejet", "exutoire", "outfall"])), None)
+    regard_layer, pipe_layer, rejet_layer, annexes = couches_audit(layers, couches)  # P2-44 M5b
 
     regards = gpd.read_file(str(gpkg_path), layer=regard_layer) if regard_layer else gpd.GeoDataFrame()
     pipes = gpd.read_file(str(gpkg_path), layer=pipe_layer) if pipe_layer else gpd.GeoDataFrame()
@@ -164,7 +164,7 @@ def analyser_qualite_gpkg(gpkg_path: Path, project_name: str = "Projet Actif",
     # la simulation résoudra réellement (ID -> alias RJ -> snap -> spatial),
     # au lieu du simple test d'appartenance textuelle à valid_nodes.
     resolveur_noeuds = _construire_resolveur(
-        regards, rejets, gpkg_path, layers, conventions=conventions_gpkg)
+        regards, rejets, gpkg_path, layers, conventions=conventions_gpkg, annexes=annexes)
     pipes_m = _vers_metres_gdf(pipes)
 
     # Extraction des coordonnées WGS84 pour affichage cartographique
@@ -569,7 +569,7 @@ def analyser_qualite_gpkg(gpkg_path: Path, project_name: str = "Projet Actif",
     # ------------------------------------------------------------------
     controle_isoles: Dict[str, Any] = {"effectue": False, "motif": None}
     try:
-        G = graphe if graphe is not None else construire_graphe(str(gpkg_path))
+        G = graphe if graphe is not None else construire_graphe(str(gpkg_path), **({"couches": couches} if couches is not None else {}))
         if G is None or len(G.nodes) == 0:
             controle_isoles["motif"] = "graphe topologique vide ou indisponible"
         else:

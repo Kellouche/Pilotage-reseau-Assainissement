@@ -176,7 +176,7 @@ def _charger_ou_construire_graphe(cache_key: str, chemin_gpkg: Optional[str], co
 
 
 def executer_audit_qualite(gpkg_path, project_name, contexte_terrain=None,
-                           config_qualite=None):
+                           config_qualite=None, couches=None):
     """
     Synchrone (P2-32) : récupère le graphe du domaine (cache partagé ou
     construction) puis lance l'audit qualité avec ce graphe, pour un
@@ -190,12 +190,14 @@ def executer_audit_qualite(gpkg_path, project_name, contexte_terrain=None,
 
     graphe = None
     try:
-        graphe = _get_graph(str(gpkg_path))
+        graphe = _get_graph(str(gpkg_path), **({"couches": couches} if couches is not None else {}))
     except Exception as exc:
         logger.warning("[qualite] Graphe indisponible, l'audit le "
                        "reconstruira et signalera l'échec : %s", exc)
-    return analyser_qualite_gpkg(gpkg_path, project_name, contexte_terrain,
-                                config_qualite, graphe)
+    rapport = analyser_qualite_gpkg(gpkg_path, project_name, contexte_terrain, config_qualite, graphe,
+                                   **({"couches": couches} if couches is not None else {}))
+    rapport["_empreinte_couches"] = couches.empreinte if couches is not None else "historique"
+    return rapport
 
 _CLUSTERS_CACHE = {}
 _CLUSTERS_LOCK = threading.Lock()
