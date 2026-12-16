@@ -105,8 +105,8 @@ export function urlDeBase(): string {
 
 /**
  * Choisit un bassin dans la liste du panneau latéral. Le groupe « 2. Hydrologie
- * et surfaces » est replié par défaut (P3-50) : il est d'abord déplié, comme le
- * ferait l'utilisateur.
+ * et surfaces » est replié à l'ouverture d'un projet (P3-50) : il est d'abord
+ * déplié, comme le ferait l'utilisateur.
  */
 export async function choisirBassin(page: Page, bassin: string): Promise<void> {
   await page.evaluate(() => (window as unknown as { deplierVoletSidebar(n: string): void })

@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-04-20
- * Date de modification : 2026-12-16 (P2-44 M6 : fenêtre de configuration des couches après import)
+ * Date de modification : 2026-12-16 (P3-50 : groupes du panneau réinitialisés à l'ouverture d'un projet)
  * Objet : Catalogue des jeux de données, chargement démo, master et import INP/GPKG
  * ================================================================================
  */
@@ -186,6 +186,7 @@
                 const data = await resp.json();
                 if (!resp.ok) throw new Error(data.detail || 'Erreur lors du chargement du jeu de données');
                 sessionStorage.setItem('projet_charge', 'true');
+                if (typeof window.reinitialiserVoletsSidebar === 'function') window.reinitialiserVoletsSidebar();
                 montrerModalProjet(false);
                 window._modalProjetFermeeExplicite = true;
                 chargerDonneesInitiales();
@@ -368,6 +369,7 @@
                 const { resp, data } = await televerserReseauAvecCrs(file, null);
                 if (!resp.ok) throw new Error(data.detail || 'Erreur lors du téléversement');
                 sessionStorage.setItem('projet_charge', 'true');
+                if (typeof window.reinitialiserVoletsSidebar === 'function') window.reinitialiserVoletsSidebar();
                 montrerModalProjet(false);
                 window._modalProjetFermeeExplicite = true;
                 chargerDonneesInitiales();
