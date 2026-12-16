@@ -217,7 +217,13 @@
             _choix = _choixDepuis(_donnees);
             _rendre();
             _majSignal(_donnees);
-            _message('Configuration validée : la carte, la qualité, la simulation et l\'export utilisent ces couches.', '#34d399');
+            // Correctif D1 : ne jamais annoncer une opération que la validation refuse.
+            const ops = (_donnees.validation && _donnees.validation.operations) || {};
+            if (ops.simulation === false) {
+                _message('Configuration validée avec réserve : la carte, la qualité et le graphe utilisent ces couches, mais la simulation est impossible (voir l\'avertissement).', '#fbbf24');
+            } else {
+                _message('Configuration validée : la carte, la qualité, la simulation et l\'export utilisent ces couches.', '#34d399');
+            }
             if (typeof window.chargerDonneesInitiales === 'function') window.chargerDonneesInitiales();
             if (_auditEnAttente && typeof window.proposerAuditQualiteApresChargement === 'function') {
                 _auditEnAttente = false;

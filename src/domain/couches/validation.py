@@ -3,13 +3,16 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-12-15
-Date de modification : 2026-12-15
+Date de modification : 2026-12-16
 Objet : P2-44 (M1) — validation d'une configuration de couches contre
         l'inventaire réel du GPKG (couche ou champ disparu, géométrie,
         CRS, couche affectée à deux rôles, rôle obligatoire absent) et
         contrôle SELON L'OPÉRATION demandée (arbitrage §13.B) : une couche
         obligatoire absente bloque la simulation, pas la consultation.
         Jamais de repli silencieux vers une autre couche.
+        Correctif D1 (épreuves) : canalisations sans colonne d'extrémité
+        lue par le découpage en bassins, avertissement explicite et
+        simulation refusée (au lieu de zéro bassin sans explication).
 ================================================================================
 """
 from dataclasses import dataclass, field
@@ -26,6 +29,18 @@ ROLES_PAR_OPERATION: Dict[str, Tuple[str, ...]] = {
     "export": ("regards", "canalisations"),
     "carte": (),  # consultation : possible avec toute couche valide
 }
+
+
+# Colonnes d'extrémités lues en dur par le découpage en bassins versants
+# (generateur_bassins_79_etapes) et par le graphe (graphe_reseau), avant M8.
+# Le graphe sait raccorder par position ; le découpage en bassins non : sans
+# aucune de ces colonnes, aucun bassin n'est produit, donc aucune simulation.
+COLONNES_EXTREMITES_MOTEUR: Dict[str, Tuple[str, ...]] = {
+    "id_amont": ("ID_AMONT", "noeud_amont", "amont"),
+    "id_aval": ("ID_AVAL", "noeud_aval", "aval"),
+}
+# Opérations refusées tant que ces colonnes manquent.
+OPERATIONS_SANS_EXTREMITES: Tuple[str, ...] = ("simulation",)
 
 
 @dataclass(frozen=True)
@@ -65,6 +80,23 @@ def operations_possibles(roles_valides) -> Dict[str, bool]:
             for op, requis in ROLES_PAR_OPERATION.items()}
 
 
+def _extremites_non_lues(couche: CoucheInventaire) -> Optional[Constat]:
+    """Avertissement si la couche de canalisations n'a pas de colonne
+    d'extrémité amont ou aval lue par le moteur (None sinon)."""
+    champs = set(couche.champs)
+    manquants = [t for t, cols in COLONNES_EXTREMITES_MOTEUR.items() if not champs & set(cols)]
+    if not manquants:
+        return None
+    attendues = " / ".join(COLONNES_EXTREMITES_MOTEUR[t][0] for t in manquants)
+    return Constat(
+        "extremites_non_lues",
+        f"Canalisations « {couche.nom} » : aucune colonne {attendues}. La carte, la qualité et le "
+        "graphe raccordent les conduites par position, mais le découpage en bassins versants lit "
+        "ces colonnes : aucun bassin ne sera proposé et la simulation est impossible. Renommez les "
+        f"colonnes d'extrémités du fichier en {attendues}, puis réimportez-le.",
+        "canalisations", False)
+
+
 def valider(affectations: Mapping[str, Mapping], inventaire: List[CoucheInventaire]) -> RapportValidation:
     """Valide `affectations` : {role: {couche, champs: {theme: colonne}}}."""
     par_nom = {c.nom: c for c in inventaire}
@@ -97,6 +129,10 @@ def valider(affectations: Mapping[str, Mapping], inventaire: List[CoucheInventai
                 erreurs_role.append(Constat("champ_absent", f"Champ « {col} » ({theme}) absent de « {nom} ».", role_code))
         if couche.nb_entites == 0:
             avert.append(Constat("couche_vide", f"La couche « {nom} » ne contient aucune entité.", role_code, False))
+        if role_code == "canalisations" and not erreurs_role:
+            constat = _extremites_non_lues(couche)
+            if constat is not None:
+                avert.append(constat)
         vues.setdefault(nom, role_code)
         anomalies.extend(erreurs_role)
         if not erreurs_role:
@@ -112,4 +148,7 @@ def valider(affectations: Mapping[str, Mapping], inventaire: List[CoucheInventai
     if len({c for c in crs.values() if c}) > 1:
         avert.append(Constat("crs_divergents", f"CRS différents entre couches obligatoires : {crs}.", None, False))
 
-    return RapportValidation(tuple(anomalies), tuple(avert), tuple(valides), operations_possibles(valides))
+    operations = operations_possibles(valides)
+    if any(a.code == "extremites_non_lues" for a in avert):
+        operations.update({op: False for op in OPERATIONS_SANS_EXTREMITES})
+    return RapportValidation(tuple(anomalies), tuple(avert), tuple(valides), operations)

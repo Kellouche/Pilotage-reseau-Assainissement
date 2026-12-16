@@ -3,12 +3,14 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-12-15
-Date de modification : 2026-12-15
+Date de modification : 2026-12-16
 Objet : P2-44 (M1) — catalogue déclaratif des rôles fonctionnels des couches
         GPKG (regards, canalisations, rejets…) et profils historiques de
         recherche par fragments de noms, module par module, reproduits à
         l'identique par resolution_historique (compatibilité, Golden Master).
         Ajouter un rôle = ajouter une entrée de ROLES.
+        Correctif D2 (épreuves) : mots-clés faibles, trop génériques pour
+        fonder seuls une détection certaine (« station »).
 ================================================================================
 """
 from dataclasses import dataclass
@@ -33,6 +35,10 @@ class RoleCouche:
     mots_cles: Tuple[str, ...] = ()
     # Fragments qui disqualifient le nom pour ce rôle (ex. STEP ≠ station).
     exclusions: Tuple[str, ...] = ()
+    # Sous-ensemble de mots_cles trop génériques pour désigner seuls le rôle
+    # (« Station Nord » peut être une station de mesure ou un rejet) : un nom
+    # qui ne contient que ceux-là ne vaut qu'un demi-point (jamais certaine).
+    mots_cles_faibles: Tuple[str, ...] = ()
     # Champs lus aujourd'hui en dur par le moteur et les modules : seuls ces
     # noms sont « pris en charge » tant que M8 n'est pas fait (§13.C).
     champs_moteur: Mapping[str, Tuple[str, ...]] = None  # type: ignore[assignment]
@@ -69,6 +75,7 @@ ROLES: Tuple[RoleCouche, ...] = (
         code="stations_relevage", libelle="Stations de relevage", obligatoire=False,
         geometries=(POINT,),
         mots_cles=("station", "pompe", "pompage", "relevage", "pump"),
+        mots_cles_faibles=("station",),
         exclusions=("epuration", "step"),
         champs_moteur={"id": ("Code", "CODEPRR", "NOMOUVR")},
     ),
