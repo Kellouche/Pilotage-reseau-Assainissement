@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-12-01
-Date de modification : 2026-11-30
+Date de modification : 2026-12-16
 Objet : Lanceur asynchrone Celery pour POST /simulations/run (LOT P1-38).
 
 La route /run conserve l'exécution synchrone derrière le drapeau
@@ -271,6 +271,29 @@ def lancer_run_async(payload: Any, db: Session,
             detail=(f"Le bassin demandé ({nom_b}) est un ouvrage isolé "
                     "sans réseau collecteur amont. Les simulations "
                     "dynamiques SWMM 5.2 sont inapplicables."))
+
+    # 4bis. P3-53 : apports DWF validés avant la création du job, avec le
+    #    même filtre par bassin que le worker. Un apport non réconcilié
+    #    renvoie le même 422 détaillé que le chemin synchrone (liste des
+    #    apports en cause), au lieu d'un job en échec au message brut.
+    #    Sans effet de bord : dwf_compatibles_seulement=True (exclusions
+    #    journalisées) est laissé au worker.
+    if not getattr(payload, "dwf_compatibles_seulement", False):
+        from api.services.apports_dwf_service import (
+            ApportsDwfIncompatiblesError,
+            preparer_apports_pour_simulation,
+        )
+        try:
+            preparer_apports_pour_simulation(
+                db, proj, dwf_actif=payload.dwf_actif,
+                version_meta=contexte.version_meta, gpkg_path=gpkg_path,
+                dwf_compatibles_seulement=False,
+                cluster_id=cluster_orm_id)
+        except ApportsDwfIncompatiblesError as e:
+            raise HTTPException(status_code=422, detail={
+                "message": str(e),
+                "apports_incompatibles": e.details,
+            })
 
     # 5. Paramètres worker : contrat SimulationRunRequest + identités
     #    résolues. `cluster_id_brut` préserve la valeur client pour
