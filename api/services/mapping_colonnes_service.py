@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-12-07
-Date de modification : 2026-12-12
+Date de modification : 2026-12-16
 Objet : Service de mapping sémantique des colonnes GPKG (P-map).
         Propose la signification des champs détectés (src/domain/
         colonnes_semantiques.py), persiste le choix utilisateur dans les
@@ -148,13 +148,15 @@ def _themes_effectifs(nom_couche: str, geom: Optional[str],
     for t in themes:
         cle = t["cle"]
         p = propose.get(cle) or {}
-        choix = enregistre.get(cle)
+        # P3-54 : un thème présent dans le mapping fait foi, y compris
+        # « non mappé » (None) ; seul un thème absent reprend la proposition.
+        choisi = cle in enregistre
         out[cle] = {
             "label": t["label"], "numerique": t["numerique"],
-            "colonne": choix if choix else p.get("colonne"),
+            "colonne": (enregistre.get(cle) or None) if choisi else p.get("colonne"),
             "propose": p.get("colonne"),
             "confiance": p.get("confiance"),
-            "choix_utilisateur": choix is not None,
+            "choix_utilisateur": choisi,
         }
     return out
 
@@ -232,9 +234,10 @@ def enregistrer_payload(db: Session, ctx: TenantContext,
             erreurs.append(f"Couche inconnue : {nom_couche}")
             continue
         valides = set(c["colonnes"])
-        entree = {}
+        entree: Dict[str, Optional[str]] = {}
         for theme_cle, colonne in (themes or {}).items():
             if colonne in (None, ""):
+                entree[theme_cle] = None  # P3-54 : « non mappé » choisi par l'utilisateur
                 continue
             if colonne not in valides:
                 erreurs.append(f"{nom_couche}.{theme_cle} : colonne « {colonne} » inexistante")
@@ -274,9 +277,9 @@ def resoudre_colonne_theme(gpkg_path: Any, nom_couche: str,
     ``cote_radier_ngf`` proposé sur la colonne ``Code``) — le consommateur
     retombe alors sur ses colonnes par défaut."""
     mapping = charger_mapping_colonnes(gpkg_path)
-    choisi = ((mapping.get("couches") or {}).get(nom_couche) or {}).get(theme)
-    if choisi:
-        return choisi
+    enregistre = (mapping.get("couches") or {}).get(nom_couche) or {}
+    if theme in enregistre:  # P3-54 : choix utilisateur, « non mappé » compris
+        return enregistre[theme] or None
     # Proposition à la volée : nécessite le schéma de la couche.
     try:
         p = Path(gpkg_path)
