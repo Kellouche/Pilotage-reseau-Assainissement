@@ -234,7 +234,7 @@ def enregistrer_payload(db: Session, ctx: TenantContext,
             erreurs.append(f"Couche inconnue : {nom_couche}")
             continue
         valides = set(c["colonnes"])
-        entree = {}
+        entree: Dict[str, Optional[str]] = {}
         for theme_cle, colonne in (themes or {}).items():
             if colonne in (None, ""):
                 entree[theme_cle] = None  # P3-54 : « non mappé » choisi par l'utilisateur
