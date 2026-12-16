@@ -747,6 +747,7 @@ Objectif : n'exposer que la Version Démo (gratuite, 14 jours), sans PostgreSQL,
 | 2026-12-16 | P3-51 | Fenêtre des couches GPKG refaite sur le modèle de la fenêtre de simulation : menu des rôles avec état, cartes de choix avec score, pastilles de récapitulatif, volet Vérification. Validée sur le fichier d'épreuve B (noms trompeurs, leurre) et par l'e2e `configuration-couches`. |
 | 2026-12-16 | P3-52 | Fenêtre « Colonnes du réseau » refaite sur le même modèle (menu des couches par rôle, un champ par ligne, volet projection et unité). |
 | 2026-12-16 | P2-45 | Fichiers d'épreuve A, B, C du mappage des couches versionnés dans `data/epreuves_mappage/` avec notice et script de fabrication. |
+| 2026-12-16 | P2-44 | Correctifs D5 et D6 des épreuves du fichier ville. D5 : nombre d'entités de chaque couche candidate, déjà affiché par les cartes de la fenêtre des couches refaite (P3-51) ; vérifié par test. D6 : le refus par quota nomme la couche comptée (`couche_quota`, `origine_quota` dans les métadonnées d'import) et, si elle n'est pas reconnue avec certitude, dit pourquoi et comment corriger ; fichier d'épreuve C : « Calque_P9 » (2841 points) nommé, et le conseil (renommer la couche des regards) vérifié : 1587 regards comptés, quota respecté. Tests `tests/test_couches_epreuves_d5_d6.py`. |
 
 ---
 

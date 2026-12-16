@@ -72,6 +72,14 @@ def meta_import_detection(path: Path, couches: List[str]) -> Dict[str, Any]:
     points = [int(c.nb_entites or 0) for c in inventaire
               if c.categorie == EXPLOITABLE and c.genre == POINT]
     nb_regards = _nb(inventaire, choix["regards"]) if choix["regards"] else 0
+    # Correctif D6 : couche réellement comptée pour le quota et origine du
+    # décompte, pour que le message de refus la nomme.
+    if nb_regards:
+        couche_quota, origine_quota = choix["regards"], detection.get("regards").niveau
+    else:
+        plus_grande = max((c for c in inventaire if c.categorie == EXPLOITABLE and c.genre == POINT),
+                          key=lambda c: int(c.nb_entites or 0), default=None)
+        couche_quota, origine_quota = (plus_grande.nom if plus_grande else None), "repli"
     meta: Dict[str, Any] = {
         "couches": couches,
         "couche_regards": choix["regards"],
@@ -80,6 +88,8 @@ def meta_import_detection(path: Path, couches: List[str]) -> Dict[str, Any]:
         "nb_regards": nb_regards or max(points, default=0),
         "nb_conduites": _nb(inventaire, choix["canalisations"]),
         "detection_couches": True,
+        "couche_quota": couche_quota,
+        "origine_quota": origine_quota,
     }
     if choix["rejets"]:
         meta["nb_rejets"] = _nb(inventaire, choix["rejets"])

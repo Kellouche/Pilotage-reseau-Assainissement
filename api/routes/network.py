@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-12-15
+Date de modification : 2026-12-16
 Objet : Endpoints de gestion du réseau physique (nœuds, conduites, regards, exutoires)
 ================================================================================
 """
@@ -636,7 +636,8 @@ async def upload_network_gpkg(
     from api.core.quotas import check_network_size_quota
     inventaire = getattr(version, "_inventaire_meta", None) or {}
     nb_regards = inventaire.get("nb_regards") or getattr(project, "nodes_count", 0) or 0
-    autorise, motif_quota = check_network_size_quota(tenant_ctx.org, int(nb_regards))
+    autorise, motif_quota = check_network_size_quota(
+        tenant_ctx.org, int(nb_regards), inventaire.get("couche_quota"), inventaire.get("origine_quota"))
     if not autorise:
         db.rollback()
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=motif_quota)

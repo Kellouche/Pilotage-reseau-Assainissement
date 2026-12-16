@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-12-13
+Date de modification : 2026-12-16
 Objet : Vérification et respect des quotas de calculs et stockage multi-tenant
 ================================================================================
 """
@@ -241,9 +241,25 @@ def _essai_termine(org: Optional[Organization]) -> bool:
     return bool(org) and bool(get_trial_status(org)["is_expired"])
 
 
-def check_network_size_quota(org: Optional[Organization], node_count: int) -> Tuple[bool, Optional[str]]:
+def _precision_couche_quota(couche: Optional[str], origine: Optional[str], node_count: int) -> str:
+    """Correctif D6 : nomme la couche comptée ; si elle n'a pas été reconnue
+    avec certitude, explique pourquoi elle a été retenue et comment corriger."""
+    if not couche:
+        return ""
+    texte = f" Décompte fait sur la couche « {couche} » ({node_count} points)"
+    if origine == "certaine":
+        return texte + "."
+    pourquoi = ("faute de couche de regards identifiée, c'est la plus grande couche de points du fichier"
+                if origine == "repli" else "son nom ne désigne pas clairement des regards : elle a été retenue par défaut")
+    return (texte + f", {pourquoi}. Si elle ne contient pas vos regards, retirez-la du fichier ou donnez à la "
+            "couche des regards un nom qui la désigne (par exemple « regards »), puis réimportez.")
+
+
+def check_network_size_quota(org: Optional[Organization], node_count: int, couche: Optional[str] = None,
+                             origine: Optional[str] = None) -> Tuple[bool, Optional[str]]:
     """
     Vérifie si la taille du réseau (nombre de regards) respecte le quota du plan de l'organisation.
+    `couche` et `origine` (niveau de détection ou « repli ») précisent le message de refus (D6).
     """
     if not org:
         return True, None
@@ -258,13 +274,15 @@ def check_network_size_quota(org: Optional[Organization], node_count: int) -> Tu
     if max_nodes is not None and node_count > max_nodes:
         if trial_status["is_trial"]:
             msg = (
-                f"Quota dépassé : la Version Démo est plafonnée à {max_nodes} regards (votre réseau en comporte {node_count}). "
-                f"Veuillez opter pour la formule Bureau d'Études (15 000 regards) ou Régies (illimité)."
+                f"Quota dépassé : la Version Démo est plafonnée à {max_nodes} regards (le fichier en comporte {node_count})."
+                f"{_precision_couche_quota(couche, origine, node_count)} "
+                f"Pour un réseau plus grand : formule Bureau d'Études (15 000 regards) ou Régies (illimité)."
             )
         else:
             msg = (
                 f"Quota dépassé pour la formule « {plan['name']} » : ce réseau comporte {node_count} regards, "
-                f"alors que votre plan est limité à {max_nodes} regards maximum. "
+                f"alors que votre plan est limité à {max_nodes} regards maximum."
+                f"{_precision_couche_quota(couche, origine, node_count)} "
                 f"Veuillez passer à la formule Bureau d'Études (BET) ou Régies."
             )
         return False, msg
