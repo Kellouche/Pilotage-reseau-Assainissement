@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-11-27
- * Date de modification : 2026-12-12
+ * Date de modification : 2026-12-15
  * Objet : Affichage automatique de la simulation par bassin et selecteur (extrait de static/js/app/bassins_selection.js)
  * ================================================================================
  */
@@ -350,8 +350,8 @@
                 couches.subcatchments.eachLayer(sbLayer => {
                     const feat = sbLayer.feature;
                     if (!feat || !feat.properties) return;
-                    const sbBassinId = (feat.properties.id_bassin !== undefined && feat.properties.id_bassin !== null) ? String(feat.properties.id_bassin) : null;
-                    const isOrph = feat.properties.is_orphelin === 1 || feat.properties.is_orphelin === true || !sbBassinId;
+                    // P2-43 : cellules du bassin marquées `cluster_selection` ; orpheline seulement si is_orphelin explicite.
+                    const p = feat.properties, sbBassinId = p.cluster_selection != null ? String(p.cluster_selection) : (p.id_bassin != null ? String(p.id_bassin) : null), isOrph = p.is_orphelin === 1 || p.is_orphelin === true;
                     
                     if (_selectedClusterId === null) {
                         // Vue globale : style standard

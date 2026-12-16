@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-12-13
+Date de modification : 2026-12-15
 Objet : Gestionnaire de connexions PostgreSQL / PostGIS et SQLite local
 ================================================================================
 """
@@ -255,6 +255,9 @@ def init_db():
             "ALTER TABLE memberships ADD COLUMN invitation_en_attente BOOLEAN NOT NULL DEFAULT false",
             # P0-22 — modules souscrits (plan exploitation), NULL = tous
             "ALTER TABLE organizations ADD COLUMN modules_souscrits JSON",
+            # P2-44 — configuration des couches GPKG (projet + copie par version)
+            "ALTER TABLE projects ADD COLUMN couches_config JSON",
+            "ALTER TABLE gpkg_versions ADD COLUMN couches_config JSON",
             "ALTER TABLE audit_logs ADD COLUMN chain_seq INTEGER",
             "ALTER TABLE audit_logs ADD COLUMN prev_hash VARCHAR(64)",
             "ALTER TABLE audit_logs ADD COLUMN entry_hash VARCHAR(64)",

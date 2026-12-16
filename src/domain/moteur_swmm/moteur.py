@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-12-12
+Date de modification : 2026-12-15
 Objet : Classe orchestratrice principale MoteurSWMM pour la modélisation hydrodynamique
 ================================================================================
 """
@@ -130,6 +130,7 @@ class MoteurSWMM:
         hydro_provenance: Optional[Dict[str, Any]] = None,
         occupation_sol: Optional[Dict[str, Any]] = None,
         pente_mnt: Optional[Dict[str, Any]] = None,
+        couches: Optional[Any] = None,
     ) -> Tuple[str, Dict[str, Any]]:
         """
         Génère l'intégralité du contenu textuel conforme au standard EPA SWMM 5.2 .inp.
@@ -163,6 +164,7 @@ class MoteurSWMM:
             hydro_provenance=hydro_provenance,
             occupation_sol=occupation_sol,
             pente_mnt=pente_mnt,
+            couches=couches,
         )
         self._last_regards = regards_used.copy()
         self._last_canalisations = canalisations_used.copy()
@@ -222,6 +224,7 @@ class MoteurSWMM:
         seuils_continuite: Optional[Dict[str, Any]] = None,
         sensibilite_oat: Optional[bool] = None,
         controle_interruption=None,
+        couches: Optional[Any] = None,
     ) -> Dict[str, Any]:
         """
         Exécute la simulation complète avec pyswmm et extrait les KPIs hydrauliques.
@@ -233,7 +236,7 @@ class MoteurSWMM:
             signaler_etape("Topologie du réseau : chargement du graphe des liaisons conduites–regards…", 66)
             try:
                 from api.routes.clusters import _get_graph
-                G_topo_cached = _get_graph(str(gpkg_path))
+                G_topo_cached = _get_graph(str(gpkg_path), **({"couches": couches} if couches is not None else {}))
             except Exception:
                 pass
 
@@ -263,6 +266,7 @@ class MoteurSWMM:
             hydro_provenance=hydro_provenance,
             occupation_sol=occupation_sol,
             pente_mnt=pente_mnt,
+            couches=couches,
         )
 
         # Paramétrage garde-fou du projet : propagé dans meta pour que
@@ -300,9 +304,21 @@ class MoteurSWMM:
             logger.warning("Enrichissement cotes INP impossible: %s", e_cotes)
 
         # 1. Calcul en arrière-plan de la sensibilité aux 3 cas de buffers (35, 45, 60m)
-        signaler_etape("Sensibilité à la zone tampon (35, 45 et 60 m)…", 89)
+        # Sans objet quand les surfaces viennent de la couche GPKG
+        # 'sous_bassins' : le tampon ne délimite rien et l'analyse
+        # régénérerait des Voronoï étrangers à la simulation.
+        if meta.get("subcatchments_source") == "GPKG_EXISTANT":
+            kpis["buffer_sensitivity"] = {
+                "statut": "non_applicable",
+                "motif": "Aucun tampon de délimitation Voronoï n'est utilisé : "
+                         "analyse de sensibilité au tampon sans objet.",
+                "curve": [],
+            }
+        else:
+            signaler_etape("Sensibilité à la zone tampon (35, 45 et 60 m)…", 89)
         try:
-            if self._last_regards is not None and not self._last_regards.empty:
+            if (meta.get("subcatchments_source") != "GPKG_EXISTANT"
+                    and self._last_regards is not None and not self._last_regards.empty):
                 kpis["buffer_sensitivity"] = self.calculer_sensibilite_buffers(
                     regards=self._last_regards,
                     canalisations=self._last_canalisations,

@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-12-13
-Date de modification : 2026-12-13
+Date de modification : 2026-12-16
 Objet : Test E-02 - limites de l'export GeoJSON du réseau
         (/api/v1/network/export/geojson) : absence de projet, projet archivé,
         GPKG introuvable, GPKG à une seule couche, reprojection WGS84 et nom
@@ -133,14 +133,17 @@ def test_gpkg_introuvable_404(usine_org_bet, monkeypatch, tmp_path):
 
 
 def test_gpkg_une_seule_couche_regards(usine_org_bet, monkeypatch, tmp_path):
+    """P2-44 (M5b, décision du propriétaire du 2026-12-16) : sans configuration
+    validée, l'export exige regards ET canalisations (règle M5 (a), contrôle
+    par opération du lot 1) ; un GPKG à la seule couche « regards » → 409
+    couches_a_configurer (auparavant 200 avec les regards seuls)."""
     ctx = usine_org_bet()
     gpkg = tmp_path / "regards_seuls.gpkg"
     _regards(gpkg)
     _servir_gpkg(monkeypatch, gpkg)
     r = _get(ctx["token"])
-    assert r.status_code == 200, r.text
-    types = [f["properties"]["type_objet"] for f in r.json()["features"]]
-    assert types and set(types) == {"regard"}, types
+    assert r.status_code == 409, r.text
+    assert r.json()["detail"]["code"] == "couches_a_configurer"
 
 
 def test_gpkg_crs_projete_reprojete_en_wgs84(usine_org_bet, monkeypatch,

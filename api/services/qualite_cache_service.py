@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-12-12
+Date de modification : 2026-12-15
 Objet : Cache qualite (rapport + topologie) et helpers de resolution projet/GPKG pour les endpoints qualite (extraits de routes/qualite.py).
 ================================================================================
 """
@@ -65,7 +65,23 @@ def _empreinte_couches_aux(db: Session, ctx: TenantContext) -> str:
             f"{l.id}:{l.type}:{l.statut}:{l.storage_key}:{l.nb_features}:{l.gpkg_version_id}"
             for l in layers
         )
-        return hashlib.sha1(brut.encode("utf-8"), usedforsecurity=False).hexdigest() if brut else ""
+        emp = hashlib.sha1(brut.encode("utf-8"), usedforsecurity=False).hexdigest() if brut else ""
+        return emp + _suffixe_couches(db, project)
+    except Exception:
+        return ""
+
+
+def _suffixe_couches(db: Session, project: Any) -> str:
+    """P2-44 (M5b) : le mappage des couches entre dans l'empreinte du cache
+    d'audit. Vide en mode historique : les clés existantes restent valides."""
+    try:
+        from api.services.couches_operation import resolution_pour_operation
+        from api.services.simulation_service import resoudre_gpkg_effectif_pour_projet
+        gpkg = resoudre_gpkg_effectif_pour_projet(db, project)
+        if gpkg is None or not Path(gpkg).exists():
+            return ""
+        res, _info = resolution_pour_operation(db, project, gpkg, "qualite")
+        return f"|couches:{res.empreinte[:16]}" if res is not None else ""
     except Exception:
         return ""
 
@@ -227,7 +243,8 @@ def _sauvegarder_cache_disque(gpkg_path: Path, rapport: Dict[str, Any]):
         logger.error(f"[CACHE QUALITE] Erreur ecriture cache disque: {e}")
 
 
-def rapport_en_cache_pour(gpkg_target: Optional[Path]) -> Optional[Dict[str, Any]]:
+def rapport_en_cache_pour(gpkg_target: Optional[Path], empreinte_couches: Optional[str] = None
+                          ) -> Optional[Dict[str, Any]]:
     """Rapport du cache mémoire, uniquement s'il porte sur `gpkg_target`.
 
     P0-19 : le cache `_cache_qualite` est global au processus et partagé par
@@ -239,6 +256,10 @@ def rapport_en_cache_pour(gpkg_target: Optional[Path]) -> Optional[Dict[str, Any
     if gpkg_target is None or _cache_qualite.get("rapport") is None:
         return None
     if _cache_qualite.get("gpkg_path") != str(gpkg_target):
+        return None
+    # P2-44 (M5b) : un rapport produit avec un autre mappage des couches n'est pas servi
+    if empreinte_couches is not None and \
+            _cache_qualite["rapport"].get("_empreinte_couches", "historique") != empreinte_couches:
         return None
     return _cache_qualite["rapport"]
 

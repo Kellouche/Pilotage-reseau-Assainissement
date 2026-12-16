@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-12-03
+Date de modification : 2026-12-15
 Objet : LOT P1.2 — API CRUD des apports de temps sec (DWF)
 
 Isolation stricte org/projet (stealth 404), validation des nœuds contre le
@@ -130,7 +130,7 @@ def _noeuds_connectes_gpkg(gpkg_path: Path) -> Set[str]:
         return set()
 
 
-def _noeuds_cluster_gpkg(gpkg_path: Path, cluster_id: str) -> Set[str]:
+def _noeuds_cluster_gpkg(gpkg_path: Path, cluster_id: str, db=None, proj=None) -> Set[str]:
     """
     Résout l'ensemble EXACT des nœuds amont drainant vers l'exutoire d'un cluster
     (cohérence stricte avec extraire_sous_reseau_bassin du moteur SWMM).
@@ -145,9 +145,9 @@ def _noeuds_cluster_gpkg(gpkg_path: Path, cluster_id: str) -> Set[str]:
         from src.domain.moteur_swmm.constants import _clean_node_id
         from src.domain.moteur_swmm.filtrage_bassin import _EXUTOIRES_MAP_CACHE
 
-        from api.routes.clusters import _get_graph
+        from api.services.couches_operation import graphe_org
 
-        G = _get_graph(str(gpkg_path))
+        G = graphe_org(db, None, gpkg_path, project=proj)  # P2-44 : couches du projet
         # P2-21 — même empreinte d'overrides que filtrage_bassin : la
         # résolution des nœuds du cluster doit refléter les exutoires
         # exclus / secondaires déclarés sur le projet.

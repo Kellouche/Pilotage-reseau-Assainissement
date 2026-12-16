@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-12-11
+Date de modification : 2026-12-15
 Objet : Endpoints de sectorisation, détection de bassins et sous-bassins
 ================================================================================
 """
@@ -92,8 +92,9 @@ def _json_safe(value):
         return None
     return value
 
-def _get_graph(chemin_gpkg: Optional[str] = None):
-    """Get cached graph, building it once per GeoPackage content (SHA-256 + chemin)."""
+def _get_graph(chemin_gpkg: Optional[str] = None, couches=None):
+    """Graphe en cache, construit une fois par contenu GPKG (SHA-256 + chemin)
+    et par mappage de couches (P2-44 : empreinte ; None → historique)."""
     global _GRAPH_CACHES, _GRAPH_STATUS
     if chemin_gpkg:
         # Clé content-adressée : deux versions GPKG distinctes ne partagent
@@ -104,6 +105,8 @@ def _get_graph(chemin_gpkg: Optional[str] = None):
             cache_key = f"{empreinte}|{chemin_gpkg}"
         except Exception:
             cache_key = str(chemin_gpkg)
+        if couches is not None:
+            cache_key = f"{cache_key}|couches:{couches.empreinte[:16]}"
     else:
         cache_key = "default"
     G_memoire = _GRAPH_CACHES.get(cache_key)
@@ -116,7 +119,7 @@ def _get_graph(chemin_gpkg: Optional[str] = None):
         G_memoire = _GRAPH_CACHES.get(cache_key)
         if G_memoire is not None:
             return G_memoire
-        return _charger_ou_construire_graphe(cache_key, chemin_gpkg)
+        return _charger_ou_construire_graphe(cache_key, chemin_gpkg, **({"couches": couches} if couches is not None else {}))
 
 
 def _marquer_recent(cache_key: str) -> None:
@@ -142,7 +145,7 @@ def _memoriser_graphe(cache_key: str, G) -> None:
         _GRAPH_CACHES.pop(next(iter(_GRAPH_CACHES)), None)
 
 
-def _charger_ou_construire_graphe(cache_key: str, chemin_gpkg: Optional[str]):
+def _charger_ou_construire_graphe(cache_key: str, chemin_gpkg: Optional[str], couches=None):
     """Sert le graphe depuis le cache disque partagé ou le construit (sous verrou)."""
     global _GRAPH_STATUS
     # LOT P1-45 — second niveau partagé (disque pickle) : un worker
@@ -160,7 +163,7 @@ def _charger_ou_construire_graphe(cache_key: str, chemin_gpkg: Optional[str]):
     try:
         from src.domain.graphe_reseau import construire_graphe
         _log_cluster(f"[clusters] Building graph for {cache_key}...", flush=True)
-        G = construire_graphe(chemin_gpkg)
+        G = construire_graphe(chemin_gpkg, **({"couches": couches} if couches is not None else {}))
         _memoriser_graphe(cache_key, G)
         _partage.put(cache_key, G)
         _GRAPH_STATUS = "ready"
@@ -173,7 +176,7 @@ def _charger_ou_construire_graphe(cache_key: str, chemin_gpkg: Optional[str]):
 
 
 def executer_audit_qualite(gpkg_path, project_name, contexte_terrain=None,
-                           config_qualite=None):
+                           config_qualite=None, couches=None):
     """
     Synchrone (P2-32) : récupère le graphe du domaine (cache partagé ou
     construction) puis lance l'audit qualité avec ce graphe, pour un
@@ -187,12 +190,14 @@ def executer_audit_qualite(gpkg_path, project_name, contexte_terrain=None,
 
     graphe = None
     try:
-        graphe = _get_graph(str(gpkg_path))
+        graphe = _get_graph(str(gpkg_path), **({"couches": couches} if couches is not None else {}))
     except Exception as exc:
         logger.warning("[qualite] Graphe indisponible, l'audit le "
                        "reconstruira et signalera l'échec : %s", exc)
-    return analyser_qualite_gpkg(gpkg_path, project_name, contexte_terrain,
-                                config_qualite, graphe)
+    rapport = analyser_qualite_gpkg(gpkg_path, project_name, contexte_terrain, config_qualite, graphe,
+                                   **({"couches": couches} if couches is not None else {}))
+    rapport["_empreinte_couches"] = couches.empreinte if couches is not None else "historique"
+    return rapport
 
 _CLUSTERS_CACHE = {}
 _CLUSTERS_LOCK = threading.Lock()
@@ -346,8 +351,9 @@ def _resoudre_projet_et_gpkg(db: Session, org_id: str):
     return project, str(chemin)
 
 
-def _graphe_du_projet(chemin_gpkg: str):
-    G = _get_graph(chemin_gpkg)
+def _graphe_du_projet(chemin_gpkg: str, db=None, project=None):
+    from api.services.couches_operation import graphe_org
+    G = graphe_org(db, None, chemin_gpkg, project=project)
     if G is None:
         raise HTTPException(status_code=404, detail="Ressource introuvable")
     return G
@@ -361,7 +367,7 @@ def lister_exutoires_reseau(
     """Inventaire des exutoires détectés annoté des overrides courants (P2-21)."""
     from api.services.exutoire_overrides_service import lister_exutoires
     project, chemin = _resoudre_projet_et_gpkg(db, ctx.org_id)
-    return lister_exutoires(_graphe_du_projet(chemin),
+    return lister_exutoires(_graphe_du_projet(chemin, db, project),
                             getattr(project, "exutoire_overrides", None))
 
 
@@ -404,7 +410,7 @@ def snap_noeud_exutoire(
         lat = float(data.get("lat"))
     except Exception:
         raise HTTPException(status_code=422, detail="lng/lat requis")
-    noeud = snap_noeud_proche(_graphe_du_projet(chemin), lng, lat)
+    noeud = snap_noeud_proche(_graphe_du_projet(chemin, db, project), lng, lat)
     if noeud is None:
         raise HTTPException(status_code=404, detail="Aucun nœud à proximité du point cliqué")
     return noeud
@@ -514,7 +520,8 @@ def export_cluster_geojson(
     chemin_gpkg = _trouver_chemin_gpkg(db, org_id=ctx.org_id)
     if not chemin_gpkg:
         raise HTTPException(status_code=404, detail="Ressource introuvable")
-    G = _get_graph(chemin_gpkg)
+    from api.services.couches_operation import graphe_org
+    G = graphe_org(db, ctx.org_id, chemin_gpkg)
     target_node = cluster.exutoire_noeud
     node_tuple = target_node
     if not node_tuple:

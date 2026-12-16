@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-12-11
+Date de modification : 2026-12-15
 Objet : Endpoints scores/statistiques qualite, validation incrementale, export CSV et etat du cache (extraits de routes/qualite.py ; P2-32 : verdict partage avec regards isolés).
 ================================================================================
 """
@@ -26,6 +26,7 @@ from src.domain.qualite_regards_isoles import (
 
 from api.core.security import TenantContext, require_role
 from api.database import get_db
+from api.services.couches_operation import couches_qualite
 from api.services.qualite_cache_service import (
     _appliquer_statuts_anomalies,
     _cache_qualite,
@@ -36,13 +37,8 @@ from api.services.qualite_cache_service import (
     rapport_en_cache_pour,
     reinitialiser_cache_qualite,
 )
-from api.services.qualite_config_service import (
-    config_effective as config_qualite_effective,
-)
-from api.services.qualite_config_service import (
-    config_pour_contexte,
-    empreinte_config,
-)
+from api.services.qualite_config_service import config_effective as config_qualite_effective
+from api.services.qualite_config_service import config_pour_contexte, empreinte_config
 
 router = APIRouter(prefix="/qualite", tags=["Qualité réseau — Scores & exports"])
 
@@ -73,12 +69,13 @@ async def get_scores_qualite(
             status_code=404,
             detail="Aucun score de qualité disponible."
         )
-    rapport = rapport_en_cache_pour(gpkg_target)
+    couches, emp_couches = couches_qualite(db, ctx.org_id, gpkg_target)  # P2-44 M5b
+    rapport = rapport_en_cache_pour(gpkg_target, emp_couches)
     if rapport is None:
         _proj_q, cfg_q = config_pour_contexte(db, ctx)
         from api.routes.clusters import executer_audit_qualite
         rapport = await asyncio.to_thread(
-            executer_audit_qualite, gpkg_target, project_name, None, cfg_q)
+            executer_audit_qualite, gpkg_target, project_name, None, cfg_q, couches)
         _cache_qualite["rapport"] = rapport
         _cache_qualite["timestamp"] = datetime.now().timestamp()
         _cache_qualite["gpkg_path"] = str(gpkg_target)
@@ -104,12 +101,13 @@ async def get_statistiques_reseau(
             status_code=404,
             detail="Aucune statistique disponible."
         )
-    rapport = rapport_en_cache_pour(gpkg_target)
+    couches, emp_couches = couches_qualite(db, ctx.org_id, gpkg_target)  # P2-44 M5b
+    rapport = rapport_en_cache_pour(gpkg_target, emp_couches)
     if rapport is None:
         _proj_q, cfg_q = config_pour_contexte(db, ctx)
         from api.routes.clusters import executer_audit_qualite
         rapport = await asyncio.to_thread(
-            executer_audit_qualite, gpkg_target, project_name, None, cfg_q)
+            executer_audit_qualite, gpkg_target, project_name, None, cfg_q, couches)
         _cache_qualite["rapport"] = rapport
         _cache_qualite["timestamp"] = datetime.now().timestamp()
         _cache_qualite["gpkg_path"] = str(gpkg_target)
@@ -337,8 +335,8 @@ def _calculer_scores_bassins(db: Session, ctx: TenantContext,
     G = None
     if gpkg_path:
         try:
-            from api.routes.clusters import _get_graph
-            G = _get_graph(str(gpkg_path))
+            from api.services.couches_operation import graphe_org
+            G = graphe_org(db, ctx.org_id, gpkg_path, project=project)
         except Exception as exc:
             logger.warning("[scores-bassins] graphe indisponible : %s", exc)
 

@@ -3,9 +3,9 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-12-11
-Date de modification : 2026-12-11
+Date de modification : 2026-12-15
 Objet : Rapport PDF (P3-35) — chapitre 2 « Données d'entrée et hypothèses » :
-        périmètre modélisé, pluie de projet, paramètres avec leur provenance
+        périmètre modélisé, méthode de délimitation des surfaces contributives, pluie de projet, paramètres avec leur provenance
         (projet / défaut à valider / importé), contrôles de qualité du calcul
         et sensibilité OAT.
 ================================================================================
@@ -47,6 +47,38 @@ def _provenance(code: Any) -> str:
     return f"<font color='{couleur}'>{libelle}</font>"
 
 
+def _paragraphes_sous_bassins(meta: Dict[str, Any], st: ch.Styles) -> List[Any]:
+    """Méthode de délimitation des surfaces contributives et origine de leurs paramètres."""
+    methode = meta.get("subcatchments_methode")
+    if not methode:
+        return []
+    s: List[Any] = [Paragraph(f"<b>Délimitation des surfaces contributives :</b> {ch.echapper(methode)}", st.note)]
+    if meta.get("subcatchments_source") != "GPKG_EXISTANT":
+        return s
+    prov = meta.get("subcatchments_parameters_provenance") or {}
+    lib = lambda cle, p: ch.echapper(p.get("libelle") or cle)  # noqa: E731
+    importes = [lib(k, p) for k, p in prov.items() if p.get("origine") == "GPKG"]
+    def _complement(p: Dict[str, Any], defaut: bool) -> bool:
+        o = p.get("origine")
+        if o == "MIXTE":
+            return ((p.get("source_defaut") or "defaut") == "defaut") == defaut
+        return o == ("DEFAUT" if defaut else "CONFIG_PROJET")
+    defauts = [lib(k, p) for k, p in prov.items() if _complement(p, True)]
+    config = [lib(k, p) for k, p in prov.items() if _complement(p, False)]
+    detail = f"{ch.nombre(meta.get('subcatchments_count'))} sous-bassins injectés, " \
+             f"{ch.nombre(meta.get('total_area_ha'), 2)} ha simulés."
+    if importes:
+        detail += f" Paramètres repris de la couche : {', '.join(importes)}."
+    if config:
+        detail += (" Paramètres absents de la couche, repris de la configuration hydrologique "
+                   f"du projet : {', '.join(config)}.")
+    if defauts:
+        detail += (" Paramètres absents de la couche, complétés par les valeurs par défaut DrainPilot "
+                   f"(non mesurées, à valider) : {', '.join(defauts)}.")
+    s.append(Paragraph(detail, st.note))
+    return s
+
+
 def story_donnees(sim: Dict[str, Any], ind: Indicateurs, titres: Any, st: ch.Styles) -> List[Any]:
     meta = sim.get("meta") or {}
     kpis = sim.get("kpis") or sim
@@ -61,6 +93,7 @@ def story_donnees(sim: Dict[str, Any], ind: Indicateurs, titres: Any, st: ch.Sty
         ["Regards", ch.nombre(ind.nb_regards), "Exutoire(s)", ch.nombre(ind.nb_exutoires)],
         ["Sous-bassins", ch.nombre(ind.nb_sous_bassins), "Rapprochement SIG / modèle", ch.echapper(reco or "n.c.")],
     ], st))
+    s += _paragraphes_sous_bassins(meta, st)
     if ind.source_altimetrique:
         s.append(Paragraph(f"<b>Source altimétrique :</b> {ch.echapper(ind.source_altimetrique)}", st.note))
 
@@ -95,6 +128,9 @@ def story_donnees(sim: Dict[str, Any], ind: Indicateurs, titres: Any, st: ch.Sty
         ("buffer_m", "Tampon de délimitation Voronoï", "m", 0),
     ):
         val = params.get(cle, meta.get(cle))
+        if cle == "buffer_m" and meta.get("subcatchments_source") == "GPKG_EXISTANT":
+            lignes.append([libelle, "sans objet", "Surfaces issues de la couche GPKG"])
+            continue
         lignes.append([libelle, f"{ch.nombre(val, dec)} {unite}" if val is not None else "n.c.", _provenance(prov.get(cle))])
     etat = meta.get("etat_reseau") or {}
     if etat:

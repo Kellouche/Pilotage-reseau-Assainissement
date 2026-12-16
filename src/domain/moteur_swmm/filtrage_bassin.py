@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-12-12
+Date de modification : 2026-12-15
 Objet : Extraction et filtrage topologique du sous-réseau amont d'un bassin versant
 ================================================================================
 """
@@ -29,7 +29,8 @@ def extraire_sous_reseau_bassin(
     G_topo: Optional[Any],
     exutoires_map: Optional[Dict[Any, Any]],
     valider_raccordement_deporte: bool,
-    pente_moyenne_pct: Optional[float]
+    pente_moyenne_pct: Optional[float],
+    couches: Optional[Any] = None,
 ) -> Tuple[gpd.GeoDataFrame, gpd.GeoDataFrame, Optional[str], Optional[str], Optional[str], Set[str], Dict[Any, Any]]:
     """
     Filtre le réseau pour n'extraire que les éléments drainant vers le cluster/bassin spécifié.
@@ -49,10 +50,10 @@ def extraire_sous_reseau_bassin(
     if G_topo is None:
         try:
             from api.routes.clusters import _get_graph
-            G_topo = _get_graph(str(gpkg_path))
+            G_topo = _get_graph(str(gpkg_path), **({"couches": couches} if couches is not None else {}))
         except Exception:
             from src.domain.graphe_reseau import construire_graphe
-            G_topo = construire_graphe(str(gpkg_path))
+            G_topo = construire_graphe(str(gpkg_path), **({"couches": couches} if couches is not None else {}))
 
     if not exutoires_map:
         # P2-21 — overrides d'exutoires du projet (exclus / secondaires) :

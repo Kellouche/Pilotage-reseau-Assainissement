@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-29
-Date de modification : 2026-11-29
+Date de modification : 2026-12-15
 Objet : Raccordement manuel d'un nœud isolé (orphelin) par tronçon de liaison
         inséré dans la couche canalisations du GPKG — amont, aval ou insertion
         en série sur un tronçon proche à pente compatible.
@@ -115,7 +115,6 @@ def raccorder_noeud_orphelin(
     from shapely.geometry import LineString, MultiLineString, Point
     from shapely.strtree import STRtree
 
-    from api.routes.clusters import _get_graph
     from api.routes.qualite_conduites import (
         _normaliser_nom_colonne,
         _obtenir_couches_metriques,
@@ -136,7 +135,8 @@ def raccorder_noeud_orphelin(
         raise HTTPException(status_code=404, detail="Fichier GeoPackage du réseau introuvable.")
     gpkg_file = Path(gpkg_path)
 
-    G = _get_graph(str(gpkg_file))
+    from api.services.couches_operation import graphe_org
+    G = graphe_org(db, ctx.org_id, gpkg_file)
     if G is None or len(G.nodes) == 0:
         raise HTTPException(status_code=500, detail="Graphe du réseau indisponible.")
 

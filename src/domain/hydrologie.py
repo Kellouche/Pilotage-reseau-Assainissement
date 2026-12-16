@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-08
+Date de modification : 2026-12-15
 Objet : Modélisation hydrologique (Horton, ruissellement et surfaces imperméables)
 ================================================================================
 """
@@ -16,7 +16,7 @@ os.environ.setdefault("OMP_NUM_THREADS", "1")
 
 import math
 import re
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Set
 
 import geopandas as gpd
 import pandas as pd
@@ -36,6 +36,38 @@ def _identifiant_propre(val: Any, fallback: str = "N") -> str:
     if not txt or txt.lower() in ('nan', 'none', 'null'):
         return fallback
     return txt
+
+
+def enveloppe_urbaine(
+    points: List[Point],
+    canalisations_gdf: Optional[gpd.GeoDataFrame],
+    buf_m: float,
+) -> Optional[Any]:
+    """Enveloppe urbaine fermée : union des tampons des conduites et des
+    regards, vides intérieurs comblés (fermeture des pâtés de maisons).
+
+    Règle unique du générateur Voronoï, réutilisée pour découper les
+    cellules d'un bassin (P2-43). None si rien à tamponner ou en cas d'échec.
+    """
+    raw_buffers = []
+    if canalisations_gdf is not None and hasattr(canalisations_gdf, 'geometry') and not canalisations_gdf.empty:
+        for g in canalisations_gdf.geometry:
+            if g is not None and not g.is_empty:
+                raw_buffers.append(g.buffer(buf_m))
+    for pt in points:
+        raw_buffers.append(pt.buffer(buf_m))
+    if not raw_buffers:
+        return None
+    try:
+        u_buf = unary_union(raw_buffers)
+        # Comblement des vides intérieurs (fermeture des pâtés de maisons)
+        if isinstance(u_buf, Polygon):
+            return Polygon(u_buf.exterior)
+        if isinstance(u_buf, MultiPolygon):
+            return MultiPolygon([Polygon(p.exterior) for p in u_buf.geoms if p.area > 50.0])
+        return u_buf
+    except Exception:
+        return None
 
 
 class GenerateurHydrologie:
@@ -78,11 +110,17 @@ class GenerateurHydrologie:
         noeuds_gdf: gpd.GeoDataFrame,
         canalisations_gdf: gpd.GeoDataFrame,
         emprise_bassin: Optional[Polygon] = None,
-        rain_gage: str = "RG1"
+        rain_gage: str = "RG1",
+        exutoires_retenus: Optional[Set[str]] = None,
     ) -> gpd.GeoDataFrame:
         """
         Découpe le bassin en sous-bassins versants élémentaires autour de chaque regard.
         Optimisé avec index spatial STRtree et découpage local O(N log N).
+
+        `exutoires_retenus` (P2-43) : ne découpe et ne retourne que les cellules
+        de ces regards. Diagramme, enveloppe et identifiants (dédoublonnage
+        compris) restent calculés sur tous les regards : les cellules retenues
+        sont identiques à celles d'une génération complète.
         """
         if noeuds_gdf.empty:
             return gpd.GeoDataFrame()
@@ -115,26 +153,7 @@ class GenerateurHydrologie:
         # Construction de l'Enveloppe Urbaine Fermée (avec comblement automatique des îlots/cours intérieurs)
         emprise_urbaine = emprise_bassin
         if emprise_urbaine is None or emprise_urbaine.is_empty:
-            raw_buffers = []
-            if canalisations_gdf is not None and hasattr(canalisations_gdf, 'geometry') and not canalisations_gdf.empty:
-                for g in canalisations_gdf.geometry:
-                    if g is not None and not g.is_empty:
-                        raw_buffers.append(g.buffer(buf_m))
-            for pt in points_list:
-                raw_buffers.append(pt.buffer(buf_m))
-
-            if raw_buffers:
-                try:
-                    u_buf = unary_union(raw_buffers)
-                    # Comblement des vides intérieurs (fermeture des pâtés de maisons)
-                    if isinstance(u_buf, Polygon):
-                        emprise_urbaine = Polygon(u_buf.exterior)
-                    elif isinstance(u_buf, MultiPolygon):
-                        emprise_urbaine = MultiPolygon([Polygon(p.exterior) for p in u_buf.geoms if p.area > 50.0])
-                    else:
-                        emprise_urbaine = u_buf
-                except Exception:
-                    emprise_urbaine = None
+            emprise_urbaine = enveloppe_urbaine(points_list, canalisations_gdf, buf_m)
 
         # 3. Index spatial STRtree pour appariement 1-à-1 ultra-rapide (< 0.1s pour 10 000 points)
         cell_tree = STRtree(cellules_voronoi)
@@ -156,6 +175,17 @@ class GenerateurHydrologie:
                     code_val = row[k]
                     break
             noeud_id = _identifiant_propre(code_val, fallback=f"REG_{idx+1}")
+
+            base_sb_id = f"SB_{noeud_id}"
+            subcatchment_id = base_sb_id
+            if subcatchment_id in seen_sb_ids:
+                c_dup = 2
+                while f"{base_sb_id}_{c_dup}" in seen_sb_ids:
+                    c_dup += 1
+                subcatchment_id = f"{base_sb_id}_{c_dup}"
+            seen_sb_ids.add(subcatchment_id)
+            if exutoires_retenus is not None and noeud_id not in exutoires_retenus:
+                continue
 
             cell = pt_to_cell.get(i)
             if cell is not None and not cell.is_empty:
@@ -181,15 +211,6 @@ class GenerateurHydrologie:
             largeur_m = (float(self.largeur_m) if self.largeur_m else
                          max(round(math.sqrt(aire_m2), 2), 5.0))
             pente_pct = float(self.pente_sous_bassin_pct)  # repli MNT (P2-16)
-
-            base_sb_id = f"SB_{noeud_id}"
-            subcatchment_id = base_sb_id
-            if subcatchment_id in seen_sb_ids:
-                c_dup = 2
-                while f"{base_sb_id}_{c_dup}" in seen_sb_ids:
-                    c_dup += 1
-                subcatchment_id = f"{base_sb_id}_{c_dup}"
-            seen_sb_ids.add(subcatchment_id)
 
             sous_bassins_records.append({
                 "subcatchment_id": subcatchment_id,

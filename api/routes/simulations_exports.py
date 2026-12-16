@@ -121,10 +121,12 @@ def download_latest_inp(
         try:
             from src.domain.moteur_swmm import MoteurSWMM
             moteur = MoteurSWMM()
+            from api.services.couches_operation import couches_du_chemin_projet
             content, meta = moteur.assembler_modele_inp(
                 gpkg_path=active_gpkg,
                 cluster_id=cluster_id,
-                pente_moyenne_pct=1.0
+                pente_moyenne_pct=1.0,
+                couches=couches_du_chemin_projet(db, proj, active_gpkg, "simulation") if proj else None,
             )
             bassin_nom = meta.get("bassin_nom") or meta.get("cluster_nom") or cluster_id
         except Exception as e:
