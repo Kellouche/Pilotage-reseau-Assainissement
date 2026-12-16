@@ -562,15 +562,11 @@ def _decouvrir_depuis_gpkg(gpkg_path: Path, couches: Any = None) -> Dict[str, An
 
 
 def obtenir_conventions(gpkg_path: Any, couches: Any = None) -> Dict[str, Any]:
-    """
-    Point d'entrée unique : retourne les conventions du GeoPackage,
-    depuis le cache partagé (base) puis le cache fichier local si valide,
-    sinon les découvre et les persiste dans les deux niveaux.
-    Ne lève jamais d'exception (repli sur les défauts).
-    `couches` (P2-44 M7) : avec une configuration validée, la découverte lit
-    les couches affectées et le mappage entre dans la clé du cache partagé ;
-    le cache fichier, indexé par le seul contenu, est alors ignoré.
-    """
+    """Point d'entrée unique : conventions du GeoPackage depuis le cache
+    partagé (base) puis le cache fichier local, sinon découverte persistée
+    dans les deux niveaux. Ne lève jamais d'exception (repli sur les défauts).
+    `couches` (P2-44 M7) : configuration validée ; la découverte lit les couches
+    affectées, le mappage entre dans la clé partagée, le cache fichier est ignoré."""
     try:
         p = Path(gpkg_path)
         if not p.exists():
