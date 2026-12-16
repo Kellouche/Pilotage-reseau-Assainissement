@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-12-12
+Date de modification : 2026-12-16
 Objet : Analyse écoulement vs terrain : inversions pente, azimut, contexte projet (extrait de services/aux_altimetrie_service.py)
 ================================================================================
 """
@@ -256,16 +256,11 @@ def _charger_contexte_altimetrie(db, org_id: str, project_id: str, layer_id: str
         return {"statut": "absent", "raison": "Aucun GPKG projet résolu."}, None, None, None, None
 
     try:
-        couches = gpd.list_layers(str(gpkg_path))["name"].tolist()
-        nom_regards = next((l for l in couches if "regard" in l.lower()), None)
-        nom_canas = next(
-            (l for l in couches
-             if any(k in l.lower() for k in ["canalisat", "conduit", "pipe", "troncon"])
-             and "désaffect" not in l.lower() and "desaffect" not in l.lower()),
-            None,
-        )
+        from api.services.couches_operation import resolution_site  # P2-44 M7
+        couches = resolution_site(db, project, gpkg_path)
+        nom_regards, nom_canas = couches.nom("regards"), couches.nom("canalisations")
         if nom_regards is None or nom_canas is None:
-            return {"statut": "absent", "raison": "Couches regards/canalisations absentes."}, None, None, None, None
+            return {"statut": "absent", "raison": "Couches des regards ou des canalisations non identifiées."}, None, None, None, None
         regards_gdf = gpd.read_file(str(gpkg_path), layer=nom_regards)
         canas_gdf = gpd.read_file(str(gpkg_path), layer=nom_canas)
 

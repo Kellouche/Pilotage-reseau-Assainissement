@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-11-27
+Date de modification : 2026-12-16
 Objet : Normalisation codes regards, échantillonnage grille, calcul/chargement cotes terrain (extrait de services/aux_altimetrie_service.py)
 ================================================================================
 """
@@ -62,12 +62,12 @@ def _lire_regards_projet(db, org_id: str, project_id: str):
         return None, None, "Aucun GeoPackage projet résolu."
 
     try:
-        couches = gpd.list_layers(gpkg_path)["name"].tolist()
+        from api.services.couches_operation import resolution_site  # P2-44 M7
+        nom_layer = resolution_site(db, project, gpkg_path).nom("regards")
     except Exception as e:
         return None, None, f"Lecture GPKG impossible : {e}"
-    nom_layer = next((l for l in couches if "regard" in l.lower()), None)
     if nom_layer is None:
-        return None, None, "Couche 'regards' absente du GPKG projet."
+        return None, None, "Couche des regards non identifiée dans le GPKG projet."
 
     try:
         g = gpd.read_file(gpkg_path, layer=nom_layer)

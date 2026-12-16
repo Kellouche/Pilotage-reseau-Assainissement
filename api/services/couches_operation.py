@@ -20,6 +20,9 @@ Objet : P2-44 (M5a) — résolution des couches transmise aux modules selon
         Correctif D1 (épreuves) : un refus dû à un avertissement de la
         validation (colonnes d'extrémités) porte ce message, pas l'invite
         générique à configurer les couches.
+        M7 : sites secondaires (profil en long, apports DWF, altimétrie,
+        corrections, orphelins, pochoir, conventions) par resolution_site :
+        configuration du projet si utilisable, sinon recherche historique.
 ================================================================================
 """
 import logging
@@ -166,3 +169,41 @@ def couches_qualite(db, org_id: Optional[str], gpkg_path) -> Tuple[Optional[Reso
         return None, empreinte_couches(None)
     couches = resolution_ou_409(db, project, gpkg_path, "qualite")[0]
     return couches, empreinte_couches(couches)
+
+
+def message_role_absent(role: str) -> str:
+    """Message commun quand un site ne trouve pas la couche d'un rôle."""
+    return (f"Couche « {role} » non identifiée dans le GeoPackage. Affectez-la dans "
+            "la fenêtre « Couches du GeoPackage » puis validez.")
+
+
+def resolution_site(db, project, gpkg_path, profil: str = "moteur") -> ResolutionCouches:
+    """M7 : couches d'un site secondaire, jamais None.
+
+    Configuration validée du projet si elle est utilisable (rôle non affecté
+    jamais lu, même règle que les opérations principales) ; sinon recherche
+    historique du profil, à l'identique. Ne bloque jamais : le site signale
+    lui-même un rôle introuvable (message_role_absent). Le projet est celui
+    de la requête, déjà filtré par org_id."""
+    gpkg = Path(gpkg_path)
+    if project is not None:
+        try:
+            res, _info = resolution_pour_operation(db, project, gpkg, "carte")
+            if res is not None:
+                return res
+        except CouchesNonConfigurees:
+            pass
+        except Exception as e:  # GPKG illisible : la recherche historique lèvera sa propre erreur
+            logger.warning("[couches] résolution de site impossible (%s) : %s", gpkg, e)
+    return resolution_historique(gpkg, profil)
+
+
+def resolution_site_org(db, org_id: Optional[str], gpkg_path, profil: str = "moteur") -> ResolutionCouches:
+    """resolution_site pour une route qui n'a que l'organisation : projet
+    actif de l'organisation (même règle que graphe_org et couches_qualite)."""
+    from api.models import Project
+    project = None
+    if db is not None and org_id:
+        project = db.query(Project).filter(Project.org_id == org_id,
+                                           Project.is_archived.is_(False)).first()
+    return resolution_site(db, project, gpkg_path, profil)

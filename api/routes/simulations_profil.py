@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-24
-Date de modification : 2026-12-15
+Date de modification : 2026-12-16
 Objet : Endpoint GET /simulations/profil-en-long — profil en long hydraulique
         HGL (Phase 6.A), extrait de api/routes/simulations.py (découpage 600 lignes)
 ================================================================================
@@ -33,6 +33,7 @@ from api.routes.simulations_profil_etapes_suite import (
     _etape_sim_data_hydraulique,
     _etape_terrain_interpole,
 )
+from api.services.couches_operation import CouchesNonConfigurees
 
 # Topo GPKG mutualisée (aussi utilisée par /recherche-element).
 from api.services.profil_topo_service import (  # noqa: F401 — _terrain_aux_pour_profil ré-exporté
@@ -554,6 +555,8 @@ def get_profil_en_long(
 
     except HTTPException:
         raise
+    except CouchesNonConfigurees as e:  # P2-44 M7 : rôle sans couche affectée
+        raise HTTPException(status_code=409, detail=e.en_detail())
     except Exception as e:
         logger.exception("Erreur calcul profil en long: %s", e)
         raise HTTPException(status_code=500, detail=f"Erreur calcul profil en long : {e}")

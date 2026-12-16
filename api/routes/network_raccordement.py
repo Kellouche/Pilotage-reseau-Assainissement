@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-29
-Date de modification : 2026-12-15
+Date de modification : 2026-12-16
 Objet : Raccordement manuel d'un nœud isolé (orphelin) par tronçon de liaison
         inséré dans la couche canalisations du GPKG — amont, aval ou insertion
         en série sur un tronçon proche à pente compatible.
@@ -135,7 +135,10 @@ def raccorder_noeud_orphelin(
         raise HTTPException(status_code=404, detail="Fichier GeoPackage du réseau introuvable.")
     gpkg_file = Path(gpkg_path)
 
-    from api.services.couches_operation import graphe_org
+    from api.services.couches_operation import couches_qualite, graphe_org
+    # P2-44 M7 : couches du projet (409 si inutilisables) AVANT toute
+    # écriture, pour ne jamais insérer la liaison dans une autre couche.
+    couches = couches_qualite(db, ctx.org_id, gpkg_file)[0]
     G = graphe_org(db, ctx.org_id, gpkg_file)
     if G is None or len(G.nodes) == 0:
         raise HTTPException(status_code=500, detail="Graphe du réseau indisponible.")
@@ -156,8 +159,8 @@ def raccorder_noeud_orphelin(
     if x is None or y is None:
         raise HTTPException(status_code=404, detail="Nœud sans géométrie")
 
-    _resolv, pipes, _reg, _rej = _obtenir_topologie_cachee(gpkg_file)
-    pipes_m, _reg_m, _rej_m = _obtenir_couches_metriques(gpkg_file)
+    _resolv, pipes, _reg, _rej = _obtenir_topologie_cachee(gpkg_file, couches)
+    pipes_m, _reg_m, _rej_m = _obtenir_couches_metriques(gpkg_file, couches)
     if pipes is None or pipes.empty or pipes_m is None or pipes_m.empty:
         raise HTTPException(status_code=500, detail="Couches canalisations indisponibles.")
 
@@ -212,7 +215,7 @@ def raccorder_noeud_orphelin(
     conn = _connecter_gpkg_spatial(gpkg_file)
     try:
         cur = conn.cursor()
-        table_name = _resoudre_table_canalisations_gpkg(conn)
+        table_name = _resoudre_table_canalisations_gpkg(conn, couches)
         if not table_name:
             raise HTTPException(status_code=500, detail="Couche canalisations introuvable.")
 

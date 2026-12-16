@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-11-27
+Date de modification : 2026-12-16
 Objet : Endpoints de suggestions et profil de pente des conduites
         (extrait de routes/corrections.py)
 ================================================================================
@@ -431,11 +431,19 @@ def profil_conduite(
         from pathlib import Path
 
         import geopandas as gpd
-        GPKG = Path(r"D:\IA Water Data Analysis\Assainissement\Assainissement_Ville.gpkg")
-        if GPKG.exists():
-            layers = gpd.list_layers(GPKG)['name'].tolist()
-            # trouver la couche canalisations
-            couche_name = next((l for l in layers if 'canalis' in l.lower() or 'canali' in l.lower() or 'cana' in l.lower()), None)
+
+        from api.models import Project
+        from api.services.couches_operation import resolution_site
+        from api.services.simulation_service import resoudre_gpkg_effectif_pour_projet
+        # P2-44 M7 : GPKG du projet actif de l'organisation (plus de fichier
+        # fixe du poste de développement), couches affectées par sa configuration.
+        projet = db.query(Project).filter(
+            Project.org_id == ctx.org_id, Project.is_archived.is_(False)).first()
+        GPKG = resoudre_gpkg_effectif_pour_projet(db, projet) if projet is not None else None
+        GPKG = Path(GPKG) if GPKG else None
+        if GPKG is not None and GPKG.exists():
+            couches = resolution_site(db, projet, GPKG)
+            couche_name = couches.nom("canalisations")
             if couche_name:
                 gdf = gpd.read_file(GPKG, layer=couche_name)
                 # chercher la feature par différentes propriétés
@@ -470,7 +478,7 @@ def profil_conduite(
                     regard_am = None
                     regard_av = None
                     # chercher couche regards
-                    regard_layer_name = next((l for l in layers if 'regard' in l.lower()), None)
+                    regard_layer_name = couches.nom("regards")
                     if regard_layer_name:
                         rgdf = gpd.read_file(GPKG, layer=regard_layer_name)
                         if id_am is not None:

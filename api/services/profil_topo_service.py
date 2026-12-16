@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-24
-Date de modification : 2026-12-15
+Date de modification : 2026-12-16
 Objet : Chargement topo GPKG mutualisé (graphe + index regards) pour le profil
         en long hydraulique et la recherche d'éléments réseau — cache LRU
         P3-33 — le graphe vient du cache partagé `_get_graph` (mémoire +
@@ -13,6 +13,9 @@ Objet : Chargement topo GPKG mutualisé (graphe + index regards) pour le profil
         disque ; plus de copie du graphe à chaque appel.
         Terrain satellite du profil (_terrain_aux_pour_profil, déplacé de
         api/routes/simulations_profil.py — limite de 600 lignes).
+        P2-44 M7 : regards et canalisations lus dans les couches affectées
+        par la configuration du projet (resolution_site), plus de repli sur
+        un nom « regards » en dur ; le mappage entre dans la clé de cache.
 ================================================================================
 """
 
@@ -122,12 +125,15 @@ def _memoriser(cle: str, entree: Dict[str, Any]) -> None:
         _PROFIL_TOPO_CACHE[cle] = entree
 
 
-def _lire_couches(gpkg_path: Path, gpkg_sha: Optional[str]) -> Dict[str, Any]:
+def _lire_couches(gpkg_path: Path, gpkg_sha: Optional[str], couches) -> Dict[str, Any]:
     """Lit regards + canalisations et construit l'index (sans le graphe)."""
     import geopandas as gpd
-    layers = gpd.list_layers(str(gpkg_path))["name"].tolist()
-    regard_layer = next((l for l in layers if "regard" in l.lower()), "regards")
-    pipe_layer = next((l for l in layers if any(k in l.lower() for k in ["canalisat", "conduit", "pipe", "troncon"]) and "désaffect" not in l.lower() and "desaffect" not in l.lower()), "canalisations")
+
+    from api.services.couches_operation import CouchesNonConfigurees, message_role_absent
+    regard_layer, pipe_layer = couches.nom("regards"), couches.nom("canalisations")
+    for role, nom in (("regards", regard_layer), ("canalisations", pipe_layer)):
+        if not nom:
+            raise CouchesNonConfigurees("profil", None, message_role_absent(role))
     regards = gpd.read_file(str(gpkg_path), layer=regard_layer)
     canalisations = gpd.read_file(str(gpkg_path), layer=pipe_layer)
     return {
@@ -138,10 +144,14 @@ def _lire_couches(gpkg_path: Path, gpkg_sha: Optional[str]) -> Dict[str, Any]:
     }
 
 
-def _entree_index(gpkg_path: Path) -> Dict[str, Any]:
+def _entree_index(gpkg_path: Path, couches) -> Dict[str, Any]:
     """Index regards + canalisations : mémoire, puis disque, puis lecture GPKG."""
+    from src.domain.couches.resolution import HISTORIQUE
+
     from api.core.shared_cache import get_shared_cache
     cle, gpkg_sha = _cle_contenu(gpkg_path)
+    if couches.provenance != HISTORIQUE:  # clés historiques inchangées
+        cle = f"{cle}|couches:{couches.empreinte}"
     with _PROFIL_TOPO_CACHE_LOCK:
         entree = _PROFIL_TOPO_CACHE.get(cle)
     if entree is not None:
@@ -154,7 +164,7 @@ def _entree_index(gpkg_path: Path) -> Dict[str, Any]:
         disque = get_shared_cache("profil_topo", max_items=8)
         entree = disque.get(cle) if gpkg_sha else None
         if entree is None:
-            entree = _lire_couches(gpkg_path, gpkg_sha)
+            entree = _lire_couches(gpkg_path, gpkg_sha, couches)
             if gpkg_sha:
                 disque.put(cle, entree)
         _memoriser(cle, entree)
@@ -170,7 +180,8 @@ def _charger_topo_pour_profil(gpkg_path: Path, avec_graphe: bool = True, db=None
     - `avec_graphe=False` : index seul (recherche, audit des cotes) —
       le graphe n'est ni construit ni chargé.
     """
-    entree = _entree_index(Path(gpkg_path))
+    from api.services.couches_operation import resolution_site
+    entree = _entree_index(Path(gpkg_path), resolution_site(db, proj, gpkg_path))
     G = None
     if avec_graphe:
         from api.services.couches_operation import graphe_org  # P2-44 : couches du projet

@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-12-11 (P3-37 : ouvrage implanté au droit d'un regard = « déjà en place », sans coût de raccordement)
+Date de modification : 2026-12-16 (P2-44 M7 : couches lues selon la configuration du projet)
 Objet : Détection, isolement et traitement des tronçons et ouvrages orphelins
 ================================================================================
 """
@@ -55,12 +55,15 @@ def detecter_ouvrages_orphelins_proches(
     gpkg_path: str,
     cluster_id: Union[int, str],
     rayon_max_m: float = 45.0,
-    G_topo: Optional[Any] = None
+    G_topo: Optional[Any] = None,
+    couches: Optional[Any] = None,
 ) -> Dict[str, Any]:
     """
     Détecte les ouvrages spéciaux, stations de relevage et déversoirs d'orage
     situés à moins de rayon_max_m (45 m par défaut) des regards du cluster sélectionné.
     Exécution spatiale ultra-rapide (< 1 seconde) sans charger le graphe complet de 10 000 nœuds.
+    `couches` (P2-44 M7) : résolution du projet ; None = recherche historique
+    par fragments de nom ; un rôle non affecté n'est jamais lu.
     """
     gpkg_p = Path(gpkg_path)
     if not gpkg_p.exists():
@@ -102,7 +105,7 @@ def detecter_ouvrages_orphelins_proches(
         _sig = (_st.st_mtime, _st.st_size)
     except OSError:
         _sig = None
-    _cle = str(cache_path)
+    _cle = f"{cache_path}|{couches.empreinte if couches is not None else 'historique'}"
     entree = _DETECTION_CACHE.get(_cle)
     if entree is None or entree.get("sig") != _sig:
         entree = {"sig": _sig, "cdata": None, "gdf_r": None, "layers": None,
@@ -159,7 +162,13 @@ def detecter_ouvrages_orphelins_proches(
             return {"cluster_id": cluster_id, "nb_ouvrages_trouves": 0, "ouvrages": []}
     available_layers = entree["layers"]
 
-    r_layers = [l for l in available_layers if "regard" in l.lower()]
+    def _couches_role(role: str, historique: list) -> list:
+        if couches is None:
+            return historique
+        nom = couches.nom(role)
+        return [nom] if nom else []
+
+    r_layers = _couches_role("regards", [l for l in available_layers if "regard" in l.lower()])
     if not r_layers:
         return {"cluster_id": cluster_id, "nb_ouvrages_trouves": 0, "ouvrages": []}
 
@@ -208,9 +217,12 @@ def detecter_ouvrages_orphelins_proches(
 
     # 4. Parcourir les couches d'ouvrages spéciaux candidats
     special_layer_defs = [
-        ("ouvrages_speciaux", "Trop-plein de réseau", "#a855f7", [l for l in available_layers if "ouvrage" in l.lower() and "specia" in l.lower()]),
-        ("station_relevage", "Station de relevage (SR)", "#f97316", [l for l in available_layers if "station" in l.lower()]),
-        ("rejets", "Exutoire / Rejet direct", "#22c55e", [l for l in available_layers if "rejet" in l.lower()]),
+        ("ouvrages_speciaux", "Trop-plein de réseau", "#a855f7", _couches_role(
+            "ouvrages_speciaux", [l for l in available_layers if "ouvrage" in l.lower() and "specia" in l.lower()])),
+        ("station_relevage", "Station de relevage (SR)", "#f97316", _couches_role(
+            "stations_relevage", [l for l in available_layers if "station" in l.lower()])),
+        ("rejets", "Exutoire / Rejet direct", "#22c55e", _couches_role(
+            "rejets", [l for l in available_layers if "rejet" in l.lower()])),
     ]
 
     ouvrages_detectes = []

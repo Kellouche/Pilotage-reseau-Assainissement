@@ -4,7 +4,7 @@ Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-12
-Date de modification : 2026-12-15
+Date de modification : 2026-12-16
 Objet : LOT P1.3/P1.4 — Résolution et validation des apports DWF pour une
         simulation
 
@@ -87,18 +87,19 @@ def empreinte_apports(apports: List[Dict[str, Any]]) -> str:
     return empreinte_apports_dwf(apports or [])
 
 
-def noeuds_du_gpkg(gpkg_path: Any) -> Set[str]:
+def noeuds_du_gpkg(gpkg_path: Any, couches: Any = None) -> Set[str]:
     """
     Ensemble des identifiants de nœuds du GPKG = _clean_node_id(Code) de la
-    couche 'regards'. Utilisé pour la validation stricte P1.4 : un apport
+    couche des regards. Utilisé pour la validation stricte P1.4 : un apport
     est rejeté si son nœud est absent du snapshot réellement simulé.
+    `couches` (P2-44 M7) : résolution du projet ; None = recherche historique.
     """
     import geopandas as gpd
+    from src.domain.couches.resolution import resolution_historique
     from src.domain.moteur_swmm.constants import _clean_node_id
 
     gpkg_path = Path(gpkg_path)
-    layers = gpd.list_layers(str(gpkg_path))["name"].tolist()
-    regard_layer = next((l for l in layers if "regard" in l.lower()), None)
+    regard_layer = (couches or resolution_historique(gpkg_path, "moteur")).nom("regards")
     if not regard_layer:
         return set()
     regards = gpd.read_file(str(gpkg_path), layer=regard_layer,
@@ -178,6 +179,7 @@ def valider_apports_pour_version(
     apports: List[Dict[str, Any]],
     version_meta: Dict[str, Any],
     gpkg_path: Any,
+    couches: Any = None,
 ) -> List[Dict[str, Any]]:
     """
     Valide chaque apport actif contre la version exacte simulée.
@@ -194,7 +196,7 @@ def valider_apports_pour_version(
     noeuds_snapshot: Optional[Set[str]] = None
     if gpkg_path is not None:
         try:
-            noeuds_snapshot = noeuds_du_gpkg(gpkg_path)
+            noeuds_snapshot = noeuds_du_gpkg(gpkg_path, couches)
         except Exception as e:
             logger.warning("Lecture des nœuds du snapshot impossible : %s", e)
             noeuds_snapshot = None
@@ -307,11 +309,16 @@ def preparer_apports_pour_simulation(
     apports_ignores: List[Dict[str, Any]] = []
 
     if apports:
+        # P2-44 M7 : nœuds lus dans la couche des regards du projet.
+        couches_proj = None
+        if gpkg_path:
+            from api.services.couches_operation import resolution_site
+            couches_proj = resolution_site(db, proj, gpkg_path)
         if not dwf_compatibles_seulement:
-            valider_apports_pour_version(apports, version_meta or {}, gpkg_path)
+            valider_apports_pour_version(apports, version_meta or {}, gpkg_path, couches_proj)
         else:
             try:
-                valider_apports_pour_version(apports, version_meta or {}, gpkg_path)
+                valider_apports_pour_version(apports, version_meta or {}, gpkg_path, couches_proj)
             except ApportsDwfIncompatiblesError as e:
                 ids_incompatibles = {d["apport_id"]: d for d in e.details}
                 apports_retenus = [a for a in apports if a.get("id") not in ids_incompatibles]

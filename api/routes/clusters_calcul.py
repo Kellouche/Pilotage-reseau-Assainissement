@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-12-15
+Date de modification : 2026-12-16
 Objet : Moteur de calcul des clusters/bassins : detection, persistance, taches de fond (extrait de routes/clusters.py)
 ================================================================================
 """
@@ -43,11 +43,11 @@ def _calculate_clusters_sync(db: Session, persist: bool = True, chemin_gpkg: Opt
         raise HTTPException(status_code=500, detail=f"Erreur calcul clusters: {str(e)}")
 
 
-def _prechauffer_ouvrages_proches(chemin_gpkg: str, cluster_id: str) -> None:
+def _prechauffer_ouvrages_proches(chemin_gpkg: str, cluster_id: str, couches=None) -> None:
     """Réchauffe le cache de detecter_ouvrages_orphelins_proches (threadpool FastAPI)."""
     try:
         from src.domain.ouvrages_orphelins import detecter_ouvrages_orphelins_proches
-        detecter_ouvrages_orphelins_proches(chemin_gpkg, cluster_id, rayon_max_m=45.0)
+        detecter_ouvrages_orphelins_proches(chemin_gpkg, cluster_id, rayon_max_m=45.0, couches=couches)
     except Exception as e:
         _log_cluster(f"[clusters] Prechauffe ouvrages-proches ignore: {e}", flush=True)
 
