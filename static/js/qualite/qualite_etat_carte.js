@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-11-24
- * Date de modification : 2026-12-11 (P0-19 : état « aucun réseau » sans requêtes 404 ; P2-32 : libellé regards isolés)
+ * Date de modification : 2026-12-16 (P2-44 M6 : message lisible et lien de configuration sur 409 couches_a_configurer)
  * Objet : État global, initialisation carte Leaflet, chargement données et synthèse — extrait de templates/qualite.html (découpage 600 lignes)
  * ================================================================================
  */
@@ -217,9 +217,10 @@ async function chargerDonneesQualite(forceRefresh = false) {
         // A. Synthèse immédiate (KPIs affichés sans attendre la cartographie)
         const respSyn = await promesseSynthese;
         if (!respSyn.ok) {
-            const errPayload = await respSyn.json().catch(() => ({}));
-            const detail = errPayload.detail || `HTTP ${respSyn.status}`;
-            throw new Error(`Erreur synthèse (${detail})`);
+            const d = (await respSyn.json().catch(() => ({}))).detail;  // P2-44 M6 : detail objet (409)
+            const err = new Error(`Erreur synthèse (${(d && d.message) || (typeof d === 'string' && d) || `HTTP ${respSyn.status}`})`);
+            err.couchesAConfigurer = !!(d && d.code === 'couches_a_configurer');
+            throw err;
         }
         currentSynthese = await respSyn.json();
         afficherSynthese(currentSynthese);
@@ -249,7 +250,7 @@ async function chargerDonneesQualite(forceRefresh = false) {
         filtrerEtMettreAJourCarte();
 
     } catch (err) {
-        console.error('[QUALITE] Erreur chargement:', err);
+        (err.couchesAConfigurer ? console.warn : console.error)('[QUALITE] Erreur chargement:', err);
         const ficheEl = document.getElementById('fiche-container');
         if (ficheEl) {
             ficheEl.innerHTML = `
@@ -257,6 +258,7 @@ async function chargerDonneesQualite(forceRefresh = false) {
                     <div style="font-size: 1.5rem; margin-bottom: 8px;">⚠️</div>
                     <h4 style="color: #f87171; margin-bottom: 8px; font-size: 1rem;">Impossible de charger les données qualité</h4>
                     <p style="color: var(--text-muted); font-size: 0.85rem; margin-bottom: 15px;">${err.message}</p>
+                    ${err.couchesAConfigurer ? '<p style="margin-bottom: 15px;"><a href="/" style="color: #7dd3fc;">Configurer les couches du GPKG dans le cockpit (bouton « Couches GPKG »)</a></p>' : ''}
                     <button onclick="chargerDonneesQualite(true)" class="btn-refresh" style="display: inline-flex; margin: 0 auto;">
                         <span>↻</span> Réessayer l'analyse
                     </button>

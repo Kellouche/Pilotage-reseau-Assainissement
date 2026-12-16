@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-12-15
+Date de modification : 2026-12-16
 Objet : Configuration centralisée (pydantic-settings) — P1-10 / P1-13.
         Toutes les variables d'environnement applicatives sont déclarées ici ;
         les secrets acceptent la lecture via `<NOM>_FILE` (fichiers Docker
@@ -73,10 +73,10 @@ class Settings(BaseSettings):
     # Mode démo explicite (LOT P0.1) : repli sur data/demo_reseau.gpkg pour
     # une organisation authentifiée sans projet actif. Jamais par défaut.
     drainpilot_mode_demo_reseau: bool = False
-    # P2-44 (M4) — import accepté même si les noms de couches ne sont pas
-    # reconnus (configuration « à valider »). Désactivé jusqu'à ce que les
-    # modules lisent le résolveur de couches (M5).
-    couches_import_non_bloquant: bool = False
+    # P2-44 : import accepté même si les noms de couches ne sont pas reconnus
+    # (configuration « à valider », fenêtre de configuration ouverte après
+    # l'import). Activé par défaut depuis M6 ; False rétablit le refus.
+    couches_import_non_bloquant: bool = True
     sql_echo: bool = False
 
     # ------------------------------------------------------------------- db
