@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-12-07
-Date de modification : 2026-12-07
+Date de modification : 2026-12-16
 Objet : Tests du mapping sémantique des colonnes GPKG — proposition
         automatique, persistance du choix utilisateur, résolution pour
         les consommateurs (profondeur radier : Profondeur vs PROFRADI).
@@ -154,6 +154,39 @@ def test_mapping_put_puis_relecture(auth_headers):
     c2 = next(c for c in data2["couches"] if c["nom"] == couche["nom"])
     assert c2["themes"]["id"]["colonne"] == colonnes[0]
     assert c2["themes"]["id"]["choix_utilisateur"] is True
+
+
+def test_mapping_non_mappe_memorise(auth_headers):
+    """P3-54 (retour du propriétaire) : « (non mappé) » choisi pour un champ
+    détecté est mémorisé ; la relecture ne reprend pas la proposition."""
+    client = TestClient(app)
+    data = client.get("/api/v1/network/mapping-colonnes", headers=auth_headers).json()
+    couche, theme = next((c, cle) for c in data["couches"]
+                         for cle, t in c["themes"].items() if t.get("colonne"))
+    propose = couche["themes"][theme]["colonne"]
+    payload = {"couches": {couche["nom"]: {theme: None}},
+               "meta": {"projection": data["projection_detectee"], "unite": "m"}}
+    put = client.put("/api/v1/network/mapping-colonnes", headers=auth_headers, json=payload)
+    assert put.json()["statut"] == "ok"
+    data2 = client.get("/api/v1/network/mapping-colonnes", headers=auth_headers).json()
+    t2 = next(c for c in data2["couches"] if c["nom"] == couche["nom"])["themes"][theme]
+    assert t2["colonne"] is None and t2["choix_utilisateur"] is True
+    assert t2["propose"] == propose  # la proposition reste visible
+
+
+def test_resoudre_colonne_theme_non_mappe(tmp_path):
+    """Un « non mappé » enregistré n'alimente aucun calcul, même si une
+    proposition sûre existe."""
+    from api.services.mapping_colonnes_service import (
+        enregistrer_mapping_colonnes,
+        resoudre_colonne_theme,
+    )
+    gpkg = tmp_path / "golden.gpkg"
+    shutil.copy2(Path(__file__).parent / "data" / "golden_dataset" / "golden_network.gpkg", gpkg)
+    assert resoudre_colonne_theme(str(gpkg), "canalisations", "prof_amont") == "PROF_FE_AM"
+    enregistrer_mapping_colonnes(str(gpkg), {"couches": {"canalisations": {"prof_amont": None}},
+                                             "meta": {"unite": "m"}})
+    assert resoudre_colonne_theme(str(gpkg), "canalisations", "prof_amont") is None
 
 
 def test_mapping_put_colonne_inexistante_refusee(auth_headers):

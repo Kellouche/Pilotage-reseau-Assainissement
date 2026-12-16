@@ -192,8 +192,10 @@
         btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Enregistrement...';
         try {
             const couches = {};
+            // P3-54 : « (non mappé) » est envoyé (null) pour être mémorisé,
+            // sinon le serveur reprenait la colonne proposée.
             Object.entries(_choix).forEach(([nom, themes]) => Object.entries(themes).forEach(([theme, col]) => {
-                if (col) (couches[nom] = couches[nom] || {})[theme] = col;
+                (couches[nom] = couches[nom] || {})[theme] = col || null;
             }));
             const res = await _put({ couches: couches, meta: { projection: _reglages.projection, unite: _reglages.unite } });
             if (res && res.statut === 'ok') {
