@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-12-15
-Date de modification : 2026-12-15
+Date de modification : 2026-12-16
 Objet : P2-44 (M5a) — résolution des couches transmise aux modules selon
         l'opération demandée (arbitrages du propriétaire du 2026-12-15) :
         - seule une configuration `valide` ou `migre_auto`, établie sur le
@@ -17,6 +17,9 @@ Objet : P2-44 (M5a) — résolution des couches transmise aux modules selon
         aucune configuration n'est jamais recherchée par chemin ou SHA.
         M5b : la carte n'est jamais bloquée (resolution_carte) ; la qualité
         résout le projet actif de l'organisation (couches_qualite).
+        Correctif D1 (épreuves) : un refus dû à un avertissement de la
+        validation (colonnes d'extrémités) porte ce message, pas l'invite
+        générique à configurer les couches.
 ================================================================================
 """
 import logging
@@ -72,9 +75,12 @@ def resolution_pour_operation(db, project, gpkg_path, operation: str
         if not configuration_perimee(cfg, signature_schema(inventaire)):
             rapport = valider(cfg["roles"], inventaire)
             if not rapport.operations.get(operation, False):
-                raise CouchesNonConfigurees(operation, statut, _message(
-                    operation, "la configuration des couches ne couvre pas cette opération ou présente "
-                    "des anomalies."))
+                motif = next((a.message for a in rapport.avertissements
+                              if a.code == "extremites_non_lues"), None) if not rapport.anomalies else None
+                raise CouchesNonConfigurees(operation, statut, (
+                    f"Opération « {operation} » impossible. {motif}" if motif else _message(
+                        operation, "la configuration des couches ne couvre pas cette opération ou "
+                        "présente des anomalies.")))
             return resolution_depuis_config(gpkg, cfg, resoudre_colonne_theme), {"statut": statut}
         statut = "perimee"
     try:

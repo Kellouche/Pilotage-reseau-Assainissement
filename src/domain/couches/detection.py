@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-12-15
-Date de modification : 2026-12-15
+Date de modification : 2026-12-16
 Objet : P2-44 (M1) — détection multicritère de la couche physique tenant
         chaque rôle fonctionnel : nom (FR/EN), géométrie (éliminatoire),
         champs requis (mapping de colonnes existant, réutilisé), relations
@@ -71,13 +71,18 @@ class DetectionRole:
 
 def score_nom(nom: str, role: RoleCouche) -> float:
     """1 si le nom contient un mot-clé du rôle, 0,5 s'il évoque une couche
-    désaffectée, 0 sinon (ou si une exclusion du rôle apparaît)."""
+    désaffectée ou ne contient que des mots-clés faibles (trop génériques
+    pour fonder une détection certaine), 0 sinon (ou si une exclusion du
+    rôle apparaît)."""
     n = normaliser_nom(nom)
     if any(e in n for e in role.exclusions):
         return 0.0
-    if not any(m in n for m in role.mots_cles):
+    trouves = [m for m in role.mots_cles if m in n]
+    if not trouves:
         return 0.0
-    return 0.5 if any(d in n for d in _DESAFFECT) else 1.0
+    if any(d in n for d in _DESAFFECT) or all(m in role.mots_cles_faibles for m in trouves):
+        return 0.5
+    return 1.0
 
 
 def champs_proposes(couche: CoucheInventaire) -> Dict[str, Dict]:
