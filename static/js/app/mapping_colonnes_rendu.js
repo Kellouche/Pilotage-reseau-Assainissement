@@ -40,7 +40,7 @@
     function etatChamp(t, choix) {
         const modifie = choix !== (t.colonne || '');
         if (modifie) return { texte: choix ? 'modifié' : 'retiré', couleur: BLEU, aVerifier: false };
-        if (!t.colonne) return { texte: 'non mappé', couleur: GRIS, aVerifier: false };
+        if (!t.colonne) return { texte: t.choix_utilisateur ? 'non mappé (votre choix)' : 'non mappé', couleur: GRIS, aVerifier: false };
         if (t.choix_utilisateur) return { texte: 'votre choix', couleur: BLEU, aVerifier: false };
         if (t.confiance === 'haute') return { texte: 'détecté', couleur: VERT, aVerifier: false };
         if (t.confiance === 'moyenne') return { texte: 'détecté, à confirmer', couleur: AMBRE, aVerifier: false };
