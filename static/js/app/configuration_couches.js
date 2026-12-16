@@ -23,6 +23,7 @@
     let _modal = null;
     let _occupe = false;
     let _auditEnAttente = false;  // audit qualité proposé après la validation d'un import
+    let _auditApresFermeture = false;  // proposition reportée : la fenêtre était ouverte
 
     function _token() {
         return localStorage.getItem('swmm_access_token');
@@ -150,6 +151,17 @@
 
     function fermer() {
         if (_modal) _modal.style.display = 'none';
+        if (_auditApresFermeture) {
+            _auditApresFermeture = false;
+            setTimeout(_proposerAudit, 300);
+        }
+    }
+
+    // Jamais de proposition d'audit sous la fenêtre des couches (elle la
+    // masquerait et la rendrait inaccessible) : report à sa fermeture.
+    function _proposerAudit() {
+        if (_modal && _modal.style.display === 'flex') { _auditApresFermeture = true; return; }
+        if (typeof window.proposerAuditQualiteApresChargement === 'function') window.proposerAuditQualiteApresChargement();
     }
 
     function _erreur(r) {
@@ -225,9 +237,9 @@
                 _message('Configuration validée : la carte, la qualité, la simulation et l\'export utilisent ces couches.', '#34d399');
             }
             if (typeof window.chargerDonneesInitiales === 'function') window.chargerDonneesInitiales();
-            if (_auditEnAttente && typeof window.proposerAuditQualiteApresChargement === 'function') {
+            if (_auditEnAttente) {
                 _auditEnAttente = false;
-                setTimeout(window.proposerAuditQualiteApresChargement, 1500);
+                setTimeout(_proposerAudit, 1500);
             }
         } finally {
             _occuper(false);
