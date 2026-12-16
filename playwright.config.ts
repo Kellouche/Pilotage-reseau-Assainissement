@@ -5,6 +5,10 @@ const isWindows = process.platform === 'win32';
 export default defineConfig({
   testDir: './e2e',
   timeout: 30000,
+  // CI : un seul worker. Les simulations s'exécutent dans le processus de
+  // l'API (CELERY_TASK_ALWAYS_EAGER) et pyswmm n'en accepte qu'une à la fois
+  // (MultiSimulationError) : deux specs qui simulent en parallèle se percutent.
+  workers: process.env.CI ? 1 : undefined,
   use: {
     baseURL: process.env.E2E_BASE_URL || 'http://127.0.0.1:5004',
     viewport: { width: 1280, height: 720 },
