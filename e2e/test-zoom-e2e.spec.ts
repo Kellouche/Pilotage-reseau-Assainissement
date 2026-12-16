@@ -3,20 +3,20 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-11-30
- * Date de modification : 2026-12-10
+ * Date de modification : 2026-12-16
  * Objet : e2e — la sélection d'un bassin dans le panneau latéral cadre la
  *         carte sur l'emprise de ce bassin et met à jour la pastille topbar.
  * ================================================================================
  */
 import { test, expect } from '@playwright/test';
-import { ouvrirCockpit, premierBassin } from './helpers';
+import { choisirBassin, ouvrirCockpit, premierBassin } from './helpers';
 
 test('sélectionner un bassin cadre la carte sur son emprise', async ({ page, request }) => {
   const erreursJs = await ouvrirCockpit(page, request);
   const bassin = await premierBassin(page);
   const nomBassin = (await page.locator(`#bassin-select option[value="${bassin}"]`).innerText()).split(' (')[0];
 
-  await page.selectOption('#bassin-select', bassin);
+  await choisirBassin(page, bassin);
   await expect(page.locator('#topbar-bassin-pill')).toContainText(nomBassin);
 
   // L'emprise du bassin est connue et entièrement visible à l'écran.

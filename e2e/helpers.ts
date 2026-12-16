@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-11-30
- * Date de modification : 2026-12-11
+ * Date de modification : 2026-12-16
  * Objet : Helpers e2e Playwright — session provisionnée, réseau versionné,
  *         parcours cockpit réel (Ouvrir le projet → bassin → Simuler → résultats),
  *         capture du rapport imprimable. Aucun jeton ni chemin machine en dur :
@@ -103,6 +103,17 @@ export function urlDeBase(): string {
   return (test.info().project.use.baseURL as string) || 'http://127.0.0.1:5002';
 }
 
+/**
+ * Choisit un bassin dans la liste du panneau latéral. Le groupe « 2. Hydrologie
+ * et surfaces » est replié par défaut (P3-50) : il est d'abord déplié, comme le
+ * ferait l'utilisateur.
+ */
+export async function choisirBassin(page: Page, bassin: string): Promise<void> {
+  await page.evaluate(() => (window as unknown as { deplierVoletSidebar(n: string): void })
+    .deplierVoletSidebar('hydrologie'));
+  await page.selectOption('#bassin-select', bassin);
+}
+
 /** Valeur du premier bassin sectorisé de #bassin-select. */
 export async function premierBassin(page: Page): Promise<string> {
   const valeurs = await page.locator('#bassin-select option').evaluateAll(
@@ -122,7 +133,7 @@ async function attendreStation(page: Page): Promise<void> {
  * pastille bassin (topbar → « Simuler »), comme dans l'interface.
  */
 export async function ouvrirModaleSimulation(page: Page, bassin: string): Promise<void> {
-  await page.selectOption('#bassin-select', bassin);
+  await choisirBassin(page, bassin);
   await expect(page.locator('#topbar-bassin-pill')).not.toContainText('Tous les bassins');
   await page.locator('#topbar-bassin-pill').click();
   await page.locator('#topbar-bassin-dropdown button', { hasText: /^\s*Simuler\s*$/ }).click();
