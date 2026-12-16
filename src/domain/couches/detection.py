@@ -11,6 +11,11 @@ Objet : P2-44 (M1) — détection multicritère de la couche physique tenant
         Niveaux certaine / probable / incertaine / manquante ; une couche
         incertaine n'est jamais affectée automatiquement. Le résultat ne
         dépend pas de l'ordre physique des couches (tri par score puis nom).
+        Correctif D4 (épreuves) : pour une couche dont le nom désigne déjà
+        le rôle, un champ requis est acquis quand elle porte une colonne que
+        le moteur lit pour lui (Rejets avec CODE et NOM n'est plus « probable »
+        à cause de colonnes d'identifiant rivales). Sans nom reconnu, rien ne
+        change : les couches anonymes ne gagnent aucun point.
 ================================================================================
 """
 from dataclasses import dataclass, field
@@ -90,14 +95,22 @@ def champs_proposes(couche: CoucheInventaire) -> Dict[str, Dict]:
     return proposer_mapping_couche(couche.nom, couche.geometrie, list(couche.champs), couche.types)
 
 
-def score_champs(role: RoleCouche, proposition: Dict[str, Dict]) -> Optional[float]:
-    """Part des thèmes requis trouvés (basse confiance = demi-point) ; None
-    si le rôle n'exige aucun champ."""
+def score_champs(role: RoleCouche, proposition: Dict[str, Dict],
+                 colonnes: Iterable[str] = ()) -> Optional[float]:
+    """Part des thèmes requis trouvés (basse confiance = demi-point) ; un
+    thème est acquis si la couche porte une colonne que le moteur lit pour
+    lui (champs_moteur), quelle que soit l'ambiguïté du mapping. None si le
+    rôle n'exige aucun champ."""
     if not role.themes_requis:
         return None
-    total = sum(_VALEUR_CONFIANCE.get((proposition.get(t) or {}).get("confiance"), 0.0)
-                for t in role.themes_requis)
-    return total / len(role.themes_requis)
+    presentes = set(colonnes)
+
+    def valeur(theme: str) -> float:
+        if presentes & set(role.champs_moteur.get(theme, ())):
+            return 1.0
+        return _VALEUR_CONFIANCE.get((proposition.get(theme) or {}).get("confiance"), 0.0)
+
+    return sum(valeur(t) for t in role.themes_requis) / len(role.themes_requis)
 
 
 def _texte_id(v) -> str:
@@ -169,8 +182,11 @@ def _relations(gpkg_path: Path, couches: List[CoucheInventaire],
 
 def _criteres(role: RoleCouche, c: CoucheInventaire, prop: Dict[str, Dict],
               ids_points: Dict[str, Set[str]], extremites: Dict[str, Set[str]]) -> Dict[str, Optional[float]]:
-    criteres: Dict[str, Optional[float]] = {"nom": score_nom(c.nom, role),
-                                            "champs": score_champs(role, prop), "relations": None}
+    nom = score_nom(c.nom, role)
+    # Colonnes lues par le moteur : confirmation d'un nom reconnu seulement.
+    confirmees = c.champs if nom == 1.0 else ()
+    criteres: Dict[str, Optional[float]] = {"nom": nom, "champs": score_champs(role, prop, confirmees),
+                                            "relations": None}
     if role.code == "canalisations":
         tous_noeuds = set().union(*ids_points.values()) if ids_points else set()
         criteres["relations"] = _taux(extremites.get(c.nom, set()), tous_noeuds)
