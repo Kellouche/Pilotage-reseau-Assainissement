@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-12-15
+Date de modification : 2026-12-16
 Objet : Outil d'analyse qualité et de validation des couches GeoPackage
         (P2-44 M5b : couches choisies par src/analyse_qualite_couches.py)
 ================================================================================
@@ -156,7 +156,7 @@ def analyser_qualite_gpkg(gpkg_path: Path, project_name: str = "Projet Actif",
     conventions_gpkg = None
     try:
         from src.domain.topologie.decouverte_conventions import obtenir_conventions
-        conventions_gpkg = obtenir_conventions(gpkg_path)
+        conventions_gpkg = obtenir_conventions(gpkg_path, couches)  # P2-44 M7
     except Exception:
         conventions_gpkg = None
 

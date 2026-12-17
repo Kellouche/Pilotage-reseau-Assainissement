@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-12-15
+Date de modification : 2026-12-16
 Objet : Compilation et assemblage du modèle hydrodynamique au format standard EPA SWMM 5.2 (.INP)
 ================================================================================
 """
@@ -325,7 +325,7 @@ def assembler_modele_inp_impl(
     conventions_inp = None
     try:
         from src.domain.topologie.decouverte_conventions import obtenir_conventions
-        conventions_inp = obtenir_conventions(gpkg_path)
+        conventions_inp = obtenir_conventions(gpkg_path, couches)  # P2-44 M7
     except Exception:
         conventions_inp = None
 

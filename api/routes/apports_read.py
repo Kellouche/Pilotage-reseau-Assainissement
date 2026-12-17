@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-12-15
+Date de modification : 2026-12-16
 Objet : Endpoints lecture des apports DWF : profils, liste, noeuds, a-reconcilier, historique (extrait de routes/apports.py)
 ================================================================================
 """
@@ -25,6 +25,7 @@ from api.routes.apports import (
     _natural_sort_key,
     _noeuds_cluster_gpkg,
     _noeuds_connectes_gpkg,
+    _noeuds_connectes_gpkg_projet,
     _resoudre_projet,
 )
 from api.schemas import (
@@ -129,14 +130,15 @@ def lister_noeuds_disponibles(
         except GpkgSimulationError:
             raise HTTPException(status_code=404, detail="Ressource introuvable")
         gpkg_path = Path(snap_ctx["path"])
-        layers = gpd.list_layers(str(gpkg_path))["name"].tolist()
-        regard_layer = next((l for l in layers if "regard" in l.lower()), None)
+        from api.services.couches_operation import message_role_absent, resolution_site
+        couches = resolution_site(db, proj, gpkg_path)
+        regard_layer = couches.nom("regards")
         if not regard_layer:
-            raise HTTPException(status_code=422, detail="Couche 'regards' absente du snapshot.")
+            raise HTTPException(status_code=422, detail=message_role_absent("regards"))
         regards = gpd.read_file(str(gpkg_path), layer=regard_layer, columns=["Code"])
         from src.domain.moteur_swmm.constants import _clean_node_id
         tous_noeuds = {_clean_node_id(c) for c in regards.get("Code", [])} - {""}
-        connectes = _noeuds_connectes_gpkg(gpkg_path)
+        connectes = _noeuds_connectes_gpkg(gpkg_path, couches)
         selection = (tous_noeuds & connectes) if (connectes_seulement and connectes) else set(tous_noeuds)
         if cluster_id:
             c_nodes = _noeuds_cluster_gpkg(gpkg_path, cluster_id, db, proj)
@@ -154,7 +156,7 @@ def lister_noeuds_disponibles(
         }
 
     tous_noeuds, gpkg_path, version_meta = _contexte_noeuds(db, proj)
-    connectes = _noeuds_connectes_gpkg(gpkg_path)
+    connectes = _noeuds_connectes_gpkg_projet(db, proj, gpkg_path)
     selection = (tous_noeuds & connectes) if (connectes_seulement and connectes) else set(tous_noeuds)
     if cluster_id:
         c_nodes = _noeuds_cluster_gpkg(gpkg_path, cluster_id, db, proj)
@@ -258,7 +260,9 @@ def lister_apports_a_reconcilier(
             valider_apports_pour_version,
         )
         try:
-            valider_apports_pour_version(apports, version_meta, gpkg_path)
+            from api.services.couches_operation import resolution_site
+            valider_apports_pour_version(apports, version_meta, gpkg_path,
+                                         resolution_site(db, proj, gpkg_path))
         except ApportsDwfIncompatiblesError as e:
             incompatibles = e.details
 

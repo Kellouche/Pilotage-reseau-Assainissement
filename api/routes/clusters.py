@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-12-15
+Date de modification : 2026-12-16
 Objet : Endpoints de sectorisation, détection de bassins et sous-bassins
 ================================================================================
 """
@@ -478,8 +478,10 @@ def recalculate_all_clusters(
         _premier_cluster = ((result.get("resultats") or [{}])[0]
                             .get("cluster", {}) or {}).get("id")
         if _premier_cluster is not None:
+            from api.services.couches_operation import resolution_site  # P2-44 M7
             background_tasks.add_task(
-                _prechauffer_ouvrages_proches, chemin_gpkg, str(_premier_cluster))
+                _prechauffer_ouvrages_proches, chemin_gpkg, str(_premier_cluster),
+                resolution_site(db, project, chemin_gpkg))
     except Exception:
         pass
     return result
@@ -575,7 +577,10 @@ def get_cluster_ouvrages_proches(
     chemin = _trouver_chemin_gpkg(db, org_id=ctx.org_id)
     if not chemin:
         raise HTTPException(status_code=404, detail="Ressource introuvable")
-    return detecter_ouvrages_orphelins_proches(chemin, cluster_id, rayon_max_m=rayon_m)
+    from api.services.couches_operation import resolution_site_org  # P2-44 M7
+    return detecter_ouvrages_orphelins_proches(
+        chemin, cluster_id, rayon_max_m=rayon_m,
+        couches=resolution_site_org(db, ctx.org_id, chemin))
 
 
 # ---------------------------------------------------------------------------

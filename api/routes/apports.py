@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-12-15
+Date de modification : 2026-12-16
 Objet : LOT P1.2 — API CRUD des apports de temps sec (DWF)
 
 Isolation stricte org/projet (stealth 404), validation des nœuds contre le
@@ -80,13 +80,12 @@ def _contexte_noeuds(db: Session, proj: Project):
             detail="Réseau GeoPackage indisponible pour ce projet : "
                    "la validation des nœuds est impossible.")
     try:
-        layers = gpd.list_layers(str(gpkg_path))["name"].tolist()
-        regard_layer = next(
-            (l for l in layers if "regard" in l.lower()), None)
+        from api.services.couches_operation import message_role_absent, resolution_site
+        regard_layer = resolution_site(db, proj, gpkg_path).nom("regards")  # P2-44 M7
         if not regard_layer:
             raise HTTPException(
                 status_code=422,
-                detail="Couche 'regards' absente du GeoPackage du projet.")
+                detail=message_role_absent("regards"))
         regards = gpd.read_file(str(gpkg_path), layer=regard_layer,
                                 columns=["Code"])
     except HTTPException:
@@ -108,12 +107,17 @@ def _natural_sort_key(s: Any) -> list:
     return [int(text) if text.isdigit() else text.lower() for text in re.split(r'(\d+)', str(s))]
 
 
-def _noeuds_connectes_gpkg(gpkg_path: Path) -> Set[str]:
+def _noeuds_connectes_gpkg_projet(db: Session, proj: Project, gpkg_path: Path) -> Set[str]:
+    """Nœuds raccordés, lus dans la couche des canalisations du projet (P2-44 M7)."""
+    from api.services.couches_operation import resolution_site
+    return _noeuds_connectes_gpkg(gpkg_path, resolution_site(db, proj, gpkg_path))
+
+
+def _noeuds_connectes_gpkg(gpkg_path: Path, couches) -> Set[str]:
     """Extrait l'ensemble des identifiants de nœuds connectés à au moins une canalisation."""
     from src.domain.moteur_swmm.constants import _clean_node_id
     try:
-        layers = gpd.list_layers(str(gpkg_path))["name"].tolist()
-        canal_layer = next((l for l in layers if any(k in l.lower() for k in ("canal", "troncon", "pipe"))), None)
+        canal_layer = couches.nom("canalisations")
         if not canal_layer:
             return set()
         gdf_c = gpd.read_file(str(gpkg_path), layer=canal_layer)
@@ -329,7 +333,7 @@ def _valider_noeud(db: Session, proj: Project, node_id: str) -> str:
         raise HTTPException(
             status_code=422,
             detail=f"Nœud '{nid}' inexistant dans le réseau du projet.")
-    connectes = _noeuds_connectes_gpkg(gpkg_path)
+    connectes = _noeuds_connectes_gpkg_projet(db, proj, gpkg_path)
     if connectes and nid not in connectes:
         raise HTTPException(
             status_code=422,
@@ -355,7 +359,7 @@ def _valider_noeud_et_version(db: Session, proj: Project, node_id: str):
         raise HTTPException(
             status_code=422,
             detail=f"Nœud '{nid}' inexistant dans le réseau du projet.")
-    connectes = _noeuds_connectes_gpkg(gpkg_path)
+    connectes = _noeuds_connectes_gpkg_projet(db, proj, gpkg_path)
     if connectes and nid not in connectes:
         raise HTTPException(
             status_code=422,

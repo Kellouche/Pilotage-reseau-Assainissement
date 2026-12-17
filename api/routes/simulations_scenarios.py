@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-12-12
+Date de modification : 2026-12-16
 Objet : Endpoints scénarios de pluie, référentiels pluviométriques, BMS et ouvrages proches (extraits de simulations.py).
 ================================================================================
 """
@@ -211,4 +211,7 @@ def get_simulation_ouvrages_proches(
     if not gpkg_path or not gpkg_path.exists():
         raise HTTPException(status_code=404, detail="Réseau hydraulique introuvable pour ce projet.")
 
-    return detecter_ouvrages_orphelins_proches(str(gpkg_path), cluster_id, rayon_max_m=rayon_m)
+    from api.services.couches_operation import resolution_site  # P2-44 M7
+    return detecter_ouvrages_orphelins_proches(
+        str(gpkg_path), cluster_id, rayon_max_m=rayon_m,
+        couches=resolution_site(db, proj, gpkg_path))

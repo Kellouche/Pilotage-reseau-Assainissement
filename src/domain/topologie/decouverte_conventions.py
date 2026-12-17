@@ -427,8 +427,9 @@ def _conventions_db_ecrire(cle: Optional[str], conventions: Dict[str, Any]) -> N
 # Découverte depuis un GeoPackage (index de nœuds + extrémités complets)
 # ---------------------------------------------------------------------------
 
-def _index_noeuds_depuis_gpkg(gpkg_path: Path) -> Tuple[Dict[str, Tuple[float, float]], Any]:
-    """Construit l'index {nid: (x,y)} en CRS métrique depuis les couches de nœuds."""
+def _index_noeuds_depuis_gpkg(gpkg_path: Path, couches: Any = None) -> Tuple[Dict[str, Tuple[float, float]], Any]:
+    """Construit l'index {nid: (x,y)} en CRS métrique depuis les couches de nœuds.
+    `couches` (P2-44 M7) : couches affectées aux rôles ; None = fragments de nom."""
     import geopandas as gpd
     from src.infrastructure.config import TARGET_CRS
 
@@ -469,10 +470,10 @@ def _index_noeuds_depuis_gpkg(gpkg_path: Path) -> Tuple[Dict[str, Tuple[float, f
             except Exception:
                 continue
 
-    for mots in (["regard"], ["rejet", "outfall", "exutoire"],
-                 ["station", "pompage", "relevage"], ["step", "epuration"],
-                 ["ouvrage"]):
-        lyr = _couche(mots)
+    for role, mots in (("regards", ["regard"]), ("rejets", ["rejet", "outfall", "exutoire"]),
+                       ("stations_relevage", ["station", "pompage", "relevage"]),
+                       ("step", ["step", "epuration"]), ("ouvrages_speciaux", ["ouvrage"])):
+        lyr = couches.nom(role) if couches is not None else _couche(mots)
         if lyr:
             try:
                 _ajouter(gpd.read_file(str(gpkg_path), layer=lyr))
@@ -510,11 +511,11 @@ def _extremites_conduites(gdf: Any) -> List[Tuple[str, Optional[Tuple[float, flo
     return out
 
 
-def _decouvrir_depuis_gpkg(gpkg_path: Path) -> Dict[str, Any]:
+def _decouvrir_depuis_gpkg(gpkg_path: Path, couches: Any = None) -> Dict[str, Any]:
     """Découverte complète : index de nœuds + extrémités -> conventions."""
     import geopandas as gpd
 
-    noeuds, layers = _index_noeuds_depuis_gpkg(gpkg_path)
+    noeuds, layers = _index_noeuds_depuis_gpkg(gpkg_path, couches)
     if not noeuds:
         return conventions_par_defaut()
 
@@ -528,8 +529,8 @@ def _decouvrir_depuis_gpkg(gpkg_path: Path) -> Dict[str, Any]:
                 return nom
         return None
 
-    lyr_cana = _couche(["canalisat", "conduit", "pipe", "troncon"],
-                       ["désaffect", "desaffect"])
+    lyr_cana = (couches.nom("canalisations") if couches is not None
+                else _couche(["canalisat", "conduit", "pipe", "troncon"], ["désaffect", "desaffect"]))
     if not lyr_cana:
         return conventions_par_defaut()
     try:
@@ -560,18 +561,25 @@ def _decouvrir_depuis_gpkg(gpkg_path: Path) -> Dict[str, Any]:
     return decouvrir_conventions(noeuds, echecs)
 
 
-def obtenir_conventions(gpkg_path: Any) -> Dict[str, Any]:
-    """
-    Point d'entrée unique : retourne les conventions du GeoPackage,
-    depuis le cache partagé (base) puis le cache fichier local si valide,
-    sinon les découvre et les persiste dans les deux niveaux.
-    Ne lève jamais d'exception (repli sur les défauts).
-    """
+def obtenir_conventions(gpkg_path: Any, couches: Any = None) -> Dict[str, Any]:
+    """Point d'entrée unique : conventions du GeoPackage depuis le cache
+    partagé (base) puis le cache fichier local, sinon découverte persistée
+    dans les deux niveaux. Ne lève jamais d'exception (repli sur les défauts).
+    `couches` (P2-44 M7) : configuration validée ; la découverte lit les couches
+    affectées, le mappage entre dans la clé partagée, le cache fichier est ignoré."""
     try:
         p = Path(gpkg_path)
         if not p.exists():
             return conventions_par_defaut()
         cle = _cle_contenu(p)
+        if couches is not None and getattr(couches, "provenance", "historique") != "historique":
+            cle = f"{cle}|couches:{couches.empreinte}" if cle else None
+            partage = _conventions_db_lire(cle)
+            if partage:
+                return partage
+            conv = _decouvrir_depuis_gpkg(p, couches)
+            _conventions_db_ecrire(cle, conv)
+            return conv
         partage = _conventions_db_lire(cle)
         if partage:
             return partage

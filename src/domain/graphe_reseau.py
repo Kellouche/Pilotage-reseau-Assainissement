@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-12-15
+Date de modification : 2026-12-16
 Objet : Modélisation du réseau d'assainissement sous forme de graphe orienté (NetworkX)
 ================================================================================
 """
@@ -454,7 +454,7 @@ def construire_graphe(chemin_gpkg: str = None, couches=None) -> nx.DiGraph:
     conventions = None
     try:
         from src.domain.topologie.decouverte_conventions import obtenir_conventions
-        conventions = obtenir_conventions(chemin_gpkg)
+        conventions = obtenir_conventions(chemin_gpkg, couches)  # P2-44 M7
     except Exception:
         conventions = None
 

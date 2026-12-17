@@ -258,6 +258,15 @@ def extraire_par_pochoir(
     # ---------------------------------------------------------------
     if inclure_reseau and gpkg_path is not None:
         couches = gpd.list_layers(str(gpkg_path))["name"].tolist()
+        # P2-44 M7 : une couche affectée à un rôle par la configuration du
+        # projet est extraite sous le nom de ce rôle (Calque_P1 -> regards),
+        # pour que l'extrait reste lisible sans nouvelle configuration.
+        from src.domain.couches.resolution import HISTORIQUE
+
+        from api.services.couches_operation import resolution_site
+        resolution = resolution_site(db, projet, gpkg_path)
+        role_par_couche = ({a.couche: role for role, a in resolution.affectations.items()}
+                           if resolution.provenance != HISTORIQUE else {})
         for layer_name in couches:
             try:
                 gdf = gpd.read_file(str(gpkg_path), layer=layer_name)
@@ -268,7 +277,7 @@ def extraire_par_pochoir(
                 continue  # table non spatiale (log_*) — pas de géométrie
             gdf = _gdf_en_crs(gdf, crs_sortie)
             extrait = _filtrer(gdf, pochoir_sortie)
-            theme = _theme_reseau(layer_name)
+            theme = role_par_couche.get(layer_name) or _theme_reseau(layer_name)
             cle_stat = f"reseau_{theme}"
             stats[cle_stat] = stats.get(cle_stat, 0) + len(extrait)
             if len(extrait):
