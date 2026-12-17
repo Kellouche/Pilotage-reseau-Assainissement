@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-11-27
+Date de modification : 2026-12-12
 Objet : Étapes finales de génération des sections .INP (extrait verbatim de
          src/domain/moteur_swmm/sections_inp.py)
 ================================================================================
@@ -347,7 +347,10 @@ def _construire_meta_inp(ctx):
         "bms_info": scen.get("bms_metadata"),
         "apports_dwf": apports_meta,
         "apports_dwf_ignores": apports_ignores,
-        "raccordements_orphelins": [item[0] for item in racc_orph_valides],
+        "raccordements_orphelins": [
+            {**item[0], "id_conduite_virtuelle": f"C_RACC_{item[4]}_{item[5]}"}
+            for item in racc_orph_valides
+        ],
         "refoulements_traites": refoulements_traites,
         "raccordements_spatiaux": raccordements_spatiaux,
         "sections_rectangulaires": sections_rectangulaires,
@@ -554,3 +557,24 @@ def _calculer_pas_raingage(ctx):
     except Exception:
         pass
     return interval_raingage
+
+
+def _ecrire_tags_virtuels(lines, racc_orph_valides):
+    """
+    P2-36 : marque VIRTUEL les raccordements d'ouvrages proches (hypothèses
+    de simulation) dans la section [TAGS], pour que la réimportation ne les
+    matérialise pas comme éléments du réseau.
+    Format SWMM : Node <id> VIRTUEL / Link <id> VIRTUEL.
+    """
+    tags = []
+    for item in racc_orph_valides or ():
+        out_orph_name, ouv_id, r_seq = item[1], item[4], item[5]
+        tags.append(("Node", out_orph_name))
+        tags.append(("Link", f"C_RACC_{ouv_id}_{r_seq}"))
+    if not tags:
+        return
+    lines.append("[TAGS]")
+    lines.append(";;Type   Name             Tag")
+    for type_tag, nom_tag in tags:
+        lines.append(f"{type_tag:<8} {nom_tag:<16} VIRTUEL")
+    lines.append("")

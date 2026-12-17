@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-12-01
- * Date de modification : 2026-12-02
+ * Date de modification : 2026-12-12
  * Objet : Suivi asynchrone des simulations SWMM (LOT P1-39).
  *
  * POST /simulations/run renvoie 202 + job_id : ce module interroge
@@ -272,6 +272,36 @@
                 }
             }
         }
+    };
+
+    /**
+     * P3-49 — tant que POST /simulations/run est en vol (mode eager de
+     * développement : le job_id n'est connu qu'à la fin), sonde le job de
+     * simulation en cours de l'organisation pour afficher ses étapes
+     * réelles. S'efface dès que le suivi async (202 reçu) prend le relais.
+     * Renvoie la fonction d'arrêt.
+     */
+    window.sonderJobSimulationEnVol = function (ui) {
+        var actif = true;
+        async function sonder() {
+            if (!actif || window._asyncJobEnCours) return;
+            try {
+                var jr = await fetch('/api/v1/jobs?status=running&limit=20',
+                    { headers: _headersAuth(), credentials: 'include' });
+                if (jr.ok && actif && !window._asyncJobEnCours) {
+                    var jobs = await jr.json();
+                    var j = (Array.isArray(jobs) ? jobs : [])
+                        .filter(function (x) { return x && x.job_type === 'simulation_swmm'; })
+                        .sort(function (a, b) {
+                            return String(b.created_at || '').localeCompare(String(a.created_at || ''));
+                        })[0];
+                    if (j) _majProgression(j, ui);
+                }
+            } catch (e) { /* sonde best-effort : le résultat final fait foi */ }
+            if (actif) setTimeout(sonder, 1200);
+        }
+        setTimeout(sonder, 600);
+        return function () { actif = false; };
     };
 
     if (document.readyState === 'loading') {

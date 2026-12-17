@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-04-20
- * Date de modification : 2026-12-03
+ * Date de modification : 2026-12-11 (P3-38 : onglets par classe, reprise de la dernière section)
  * Objet : Analyse de sensibilité du buffer, modale multi-agents et restitution décisionnelle
  * ================================================================================
  */
@@ -172,20 +172,21 @@
         // GESTION DES ONGLETS DU COCKPIT MULTI-AGENTS
         // ==========================================
         window.changerOngletAgent = function(ongletId) {
-            document.querySelectorAll('.agent-tab-pane').forEach(el => el.style.display = 'none');
-            document.querySelectorAll('.agent-tab-btn').forEach(btn => {
-                btn.style.background = 'rgba(255,255,255,0.05)';
-                btn.style.borderColor = 'rgba(255,255,255,0.12)';
-                btn.style.color = '#94a3b8';
+            document.querySelectorAll('#interpretation-modal-body .agent-tab-pane').forEach(el => { el.style.display = 'none'; });
+            document.querySelectorAll('#interpretation-modal-body .agent-tab-btn').forEach(el => {
+                el.classList.remove('actif');
+                el.setAttribute('aria-current', 'false');
             });
             const pane = document.getElementById('pane-' + ongletId);
             if (pane) pane.style.display = 'block';
-            const activeBtn = document.getElementById('btn-tab-' + ongletId);
-            if (activeBtn) {
-                activeBtn.style.background = 'rgba(168, 85, 247, 0.2)';
-                activeBtn.style.borderColor = '#a855f7';
-                activeBtn.style.color = '#f8fafc';
+            const btn = document.getElementById('btn-tab-' + ongletId);
+            if (btn) {
+                btn.classList.add('actif');
+                btn.setAttribute('aria-current', 'true');
             }
+            try { sessionStorage.setItem('drainpilot_onglet_expertise', ongletId); } catch (_) { /* stockage indisponible */ }
+            const corps = document.getElementById('interpretation-modal-body');
+            if (corps && pane && corps.scrollTop > pane.offsetTop) corps.scrollTop = Math.max(0, pane.offsetTop - 16);
         };
 
         // ==========================================
@@ -195,7 +196,7 @@
             const container = document.getElementById('interpretation-modal-body');
             if (!container || !simData) return;
 
-            const k = simData.kpis || {};
+            const k = simData.kpis || simData;  // P3-38 : indicateurs au niveau racine du résultat
             const cRes = simData.conduit_results || {};
             const nRes = simData.node_results || {};
             const meta = simData.meta || {};
@@ -234,4 +235,8 @@
 
             let html = window._construireHtmlCorpsInterpretation(simData, k, cRes, nRes, meta, agents, bufferSens, diag, gc, lid, risk, finance, synth, variantes, ratios, contError, surchargedNodes, floodedNodes, peakOutflow, nbConduites, nbNormal, nbVigilance, nbSurcharge, verdict, verdictCouleur);
             container.innerHTML = html;
+            // P3-38 — reprise sur la dernière section consultée
+            let onglet = 'agent-diag';
+            try { onglet = sessionStorage.getItem('drainpilot_onglet_expertise') || onglet; } catch (_) { /* stockage indisponible */ }
+            window.changerOngletAgent(document.getElementById('pane-' + onglet) ? onglet : 'agent-diag');
         };

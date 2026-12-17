@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-21
-Date de modification : 2026-11-24
+Date de modification : 2026-12-11
 Objet : Service de détection, consignation et validation des cotes nodales suspectes.
 Garantit la rigueur des données d'entrée hydrauliques (Human-in-the-Loop).
 ================================================================================
@@ -54,7 +54,7 @@ def synchroniser_cotes_suspectes_projet(db: Session, project: Project) -> List[N
         return []
 
     try:
-        topo = _charger_topo_pour_profil(gpkg_path)
+        topo = _charger_topo_pour_profil(gpkg_path, avec_graphe=False)
         node_index = topo.get("node_index") or {}
     except Exception as e:
         logger.warning("Impossible de charger la topologie pour audit cotes suspectes: %s", e)

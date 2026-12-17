@@ -3,508 +3,79 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-12-03
-Objet : Modale de paramétrage de pluie, stations ANRH et déclenchement SWMM 5.2
+Date de modification : 2026-12-07
+Objet : Modale de paramétrage de pluie et déclenchement SWMM 5.2
 ================================================================================
 -->
     <!-- Modal de Configuration & Exécution SWMM 5.2 -->
     <div id="modal-simulation" onclick="if(event.target === this) fermerModalSimulation();" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(15, 23, 42, 0.85); backdrop-filter: blur(6px); z-index: 3000; align-items: center; justify-content: center;">
-        <div style="background: #1e293b; color: #f8fafc; border-radius: 16px; width: 92%; max-width: 680px; max-height: 90vh; display: flex; flex-direction: column; border: 1px solid rgba(255, 255, 255, 0.15); box-shadow: 0 25px 50px rgba(0, 0, 0, 0.6); overflow: hidden;">
-            <!-- Entête -->
-            <div style="background: #0f172a; padding: 18px 24px; border-bottom: 1px solid rgba(255, 255, 255, 0.1); display: flex; justify-content: space-between; align-items: center;">
-                <div style="display: flex; align-items: center; gap: 12px;">
-                    <div style="width: 38px; height: 38px; border-radius: 10px; background: linear-gradient(135deg, #0284c7, #0369a1); display: flex; align-items: center; justify-content: center; font-size: 18px; color: white;">
-                        <i class="fas fa-bolt"></i>
-                    </div>
+        <div class="simmod-fenetre">
+            <!-- En-tête fixe : titre, bouton Lancer, fermeture -->
+            <div class="simmod-entete">
+                <div class="simmod-entete-titre">
+                    <div class="simmod-logo"><i class="fas fa-bolt"></i></div>
                     <div>
-                        <h5 style="margin: 0; font-weight: 700; font-size: 1.05rem;">Simulation hydrodynamique EPA SWMM 5.2</h5>
-                        <small style="color: #94a3b8;">Résolution Saint-Venant 1D (DYNWAVE) et hydrologie Horton</small>
+                        <h5>Nouvelle simulation</h5>
+                        <small id="simmod-sous-titre">Choisissez un bassin pour commencer</small>
                     </div>
                 </div>
-                <button onclick="fermerModalSimulation()" style="background: transparent; border: none; color: #94a3b8; font-size: 24px; cursor: pointer; line-height: 1;">&times;</button>
+                <div class="simmod-entete-actions">
+                <!-- Bouton d'action -->
+                <button id="btn-run-sim-action" onclick="declencherSimulationSWMM()" style="padding: 10px 20px; white-space: nowrap; background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%); color: white; border: none; border-radius: 10px; font-weight: 700; font-size: 0.9rem; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 4px 14px rgba(2, 132, 199, 0.4);">
+                    <i class="fas fa-play"></i> Lancer la simulation
+                </button>
+                    <button type="button" class="simmod-fermer" onclick="fermerModalSimulation()" title="Fermer" aria-label="Fermer"><i class="fas fa-times"></i></button>
+                </div>
             </div>
 
-            <!-- Corps scrollable -->
-            <div style="padding: 22px 24px; overflow-y: auto; flex: 1;">
-                <!-- Accès à la gestion des apports de temps sec (DWF) — LOT P1.5.2 -->
-                <div style="display: flex; justify-content: flex-end; margin-bottom: 10px;">
-                    <button type="button" onclick="ouvrirModalApportsDwf()" style="background: rgba(5,150,105,0.1); border: 1px solid rgba(5,150,105,0.4); color: #34d399; padding: 6px 12px; border-radius: 8px; font-size: 0.76rem; font-weight: 700; cursor: pointer;">
-                        <i class="fas fa-faucet-drip me-1"></i> Apports de temps sec (DWF)
+            <!-- Récapitulatif en direct -->
+            <div class="simmod-recap" aria-live="polite">
+                <span class="simmod-puce" id="simmod-puce-bassin"><i class="fas fa-draw-polygon"></i><span>—</span></span>
+                <span class="simmod-puce" id="simmod-puce-pluie"><i class="fas fa-cloud-showers-heavy"></i><span>—</span></span>
+                <span class="simmod-puce" id="simmod-puce-duree"><i class="fas fa-clock"></i><span>—</span></span>
+            </div>
+                            <div id="sim-status-message" style="display: none; margin: 0; padding: 12px; background: rgba(255,255,255,0.05); border-radius: 8px; text-align: center; font-size: 0.85rem;"></div>
+
+            <div class="simmod-corps">
+                <nav class="simmod-nav" role="tablist" aria-label="Réglages de la simulation" aria-orientation="vertical">
+                    <div class="simmod-nav-groupe">Obligatoire</div>
+                    <button type="button" id="sim-nav-bassin" class="simmod-nav-item" role="tab" data-volet="bassin" aria-selected="false" aria-controls="sim-volet-bassin" onclick="basculerVoletSimulation('bassin')">
+                        <i class="fas fa-draw-polygon"></i><span class="simmod-nav-lib">Bassin</span><span class="simmod-nav-etat" id="sim-nav-etat-bassin"></span>
                     </button>
-                </div>
+                    <button type="button" id="sim-nav-pluie" class="simmod-nav-item" role="tab" data-volet="pluie" aria-selected="false" aria-controls="sim-volet-pluie" onclick="basculerVoletSimulation('pluie')">
+                        <i class="fas fa-cloud-showers-heavy"></i><span class="simmod-nav-lib">Pluie</span><span class="simmod-nav-etat" id="sim-nav-etat-pluie"></span>
+                    </button>
+                    <button type="button" id="sim-nav-duree" class="simmod-nav-item" role="tab" data-volet="duree" aria-selected="false" aria-controls="sim-volet-duree" onclick="basculerVoletSimulation('duree')">
+                        <i class="fas fa-clock"></i><span class="simmod-nav-lib">Durée de calcul</span><span class="simmod-nav-etat" id="sim-nav-etat-duree"></span>
+                    </button>
+                    <div class="simmod-nav-groupe">Optionnel</div>
+                    <button type="button" id="sim-nav-sol" class="simmod-nav-item" role="tab" data-volet="sol" aria-selected="false" aria-controls="sim-volet-sol" onclick="basculerVoletSimulation('sol')">
+                        <i class="fas fa-layer-group"></i><span class="simmod-nav-lib">Sol et imperméabilisation</span><span class="simmod-nav-etat" id="sim-nav-etat-sol"></span>
+                    </button>
+                    <button type="button" id="sim-nav-etat" class="simmod-nav-item" role="tab" data-volet="etat" aria-selected="false" aria-controls="sim-volet-etat" onclick="basculerVoletSimulation('etat')">
+                        <i class="fas fa-screwdriver-wrench"></i><span class="simmod-nav-lib">État du réseau</span><span class="simmod-nav-etat" id="sim-nav-etat-etat"></span>
+                    </button>
+                    <button type="button" id="sim-nav-dwf" class="simmod-nav-item" role="tab" data-volet="dwf" aria-selected="false" aria-controls="sim-volet-dwf" onclick="basculerVoletSimulation('dwf')">
+                        <i class="fas fa-faucet-drip"></i><span class="simmod-nav-lib">Eaux usées (temps sec)</span><span class="simmod-nav-etat" id="sim-nav-etat-dwf"></span>
+                    </button>
+                    <button type="button" id="sim-nav-raccord" class="simmod-nav-item" role="tab" data-volet="raccord" aria-selected="false" aria-controls="sim-volet-raccord" onclick="basculerVoletSimulation('raccord')">
+                        <i class="fas fa-link"></i><span class="simmod-nav-lib">Raccordements</span><span class="simmod-nav-etat" id="sim-nav-etat-raccord"></span>
+                    </button>
+                    <button type="button" id="sim-nav-avance" class="simmod-nav-item" role="tab" data-volet="avance" aria-selected="false" aria-controls="sim-volet-avance" onclick="basculerVoletSimulation('avance')">
+                        <i class="fas fa-sliders"></i><span class="simmod-nav-lib">Avancé</span><span class="simmod-nav-etat" id="sim-nav-etat-avance"></span>
+                    </button>
 
-                <!-- Choix du Périmètre / Bassin Urbain -->
-                <div style="margin-bottom: 16px;">
-                    <label style="font-size: 0.82rem; font-weight: 700; color: #cbd5e1; display: block; margin-bottom: 6px;">
-                        <i class="fas fa-sitemap me-1" style="color: #38bdf8;"></i> Périmètre de simulation (bassin urbain)
-                    </label>
-                    <select id="sim-select-bassin" style="width: 100%; padding: 10px 12px; background: #0f172a; border: 1px solid rgba(255,255,255,0.15); border-radius: 8px; color: #f8fafc; font-size: 0.88rem;">
-                        <option value="" disabled selected>-- Sélectionnez un bassin versant sectorisé --</option>
-                    </select>
-                    <small style="color: #94a3b8; font-size: 0.76rem; display: block; margin-top: 5px;">
-                        <i class="fas fa-shield-alt me-1" style="color: #38bdf8;"></i> Règle d'ingénierie : La simulation s'exécute par bassin versant sectorisé afin de garantir des exutoires hydrauliquement libres et sans reflux artificiels.
-                    </small>
-                </div>
+                    <div class="simmod-nav-groupe" id="sim-nav-groupe-resultat" style="display: none;">Résultat</div>
+                    <button type="button" id="sim-nav-resultat" class="simmod-nav-item" role="tab" data-volet="resultat" aria-selected="false" aria-controls="sim-volet-resultat" onclick="basculerVoletSimulation('resultat')" style="display: none;">
+                        <i class="fas fa-chart-line"></i><span class="simmod-nav-lib">Dernier calcul</span><span class="simmod-nav-etat ok" id="sim-nav-etat-resultat">✓</span>
+                    </button>
+                </nav>
+                <div class="simmod-contenu">
+                {% include "partials/modal_simulation_volets.html" %}
 
-                <!-- Synthèse qualité du bassin (audit non bloquant — /qualite/resume) -->
-                <div id="sim-qualite-panel" style="display: none; margin-bottom: 16px; background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(148, 163, 184, 0.28); border-radius: 10px; padding: 12px 14px;">
-                    <div id="sim-qualite-contenu"></div>
-                </div>
-
-                <!-- Détection et Raccordement Interactif des Ouvrages Spéciaux Proches (< 120 m) -->
-                <div id="sim-ouvrages-orphelins-section" style="display: none; margin-bottom: 16px; background: rgba(15, 23, 42, 0.85); border: 1.5px solid rgba(6, 182, 212, 0.6); border-radius: 10px; padding: 14px; box-shadow: 0 4px 16px rgba(6, 182, 212, 0.18);">
-                    <div style="display: flex; align-items: flex-start; gap: 12px;">
-                        <div style="background: rgba(6, 182, 212, 0.2); border: 1px solid rgba(6, 182, 212, 0.5); width: 34px; height: 34px; border-radius: 8px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 2px;">
-                            <i class="fas fa-bolt" style="color: #22d3ee; font-size: 1.1rem;"></i>
-                        </div>
-                        <div style="flex: 1;">
-                            <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px;">
-                                <div style="font-weight: 700; color: #38bdf8; font-size: 0.88rem;" id="sim-ouvrages-titre">
-                                    ⚡ Ouvrages Spéciaux Proches Détectés (&lt; 120 m)
-                                </div>
-                                <span class="badge" id="sim-ouvrages-count-badge" style="background: rgba(6, 182, 212, 0.25); color: #38bdf8; border: 1px solid rgba(6, 182, 212, 0.5); font-size: 0.72rem; padding: 3px 8px;">
-                                    0 ouvrage(s)
-                                </span>
-                            </div>
-                            <div style="font-size: 0.76rem; color: #cbd5e1; margin-top: 4px; line-height: 1.45;" id="sim-ouvrages-desc">
-                                Des ouvrages hydrauliques existants sont identifiés à proximité sans raccordement SIG. Cochez les ouvrages à connecter virtuellement (tracé en pointillé cyan sur la carte et décharge SWMM) :
-                            </div>
-
-                            <!-- Liste dynamique des ouvrages avec checkboxes -->
-                            <div id="sim-ouvrages-liste" style="margin-top: 10px; display: flex; flex-direction: column; gap: 8px;"></div>
-
-                            <div style="margin-top: 9px; padding-top: 7px; border-top: 1px solid rgba(148, 163, 184, 0.2); display: flex; justify-content: space-between; align-items: center; font-size: 0.72rem; color: #94a3b8;">
-                                <span><i class="fas fa-project-diagram text-info me-1"></i> Tracé dynamique en pointillé cyan actif sur la carte</span>
-                                <span style="color: #4ade80; font-weight: 700;" id="sim-ouvrages-gain-label">Variante 0 : Gain économique &gt; 90%</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Validation Ingénieur pour Ouvrages Spéciaux Déportés (> 1.0 m) -->
-                <div id="sim-deporte-box" style="display: none; margin-bottom: 16px; background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.45); border-radius: 8px; padding: 12px;">
-                    <div style="display: flex; align-items: flex-start; gap: 10px;">
-                        <i class="fas fa-exclamation-triangle" style="color: #f59e0b; font-size: 1.15rem; margin-top: 2px;"></i>
-                        <div style="flex: 1;">
-                            <div style="font-weight: 700; color: #fbbf24; font-size: 0.85rem;" id="sim-deporte-titre">
-                                Ouvrage spécial déporté (> 1.0 m du réseau principal)
-                            </div>
-                            <div style="font-size: 0.78rem; color: #cbd5e1; margin-top: 3px; line-height: 1.45;" id="sim-deporte-desc">
-                                Cet ouvrage est distant du regard collecteur le plus proche.
-                            </div>
-                            <div style="margin-top: 9px; padding-top: 7px; border-top: 1px solid rgba(245, 158, 11, 0.25);">
-                                <label style="font-size: 0.82rem; color: #f8fafc; display: flex; align-items: center; gap: 8px; cursor: pointer; user-select: none;">
-                                    <input type="checkbox" id="sim-chk-valider-raccordement" checked style="accent-color: #38bdf8; width: 17px; height: 17px; cursor: pointer;">
-                                    <span id="sim-deporte-label-chk"><b>Valider le raccordement hydraulique au regard amont</b></span>
-                                </label>
-                                <small style="display: block; color: #94a3b8; font-size: 0.72rem; margin-top: 3px; margin-left: 25px;" id="sim-deporte-hint">
-                                    Coché : intègre les conduites amont &bull; Décoché : simulation autonome locale (sans réseau amont).
-                                </small>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Apports de temps sec (DWF) — LOT P1.5.3 : activation et
-                     compatibilité avant lancement. Les compteurs proviennent
-                     des API /apports existantes (aucune règle dupliquée). -->
-                <div id="sim-dwf-section" style="display: none; margin-bottom: 16px; background: rgba(5, 150, 105, 0.08); border: 1px solid rgba(52, 211, 153, 0.35); border-radius: 10px; padding: 12px 14px;">
-                    <div style="display: flex; align-items: flex-start; gap: 10px;">
-                        <i class="fas fa-faucet-drip" style="color: #34d399; font-size: 1.15rem; margin-top: 2px;"></i>
-                        <div style="flex: 1;">
-                            <label for="sim-chk-dwf-actif" style="font-weight: 700; color: #34d399; font-size: 0.85rem; display: flex; align-items: center; gap: 8px; cursor: pointer; user-select: none;">
-                                <input type="checkbox" id="sim-chk-dwf-actif" style="accent-color: #34d399; width: 16px; height: 16px; cursor: pointer;">
-                                Activer les apports DWF (eaux usées — temps sec)
-                            </label>
-                            <div id="sim-dwf-stats" style="font-size: 0.74rem; color: #94a3b8; margin-top: 5px; line-height: 1.5;">
-                                <i class="fas fa-circle-notch fa-spin me-1"></i> Évaluation des apports du projet…
-                            </div>
-                            <div id="sim-dwf-alerte-incompat" style="display: none; margin-top: 8px; padding: 8px 10px; background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.45); border-radius: 6px; font-size: 0.74rem; color: #fcd34d; line-height: 1.45;">
-                                <i class="fas fa-exclamation-triangle me-1"></i>
-                                <span id="sim-dwf-alerte-texte"></span>
-                                <button type="button" onclick="ouvrirModalApportsDwf()" style="background: rgba(245,158,11,0.2); border: 1px solid rgba(245,158,11,0.6); color: #fbbf24; border-radius: 5px; padding: 2px 8px; font-size: 0.7rem; font-weight: 700; cursor: pointer; margin-left: 6px;">
-                                    Ouvrir la réconciliation DWF
-                                </button>
-                            </div>
-                            <div style="margin-top: 6px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
-                                <small style="color: #6ee7b7; font-size: 0.7rem;"><i class="fas fa-info-circle me-1"></i>Indépendant de la pluie : conservé sur tous les scénarios (T2/T10/T50/T100, orage, BMS).</small>
-                                <button type="button" onclick="ouvrirModalApportsDwf()" style="background: rgba(52,211,153,0.12); border: 1px solid rgba(52,211,153,0.45); color: #34d399; border-radius: 6px; padding: 4px 10px; font-size: 0.72rem; font-weight: 700; cursor: pointer;">
-                                    <i class="fas fa-cog me-1"></i> Gérer les apports DWF
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Choix station, scénario et intensité pluviométrique réglable (référentiel ANRH / UHBC) -->
-                <div style="background: rgba(30, 41, 59, 0.6); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 10px; padding: 14px 16px; margin-bottom: 16px;">
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-                        <label style="font-size: 0.82rem; font-weight: 700; color: #38bdf8; margin: 0;">
-                            <i class="fas fa-cloud-showers-heavy me-1"></i> Sollicitation pluviométrique et météo
-                        </label>
-                        <span id="sim-pluvio-station-badge" style="font-size: 0.72rem; color: #38bdf8; background: rgba(56,189,248,0.12); padding: 2px 8px; border-radius: 4px; border: 1px solid rgba(56,189,248,0.3); font-weight: 600;">Station ANRH Chlef Siège (010501)</span>
-                    </div>
-
-                    <!-- Sélecteur de mode ergonomique : Pluie de projet vs Alerte météo BMS -->
-                    <div style="display: flex; gap: 6px; margin-bottom: 12px; background: rgba(15, 23, 42, 0.6); padding: 4px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.1);">
-                        <button type="button" id="tab-mode-pluie-projet" onclick="basculerModePluie('projet')" style="flex: 1; padding: 6px 10px; border-radius: 6px; font-size: 0.78rem; font-weight: 700; border: none; cursor: pointer; transition: all 0.2s; background: #0284c7; color: white;">
-                            <i class="fas fa-drafting-compass me-1"></i> Pluie de projet de référence (Montana)
-                        </button>
-                        <button type="button" id="tab-mode-pluie-bms" onclick="basculerModePluie('bms')" style="flex: 1; padding: 6px 10px; border-radius: 6px; font-size: 0.78rem; font-weight: 700; border: none; cursor: pointer; transition: all 0.2s; background: transparent; color: #94a3b8;">
-                            <i class="fas fa-exclamation-triangle me-1" style="color: #f59e0b;"></i> Alerte météo (BMS ONM)
-                        </button>
-                    </div>
-
-                    <!-- VOLET 1 : Pluie de projet de référence (Montana / Chicago) -->
-                    <div id="section-pluie-projet">
-                        <!-- Sélecteur de station hydro-météo ANRH -->
-                        <div style="margin-bottom: 10px;">
-                            <label style="font-size: 0.75rem; color: #cbd5e1; display: block; margin-bottom: 4px;">
-                                <i class="fas fa-map-marker-alt me-1" style="color: #38bdf8;"></i> Station hydro-météorologique de référence :
-                            </label>
-                            <select id="sim-select-station" onchange="onChangementStationPluie(this.value)" style="width: 100%; padding: 8px 10px; background: #0f172a; border: 1px solid rgba(56, 189, 248, 0.4); border-radius: 6px; color: #f8fafc; font-size: 0.82rem; font-weight: 600;">
-                                <optgroup label="📍 Wilaya de Chlef (Bassin Versant 01 - Chélif) [ANRH / UHBC]">
-                                    <option value="chlef_anrh_siege" selected>🏢 Station ANRH Chlef Siège (Ech-Cheliff) [Code 010501 - Alt. 154m - UHBC Réf.]</option>
-                                    <option value="chlef_ponteba_oum_drou">🌾 Station Pontéba (Oum Drou) [Code 010502 - Alt. 142m]</option>
-                                    <option value="chlef_oued_fodda">🌊 Station Oued Fodda (Vallée &amp; Barrage) [Code 010505 - Alt. 180m]</option>
-                                    <option value="chlef_benairia_dahra">⛰️ Station Bénaïria (Massif du Dahra) [Code 010508 - Alt. 480m]</option>
-                                    <option value="chlef_domaine_si_tayeb">🚜 Station Domaine Si Tayeb [Code 010512 - Alt. 165m]</option>
-                                    <option value="chlef_tenes_littoral">⚓ Station Ténès (Côte Méditerranéenne) [Code 010520 - Alt. 15m]</option>
-                                    <option value="chlef_boukadir">🏜️ Station Boukadir (Bas Chélif Ouest) [Code 010525 - Alt. 110m]</option>
-                                </optgroup>
-                                <optgroup label="🌍 Autres Bassins Régionaux">
-                                    <option value="khemis_miliana_anrh">Station Khemis Miliana (Haut Chélif - 010401)</option>
-                                    <option value="mascara_ghriss_anrh">Station ANRH Mascara-Ghriss (Bassin Macta - 040702)</option>
-                                    <option value="alger_dar_el_beida">Station Alger Dar El Beïda / Aéroport (Côtiers Algérois - 020101)</option>
-                                    <option value="oran_es_senia">Station Oran Es-Sénia (Oranie - 050101)</option>
-                                    <option value="constantine_ain_el_bey">Station Constantine Aïn El Bey (Bassin 03 - 030201)</option>
-                                </optgroup>
-                            </select>
-                        </div>
-
-                        <!-- Scénario et intensité réglable -->
-                        <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 12px; align-items: start;">
-                            <div>
-                                <label style="font-size: 0.75rem; color: #cbd5e1; display: block; margin-bottom: 4px;">Scénario pluviométrique validé :</label>
-                                <select id="sim-select-scenario" onchange="onChangementScenarioPluie(this.value)" style="width: 100%; padding: 8px 10px; background: #0f172a; border: 1px solid rgba(255,255,255,0.15); border-radius: 6px; color: #f8fafc; font-size: 0.82rem;">
-                                    <option value="pluie_decennale" selected>🌧️ Pluie décennale (T = 10 ans) [scénario de référence]</option>
-                                    <option value="pluie_cinquantennale">⛈️ Pluie cinquantennale (T = 50 ans) [crise majeure / inondations]</option>
-                                    <option value="pluie_centennale">🌊 Pluie centennale (T = 100 ans) [crue historique exceptionnelle]</option>
-                                    <option value="pluie_biennale">🌦️ Pluie biennale (T = 2 ans) [pluie courante / confort urbain]</option>
-                                    <option value="pluie_orage_2h">⚡ Orage d'été brutal méditerranéen [averse convective 2 h — pic ≈ 108,8 mm/h]</option>
-                                    <option value="bms_onm">🚨 Scénario réel : Alerte météo spéciale (BMS ONM)</option>
-                                    <option value="temps_sec_pur">☀️ Temps sec pur (étiage / eaux usées sans pluie — 0 mm/h)</option>
-                                    <option value="personnalise">✏️ Saisie manuelle ingénieur (intensité personnalisée)</option>
-                                </select>
-                            </div>
-                            <div>
-                                <label style="font-size: 0.75rem; color: #cbd5e1; display: block; margin-bottom: 4px;">Intensité de pointe Imax (mm/h) :</label>
-                                <div style="display: flex; align-items: center; gap: 4px;">
-                                    <input type="number" id="sim-input-intensite-max" min="0" max="300" step="0.5" value="" placeholder="auto" oninput="onChangementIntensitePluie(this.value)" style="width: 100%; padding: 8px 10px; background: #0f172a; border: 1px solid rgba(56, 189, 248, 0.5); border-radius: 6px; color: #38bdf8; font-size: 0.88rem; font-weight: 700; text-align: center;">
-                                    <span style="font-size: 0.82rem; color: #94a3b8; font-weight: bold;">mm/h</span>
-                                </div>
-                            </div>
-                        </div>
-                        <div id="sim-pluvio-info-note" style="color: #94a3b8; font-size: 0.72rem; margin-top: 8px; line-height: 1.4; background: rgba(15,23,42,0.5); padding: 6px 10px; border-radius: 6px; border-left: 3px solid #38bdf8;">
-                            <i class="fas fa-info-circle me-1" style="color: #38bdf8;"></i>
-                            <span id="sim-pluvio-note-text">Paramétrage ANRH Chlef Siège (UHBC) : Formule Montana I(t) = 9.334 · t⁻⁰·⁷⁴⁵ &bull; Hyétogramme Chicago centré (tc = 15 min) &bull; P₂₄ = 56.0 mm &bull; Hauteur cumulée P = 42.8 mm [Scénario de référence].</span>
-                        </div>
-                    </div>
-
-                    <!-- VOLET 2 : Alerte météo (BMS ONM) — Gestion de proximité et crise en temps réel -->
-                    <div id="section-pluie-bms" style="display: none;">
-                        <!-- Bouton optionnel de saisie assistée par télégramme BMS -->
-                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                            <span style="font-size: 0.72rem; color: #fbbf24; font-weight: 700;">
-                                <i class="fas fa-satellite-dish me-1"></i> Bulletin Météorologique Spécial (ONM)
-                            </span>
-                            <button type="button" id="btn-toggle-telegramme-bms" onclick="basculerSaisieTelegrammeBMS()" style="background: rgba(245, 158, 11, 0.15); border: 1px solid rgba(245, 158, 11, 0.5); color: #fbbf24; border-radius: 6px; padding: 4px 10px; font-size: 0.74rem; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 5px; transition: all 0.2s;">
-                                <i class="fas fa-paste"></i> Coller le texte du télégramme BMS
-                            </button>
-                        </div>
-
-                        <!-- Encadré pliable d'analyse de texte du télégramme -->
-                        <div id="sim-bms-telegramme-container" style="display: none; background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(245, 158, 11, 0.4); border-radius: 8px; padding: 10px; margin-bottom: 12px;">
-                            <label style="font-size: 0.72rem; color: #cbd5e1; display: block; margin-bottom: 4px;">
-                                <i class="fas fa-file-alt me-1" style="color: #f59e0b;"></i> Texte du télégramme ONM :
-                            </label>
-                            <textarea id="sim-bms-telegramme-texte" rows="3" placeholder="Exemple : BULLETIN METEOROLOGIQUE SPECIAL N°45. PLUIES ORAGEUSES SUR CHLEF, VALIDITE DU 12/11/2026 DE 07H00 A 21H00. CUMUL ATTENDU : 30 A 50 MM. VIGILANCE ORANGE." style="width: 100%; box-sizing: border-box; background: #0f172a; border: 1px solid rgba(255,255,255,0.2); border-radius: 6px; color: #f8fafc; font-size: 0.76rem; padding: 6px 8px; font-family: inherit; resize: vertical;"></textarea>
-                            <div style="display: flex; justify-content: flex-end; gap: 6px; margin-top: 6px;">
-                                <button type="button" onclick="analyserEtAppliquerTelegrammeBMS()" style="background: linear-gradient(135deg, #f59e0b, #d97706); color: white; border: none; border-radius: 4px; padding: 5px 12px; font-size: 0.74rem; font-weight: 700; cursor: pointer;">
-                                    <i class="fas fa-magic me-1"></i> Extraire et appliquer automatiquement
-                                </button>
-                            </div>
-                        </div>
-
-                        <!-- Ligne 1 : Niveau de vigilance officiel ONM -->
-                        <div style="margin-bottom: 10px;">
-                            <label style="font-size: 0.75rem; color: #cbd5e1; display: block; margin-bottom: 5px;">
-                                <i class="fas fa-shield-alt me-1" style="color: #f59e0b;"></i> Niveau de vigilance du bulletin météo spécial :
-                            </label>
-                            <div style="display: flex; gap: 8px;">
-                                <label class="bms-vigilance-btn" id="lbl-bms-vigilance-jaune" style="flex: 1; text-align: center; padding: 6px; border-radius: 6px; border: 1px solid #eab308; background: rgba(234, 179, 8, 0.1); color: #facc15; font-size: 0.78rem; font-weight: 700; cursor: pointer;">
-                                    <input type="radio" name="bms-vigilance" value="jaune" onchange="onChangementParametresBMS()" style="display: none;">
-                                    🟡 Jaune
-                                </label>
-                                <label class="bms-vigilance-btn active" id="lbl-bms-vigilance-orange" style="flex: 1; text-align: center; padding: 6px; border-radius: 6px; border: 1.5px solid #f97316; background: rgba(249, 115, 22, 0.25); color: #fb923c; font-size: 0.78rem; font-weight: 800; cursor: pointer; box-shadow: 0 0 10px rgba(249, 115, 22, 0.2);">
-                                    <input type="radio" name="bms-vigilance" value="orange" checked onchange="onChangementParametresBMS()" style="display: none;">
-                                    🟠 Orange
-                                </label>
-                                <label class="bms-vigilance-btn" id="lbl-bms-vigilance-rouge" style="flex: 1; text-align: center; padding: 6px; border-radius: 6px; border: 1px solid #ef4444; background: rgba(239, 68, 68, 0.1); color: #f87171; font-size: 0.78rem; font-weight: 700; cursor: pointer;">
-                                    <input type="radio" name="bms-vigilance" value="rouge" onchange="onChangementParametresBMS()" style="display: none;">
-                                    🔴 Rouge
-                                </label>
-                            </div>
-                        </div>
-
-                        <!-- Ligne 2 : Précipitations cumulées annoncées (mm) + Raccourcis rapides -->
-                        <div style="margin-bottom: 10px; background: rgba(15, 23, 42, 0.45); padding: 8px 10px; border-radius: 6px;">
-                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px;">
-                                <label style="font-size: 0.75rem; color: #cbd5e1; margin: 0;">
-                                    <i class="fas fa-tint me-1" style="color: #60a5fa;"></i> Hauteur de pluie cumulée annoncée :
-                                </label>
-                                <div style="display: flex; gap: 4px;">
-                                    <button type="button" onclick="setBMSCumul(20)" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); color: #cbd5e1; border-radius: 4px; padding: 1px 6px; font-size: 0.7rem; cursor: pointer;">20 mm</button>
-                                    <button type="button" onclick="setBMSCumul(30)" style="background: rgba(56,189,248,0.2); border: 1px solid #38bdf8; color: #38bdf8; border-radius: 4px; padding: 1px 6px; font-size: 0.7rem; cursor: pointer; font-weight: 700;">30 mm</button>
-                                    <button type="button" onclick="setBMSCumul(40)" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); color: #cbd5e1; border-radius: 4px; padding: 1px 6px; font-size: 0.7rem; cursor: pointer;">40 mm</button>
-                                    <button type="button" onclick="setBMSCumul(60)" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); color: #cbd5e1; border-radius: 4px; padding: 1px 6px; font-size: 0.7rem; cursor: pointer;">60 mm</button>
-                                </div>
-                            </div>
-                            <div style="display: flex; align-items: center; gap: 8px;">
-                                <input type="number" id="sim-bms-cumul-mm" min="5" max="250" step="1" value="30" oninput="onChangementParametresBMS()" style="flex: 1; padding: 6px 10px; background: #0f172a; border: 1px solid rgba(56, 189, 248, 0.5); border-radius: 6px; color: #38bdf8; font-size: 0.88rem; font-weight: 700; text-align: center;">
-                                <span style="font-size: 0.82rem; color: #94a3b8; font-weight: bold;">mm cumulés</span>
-                            </div>
-                        </div>
-
-                        <!-- Ligne 3 : Plage horaire de validité du BMS (Date + Heure début -> Heure fin + Durée) -->
-                        <div style="display: grid; grid-template-columns: 1.1fr 1fr 1fr 1fr; gap: 8px; margin-bottom: 10px; align-items: end;">
-                            <div>
-                                <label style="font-size: 0.72rem; color: #cbd5e1; display: block; margin-bottom: 3px;">
-                                    <i class="fas fa-calendar-alt me-1" style="color: #38bdf8;"></i> Date bulletin :
-                                </label>
-                                <input type="date" id="sim-bms-date" value="" onchange="onChangementParametresBMS()" style="width: 100%; padding: 6px 6px; background: #0f172a; border: 1px solid rgba(255,255,255,0.15); border-radius: 6px; color: #f8fafc; font-size: 0.78rem; font-weight: 600; text-align: center;">
-                            </div>
-                            <div>
-                                <label style="font-size: 0.72rem; color: #cbd5e1; display: block; margin-bottom: 3px;">
-                                    <i class="fas fa-hourglass-start me-1" style="color: #38bdf8;"></i> Début :
-                                </label>
-                                <input type="time" id="sim-bms-heure-debut" value="07:00" onchange="onChangementParametresBMS()" style="width: 100%; padding: 6px 6px; background: #0f172a; border: 1px solid rgba(255,255,255,0.15); border-radius: 6px; color: #f8fafc; font-size: 0.82rem; font-weight: 600; text-align: center;">
-                            </div>
-                            <div>
-                                <label style="font-size: 0.72rem; color: #cbd5e1; display: block; margin-bottom: 3px;">
-                                    <i class="fas fa-hourglass-end me-1" style="color: #38bdf8;"></i> Fin :
-                                </label>
-                                <input type="time" id="sim-bms-heure-fin" value="21:00" onchange="onChangementParametresBMS()" style="width: 100%; padding: 6px 6px; background: #0f172a; border: 1px solid rgba(255,255,255,0.15); border-radius: 6px; color: #f8fafc; font-size: 0.82rem; font-weight: 600; text-align: center;">
-                            </div>
-                            <div>
-                                <span id="sim-bms-duree-badge" style="display: block; width: 100%; text-align: center; padding: 6px 4px; background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 6px; color: #38bdf8; font-size: 0.78rem; font-weight: 700;">
-                                    ⏱️ 14 h d'alerte
-                                </span>
-                            </div>
-                        </div>
-
-                        <!-- Ligne 4 : Allure temporelle de l'averse -->
-                        <div style="margin-bottom: 8px;">
-                            <label style="font-size: 0.72rem; color: #cbd5e1; display: block; margin-bottom: 3px;">
-                                <i class="fas fa-wave-square me-1" style="color: #38bdf8;"></i> Répartition temporelle de l'épisode pluvieux :
-                            </label>
-                            <select id="sim-bms-profil" onchange="onChangementParametresBMS()" style="width: 100%; padding: 7px 10px; background: #0f172a; border: 1px solid rgba(255,255,255,0.15); border-radius: 6px; color: #f8fafc; font-size: 0.78rem;">
-                                <option value="cloche" selected>📈 Orage avec pic d'intensité (cloche dissymétrique — pic à 35 % de la durée) [Recommandé]</option>
-                                <option value="orage_concentre">⚡ Averse orageuse concentrée (crête violente de 2 h au cœur du BMS)</option>
-                                <option value="uniforme">🌧️ Pluie continue régulière (intensité horaire uniforme)</option>
-                            </select>
-                        </div>
-
-                        <!-- Ligne 5 : Synthèse dynamique de l'alerte BMS -->
-                        <div id="sim-bms-preview-note" style="color: #e2e8f0; font-size: 0.73rem; line-height: 1.4; background: rgba(15, 23, 42, 0.75); padding: 8px 10px; border-radius: 6px; border-left: 3px solid #f59e0b;">
-                            <i class="fas fa-broadcast-tower me-1" style="color: #f59e0b;"></i>
-                            <span id="sim-bms-preview-text">Alerte BMS Vigilance Orange — Cumul de 30 mm prévu entre 07:00 et 21:00 (14 h). Intensité de crête estimée : 5,2 mm/h.</span>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Occupation du sol et imperméabilisation (palier 1 — instantané) -->
-                <div style="background: rgba(30, 41, 59, 0.6); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 10px; padding: 14px 16px; margin-bottom: 16px;">
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                        <label style="font-size: 0.82rem; font-weight: 700; color: #38bdf8; margin: 0;">
-                            <i class="fas fa-layer-group me-1"></i> Occupation du sol et imperméabilisation urbaine
-                        </label>
-                        <span style="font-size: 0.72rem; color: #38bdf8; background: rgba(56,189,248,0.12); padding: 2px 8px; border-radius: 4px; border: 1px solid rgba(56,189,248,0.3); font-weight: 600;">Palier 1 — Sensibilité instantanée</span>
-                    </div>
-                    <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 12px; align-items: start;">
-                        <div>
-                            <label style="font-size: 0.75rem; color: #cbd5e1; display: block; margin-bottom: 4px;">Typologie urbaine dominante :</label>
-                            <select id="sim-select-typologie-sol" style="width: 100%; padding: 8px 10px; background: #0f172a; border: 1px solid rgba(255,255,255,0.15); border-radius: 6px; color: #f8fafc; font-size: 0.82rem;">
-                                <option value="centre_urbain_dense">🏢 Centre urbain dense / commercial (85%)</option>
-                                <option value="habitat_collectif">🏬 Habitat collectif / cités denses (75%)</option>
-                                <option value="habitat_mixte" selected>🏘️ Habitat mixte / tissu intermédiaire (65% — défaut)</option>
-                                <option value="habitat_individuel">🏡 Habitat individuel / pavillonnaire (50%)</option>
-                                <option value="zone_activites_indus">🏭 Zone industrielle et entrepôts (80%)</option>
-                                <option value="periurbain_semi_rural">🌾 Périurbain / semi-rural lâche (35%)</option>
-                                <option value="espaces_verts_friches">🌳 Parcs / espaces naturels / friches (15%)</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label style="font-size: 0.75rem; color: #cbd5e1; display: block; margin-bottom: 4px;">% Imperméabilisation :</label>
-                            <div style="display: flex; align-items: center; gap: 4px;">
-                                <input type="number" id="sim-imperv-pct" min="5" max="100" step="1" value="65" style="width: 100%; padding: 8px 10px; background: #0f172a; border: 1px solid rgba(56, 189, 248, 0.4); border-radius: 6px; color: #38bdf8; font-size: 0.88rem; font-weight: 700; text-align: center;">
-                                <span style="font-size: 0.82rem; color: #94a3b8; font-weight: bold;">%</span>
-                            </div>
-                        </div>
-                    </div>
-                    <small style="color: #94a3b8; font-size: 0.72rem; display: block; margin-top: 6px; line-height: 1.4;">
-                        <i class="fas fa-sliders-h me-1" style="color: #38bdf8;"></i> Ajustez librement le % pour tester la sensibilité au ruissellement (ex: 60% vs 85%). Modifie directement les sous-bassins SWMM et les pertes initiales (D<sub>store</sub>).
-                    </small>
-                </div>
-                {% include "partials/modal_simulation_options.html" %}
-
-                <!-- Paramètres en grille -->
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 16px;">
-                    <div>
-                        <label style="font-size: 0.82rem; font-weight: 700; color: #cbd5e1; display: block; margin-bottom: 6px;">
-                            <i class="fas fa-clock me-1" style="color: #38bdf8;"></i> Durée de calcul
-                        </label>
-                        <select id="sim-select-duree" style="width: 100%; padding: 10px 12px; background: #0f172a; border: 1px solid rgba(255,255,255,0.15); border-radius: 8px; color: #f8fafc; font-size: 0.88rem;">
-                            <option value="4.0" selected>4 heures (événement et ressuyage)</option>
-                            <option value="2.0">2 heures (court)</option>
-                            <option value="6.0">6 heures</option>
-                            <option value="12.0">12 heures</option>
-                            <option value="24.0">24 heures (cycle journalier complet)</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label style="font-size: 0.82rem; font-weight: 700; color: #cbd5e1; display: block; margin-bottom: 6px;">
-                            <i class="fas fa-tachometer-alt me-1" style="color: #38bdf8;"></i> Pas de routage (DYNWAVE)
-                        </label>
-                        <select id="sim-select-step" style="width: 100%; padding: 10px 12px; background: #0f172a; border: 1px solid rgba(255,255,255,0.15); border-radius: 8px; color: #f8fafc; font-size: 0.88rem;">
-                            <option value="5" selected>5 secondes (Stabilité optimale Saint-Venant)</option>
-                            <option value="1">1 seconde (Haute précision)</option>
-                            <option value="10">10 secondes (Rapide)</option>
-                        </select>
-                    </div>
-                </div>
-
-                <!-- Pente Hydraulique de Substitution (Requis si Z absent) -->
-                <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(255,255,255,0.12); border-radius: 10px; padding: 12px 14px; margin-bottom: 16px;">
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-                        <label style="font-size: 0.82rem; font-weight: 700; color: #cbd5e1; margin: 0;">
-                            <i class="fas fa-ruler-combined me-1" style="color: #38bdf8;"></i> Pente hydraulique de substitution (%)
-                        </label>
-                        <span style="font-size: 0.72rem; color: #facc15; background: rgba(250, 204, 21, 0.15); padding: 2px 7px; border-radius: 4px; font-weight: 700;">
-                            <i class="fas fa-info-circle me-1"></i> Pente par défaut si Z absent
-                        </span>
-                    </div>
-                    <div style="display: flex; gap: 12px; align-items: center;">
-                        <input type="number" id="sim-pente-moyenne" step="0.1" min="0.1" max="15.0" value="1.0" style="width: 95px; padding: 8px 10px; background: #0f172a; border: 1px solid rgba(255,255,255,0.2); border-radius: 6px; color: #f8fafc; font-size: 0.95rem; font-weight: 700; text-align: center;">
-                        <span style="font-size: 0.78rem; color: #94a3b8; line-height: 1.35;">
-                            Pente par défaut pour conduites sans altimétrie (cotes radier absentes dans le SIG). Utilisée pour calculer la capacité gravitaire de Manning (Q<sub>full</sub>) et maintenir l'écoulement 1D sans divergence numérique.
-                        </span>
-                    </div>
-                </div>
-
-                <!-- État physique du réseau (Colmatage & Vieillissement) — Schéma A -->
-                <div id="sim-etat-reseau-card" style="background: rgba(15, 23, 42, 0.75); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 10px; padding: 12px 14px; margin-bottom: 16px;">
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-                        <label style="font-size: 0.82rem; font-weight: 700; color: #cbd5e1; margin: 0;">
-                            <i class="fas fa-water me-1" style="color: #38bdf8;"></i> État du réseau (Colmatage & Vieillissement)
-                        </label>
-                        <span id="sim-etat-badge-resume" style="font-size: 0.72rem; color: #10b981; background: rgba(16, 185, 129, 0.15); border: 1px solid rgba(16, 185, 129, 0.35); padding: 2px 8px; border-radius: 999px; font-weight: 700;">
-                            Nominal (Curé)
-                        </span>
-                    </div>
-
-                    <!-- Pilules de scénarios en 1 clic -->
-                    <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 10px;">
-                        <button type="button" class="sim-etat-pill active" data-preset="nominal" onclick="selectionnerPresetEtatReseau('nominal')" style="padding: 8px 6px; border-radius: 8px; border: 1.5px solid #38bdf8; background: rgba(56, 189, 248, 0.16); color: #f8fafc; cursor: pointer; text-align: center; transition: all 0.15s;">
-                            <div style="font-size: 0.78rem; font-weight: 700;">Nominal</div>
-                            <div style="font-size: 0.66rem; color: #94a3b8;">Curé (0%)</div>
-                        </button>
-                        <button type="button" class="sim-etat-pill" data-preset="exploite" onclick="selectionnerPresetEtatReseau('exploite')" style="padding: 8px 6px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.14); background: rgba(15, 23, 42, 0.7); color: #cbd5e1; cursor: pointer; text-align: center; transition: all 0.15s;">
-                            <div style="font-size: 0.78rem; font-weight: 700;">Exploité</div>
-                            <div style="font-size: 0.66rem; color: #94a3b8;">Courant (+20% n)</div>
-                        </button>
-                        <button type="button" class="sim-etat-pill" data-preset="critique" onclick="selectionnerPresetEtatReseau('critique')" style="padding: 8px 6px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.14); background: rgba(15, 23, 42, 0.7); color: #cbd5e1; cursor: pointer; text-align: center; transition: all 0.15s;">
-                            <div style="font-size: 0.78rem; font-weight: 700;">Critique</div>
-                            <div style="font-size: 0.66rem; color: #94a3b8;">Vétuste (25%)</div>
-                        </button>
-                        <button type="button" class="sim-etat-pill" data-preset="personnalise" onclick="selectionnerPresetEtatReseau('personnalise', true)" style="padding: 8px 6px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.14); background: rgba(15, 23, 42, 0.7); color: #cbd5e1; cursor: pointer; text-align: center; transition: all 0.15s;">
-                            <div style="font-size: 0.78rem; font-weight: 700;"><i class="fas fa-sliders-h"></i> Créer</div>
-                            <div style="font-size: 0.66rem; color: #94a3b8;">Personnaliser</div>
-                        </button>
-                    </div>
-
-                    <!-- Scénarios enregistrés par l'utilisateur (affiché dynamiquement si non vide) -->
-                    <div id="sim-etat-saved-list" style="display: none; flex-wrap: wrap; gap: 6px; margin-bottom: 10px;"></div>
-
-                    <!-- Option SIG : intégration NIV_DEPOT -->
-                    <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 0.77rem; color: #cbd5e1;">
-                        <input type="checkbox" id="sim-chk-depots-sig" onchange="mettreAJourResumeEtatReseau()" style="width: 15px; height: 15px; accent-color: #38bdf8;">
-                        <span>Appliquer les dépôts relevés sur le terrain (champ SIG <code style="color:#38bdf8; background:rgba(56,189,248,0.12); padding:1px 4px; border-radius:3px;">NIV_DEPOT</code>)</span>
-                    </label>
-
-                    <!-- Tiroir dépliable de personnalisation -->
-                    <div id="sim-etat-drawer" style="display: none; margin-top: 12px; padding-top: 12px; border-top: 1px dashed rgba(255,255,255,0.14);">
-                        <!-- Ciblage Généraliser <-> Spécifier -->
-                        <div style="margin-bottom: 10px;">
-                            <div style="font-size: 0.73rem; font-weight: 700; color: #94a3b8; text-transform: uppercase; margin-bottom: 6px;">1. Cible d'application du colmatage</div>
-                            <div style="display: flex; flex-wrap: wrap; gap: 14px; align-items: center; font-size: 0.78rem; color: #e2e8f0;">
-                                <label style="display: flex; align-items: center; gap: 6px; cursor: pointer;">
-                                    <input type="radio" name="sim-etat-cible" value="tout_reseau" onchange="mettreAJourResumeEtatReseau()" style="accent-color: #38bdf8;">
-                                    <span>Tout le réseau</span>
-                                </label>
-                                <label style="display: flex; align-items: center; gap: 6px; cursor: pointer;">
-                                    <input type="radio" name="sim-etat-cible" value="faibles_pentes" checked onchange="mettreAJourResumeEtatReseau()" style="accent-color: #38bdf8;">
-                                    <span>Faibles pentes uniquement &lt;</span>
-                                    <input type="number" id="sim-etat-seuil-pente" value="0.5" min="0.1" max="5.0" step="0.1" onchange="mettreAJourResumeEtatReseau()" style="width: 56px; padding: 3px 6px; background: #0f172a; border: 1px solid rgba(56,189,248,0.4); border-radius: 5px; color: #38bdf8; font-weight: 700; text-align: center;">
-                                    <span>%</span>
-                                </label>
-                            </div>
-                        </div>
-
-                        <!-- Curseur Colmatage -->
-                        <div style="margin-bottom: 10px;">
-                            <div style="display: flex; justify-content: space-between; font-size: 0.76rem; color: #cbd5e1; margin-bottom: 4px;">
-                                <span>2. Envasement au radier (réduit la section utile)</span>
-                                <strong id="sim-etat-colmatage-val" style="color: #f59e0b;">0 %</strong>
-                            </div>
-                            <input type="range" id="sim-etat-colmatage-range" min="0" max="50" step="5" value="0" oninput="onSliderEtatReseauChange()" style="width: 100%; accent-color: #f59e0b;">
-                        </div>
-
-                        <!-- Curseur Vieillissement -->
-                        <div style="margin-bottom: 10px;">
-                            <div style="display: flex; justify-content: space-between; font-size: 0.76rem; color: #cbd5e1; margin-bottom: 4px;">
-                                <span>3. Vieillissement parois (rugosité Manning)</span>
-                                <strong id="sim-etat-vieillissement-val" style="color: #38bdf8;">×1.00</strong>
-                            </div>
-                            <input type="range" id="sim-etat-vieillissement-range" min="1.0" max="1.6" step="0.05" value="1.0" oninput="onSliderEtatReseauChange()" style="width: 100%; accent-color: #38bdf8;">
-                            <div id="sim-etat-rugosite-exemple" style="font-size: 0.69rem; color: #94a3b8; margin-top: 2px;">
-                                Béton : 0.013 &bull; PVC : 0.011
-                            </div>
-                        </div>
-
-                        <!-- Enregistrer comme préréglage -->
-                        <div style="display: flex; gap: 8px; align-items: center; margin-top: 8px;">
-                            <input type="text" id="sim-etat-nom-custom" placeholder="Nom du scénario (ex: Curage été)" style="flex: 1; padding: 6px 10px; background: #0f172a; border: 1px solid rgba(255,255,255,0.16); border-radius: 6px; color: #f8fafc; font-size: 0.76rem;">
-                            <button type="button" onclick="enregistrerPresetEtatReseau()" style="padding: 6px 12px; background: rgba(56, 189, 248, 0.2); border: 1px solid rgba(56, 189, 248, 0.45); border-radius: 6px; color: #38bdf8; font-size: 0.76rem; font-weight: 700; cursor: pointer; white-space: nowrap;">
-                                <i class="fas fa-save me-1"></i> Enregistrer
-                            </button>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Résumé du modèle -->
-                <div style="background: rgba(2, 132, 199, 0.08); border: 1px solid rgba(2, 132, 199, 0.25); border-radius: 10px; padding: 12px 16px; margin-bottom: 20px; font-size: 0.82rem; color: #94a3b8; line-height: 1.5;">
-                    <strong style="color: #38bdf8;">Configuration appliquée :</strong> Résolution complète Saint-Venant 1D (Dynamic Wave) &bull; Découpage surfacique en <b>sous-bassins versants Voronoï</b> &bull; Infiltration d'eau selon <b>Horton</b> (f₀ = 75 mm/h, fc = 10 mm/h) &bull; Unités métriques CMS.
-                </div>
-
-                <!-- Bouton d'action -->
-                <button id="btn-run-sim-action" onclick="declencherSimulationSWMM()" style="width: 100%; padding: 12px; background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%); color: white; border: none; border-radius: 10px; font-weight: 700; font-size: 0.95rem; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 4px 14px rgba(2, 132, 199, 0.4);">
-                    <i class="fas fa-play"></i> Lancer la simulation SWMM 5.2
-                </button>
-
-                <!-- Zone d'état / progression -->
-                <div id="sim-status-message" style="display: none; margin-top: 16px; padding: 12px; background: rgba(255,255,255,0.05); border-radius: 8px; text-align: center; font-size: 0.85rem;"></div>
-
+                <section id="sim-volet-resultat" class="simmod-volet" data-volet="resultat" role="tabpanel" aria-labelledby="sim-nav-resultat" style="display: none;">
+                    <h3 class="simmod-titre">Dernier calcul</h3>
+                    <p class="simmod-sous">Résumé du calcul terminé.</p>
                 <!-- Zone de résultats (affichée après calcul) -->
                 <div id="sim-results-card" style="display: none; margin-top: 18px; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 16px;">
                     <!-- Notification épurée et bouton d'ouverture de la modale dédiée -->
@@ -582,6 +153,8 @@ Objet : Modale de paramétrage de pluie, stations ANRH et déclenchement SWMM 5.
                         <a id="btn-download-inp" href="#"></a>
                         <a id="btn-download-rpt" href="#"></a>
                     </div>
+                </div>
+                </section>
                 </div>
             </div>
         </div>

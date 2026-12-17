@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-30
-Date de modification : 2026-11-30
+Date de modification : 2026-12-10
 Objet : Métriques Prometheus (LOT P1-53) — instrumentation HTTP, sondes
         métier (jobs, simulations par plan) et état Celery collectés à la
         volée. Source unique = base de données + inspect Celery : les
@@ -73,7 +73,7 @@ def observer_requete(method: str, route: str, status: int, duree_s: float) -> No
 
 
 # --- Collecteurs métier (scrape-time, DB = source unique) ------------------
-def _collecte_jobs() -> Iterable[Tuple[str, str]]:
+def _collecte_jobs() -> Iterable[Tuple[str, str, int]]:
     """(job_type, status) -> nombre de jobs, tous statuts confondus."""
     from sqlalchemy import func, select
 

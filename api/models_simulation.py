@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-11-27
+Date de modification : 2026-12-15
 Objet : Modele ORM — simulations, versions GPKG, inspections, incidents (extrait de api/models.py)
 ================================================================================
 """
@@ -128,6 +128,9 @@ class GpkgVersion(Base):
     # Unité de longueur canonique des coordonnées ('m' ou 'ft') — pertinent
     # surtout en mode local où aucune projection ne la déclare.
     unite_longueur: Mapped[Optional[str]] = mapped_column(String(8), nullable=True)
+    # P2-44 — copie de la configuration des couches associée à cette version
+    # (ligne rattachée à org_id/project_id : jamais partagée par empreinte SHA).
+    couches_config: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utc_now, nullable=False)
     created_by_id: Mapped[Optional[str]] = mapped_column(String(36), nullable=True)
 

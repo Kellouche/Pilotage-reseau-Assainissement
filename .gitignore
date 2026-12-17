@@ -36,6 +36,7 @@ network_map.html
 !data/benchmarks/*.gpkg
 !tests/data/golden_dataset/*.gpkg
 !tests/data/*.gpkg
+!data/epreuves_mappage/*.gpkg
 *.sqlite
 *.sqlite3
 *.db
@@ -83,4 +84,14 @@ elements_orphelins.geojson
 # Windows system files
 nul
 coverage.xml
+coverage.json
 *.conventions.json
+
+# Agents IA : seul Claude Code est utilisé (config partagée dans .claude/ et CLAUDE.md)
+.claude/settings.local.json
+.kilo/
+.devin/
+
+# Sauvegardes de la Démo (contiennent des comptes) — jamais versionnées
+demo-sauvegarde*.tgz
+demo-*.tgz

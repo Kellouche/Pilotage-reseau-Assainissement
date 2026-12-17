@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-11-29
+Date de modification : 2026-12-15
 Objet : Catalogue de jeux de donnees et chargement reseau (demo, master, benchmark) (extrait de routes/network.py)
 ================================================================================
 """
@@ -17,12 +17,12 @@ from sqlalchemy.orm import Session
 
 from api.core.security import (
     TenantContext,
-    get_tenant_context,
     get_tenant_context_optional,
     require_role,
 )
 from api.database import get_db
 from api.models import Organization, Project
+from api.services.invalidation_graphe_service import chemins_gpkg_projet, invalider_caches_org
 
 logger = logging.getLogger(__name__)
 
@@ -55,7 +55,6 @@ AVAILABLE_DATASETS = [
         "description": "Modèle standard officiel US EPA 5.2. Drainage pluvial direct avec cotes de radier et écoulement gravitaire.",
         "nodes_count": 7,
         "pipes_count": 6,
-        "gpkg_path": "data/benchmarks/epa_example1_drainage.gpkg",
         "is_official": True
     },
     {
@@ -70,7 +69,6 @@ AVAILABLE_DATASETS = [
         "description": "Modèle de référence EPA pour l'analyse des surcharges, déversoirs d'orage (weir) et refoulements.",
         "nodes_count": 9,
         "pipes_count": 8,
-        "gpkg_path": "data/benchmarks/epa_example3_combined.gpkg",
         "is_official": True
     },
     {
@@ -85,7 +83,6 @@ AVAILABLE_DATASETS = [
         "description": "Modèle officiel de stockage / rétention (Storage Unit) avec régulation de débit par orifice de vidange.",
         "nodes_count": 4,
         "pipes_count": 2,
-        "gpkg_path": "data/benchmarks/epa_example4_storage.gpkg",
         "is_official": True
     },
     {
@@ -100,7 +97,6 @@ AVAILABLE_DATASETS = [
         "description": "Station de relevage équipée de pompes avec courbe caractéristique et conduite de refoulement sous pression.",
         "nodes_count": 4,
         "pipes_count": 2,
-        "gpkg_path": "data/benchmarks/epa_example5_pumping.gpkg",
         "is_official": True
     },
     {
@@ -115,7 +111,6 @@ AVAILABLE_DATASETS = [
         "description": "Infrastructures vertes et noues végétalisées (Low Impact Development) pour la temporisation des crues à la source.",
         "nodes_count": 14,
         "pipes_count": 13,
-        "gpkg_path": "data/benchmarks/epa_example6_lid.gpkg",
         "is_official": True
     },
     {
@@ -130,7 +125,6 @@ AVAILABLE_DATASETS = [
         "description": "Quartier urbain de 59 regards et 58 canalisations. Découpage hydrologique en sous-bassins Voronoï.",
         "nodes_count": 59,
         "pipes_count": 58,
-        "gpkg_path": "data/demo_reseau.gpkg",
         "is_official": False
     },
     {
@@ -145,10 +139,20 @@ AVAILABLE_DATASETS = [
         "description": "Patrimoine réel complet de la métropole (+11 000 canalisations et regards, STEP, stations de pompage).",
         "nodes_count": 11000,
         "pipes_count": 11000,
-        "gpkg_path": r"D:\IA Water Data Analysis\Assainissement\Assainissement_Ville.gpkg",
         "is_official": False
     }
 ]
+
+
+CHEMINS_DATASETS = {
+    "epa_example1": "data/benchmarks/epa_example1_drainage.gpkg",
+    "epa_example3": "data/benchmarks/epa_example3_combined.gpkg",
+    "epa_example4": "data/benchmarks/epa_example4_storage.gpkg",
+    "epa_example5": "data/benchmarks/epa_example5_pumping.gpkg",
+    "epa_example6": "data/benchmarks/epa_example6_lid.gpkg",
+    "demo_temoin": "data/demo_reseau.gpkg",
+    "ville_complete": r"D:\IA Water Data Analysis\Assainissement\Assainissement_Ville.gpkg",
+}
 
 
 @router.get("/datasets")
@@ -173,8 +177,7 @@ def list_available_datasets(
                         "id": proj.id,
                         "name": proj.name or "Projet Réseau Actif",
                         "pipes_count": proj.pipes_count or 0,
-                        "nodes_count": proj.nodes_count or 0,
-                        "gpkg_path": str(chemin_eff)
+                        "nodes_count": proj.nodes_count or 0
                     }
     except Exception as e:
         logger.error(f"[datasets] Erreur extraction projet actif: {e}")
@@ -193,9 +196,9 @@ def load_benchmark_dataset(
     if not ds:
         raise HTTPException(status_code=404, detail="Jeu de données introuvable.")
 
-    target_path = Path(ds["gpkg_path"])
+    target_path = Path(CHEMINS_DATASETS[ds["id"]])
     if not target_path.exists():
-        raise HTTPException(status_code=500, detail=f"Fichier réseau introuvable : {ds['gpkg_path']}")
+        raise HTTPException(status_code=500, detail="Fichier réseau introuvable")
 
     if ds["id"] == "ville_complete" and not (ctx.user and ctx.user.is_superadmin):
         raise HTTPException(status_code=403, detail="Seul un SuperAdmin peut charger le réseau réel complet de la ville.")
@@ -207,6 +210,8 @@ def load_benchmark_dataset(
         Project.org_id == org_id,
         Project.is_archived.is_(False)
     ).first()
+    # P3-31 — chemins GPKG quittés : invalidation ciblée après modification
+    anciens_gpkg = chemins_gpkg_projet(db, project)
 
     if not project:
         project = Project(
@@ -219,7 +224,8 @@ def load_benchmark_dataset(
 
     project.name = ds["title"]
     project.source_gpkg_key = str(target_path)
-    _enregistrer_version_gpkg(db, project, target_path, filename_original=target_path.name)
+    _enregistrer_version_gpkg(db, project, target_path, filename_original=target_path.name,
+                              producteur="jeu_donnees")
     project.nodes_count = ds["nodes_count"]
     project.pipes_count = ds["pipes_count"]
     db.commit()
@@ -236,11 +242,9 @@ def load_benchmark_dataset(
         reset_layers_cache()
     except Exception:
         pass
-    try:
-        from api.routes.clusters import _reset_graph_cache
-        _reset_graph_cache()
-    except Exception:
-        pass
+    # P3-31 — invalidation ciblée : seuls les GPKG de cette organisation ;
+    # l'ancien _reset_graph_cache() purgeait les graphes de toutes.
+    invalider_caches_org(db, org_id, anciens_gpkg)
 
     return {
         "status": "ok",
@@ -257,7 +261,7 @@ def load_benchmark_dataset(
 
 @router.post("/load-demo")
 def load_demo_network(
-    tenant_ctx: TenantContext = Depends(get_tenant_context),
+    tenant_ctx: TenantContext = Depends(require_role("engineer")),
     db: Session = Depends(get_db)
 ):
     """Charge le réseau d'exemple Démo (échantillon isolé et sécurisé) pour le projet actif."""
@@ -271,6 +275,8 @@ def load_demo_network(
         Project.org_id == tenant_ctx.org_id,
         Project.is_archived.is_(False)
     ).first()
+    # P3-31 — chemins GPKG quittés : invalidation ciblée après modification
+    anciens_gpkg = chemins_gpkg_projet(db, project)
 
     if not project:
         project = Project(
@@ -283,7 +289,7 @@ def load_demo_network(
 
     project.name = "Projet Démo — Quartier Témoin"
     project.source_gpkg_key = str(demo_path)
-    _enregistrer_version_gpkg(db, project, demo_path, filename_original=demo_path.name)
+    _enregistrer_version_gpkg(db, project, demo_path, filename_original=demo_path.name, producteur="demo")
     project.nodes_count = 59
     project.pipes_count = 58
     project.outfalls_count = 1
@@ -300,11 +306,9 @@ def load_demo_network(
         reset_layers_cache()
     except Exception:
         pass
-    try:
-        from api.routes.clusters import _reset_graph_cache
-        _reset_graph_cache()
-    except Exception:
-        pass
+    # P3-31 — invalidation ciblée : seuls les GPKG de cette organisation ;
+    # l'ancien _reset_graph_cache() purgeait les graphes de toutes.
+    invalider_caches_org(db, tenant_ctx.org_id, anciens_gpkg)
 
     return {
         "status": "ok",
@@ -320,7 +324,7 @@ def load_demo_network(
 
 @router.post("/load-master")
 def load_master_network(
-    tenant_ctx: TenantContext = Depends(get_tenant_context),
+    tenant_ctx: TenantContext = Depends(require_role("engineer")),
     db: Session = Depends(get_db)
 ):
     """Charge le réseau complet réel (Réservé au SuperAdmin / Direction de projet)."""
@@ -341,6 +345,8 @@ def load_master_network(
         Project.org_id == tenant_ctx.org_id,
         Project.is_archived.is_(False)
     ).first()
+    # P3-31 — chemins GPKG quittés : invalidation ciblée après modification
+    anciens_gpkg = chemins_gpkg_projet(db, project)
 
     if not project:
         project = Project(
@@ -353,7 +359,8 @@ def load_master_network(
 
     project.name = "Réseau Ville (Projet Réel)"
     project.source_gpkg_key = str(master_path)
-    _enregistrer_version_gpkg(db, project, master_path, filename_original=master_path.name)
+    _enregistrer_version_gpkg(db, project, master_path, filename_original=master_path.name,
+                              producteur="master")
     project.nodes_count = 11000
     project.pipes_count = 11000
     db.commit()
@@ -369,11 +376,9 @@ def load_master_network(
         reset_layers_cache()
     except Exception:
         pass
-    try:
-        from api.routes.clusters import _reset_graph_cache
-        _reset_graph_cache()
-    except Exception:
-        pass
+    # P3-31 — invalidation ciblée : seuls les GPKG de cette organisation ;
+    # l'ancien _reset_graph_cache() purgeait les graphes de toutes.
+    invalider_caches_org(db, tenant_ctx.org_id, anciens_gpkg)
 
     return {
         "status": "ok",

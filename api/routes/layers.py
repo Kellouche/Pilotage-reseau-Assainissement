@@ -3,8 +3,9 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-11-27
-Objet : Endpoint /api/v1/layers : couches GeoJSON avec cache et snapshots (extrait de api/main.py)
+Date de modification : 2026-12-15
+Objet : Endpoint /api/v1/layers : couches GeoJSON avec cache et snapshots (extrait de api/main.py) ;
+        P2-44 (M5b) : couches lues selon la configuration validée (opération carte, jamais bloquée)
 ================================================================================
 """
 
@@ -141,12 +142,15 @@ def get_layers(
     # réel des couches pour les versions legacy non estampillées.
     _crs_src = snap_meta.get("crs_source") if snap_meta else None
     _mode_local = _crs_src == "local"
+    _couches_info = None  # P2-44 (M5b) : état de la configuration des couches servie
 
     def _with_snapshot(payload: dict) -> dict:
         out = dict(payload)
         out["mode_local"] = _mode_local
         out["crs_source"] = _crs_src
         out["unite_longueur"] = (snap_meta or {}).get("unite_longueur")
+        if _couches_info is not None:
+            out["couches_config"] = _couches_info
         if snap_payload:
             return {**out, "snapshot": snap_payload}
         return out
@@ -164,6 +168,12 @@ def get_layers(
         cache_key = f"{cache_org_id}|{cache_project_id}|{empreinte}"
     except Exception:
         pass
+    # P2-44 (M5b) : configuration validée → une couche par rôle ; sinon
+    # recherche historique (KEYWORDS) inchangée. La carte n'est jamais bloquée.
+    from api.services.couches_operation import resolution_carte
+    couches, _couches_info = resolution_carte(db, project, gpkg_target)
+    if couches is not None:
+        cache_key = f"{cache_key}|couches:{couches.empreinte[:16]}"
 
     # LOT P1-45 — second niveau partagé (disque pickle) : les GDF et la
     # réponse complète sont servis aux autres workers sans recalcul.
@@ -224,8 +234,13 @@ def get_layers(
         logger.error(f"[ERROR] Impossible de lister les couches de {gpkg_target}: {e}")
         return _with_snapshot(empty_response)
 
+    ROLES_CARTE = {'conduites': 'canalisations', 'regards': 'regards', 'stations': 'stations_relevage',
+                   'step': 'step', 'ouvrages': 'ouvrages_speciaux', 'rejets': 'rejets'}
     for key, motcle in KEYWORDS.items():
-        layer_name = next((l for l in layers if motcle.lower() in l.lower()), None)
+        if couches is not None:  # rôle non affecté → jamais lu
+            layer_name = couches.nom(ROLES_CARTE[key])
+        else:
+            layer_name = next((l for l in layers if motcle.lower() in l.lower()), None)
         if not layer_name:
             result["couches"][key] = {"type": "FeatureCollection", "features": []}
             result["compteurs"][key] = 0

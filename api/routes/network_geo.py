@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-12-03
+Date de modification : 2026-12-15
 Objet : Sous-bassins, detection des orphelins et export INP du reseau (extrait de routes/network.py)
 ================================================================================
 """
@@ -24,6 +24,14 @@ from api.core.security import (
 )
 from api.database import get_db
 from api.models import Project
+from api.services.sous_bassins_carte_service import (
+    lire_cache_sous_bassins,
+    sous_bassins_du_bassin_projet,
+    sous_bassins_voronoi_carte,
+)
+from api.services.sous_bassins_carte_service import (
+    sous_bassins_couche_gpkg as _sous_bassins_couche_gpkg,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -33,14 +41,13 @@ router = APIRouter(prefix="/network", tags=["Réseau"])
 @router.get("/subcatchments")
 def get_network_subcatchments(
     snapshot: Optional[str] = None,
+    cluster_id: Optional[str] = Query(None, max_length=200), bassin_ref: Optional[str] = Query(None, max_length=200),
+    buffer_m: Optional[float] = Query(None, gt=0, le=500), valider_raccordement: bool = True,
     ctx: TenantContext = Depends(require_role("viewer")),
     db: Session = Depends(get_db)
 ):
-    """
-    Génère et retourne les sous-bassins versants élémentaires (Subcatchments)
-    au format GeoJSON pour le réseau actif du projet de l'organisation.
-    """
-    from src.domain.hydrologie import GenerateurHydrologie
+    """Sous-bassins (GeoJSON) du réseau actif ; avec `cluster_id`/`bassin_ref` : exactement ceux de
+    la simulation du bassin, mêmes `buffer_m` et `valider_raccordement` (P2-43 option 2)."""
 
     from api.services.gpkg_versions import GpkgSimulationError, resoudre_snapshot_pour_lecture
     from api.services.simulation_service import resoudre_gpkg_effectif_pour_projet
@@ -68,95 +75,27 @@ def get_network_subcatchments(
             "message": "Aucun réseau chargé pour ce projet."
         }
 
-    # Vérification cache rapide sur disque
-    cache_sub_path = gpkg_path.with_suffix(".subcatchments_cache.json")
-    if cache_sub_path.exists():
-        try:
-            if cache_sub_path.stat().st_mtime >= gpkg_path.stat().st_mtime:
-                with open(cache_sub_path, encoding="utf-8") as f:
-                    return json.load(f)
-        except Exception as e:
-            logger.error(f"[subcatchments] Erreur lecture cache: {e}")
-
+    if cluster_id or bassin_ref:
+        return sous_bassins_du_bassin_projet(db, project, gpkg_path, cluster_id, bassin_ref, buffer_m, valider_raccordement)
+    from api.services.couches_operation import couches_du_chemin_projet  # P2-44 : couches de la carte
+    _couches = couches_du_chemin_projet(db, project, gpkg_path, "carte") if project is not None else None
+    cache_sub_path = gpkg_path.with_suffix(".subcatchments_cache.json")  # cache : historique seulement
+    cache = lire_cache_sous_bassins(gpkg_path, cache_sub_path) if _couches is None else None
+    if cache is not None:
+        return cache
+    from src.domain.moteur_swmm.sous_bassins_gpkg import couche_sous_bassins_presente
     try:
         layers = gpd.list_layers(str(gpkg_path))['name'].tolist()
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Erreur lecture couches GPKG: {e}")
 
-    # Si la couche sous_bassins_voronoi existe déjà dans le GPKG, l'utiliser directement
-    if "sous_bassins_voronoi" in layers:
-        try:
-            subcatchments = gpd.read_file(str(gpkg_path), layer="sous_bassins_voronoi")
-            sub_wgs84 = subcatchments.to_crs("EPSG:4326") if subcatchments.crs is not None and str(subcatchments.crs) != "EPSG:4326" else subcatchments
-            geojson = json.loads(sub_wgs84.to_json(na="drop"))
-            total_area_ha = round(float(subcatchments['area_ha'].sum()), 4) if 'area_ha' in subcatchments else 0.0
-            res = {
-                **geojson,
-                "total_area_ha": total_area_ha,
-                "subcatchments_count": len(subcatchments)
-            }
-            with open(cache_sub_path, "w", encoding="utf-8") as f:
-                json.dump(res, f, ensure_ascii=False)
-            return res
-        except Exception as e:
-            logger.error(f"[subcatchments] Erreur lecture couche sous_bassins_voronoi: {e}")
-
-    regard_layer = next((l for l in layers if 'regard' in l.lower()), None)
-    pipe_layer = next((l for l in layers if any(k in l.lower() for k in ['canalisat', 'conduit', 'pipe', 'troncon']) and 'désaffect' not in l.lower() and 'desaffect' not in l.lower()), None)
-
-    if not regard_layer:
-        return {
-            "type": "FeatureCollection",
-            "features": [],
-            "total_area_ha": 0.0,
-            "subcatchments_count": 0
-        }
-
-    regards_gdf = gpd.read_file(str(gpkg_path), layer=regard_layer)
-    canalisations_gdf = gpd.read_file(str(gpkg_path), layer=pipe_layer) if pipe_layer else gpd.GeoDataFrame()
-
-    # Projets issus d'une extraction par pochoir : la couche 'pochoir'
-    # délimite le bassin versant étudié — les sous-bassins Voronoï sont
-    # alors clipés à cette emprise (et non à l'enveloppe de buffers,
-    # qui déborde du bassin puisque les objets sont exportés entiers).
-    emprise_bassin = None
-    pochoir_layer = next(
-        (l for l in layers if 'pochoir' in l.lower()), None)
-    if pochoir_layer:
-        try:
-            pg = gpd.read_file(str(gpkg_path), layer=pochoir_layer)
-            if isinstance(pg, gpd.GeoDataFrame) and not pg.empty:
-                if pg.crs is None and regards_gdf.crs is not None:
-                    pg = pg.set_crs(regards_gdf.crs)
-                elif pg.crs is not None and regards_gdf.crs is not None \
-                        and str(pg.crs) != str(regards_gdf.crs):
-                    pg = pg.to_crs(regards_gdf.crs)
-                emprise_bassin = pg.union_all()
-        except Exception as e:
-            logger.info(f"[subcatchments] Emprise pochoir illisible: {e}")
-            emprise_bassin = None
-
-    gh = GenerateurHydrologie()
-    subcatchments = gh.generer_sous_bassins(
-        regards_gdf, canalisations_gdf, emprise_bassin=emprise_bassin)
-
-    if subcatchments.empty:
-        return {
-            "type": "FeatureCollection",
-            "features": [],
-            "total_area_ha": 0.0,
-            "subcatchments_count": 0
-        }
-
-    sub_wgs84 = subcatchments.to_crs("EPSG:4326") if subcatchments.crs is not None and str(subcatchments.crs) != "EPSG:4326" else subcatchments
-    geojson = json.loads(sub_wgs84.to_json(na="drop"))
-    total_area_ha = round(float(subcatchments['area_ha'].sum()), 4)
-
-    return {
-        **geojson,
-        "total_area_ha": total_area_ha,
-        "subcatchments_count": len(subcatchments)
-    }
+    # Cas A / C : couche 'sous_bassins' — même chargeur et mêmes contrôles
+    # que la simulation (géométries et source identiques carte / modèle).
+    if couche_sous_bassins_presente(gpkg_path, _couches):
+        return _sous_bassins_couche_gpkg(gpkg_path, layers, cache_sub_path, _couches)
+    # Cas B : même générateur Voronoï que la simulation ; la couche
+    # persistée 'sous_bassins_voronoi' n'est jamais servie.
+    return sous_bassins_voronoi_carte(gpkg_path, layers, _couches)
 
 
 @router.get("/orphelins/geojson")
@@ -218,10 +157,15 @@ def get_network_orphelins(
     import math
 
     import networkx as nx
-    import pyproj
     from src.domain.detecteur_clusters import trouver_exutoires_physiques
+    from src.domain.qualite_regards_isoles import (
+        analyser_regards_isoles,
+        convertisseur_wgs84,
+        noeuds_regards_depuis_graphe,
+    )
+    from src.qualite_seuils import config_effective as config_qualite_effective
 
-    from api.routes.clusters import _get_graph
+    from api.services.couches_operation import graphe_org
     from api.services.simulation_service import resoudre_gpkg_effectif_pour_projet
 
     project = db.query(Project).filter(
@@ -233,28 +177,18 @@ def get_network_orphelins(
     if not gpkg_path or not gpkg_path.exists():
         raise HTTPException(status_code=404, detail="Ressource introuvable")
 
-    G = _get_graph(str(gpkg_path))
+    G = graphe_org(db, ctx.org_id, gpkg_path, project=project)
     if G is None or len(G.nodes) == 0:
         return {"noeuds_orphelins": [], "troncons_orphelins": [],
                 "stats": {"noeuds_total": 0, "aretes_total": 0}}
 
     # --- Projection graphe (métrique) -> WGS84 ---
-    crs_src = G.graph.get('crs') or "EPSG:32631"
-    try:
-        transformer = pyproj.Transformer.from_crs(crs_src, "EPSG:4326", always_xy=True)
-    except Exception:
-        transformer = None
+    # Conversion unique du domaine (même que l'audit) ; sans CRS sur le
+    # graphe, coordonnées None (jamais de CRS de repli).
+    _conv = convertisseur_wgs84(G.graph.get('crs'))
 
     def _vers_wgs(x, y):
-        if x is None or y is None or transformer is None:
-            return None, None
-        try:
-            lon, lat = transformer.transform(float(x), float(y))
-            if not (math.isfinite(lon) and math.isfinite(lat)):
-                return None, None
-            return round(lat, 6), round(lon, 6)
-        except Exception:
-            return None, None
+        return _conv(x, y) if _conv is not None else (None, None)
 
     def _txt(v):
         """Chaîne sûre JSON : None pour NaN/None/vide."""
@@ -382,9 +316,21 @@ def get_network_orphelins(
 
     troncons_orphelins.sort(key=lambda t: (t["motif"], str(t["id"])))
 
+    # --- 3. Regards isolés & verdict (source unique P2-32) --------------
+    # Même fonction que le moteur d'audit et les synthèses : un regard est
+    # isolé s'il n'a aucune conduite raccordée (degré 0), le taux se calcule
+    # sur le nombre de regards et le verdict est plafonné au-delà du seuil.
+    _seuils_q = (config_qualite_effective(
+        getattr(project, "qualite_config", None)).get("seuils") or {})
+    _analyse_isoles = analyser_regards_isoles(
+        noeuds_regards_depuis_graphe(G, _vers_wgs), _seuils_q)
+    _eval_isoles = _analyse_isoles["evaluation"]
+
     return {
         "noeuds_orphelins": noeuds_orphelins,
         "troncons_orphelins": troncons_orphelins,
+        "regards_isoles": _analyse_isoles["anomalies"],
+        "verdict_regards_isoles": _eval_isoles,
         "stats": {
             "noeuds_total": int(G.number_of_nodes()),
             "aretes_total": int(G.number_of_edges()),
@@ -393,6 +339,9 @@ def get_network_orphelins(
             "troncons_orphelins": len(troncons_orphelins),
             "aretes_orphelines_composante": nb_aretes_orphelines,
             "composantes_sans_exutoire": nb_composantes,
+            "regards_total": _eval_isoles["nb_regards"],
+            "regards_isoles": _eval_isoles["nb_isoles"],
+            "regards_isoles_pct": _eval_isoles["pct"],
         },
     }
 
@@ -417,8 +366,8 @@ def contexte_noeud_orphelin(
     from shapely.geometry import Point, mapping
     from src.analyse_qualite_gpkg import _col_val
 
-    from api.routes.clusters import _get_graph
     from api.routes.qualite_conduites import _obtenir_couches_metriques
+    from api.services.couches_operation import graphe_org
 
     project = db.query(Project).filter(
         Project.org_id == ctx.org_id,
@@ -431,7 +380,7 @@ def contexte_noeud_orphelin(
     if not gpkg_path or not gpkg_path.exists():
         raise HTTPException(status_code=404, detail="Ressource introuvable")
 
-    G = _get_graph(str(gpkg_path))
+    G = graphe_org(db, ctx.org_id, gpkg_path, project=project)
     if G is None or len(G.nodes) == 0:
         raise HTTPException(status_code=404, detail="Réseau introuvable")
 
@@ -781,6 +730,7 @@ def export_network_inp(
     from fastapi.responses import PlainTextResponse
     from src.domain.moteur_swmm import MoteurSWMM
 
+    from api.services.couches_operation import couches_du_chemin_projet
     from api.services.simulation_service import resoudre_gpkg_effectif_pour_projet
 
     project = db.query(Project).filter(
@@ -796,23 +746,21 @@ def export_network_inp(
 
     project_name = project.name
 
-    # 1. Si le fichier .inp original existe à côté du GPKG, le renvoyer directement (100% fidèle et instantané)
+    # 1. .inp original à côté du GPKG renvoyé tel quel — seulement sans mappage
+    # de couches (P2-44 : sinon assemblé avec la configuration qui fait foi).
     original_inp = gpkg_path.with_suffix(".inp")
-    if original_inp.exists():
+    _couches = couches_du_chemin_projet(db, project, gpkg_path, "simulation")
+    if original_inp.exists() and _couches is None:
         with open(original_inp, encoding="utf-8", errors="ignore") as f:
             inp_content = f.read()
     else:
-        # 3D.2 — plus de lecture de _DERNIERE_SIMULATION (état global non
-        # cloisonné) : le modèle est assemblé depuis le GPKG du projet.
+        # 3D.2 — modèle assemblé depuis le GPKG du projet (jamais d'état global).
         moteur = MoteurSWMM()
         inp_content, _ = moteur.assembler_modele_inp(
-            gpkg_path=gpkg_path,
-            cluster_id=None,
-            pente_moyenne_pct=1.0
-        )
-        try:
-            with open(original_inp, "w", encoding="utf-8") as f:
-                f.write(inp_content)
+            gpkg_path=gpkg_path, cluster_id=None, pente_moyenne_pct=1.0, couches=_couches)
+        try:  # .inp partagé à côté du GPKG : seulement pour le comportement historique
+            if _couches is None:
+                original_inp.write_text(inp_content, encoding="utf-8")
         except Exception:
             pass
 
@@ -822,6 +770,11 @@ def export_network_inp(
     clean = re.sub(r'[^\w\-_.]+', '_', sans_accent)
     clean = re.sub(r'_+', '_', clean).strip('_') or "reseau_swmm"
     filename = f"{clean}.inp"
+
+    # Promesse Démo « Export .inp : limité » : filigrane d'évaluation.
+    from api.core.watermark import apply_inp_watermark
+
+    inp_content = apply_inp_watermark(inp_content, ctx.org)
 
     return PlainTextResponse(
         inp_content,

@@ -1,6 +1,10 @@
 """
 ================================================================================
-Service des couches SIG « satellite » — docs/SHP.md
+Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
+Auteur : Dr Abdelhakim KELLOUCHE
+Date de création : 2026-11-16
+Date de modification : 2026-12-10
+Objet : Service des couches SIG « satellite » — docs/SHP.md
 ================================================================================
 Indépendance totale : ces couches ne sont JAMAIS fusionnées dans le GPKG
 projet, jamais lues par le pipeline SWMM/.inp, jamais sources d'écriture
@@ -323,7 +327,9 @@ def lire_gdf_couche(layer_id: str, storage_key: str, bounds: Optional[Tuple[floa
     gdf = gpd.read_file(chemin, layer="data")
     if bounds is not None:
         minx, miny, maxx, maxy = bounds
-        gdf = gdf.cx[minx:maxx, miny:maxy]
+        # GeoPandas type le spatial indexer .cx de façon incomplète : la coupe
+        # minx:maxx, miny:maxy est pourtant l'usage documenté.
+        gdf = gdf.cx[minx:maxx, miny:maxy]  # type: ignore[misc]
     return gdf
 
 

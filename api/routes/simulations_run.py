@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-12-03
+Date de modification : 2026-12-15
 Objet : Execution native SWMM (/simulations/run) et dernier resultat (/latest) (extrait de api/routes/simulations.py)
 ================================================================================
 """
@@ -18,7 +18,8 @@ from sqlalchemy.orm import Session
 logger = logging.getLogger(__name__)
 
 
-from api.core.security import TenantContext, get_tenant_context
+from api.core.modules_souscrits import require_module
+from api.core.security import TenantContext, get_tenant_context, require_role
 from api.database import get_db
 
 router = APIRouter(prefix="/simulations")
@@ -35,6 +36,8 @@ from api.routes.simulations_contexte import (
 # (limite 600 lignes) ; ré-exporté ici pour compatibilité des imports.
 from api.schemas_simulation import SimulationRunRequest  # noqa: F401
 from api.services.bassin_reference import resoudre_bassin
+from api.services.garde_fou_restauration import synchroniser_verdict_restaure as _maj_verdict_restaure
+from api.services.simulation_cache_service import get_cache_simulation_file as _fichier_cache_sim
 from api.services.simulation_service import (
     ContexteProjetIntrouvable,
     ContexteSimulationIntrouvable,
@@ -74,11 +77,11 @@ from api.services.simulation_service import (
 )
 
 
-@router.post("/run")
+@router.post("/run", dependencies=[Depends(require_module("C"))])
 def run_native_swmm_simulation(
     payload: SimulationRunRequest,
     db: Session = Depends(get_db),
-    tenant: TenantContext = Depends(get_tenant_context),
+    tenant: TenantContext = Depends(require_role("engineer")),
 ):
     """
     Exécute la simulation hydrodynamique EPA SWMM 5.2 native pour le réseau actif.
@@ -247,6 +250,12 @@ def run_native_swmm_simulation(
             "layer_id": pente_mnt_params.get("layer_id"),
             "grid": pente_mnt_params.get("grid_path"),
         }
+    # P2-44 — couches de la simulation (configuration qui fait foi, sinon
+    # historique ; 409 si inutilisable) ; un mappage = une clé de cache.
+    from api.services.couches_operation import couches_transmises, resolution_ou_409
+    _couches, _couches_info = resolution_ou_409(db, proj, gpkg_path, "simulation") if proj else (None, {})
+    if _couches is not None:
+        _extra_cache["couches"] = _couches.empreinte
     param_hash, params_dict = _generer_cle_cache_simulation(
         gpkg_path, payload, extra_params=_extra_cache,
         gpkg_sha256=_sha_gpkg_connu)
@@ -265,6 +274,9 @@ def run_native_swmm_simulation(
                     "Cache simulation ignoré : propriété différente (cluster %s)",
                     cluster_id_effectif)
                 cached_resultat = None
+        if cached_resultat and proj is not None:
+            _maj_verdict_restaure(db, proj, cached_resultat, cache_file=_fichier_cache_sim(
+                gpkg_path, cluster_id_effectif, param_hash, _sha_gpkg_connu))
         if cached_resultat:
             cached_resultat["source_gpkg"] = str(gpkg_path.resolve())
             cached_resultat["project_name"] = project_name or gpkg_path.stem
@@ -302,6 +314,7 @@ def run_native_swmm_simulation(
                     continue
                 _data = _charger_resultat_simulation(_s)
                 if _data and _est_simulation_valide(_data):
+                    _maj_verdict_restaure(db, proj, _data, sim=_s)
                     _data["source_gpkg"] = str(gpkg_path.resolve())
                     _data["project_name"] = project_name or gpkg_path.stem
                     logger.info(
@@ -351,12 +364,14 @@ def run_native_swmm_simulation(
                 params_exec["cotes_validations"] = cotes_validees_dict
         except Exception as e_vmap:
             logger.warning("Erreur chargement cotes validées pour simulation: %s", e_vmap)
+        params_exec["couches"] = couches_transmises(_couches)
         resultat = _executer_moteur_swmm(
             gpkg_path, params_exec, execution_mode="sync",
             garde_fou_config=getattr(proj, "garde_fou_config", None))
         resultat["source_gpkg"] = str(gpkg_path.resolve())
         resultat["project_name"] = project_name or gpkg_path.stem
         resultat["param_hash"] = param_hash
+        resultat.setdefault("meta", {})["couches"] = {**_couches_info, "empreinte": _couches.empreinte if _couches else None}
         try:
             _ident_nom = (_identite_bassin_du_cache(gpkg_path, str(payload.bassin_ref or payload.cluster_id or cluster_id_effectif)) or {}).get("nom")
             if _ident_nom and not str(_ident_nom).strip().isdigit():

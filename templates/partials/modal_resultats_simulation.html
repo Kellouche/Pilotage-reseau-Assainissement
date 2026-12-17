@@ -2,6 +2,8 @@
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
+Date de création : 2026-11-21
+Date de modification : 2026-12-13 (accès au panneau multi-agents)
 Objet : Fenêtre dédiée Haute Définition de restitution des résultats de simulation
         SWMM 5.2 (Tableau de bord, KPIs, Détails par ouvrage, Diagnostic IA & Travaux)
 ================================================================================
@@ -48,7 +50,7 @@ Objet : Fenêtre dédiée Haute Définition de restitution des résultats de sim
                 </button>
 
                 <!-- Bouton de fermeture -->
-                <button onclick="fermerModalResultatsSimulation()" title="Fermer et explorer la carte" style="background: transparent; border: none; color: #94a3b8; font-size: 24px; cursor: pointer; line-height: 1; padding: 0 4px; transition: color 0.15s;" onmouseover="this.style.color='#f8fafc'" onmouseout="this.style.color='#94a3b8'">&times;</button>
+                <button onclick="window.afficherResultatsSurCarte()" title="Fermer et explorer la carte" style="background: transparent; border: none; color: #94a3b8; font-size: 24px; cursor: pointer; line-height: 1; padding: 0 4px; transition: color 0.15s;" onmouseover="this.style.color='#f8fafc'" onmouseout="this.style.color='#94a3b8'">&times;</button>
             </div>
         </div>
 
@@ -79,7 +81,7 @@ Objet : Fenêtre dédiée Haute Définition de restitution des résultats de sim
                 </div>
                 <div style="height: 28px; width: 1px; background: rgba(255,255,255,0.12);"></div>
                 <div style="text-align: right;">
-                    <div style="color: #94a3b8; font-size: 0.68rem;">Regards en charge</div>
+                    <div style="color: #94a3b8; font-size: 0.68rem;">Regards débordants · en charge</div>
                     <b id="res-verdict-flooded" style="font-size: 1.0rem; color: #ef4444;">--</b>
                 </div>
                 <div style="height: 28px; width: 1px; background: rgba(255,255,255,0.12);"></div>
@@ -384,6 +386,17 @@ Objet : Fenêtre dédiée Haute Définition de restitution des résultats de sim
             <!-- ============================================================ -->
             <div id="onglet-res-ia" style="display: none;">
 
+                <!-- P3-36 — Accès au panneau d'expertise multi-agents (7 onglets) -->
+                <div style="background: rgba(168, 85, 247, 0.08); border: 1px solid rgba(168, 85, 247, 0.35); border-radius: 12px; padding: 12px 18px; margin-bottom: 16px; display: flex; align-items: center; justify-content: space-between; gap: 14px;">
+                    <div>
+                        <div style="font-weight: 800; font-size: 0.86rem; color: #c084fc;"><i class="fas fa-brain me-1"></i> Panneau d'expertise multi-agents</div>
+                        <div style="font-size: 0.74rem; color: #94a3b8;">Diagnostic causal, génie civil, GDO, risques, variantes et finances, note exécutive, sensibilité du tampon</div>
+                    </div>
+                    <button id="btn-ouvrir-panneau-agents" onclick="ouvrirModalInterpretation()" style="padding: 8px 16px; background: linear-gradient(135deg, #a855f7, #7c3aed); border: none; color: white; border-radius: 8px; font-size: 0.8rem; font-weight: 700; cursor: pointer; white-space: nowrap; display: flex; align-items: center; gap: 6px;">
+                        <i class="fas fa-up-right-from-square"></i> Ouvrir le panneau
+                    </button>
+                </div>
+
                 <!-- Synthèse rédigée multi-agents -->
                 <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(168, 85, 247, 0.3); border-radius: 12px; padding: 16px 20px; margin-bottom: 16px;">
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
@@ -443,9 +456,6 @@ Objet : Fenêtre dédiée Haute Définition de restitution des résultats de sim
                         <div style="font-size: 0.74rem; color: #94a3b8;">Téléchargez les livrables certifiés conformes au solveur SWMM 5.2</div>
                     </div>
                     <div style="display: flex; gap: 10px;">
-                        <button onclick="telechargerOrdreMissionTerrain()" style="padding: 8px 14px; background: rgba(245, 158, 11, 0.15); border: 1px solid rgba(245, 158, 11, 0.35); color: #fbbf24; border-radius: 8px; font-size: 0.8rem; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 6px;">
-                            <i class="fas fa-file-pdf"></i> Ordre de mission
-                        </button>
                         <button onclick="telechargerRapportDiagnosticPDF()" style="padding: 8px 16px; background: linear-gradient(135deg, #0284c7, #0369a1); border: none; color: white; border-radius: 8px; font-size: 0.8rem; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 6px; box-shadow: 0 4px 12px rgba(2, 132, 199, 0.35);">
                             <i class="fas fa-file-pdf"></i> Rapport officiel complet
                         </button>
@@ -466,7 +476,7 @@ Objet : Fenêtre dédiée Haute Définition de restitution des résultats de sim
                 <button onclick="fermerModalResultatsSimulation(); ouvrirSimulationOuHistorique();" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.15); color: #cbd5e1; padding: 8px 16px; border-radius: 8px; cursor: pointer; font-size: 0.8rem; font-weight: 600; display: flex; align-items: center; gap: 6px;">
                     <i class="fas fa-rotate"></i> Relancer une simulation
                 </button>
-                <button onclick="fermerModalResultatsSimulation()" style="background: linear-gradient(135deg, #0284c7, #0369a1); border: none; color: white; padding: 8px 22px; border-radius: 8px; cursor: pointer; font-size: 0.82rem; font-weight: 700; display: flex; align-items: center; gap: 8px; box-shadow: 0 4px 14px rgba(2, 132, 199, 0.4);">
+                <button onclick="window.afficherResultatsSurCarte()" style="background: linear-gradient(135deg, #0284c7, #0369a1); border: none; color: white; padding: 8px 22px; border-radius: 8px; cursor: pointer; font-size: 0.82rem; font-weight: 700; display: flex; align-items: center; gap: 8px; box-shadow: 0 4px 14px rgba(2, 132, 199, 0.4);">
                     <i class="fas fa-map"></i> Explorer sur la carte
                 </button>
             </div>

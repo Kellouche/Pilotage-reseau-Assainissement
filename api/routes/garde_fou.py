@@ -1,11 +1,18 @@
 """
 ================================================================================
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
+Auteur : Dr Abdelhakim KELLOUCHE
+Date de création : 2026-11-16
+Date de modification : 2026-12-11
 Objet : Paramétrage du garde-fou hydraulicien (Agent 0) par projet.
 
 GET  /projets/{project_id}/garde-fou          → config + catalogue
 PUT  /projets/{project_id}/garde-fou          → enregistre seuils/preset/profil
 POST /projets/{project_id}/garde-fou/reaudit  → ré-évalue l'historique du projet
+
+P2-37 : la config garde-fou n'entre pas dans l'empreinte de cache ; le
+verdict d'un résultat restauré est recalculé à la volée s'il a été produit
+avec une autre config (api/services/garde_fou_restauration.py).
 
 Isolation stricte org/projet (stealth 404), mêmes règles de résolution que
 les apports DWF : jamais de `.first()` arbitraire, multi-projets → 409.

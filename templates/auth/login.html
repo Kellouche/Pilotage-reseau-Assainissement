@@ -3,13 +3,15 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-08
+Date de modification : 2026-12-12
 Objet : Page d'authentification utilisateur et connexion multi-tenant
 ================================================================================
 -->
 <!DOCTYPE html>
 <html lang="fr">
 <head>
+    <link rel="stylesheet" href="/static/css/tokens.css?v=5.2.16">
+    <link rel="stylesheet" href="/static/css/components.css?v=5.2.16">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Connexion — DrainPilot SaaS</title>
@@ -209,6 +211,7 @@ Objet : Page d'authentification utilisateur et connexion multi-tenant
     </div>
 </div>
 
+<script src="/static/js/auth/mot_de_passe_provisoire.js?v=1.0.0"></script>
 <script>
     // Vérifier si l'utilisateur est déjà connecté pour éviter une reconnexion inutile
     window.addEventListener('DOMContentLoaded', () => {
@@ -438,6 +441,12 @@ Objet : Page d'authentification utilisateur et connexion multi-tenant
             // Redirection vers le cockpit
             const params = new URLSearchParams(window.location.search);
             const nextUrl = params.get('next') || '/cockpit';
+            // P0-21 : mot de passe provisoire → changement imposé avant le cockpit
+            if (data.user && data.user.mot_de_passe_provisoire
+                && typeof window.imposerChangementMotDePasse === 'function'
+                && window.imposerChangementMotDePasse(document.getElementById('password').value, nextUrl)) {
+                return;
+            }
             window.location.href = nextUrl;
 
         } catch (err) {

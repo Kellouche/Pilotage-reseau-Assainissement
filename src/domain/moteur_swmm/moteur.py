@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-12-03
+Date de modification : 2026-12-15
 Objet : Classe orchestratrice principale MoteurSWMM pour la modélisation hydrodynamique
 ================================================================================
 """
@@ -26,8 +26,27 @@ from src.domain.moteur_swmm.analyse_rapport import (
 from src.domain.moteur_swmm.assemblage_inp import assembler_modele_inp_impl
 from src.domain.moteur_swmm.bilan_hydraulique import calculer_sensibilite_buffers_impl
 from src.domain.moteur_swmm.execution_solver import executer_solver_swmm
+from src.domain.moteur_swmm.progression import nombre_fr, signaler_etape, suivi_avancement_solveur
 
 logger = logging.getLogger("swmm_platform.moteur_swmm.moteur")
+
+
+def _compter_elements_inp(inp_content: str) -> Dict[str, int]:
+    """Compte les lignes de données des sections utiles au message de calcul (P3-49)."""
+    comptes = {"[JUNCTIONS]": 0, "[OUTFALLS]": 0, "[STORAGE]": 0, "[CONDUITS]": 0, "[SUBCATCHMENTS]": 0}
+    section = None
+    for ligne in inp_content.splitlines():
+        brut = ligne.strip()
+        if brut.startswith("["):
+            section = brut.upper()
+            continue
+        if section in comptes and brut and not brut.startswith(";"):
+            comptes[section] += 1
+    return {
+        "noeuds": comptes["[JUNCTIONS]"] + comptes["[OUTFALLS]"] + comptes["[STORAGE]"],
+        "conduites": comptes["[CONDUITS]"],
+        "sous_bassins": comptes["[SUBCATCHMENTS]"],
+    }
 
 
 def _get_package_version(dist_name: str) -> str:
@@ -111,6 +130,7 @@ class MoteurSWMM:
         hydro_provenance: Optional[Dict[str, Any]] = None,
         occupation_sol: Optional[Dict[str, Any]] = None,
         pente_mnt: Optional[Dict[str, Any]] = None,
+        couches: Optional[Any] = None,
     ) -> Tuple[str, Dict[str, Any]]:
         """
         Génère l'intégralité du contenu textuel conforme au standard EPA SWMM 5.2 .inp.
@@ -144,6 +164,7 @@ class MoteurSWMM:
             hydro_provenance=hydro_provenance,
             occupation_sol=occupation_sol,
             pente_mnt=pente_mnt,
+            couches=couches,
         )
         self._last_regards = regards_used.copy()
         self._last_canalisations = canalisations_used.copy()
@@ -203,6 +224,7 @@ class MoteurSWMM:
         seuils_continuite: Optional[Dict[str, Any]] = None,
         sensibilite_oat: Optional[bool] = None,
         controle_interruption=None,
+        couches: Optional[Any] = None,
     ) -> Dict[str, Any]:
         """
         Exécute la simulation complète avec pyswmm et extrait les KPIs hydrauliques.
@@ -211,12 +233,14 @@ class MoteurSWMM:
 
         G_topo_cached = None
         if cluster_id is not None:
+            signaler_etape("Topologie du réseau : chargement du graphe des liaisons conduites–regards…", 66)
             try:
                 from api.routes.clusters import _get_graph
-                G_topo_cached = _get_graph(str(gpkg_path))
+                G_topo_cached = _get_graph(str(gpkg_path), **({"couches": couches} if couches is not None else {}))
             except Exception:
                 pass
 
+        signaler_etape("Lecture du réseau dans le GeoPackage…", 68)
         inp_content, meta = self.assembler_modele_inp(
             gpkg_path=gpkg_path,
             scenario_key=scenario_key,
@@ -242,6 +266,7 @@ class MoteurSWMM:
             hydro_provenance=hydro_provenance,
             occupation_sol=occupation_sol,
             pente_mnt=pente_mnt,
+            couches=couches,
         )
 
         # Paramétrage garde-fou du projet : propagé dans meta pour que
@@ -254,9 +279,14 @@ class MoteurSWMM:
         if sensibilite_oat is not None:
             meta["sensibilite_oat"] = bool(sensibilite_oat)
 
+        _taille = _compter_elements_inp(inp_content)
+        signaler_etape(
+            f"Calcul EPA SWMM 5.2 (Saint-Venant 1D) : {nombre_fr(_taille['noeuds'])} nœuds, "
+            f"{nombre_fr(_taille['conduites'])} conduites, {nombre_fr(_taille['sous_bassins'])} sous-bassins…", 78)
         rpt_text, _, timeseries = executer_solver_swmm(
             inp_content, return_timeseries=True,
-            controle_interruption=controle_interruption)
+            controle_interruption=controle_interruption,
+            suivi_avancement=suivi_avancement_solveur(78, 86))
         kpis = self._analyser_rapport_swmm(rpt_text, meta)
         kpis["timeseries"] = timeseries or {}
         # P0 — maxima .rpt (pas de routage) injectés dans node_hydraulics
@@ -274,8 +304,21 @@ class MoteurSWMM:
             logger.warning("Enrichissement cotes INP impossible: %s", e_cotes)
 
         # 1. Calcul en arrière-plan de la sensibilité aux 3 cas de buffers (35, 45, 60m)
+        # Sans objet quand les surfaces viennent de la couche GPKG
+        # 'sous_bassins' : le tampon ne délimite rien et l'analyse
+        # régénérerait des Voronoï étrangers à la simulation.
+        if meta.get("subcatchments_source") == "GPKG_EXISTANT":
+            kpis["buffer_sensitivity"] = {
+                "statut": "non_applicable",
+                "motif": "Aucun tampon de délimitation Voronoï n'est utilisé : "
+                         "analyse de sensibilité au tampon sans objet.",
+                "curve": [],
+            }
+        else:
+            signaler_etape("Sensibilité à la zone tampon (35, 45 et 60 m)…", 89)
         try:
-            if self._last_regards is not None and not self._last_regards.empty:
+            if (meta.get("subcatchments_source") != "GPKG_EXISTANT"
+                    and self._last_regards is not None and not self._last_regards.empty):
                 kpis["buffer_sensitivity"] = self.calculer_sensibilite_buffers(
                     regards=self._last_regards,
                     canalisations=self._last_canalisations,
@@ -304,6 +347,8 @@ class MoteurSWMM:
                     if _dans_sub and _s and not _s.startswith(";"):
                         _nb_sub += 1
                 if _nb_sub > 120:
+                    signaler_etape(
+                        f"Analyse de sensibilité ignorée : {_nb_sub} sous-bassins (> 120)", 91)
                     kpis["sensibilite_oat"] = {
                         "statut": "ignore_taille",
                         "parametres": [],
@@ -322,8 +367,12 @@ class MoteurSWMM:
         # Contenus bruts disponibles pour les agents (garde-fou lit le .inp)
         kpis["inp_content"] = inp_content
         kpis["rpt_content"] = rpt_text
+        # P2-39 — étude morphologique et transformation pluie-débit (ne lève jamais)
+        from src.domain.transformation_pluie_debit import analyser_morphologie_pluie_debit
+        kpis["morphologie_bassin"] = analyser_morphologie_pluie_debit(kpis)
 
         # 2. Exécution de l'équipe multi-agents d'expertise pour interpréter les résultats
+        signaler_etape("Expertise : diagnostic par les agents (garde-fou, causes, génie civil, coûts…)…", 95)
         try:
             from src.domain.agents_expertise import orchestrer_equipe_agents
             kpis["agents_expertise"] = orchestrer_equipe_agents(

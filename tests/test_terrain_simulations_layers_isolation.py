@@ -30,8 +30,8 @@ def tsl_isolation_setup():
         db.commit()
 
         # Création Org A et Org B
-        org_a = Organization(id="org_tsl_a", name="Org TSL A", slug="org-tsl-a", billing_plan="pro", is_active=True)
-        org_b = Organization(id="org_tsl_b", name="Org TSL B", slug="org-tsl-b", billing_plan="pro", is_active=True)
+        org_a = Organization(id="org_tsl_a", name="Org TSL A", slug="org-tsl-a", billing_plan="exploitation", billing_status="active", is_active=True)
+        org_b = Organization(id="org_tsl_b", name="Org TSL B", slug="org-tsl-b", billing_plan="exploitation", billing_status="active", is_active=True)
         db.add_all([org_a, org_b])
         db.commit()
 

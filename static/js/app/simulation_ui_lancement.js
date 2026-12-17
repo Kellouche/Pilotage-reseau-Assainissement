@@ -3,12 +3,15 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-11-27
- * Date de modification : 2026-12-04
+ * Date de modification : 2026-12-16
  * Objet : Declenchement de la simulation SWMM et gestion DWF dans le lancement (extrait de static/js/app/simulation_ui.js)
  * ================================================================================
  */
 
         window.declencherSimulationSWMM = function() {
+            // P3-53 : mode express lu au lancement (le drapeau est remis à
+            // false dès le retour synchrone, avant la fin du calcul).
+            const _modeExpress = !!window._lancementExpressActif;
             const scen = document.getElementById('sim-select-scenario').value;
             const duree = parseFloat(document.getElementById('sim-select-duree').value);
             const pasRoutage = parseInt(document.getElementById('sim-select-step').value);
@@ -82,21 +85,18 @@
                 const tenths = Math.floor((elapsedMs % 1000) / 100);
                 if (chronoEl) chronoEl.textContent = `${mins}:${secs}.${tenths}`;
 
-                // LOT P1-39 — une fois le suivi async du job actif, la
-                // phase affichée vient du vrai job.message (polling) :
-                // ne plus écraser avec les phases fictives du chronomètre.
-                if (phaseEl && !window._asyncJobEnCours) {
-                    if (totalSec < 2) {
-                        phaseEl.innerHTML = `<i class="fas fa-circle-notch fa-spin" style="color: #38bdf8;"></i><span>Génération du modèle .INP &amp; hydrologie Voronoï...</span>`;
-                    } else if (totalSec < 5) {
-                        phaseEl.innerHTML = `<i class="fas fa-cog fa-spin" style="color: #38bdf8;"></i><span>Résolution équations 1D de Saint-Venant (PySWMM)...</span>`;
-                    } else {
-                        phaseEl.innerHTML = `<i class="fas fa-robot" style="color: #a855f7;"></i><span>Diagnostic causal multi-agents &amp; cartographie...</span>`;
-                    }
-                }
             }, 100);
 
+            // P3-49 — la phase affichée est toujours l'étape réelle du job
+            // (job.message) : plus de phases déduites du chronomètre.
+            if (phaseEl) {
+                phaseEl.innerHTML = `<i class="fas fa-circle-notch fa-spin" style="color: #38bdf8;"></i><span>Envoi de la demande de simulation au serveur…</span>`;
+            }
+            const arreterSondeJob = (typeof window.sonderJobSimulationEnVol === 'function')
+                ? window.sonderJobSimulationEnVol({ statusDiv }) : () => {};
+
             function arreterOverlaySimulation() {
+                arreterSondeJob();
                 clearInterval(simChronoInterval);
                 window._asyncJobEnCours = false;
                 if (overlay) overlay.style.display = 'none';
@@ -348,24 +348,37 @@
                     });
                 }
 
-                // Mettre à jour et afficher les couches thématiques Leaflet
-                afficherResultatsSimulation(data);
+                // L'ouverture automatique des résultats ne doit pas afficher
+                // la carte thématique avant la modale.
+                const autoOpenPref = localStorage.getItem('swmm_auto_open_results');
+                const ouvrirResultatsAuto = autoOpenPref !== 'false'
+                    && typeof window.ouvrirModalResultatsSimulation === 'function';
+                if (ouvrirResultatsAuto) {
+                    window._resultatsCarteEnAttente = data;
+                    if (typeof window.activerActionsSimulation === 'function') {
+                        window.activerActionsSimulation(true);
+                    }
+                } else {
+                    window._resultatsCarteEnAttente = null;
+                    // Forcer le rendu pour contourner la garde anti-doublon
+                    // des couches Leaflet quand l'utilisateur explore la carte.
+                    afficherResultatsSimulation(data, true);
+                }
 
                 // Fermeture automatique de la fenêtre modale de simulation
                 if (typeof window.fermerModalSimulation === 'function') {
                     window.fermerModalSimulation();
                 }
 
-                // Déclencher le zoom automatique à grande échelle pour visualiser le résultat
-                if (typeof window.zoomerSurZoneSimulee === 'function') {
+                // En mode sans ouverture automatique, afficher directement la zone simulée.
+                if (!ouvrirResultatsAuto && typeof window.zoomerSurZoneSimulee === 'function') {
                     setTimeout(() => {
                         window.zoomerSurZoneSimulee(data, 19);
                     }, 100);
                 }
 
                 // Ouverture automatique de la fenêtre dédiée des résultats si préférence active (par défaut activée)
-                const autoOpenPref = localStorage.getItem('swmm_auto_open_results');
-                if (autoOpenPref !== 'false' && typeof window.ouvrirModalResultatsSimulation === 'function') {
+                if (ouvrirResultatsAuto) {
                     setTimeout(() => {
                         window.ouvrirModalResultatsSimulation();
                     }, 350);
@@ -397,6 +410,11 @@
                     statusDiv.innerHTML = `<span style="color: #fbbf24;"><i class="fas fa-stop-circle me-1"></i> ${err.message || 'Simulation annulée par l\'utilisateur.'}</span>`;
                 } else {
                     statusDiv.innerHTML = `<span style="color: #ef4444;"><i class="fas fa-exclamation-triangle me-1"></i> Erreur : ${err.message}</span>`;
+                }
+                // P3-53 : en mode express la fenêtre de simulation est
+                // fermée, l'échec doit s'afficher ailleurs.
+                if (_modeExpress && typeof window._signalerEchecExpress === 'function') {
+                    window._signalerEchecExpress(err);
                 }
                 if (typeof window.mettreAJourIndicateurBassin === 'function') {
                     window.mettreAJourIndicateurBassin(clusterId, { status: 'selected' });
@@ -510,6 +528,13 @@
             try { window._selectedClusterId = cid; } catch (_) {}
             if (mainSel) mainSel.value = cid;
 
+            // P3-53 : apports DWF à réconcilier signalés avant le lancement.
+            const _verifier = (typeof window._verifierDwfAvantExpress === 'function')
+                ? window._verifierDwfAvantExpress(cid) : Promise.resolve(true);
+            _verifier.then(lancer => { if (lancer) _lancerExpressSurBassin(cid); });
+        };
+
+        function _lancerExpressSurBassin(cid) {
             // 3. Remettre TOUS les champs de la modale à leurs défauts
             //    (la modale peut contenir des réglages d'une session
             //    antérieure — la promesse « sans régler » doit être vraie).

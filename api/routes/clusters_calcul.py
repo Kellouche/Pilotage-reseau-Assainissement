@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-12-03
+Date de modification : 2026-12-15
 Objet : Moteur de calcul des clusters/bassins : detection, persistance, taches de fond (extrait de routes/clusters.py)
 ================================================================================
 """
@@ -23,7 +23,6 @@ from api.models import Project
 from api.routes.clusters import (
     _CLUSTERS_CACHE,
     _CLUSTERS_LOCK,
-    _GRAPH_CACHES,
     _get_clusters_disk_cache_path,
     _get_graph,
     _json_safe,
@@ -54,16 +53,20 @@ def _prechauffer_ouvrages_proches(chemin_gpkg: str, cluster_id: str) -> None:
 
 
 def _warm_graph_cache(chemin_gpkg: Optional[str] = None):
-    """Warm the graph cache in background."""
-    global _GRAPH_CACHES
+    """Préchauffe le graphe en arrière-plan.
+
+    P3-31 — délègue à `_get_graph` (clé sha256|chemin, construction
+    single-flight, cache disque partagé) : l'ancienne version rangeait le
+    graphe sous `str(chemin)` ou « default », clés qu'aucun lecteur
+    n'utilise. Sans chemin : GPKG effectifs des projets actifs.
+    """
     try:
-        from src.domain.graphe_reseau import construire_graphe
-        cache_key = str(chemin_gpkg) if chemin_gpkg else "default"
-        _log_cluster(f"[clusters] Warming graph cache for {cache_key}...", flush=True)
-        G = construire_graphe(chemin_gpkg)
-        _GRAPH_CACHES[cache_key] = G
+        if chemin_gpkg:
+            _get_graph(str(chemin_gpkg))
+        else:
+            from api.services.prechauffage_graphe_service import prechauffer_graphes
+            prechauffer_graphes()
         _set_graph_status("ready")
-        _log_cluster(f"[clusters] Graph cache warmed for {cache_key}.", flush=True)
     except Exception as e:
         _set_graph_status("error")
         _log_cluster(f"[clusters] ERROR warming graph cache: {e}", flush=True)
@@ -142,6 +145,13 @@ def _calculate_clusters(db: Session, persist: bool = True, chemin_gpkg: Optional
     from api.services.exutoire_overrides_service import resoudre_contexte_exutoires
     projet_cible, exclus_exutoires, exutoires_secondaires, emp_overrides = \
         resoudre_contexte_exutoires(db, chemin_gpkg, logger_fn=_log_cluster)
+    # P2-44 — couches du projet : même graphe que la simulation ; l'empreinte
+    # du mappage entre dans les clés de cache (mémoire et disque).
+    from api.services.couches_operation import couches_du_chemin_projet
+    couches = (couches_du_chemin_projet(db, projet_cible, chemin_gpkg)
+               if projet_cible is not None and chemin_gpkg and Path(chemin_gpkg).exists() else None)
+    if couches is not None:
+        emp_overrides = f"{emp_overrides or ''}|couches={couches.empreinte[:16]}"
 
     global _CLUSTERS_CACHE, _CLUSTERS_LOCK
     suffixe_cache = f"|ovr={emp_overrides}" if emp_overrides else ""
@@ -197,7 +207,7 @@ def _calculate_clusters(db: Session, persist: bool = True, chemin_gpkg: Optional
                         chemin_gpkg, sauvegarder_gpkg=False,
                         exclus_exutoires=exclus_exutoires,
                         exutoires_secondaires=exutoires_secondaires,
-                        exutoire_overrides_hash=emp_overrides)
+                        exutoire_overrides_hash=emp_overrides, couches=couches)
                     if disk_path and disk_path.exists():
                         with open(disk_path, encoding="utf-8") as f:
                             cached_res = json.load(f)
@@ -208,7 +218,7 @@ def _calculate_clusters(db: Session, persist: bool = True, chemin_gpkg: Optional
                     _log_cluster(f"[clusters] Erreur partitionnement: {e}", flush=True)
 
     # Récupérer le graphe (depuis le cache ou construit pour ce gpkg)
-    G = _get_graph(chemin_gpkg)
+    G = _get_graph(chemin_gpkg, **({"couches": couches} if couches is not None else {}))
 
     if G is None or G.number_of_nodes() == 0:
         return {

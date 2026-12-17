@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-12-03
+Date de modification : 2026-12-11
 Objet : Fixtures Pytest globales, base de données de test et client HTTP
 ================================================================================
 """
@@ -31,6 +31,17 @@ os.environ["SIM_SYNC_FOR_TESTS"] = "true"
 # localhost:6379 répond (backend partagé P1-44) ; les tests injectent le
 # repli mémoire. On force une URL injoignable pour garantir ce repli.
 os.environ["REDIS_URL"] = "redis://127.0.0.1:6390/15"
+# P3-31 — herméticité : le cache disque partagé (graphes pickle, P1-45)
+# est redirigé vers un dossier temporaire. Sans cela, les tests qui
+# appellent POST /clusters/graph/rebuild purgeaient le vrai cache
+# data/.shared_cache, et le serveur local devait reconstruire le graphe
+# du réseau (≈16 s sur 11 000 nœuds) à la simulation suivante.
+import api.core.shared_cache as _shared_cache  # noqa: E402
+
+_shared_cache._RACINE = Path(tempfile.mkdtemp(prefix="swmm_shared_cache_"))
+# P3-31 — pas de préchauffage du graphe au démarrage de l'app de test
+# (TestClient déclenche le lifespan) : tests hermétiques et rapides.
+os.environ["GRAPH_PREWARM_PROJECTS"] = "0"
 
 from api.database import Base, engine
 from api.models import *  # noqa: F401, F403
@@ -145,6 +156,16 @@ def setup_test_database():
             "CREATE INDEX IF NOT EXISTS ix_apports_dwf_hist_org_proj ON apports_dwf_history (org_id, project_id)",
             "CREATE INDEX IF NOT EXISTS ix_apports_dwf_hist_apport_created ON apports_dwf_history (apport_id, created_at)",
             "CREATE INDEX IF NOT EXISTS ix_apports_dwf_hist_org_created ON apports_dwf_history (org_id, created_at)",
+            # P0-21 — la base de test SQLite (./test_swmm_platform.db) persiste
+            # d'une session à l'autre : colonnes ajoutées par la migration m3n4o5p6q7r8
+            "ALTER TABLE users ADD COLUMN mot_de_passe_provisoire BOOLEAN NOT NULL DEFAULT 0",
+            "ALTER TABLE memberships ADD COLUMN invitation_en_attente BOOLEAN NOT NULL DEFAULT 0",
+            # P0-22 — la base de test SQLite (./test_swmm_platform.db) persiste
+            # d'une session à l'autre : colonne ajoutée par la migration n4o5p6q7r8s9
+            "ALTER TABLE organizations ADD COLUMN modules_souscrits JSON",
+            # P2-44 — base de test persistante : colonnes de la migration o5p6q7r8s9t0
+            "ALTER TABLE projects ADD COLUMN couches_config JSON",
+            "ALTER TABLE gpkg_versions ADD COLUMN couches_config JSON",
         ):
             try:
                 conn.execute(text(ddl))

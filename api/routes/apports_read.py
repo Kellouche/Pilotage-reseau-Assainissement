@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-11-27
+Date de modification : 2026-12-15
 Objet : Endpoints lecture des apports DWF : profils, liste, noeuds, a-reconcilier, historique (extrait de routes/apports.py)
 ================================================================================
 """
@@ -92,7 +92,7 @@ def lister_apports(
     if cluster_id and str(cluster_id).strip().lower() not in ("", "tous", "all", "null", "undefined"):
         gpkg_path, _ = resoudre_gpkg_effectif_pour_projet_avec_meta(db, proj)
         if gpkg_path and Path(gpkg_path).exists():
-            c_nodes = _noeuds_cluster_gpkg(Path(gpkg_path), str(cluster_id))
+            c_nodes = _noeuds_cluster_gpkg(Path(gpkg_path), str(cluster_id), db, proj)
             if c_nodes:
                 rows = [
                     r for r in rows
@@ -139,7 +139,7 @@ def lister_noeuds_disponibles(
         connectes = _noeuds_connectes_gpkg(gpkg_path)
         selection = (tous_noeuds & connectes) if (connectes_seulement and connectes) else set(tous_noeuds)
         if cluster_id:
-            c_nodes = _noeuds_cluster_gpkg(gpkg_path, cluster_id)
+            c_nodes = _noeuds_cluster_gpkg(gpkg_path, cluster_id, db, proj)
             if c_nodes:
                 selection = selection & c_nodes
         noeuds = sorted(list(selection), key=_natural_sort_key)
@@ -157,7 +157,7 @@ def lister_noeuds_disponibles(
     connectes = _noeuds_connectes_gpkg(gpkg_path)
     selection = (tous_noeuds & connectes) if (connectes_seulement and connectes) else set(tous_noeuds)
     if cluster_id:
-        c_nodes = _noeuds_cluster_gpkg(gpkg_path, cluster_id)
+        c_nodes = _noeuds_cluster_gpkg(gpkg_path, cluster_id, db, proj)
         if c_nodes:
             selection = selection & c_nodes
     noeuds = sorted(list(selection), key=_natural_sort_key)
@@ -216,7 +216,7 @@ def lister_apports_a_reconcilier(
         gpkg_path is not None and gpkg_path.exists())
 
     if reseau_disponible and cluster_id and str(cluster_id).strip().lower() not in ("", "tous", "all", "null", "undefined"):
-        c_nodes = _noeuds_cluster_gpkg(gpkg_path, str(cluster_id))
+        c_nodes = _noeuds_cluster_gpkg(gpkg_path, str(cluster_id), db, proj)
         if c_nodes:
             apports = [
                 a for a in apports

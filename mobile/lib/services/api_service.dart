@@ -11,7 +11,7 @@ class ApiService {
       : baseUrl = baseUrl ??
             const String.fromEnvironment(
               'API_BASE_URL',
-              defaultValue: 'http://127.0.0.1:5002',
+              defaultValue: 'http://127.0.0.1:5004',
             );
 
   Future<Map<String, String>> getHeaders([Map<String, String>? extra]) async {

@@ -43,6 +43,21 @@ jobs:
           BASE_REF: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: python scripts/check_file_size.py
 
+  typecheck:
+    name: typecheck (mypy, P2-25)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+      - run: pip install mypy==1.20.2
+      # mypy lit la config [tool.mypy] : périmètre progressif (api/core en
+      # premier), follow_imports=skip borne l'analyse aux fichiers ciblés.
+      - run: mypy
+
   js-syntax:
     name: js-syntax (node --check)
     runs-on: ubuntu-latest
@@ -64,7 +79,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ env.PYTHON_VERSION }}
-      - run: python scripts/check_docs_links.py docs README.md AGENTS.md TODO.md TODO_Qualite.md SHP.md
+      - run: python scripts/check_docs_links.py docs README.md CLAUDE.md .claude TODO.md TODO_Qualite.md SHP.md
 
   migrations:
     name: migrations (alembic up/down/check)
@@ -186,7 +201,10 @@ jobs:
           --cov=api --cov=src --cov=workers
           --cov-report=term
           --cov-report=xml:coverage.xml
+          --cov-report=json:coverage.json
           --cov-fail-under=65
+      - name: Seuils de couverture par paquet (P2-26)
+        run: python scripts/check_coverage.py --json coverage.json
       - name: Upload rapport de couverture
         if: always()
         uses: actions/upload-artifact@v4
@@ -264,9 +282,11 @@ jobs:
           node-version: "20"
           cache: npm
       - name: Dépendances système GDAL/GEOS/PROJ
+        # Un dépôt tiers défaillant de l'image ne doit pas faire échouer
+        # `update` seul ; l'installation, elle, reste bloquante (3 essais).
         run: |
-          sudo apt-get update
-          sudo apt-get install -y libgdal-dev libgeos-dev libproj-dev gdal-bin
+          sudo apt-get update -o Acquire::Retries=3 || echo "apt-get update partiel, on continue"
+          sudo apt-get install -y -o Acquire::Retries=3 libgdal-dev libgeos-dev libproj-dev gdal-bin
       - name: Dépendances Python
         run: |
           python -m pip install --upgrade pip
@@ -275,8 +295,12 @@ jobs:
         run: |
           npm ci
           npx playwright install --with-deps chromium
-      - name: Smoke e2e (map-smoke authentifié)
-        run: npx playwright test e2e/map-smoke.spec.ts
+      # Nom du job conservé (« map-smoke ») : il est référencé comme check
+      # obligatoire par la protection de master. La suite complète tourne sur
+      # le réseau témoin versionné (data/demo_reseau.gpkg), sans jeton ni
+      # donnée hors dépôt.
+      - name: Suite e2e complète (cockpit, bassins, simulation, rapport)
+        run: npx playwright test
       - name: Traces Playwright en cas d'échec
         if: failure()
         uses: actions/upload-artifact@v4

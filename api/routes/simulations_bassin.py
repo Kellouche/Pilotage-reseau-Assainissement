@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-12-03
+Date de modification : 2026-12-11
 Objet : Resultats par bassin : simulation, historique, validation buffer, agents, cotes suspectes (extrait de api/routes/simulations.py)
 ================================================================================
 """
@@ -20,6 +20,7 @@ logger = logging.getLogger(__name__)
 from pydantic import BaseModel
 
 from api import crud
+from api.core.modules_souscrits import require_module
 from api.core.security import TenantContext, get_tenant_context, require_role
 from api.database import get_db
 
@@ -402,11 +403,11 @@ def list_bassin_simulations_historique(
     }
 
 
-@router.post("/validate-buffer")
+@router.post("/validate-buffer", dependencies=[Depends(require_module("C"))])
 def validate_simulation_buffer(
     payload: ValidateBufferRequest,
     db: Session = Depends(get_db),
-    tenant: TenantContext = Depends(get_tenant_context)
+    tenant: TenantContext = Depends(require_role("engineer"))
 ):
     """
     Valide et enregistre le choix du buffer Voronoï (ex. 35m, 45m ou 60m)
@@ -443,7 +444,7 @@ def validate_simulation_buffer(
     }
 
 
-@router.get("/agents/interpretation")
+@router.get("/agents/interpretation", dependencies=[Depends(require_module("B"))])
 def get_agents_interpretation(
     db: Session = Depends(get_db),
     tenant: TenantContext = Depends(get_tenant_context),
@@ -509,7 +510,11 @@ def lister_cotes_suspectes_endpoint(
     org_id = _org_id_requete(tenant)
     try:
         proj = _resoudre_projet_pour_simulation(db, org_id, None)
-    except (ProjetAmbigu, ContexteSimulationIntrouvable) as e:
+    except ContexteSimulationIntrouvable:
+        # Organisation sans réseau : aucune cote à valider (état vide, pas
+        # d'erreur — le badge du cockpit l'interroge à chaque ouverture).
+        return {"status": "success", "project_id": None, "total": 0, "items": []}
+    except ProjetAmbigu as e:
         raise HTTPException(status_code=404, detail=str(e))
 
     from api.services.cotes_suspectes_service import lister_cotes_suspectes_projet

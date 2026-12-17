@@ -3,13 +3,15 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-08
+Date de modification : 2026-12-13
 Objet : Page d'accueil et présentation des fonctionnalités DrainPilot 5.2
 ================================================================================
 -->
 <!DOCTYPE html>
 <html lang="fr">
 <head>
+    <link rel="stylesheet" href="/static/css/tokens.css?v=5.2.10">
+    <link rel="stylesheet" href="/static/css/components.css?v=5.2.10">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>DrainPilot SaaS — Intelligence et modélisation des réseaux d'assainissement</title>
@@ -29,7 +31,7 @@ Objet : Page d'accueil et présentation des fonctionnalités DrainPilot 5.2
 
             <div class="d-none d-md-flex align-items-center gap-4">
                 <a href="#objectifs" class="text-decoration-none text-secondary fw-semibold small">Fonctionnalités métier</a>
-                <a href="#tarifs" class="text-decoration-none text-secondary fw-semibold small">Tarifs & Offres (DZD)</a>
+                <a href="#essai" class="text-decoration-none text-secondary fw-semibold small">Essai gratuit</a>
                 <a href="#securite" class="text-decoration-none text-secondary fw-semibold small">Sécurité & Isolation</a>
             </div>
 
@@ -37,7 +39,7 @@ Objet : Page d'accueil et présentation des fonctionnalités DrainPilot 5.2
                 <a href="/login" class="btn-auth-subtle">
                     <i class="fas fa-sign-in-alt me-1"></i> Connexion
                 </a>
-                <a href="/register?plan=demo" class="btn-cta-dark">
+                <a href="/register" class="btn-cta-dark">
                     Essai démo (14j)
                 </a>
             </div>
@@ -62,11 +64,8 @@ Objet : Page d'accueil et présentation des fonctionnalités DrainPilot 5.2
             </p>
 
             <div class="d-flex justify-content-center gap-3 flex-wrap">
-                <a href="/register?plan=demo" class="btn-cta-dark btn-lg px-4 py-3 fs-6">
+                <a href="/register" class="btn-cta-dark btn-lg px-4 py-3 fs-6">
                     Démarrer l'essai démo (14 jours) <i class="fas fa-arrow-right ms-2"></i>
-                </a>
-                <a href="#tarifs" class="btn btn-outline-secondary btn-lg px-4 py-3 fw-semibold fs-6">
-                    <i class="fas fa-tags me-2"></i> Consulter les tarifs (DZD)
                 </a>
             </div>
 
@@ -135,241 +134,38 @@ Objet : Page d'accueil et présentation des fonctionnalités DrainPilot 5.2
                         </div>
                         <h5 class="fw-bold text-dark mb-2">Dossiers d'ingénierie & Profils en long</h5>
                         <p class="text-muted small mb-0">
-                            Génération de rapports de synthèse, fiches de collecteurs et profils en long hydrauliques directement exploitables pour vos études et dossiers techniques.
+                            Aperçu du rapport de synthèse (filigrané), fiches de collecteurs et profils en long hydrauliques pour évaluer le rendu sur vos propres données.
                         </p>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Focus Opérationnel : Application Mobile & Réclamations Terrain -->
-            <div class="row g-4 mt-2">
-                <div class="col-12">
-                    <div class="p-4 rounded-4 border bg-white shadow-sm">
-                        <div class="row align-items-center">
-                            <div class="col-lg-8">
-                                <span class="badge bg-danger bg-opacity-10 text-danger fw-bold mb-2">
-                                    <i class="fas fa-mobile-alt me-1"></i> Application Mobile de Terrain
-                                </span>
-                                <h3 class="h4 fw-bold text-dark mb-2">Continuité opérationnelle : Du terrain à la plateforme web</h3>
-                                <p class="text-muted small mb-3">
-                                    L'application mobile de terrain permet à vos agents d'intervention de visualiser le réseau, de signaler les anomalies géolocalisées et de renseigner les fiches d'inspection d'ouvrages.
-                                </p>
-                                <div class="row g-3">
-                                    <div class="col-sm-6">
-                                        <div class="d-flex align-items-start">
-                                            <i class="fas fa-check-circle text-danger mt-1 me-2"></i>
-                                            <span class="small"><strong>Signalement des incidents</strong> : Saisie géolocalisée (GPS) des anomalies (débordements, obstructions, odeurs, effondrements) avec photos jointes et niveau de gravité.</span>
-                                        </div>
-                                    </div>
-                                    <div class="col-sm-6">
-                                        <div class="d-flex align-items-start">
-                                            <i class="fas fa-check-circle text-danger mt-1 me-2"></i>
-                                            <span class="small"><strong>Mode connecté ou hors-ligne</strong> : Utilisation continue sur le terrain avec stockage local des modifications et file d'attente d'envoi.</span>
-                                        </div>
-                                    </div>
-                                    <div class="col-sm-6">
-                                        <div class="d-flex align-items-start">
-                                            <i class="fas fa-check-circle text-danger mt-1 me-2"></i>
-                                            <span class="small"><strong>Fiches d'inspection d'ouvrages</strong> : Relevé de l'état des regards et collecteurs (niveau d'eau, obstruction, odeur, présence de débordement).</span>
-                                        </div>
-                                    </div>
-                                    <div class="col-sm-6">
-                                        <div class="d-flex align-items-start">
-                                            <i class="fas fa-check-circle text-danger mt-1 me-2"></i>
-                                            <span class="small"><strong>Synchronisation avec le serveur</strong> : Transmission des données dès connexion au réseau et affichage direct des signalements sur la carte web.</span>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="col-lg-4 text-center mt-4 mt-lg-0">
-                                <div class="p-3 bg-light rounded-3 border text-start">
-                                    <div class="d-flex align-items-center mb-2">
-                                        <span class="badge bg-danger me-2">Application mobile</span>
-                                        <span class="small fw-bold text-dark">Fonctionnalités de terrain</span>
-                                    </div>
-                                    <div class="small text-muted mb-2">
-                                        <i class="fas fa-check text-success me-1"></i> Carte du réseau embarquée<br>
-                                        <i class="fas fa-check text-success me-1"></i> Signalement d'incidents (GPS + Photos)<br>
-                                        <i class="fas fa-check text-success me-1"></i> Fiches d'inspection d'ouvrages<br>
-                                        <i class="fas fa-check text-success me-1"></i> Modification d'attributs sur place
-                                    </div>
-                                    <div class="badge bg-white text-secondary border w-100 py-2">
-                                        <i class="fas fa-sync text-primary me-1"></i> Synchronisation en ligne / hors-ligne
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
                     </div>
                 </div>
             </div>
         </div>
     </section>
 
-    <!-- Section Formules Métier -->
-    <section id="tarifs" class="py-5">
+    <!-- Section Essai gratuit (P6-02 : la Version Démo est l'unique formule proposée) -->
+    <section id="essai" class="py-5">
         <div class="container py-4">
-            <div class="text-center mb-5">
-                <span class="text-primary fw-bold text-uppercase small">Modèle économique et segmentation</span>
-                <h2 class="h2 fw-bold text-dark mt-1">Des formules adaptées à chaque statut</h2>
-                <p class="text-muted">Des fonctionnalités adaptées aux responsabilités opérationnelles et administratives de chacun.</p>
+            <div class="text-center mb-4">
+                <span class="text-primary fw-bold text-uppercase small">Version Démo</span>
+                <h2 class="h2 fw-bold text-dark mt-1">Essayez DrainPilot gratuitement pendant 14 jours</h2>
+                <p class="text-muted">Évaluez la plateforme sur vos données réelles, sans engagement.</p>
             </div>
-
-            <div class="row g-4 justify-content-center">
-                <!-- Essai Démo -->
-                <div class="col-lg-3 col-md-6">
-                    <div class="pricing-mini-card">
+            <div class="row justify-content-center">
+                <div class="col-lg-5 col-md-8">
+                    <div class="pricing-mini-card featured">
                         <div>
-                            <span class="badge bg-dark bg-opacity-10 text-dark mb-2 fw-bold">Évaluation gratuite</span>
-                            <h4 class="fw-bold text-dark mb-1">Essai Démo</h4>
-                            <p class="text-muted small mb-3">Évaluez la plateforme sur vos données réelles sans engagement.</p>
-                            <div class="h3 fw-bold text-dark mb-3">0 DZD <span class="fs-6 fw-normal text-muted">/ 14 jours</span></div>
+                            <span class="badge bg-dark bg-opacity-10 text-dark mb-2 fw-bold">Gratuit</span>
+                            <h4 class="fw-bold text-dark mb-1">Version Démo</h4>
+                            <div class="h3 fw-bold text-dark mb-3">14 jours <span class="fs-6 fw-normal text-muted">sans carte bancaire</span></div>
                             <ul class="list-unstyled small text-muted mb-4">
                                 <li class="mb-2"><i class="fas fa-check text-success me-2"></i>Réseaux jusqu'à 2 000 regards</li>
                                 <li class="mb-2"><i class="fas fa-check text-success me-2"></i>Accès complet à la carte web</li>
                                 <li class="mb-2"><i class="fas fa-check text-success me-2"></i>Audit topologique & règles de l'art</li>
                                 <li class="mb-2"><i class="fas fa-check text-success me-2"></i>Simulations SWMM 5.2 d'initiation</li>
-                                <li class="text-muted"><i class="fas fa-info-circle me-2"></i>Sans carte bancaire requise</li>
                             </ul>
                         </div>
-                        <a href="/register?plan=demo" class="btn btn-outline-dark w-100 fw-semibold">
+                        <a href="/register" class="btn-cta-dark w-100 justify-content-center">
                             Démarrer l'essai (14j)
-                        </a>
-                    </div>
-                </div>
-
-                <!-- Académique -->
-                <div class="col-lg-3 col-md-6">
-                    <div class="pricing-mini-card">
-                        <div>
-                            <span class="badge bg-secondary mb-2">Éducation & Recherche</span>
-                            <h4 class="fw-bold text-dark mb-1">Académique</h4>
-                            <p class="text-muted small mb-3">Universités, enseignants, chercheurs et étudiants en hydraulique.</p>
-                            <div class="h3 fw-bold text-dark mb-3">0 DZD <span class="fs-6 fw-normal text-muted">/ permanent</span></div>
-                            <ul class="list-unstyled small text-muted mb-4">
-                                <li class="mb-2"><i class="fas fa-check text-success me-2"></i>Moteur EPA SWMM 5.2 complet</li>
-                                <li class="mb-2"><i class="fas fa-check text-success me-2"></i>Réseaux jusqu'à 500 regards max</li>
-                                <li class="mb-2"><i class="fas fa-check text-success me-2"></i>Contrôle des vitesses & pentes</li>
-                                <li class="mb-2"><i class="fas fa-check text-success me-2"></i>Export séries temporelles (CSV)</li>
-                                <li class="text-muted"><i class="fas fa-info-circle me-2"></i>Filigrane pédagogique imposé</li>
-                            </ul>
-                        </div>
-                        <a href="/register?plan=education" class="btn btn-outline-secondary w-100 fw-semibold">
-                            Choisir Académique
-                        </a>
-                    </div>
-                </div>
-
-                <!-- BET -->
-                <div class="col-lg-3 col-md-6">
-                    <div class="pricing-mini-card featured">
-                        <div>
-                            <span class="badge bg-primary mb-2">Recommandé aux bureaux d'études</span>
-                            <h4 class="fw-bold text-primary mb-1">Bureau d'études (BET)</h4>
-                            <p class="text-muted small mb-2">Bureaux d'études VRD, concepteurs et ingénieurs-conseils.</p>
-                            <div class="h3 fw-bold text-dark mb-0">45 000 DZD <span class="fs-6 fw-normal text-muted">/ mois</span></div>
-                            <div class="small text-muted fw-semibold mb-3">ou 450 000 DZD / an (2 mois offerts)</div>
-                            <ul class="list-unstyled small text-muted mb-4">
-                                <li class="mb-2"><i class="fas fa-check text-primary me-2"></i><strong>Rapports certifiés officiels sans filigrane</strong></li>
-                                <li class="mb-2"><i class="fas fa-check text-primary me-2"></i><strong>Audit capacitaire & MNT complet</strong></li>
-                                <li class="mb-2"><i class="fas fa-check text-primary me-2"></i>Réseaux jusqu'à 15 000 regards / projet</li>
-                                <li class="mb-2"><i class="fas fa-check text-primary me-2"></i>Jusqu'à 3 calculs SWMM simultanés</li>
-                                <li class="mb-2"><i class="fas fa-check text-primary me-2"></i>Export Shapefile, GeoJSON & SWMM .inp</li>
-                            </ul>
-                        </div>
-                        <a href="/register?plan=bet" class="btn-cta-dark w-100 justify-content-center">
-                            Choisir l'offre BET
-                        </a>
-                    </div>
-                </div>
-
-                <!-- Entreprises de Gestion & Régies Communales : Système Modulaire -->
-                <div class="col-lg-3 col-md-6">
-                    <div class="pricing-mini-card" style="border-top: 4px solid #10b981;">
-                        <div>
-                            <span class="badge bg-success bg-opacity-10 text-success mb-2 fw-bold">Système Modulaire • Régies & Exploitants</span>
-                            <h4 class="fw-bold text-dark mb-1">Régies & Entreprises</h4>
-                            <p class="text-muted small mb-1">Régies communales, services municipaux et gestionnaires.</p>
-                            <div class="small text-success fw-bold mb-2">Réseau communal complet</div>
-
-                            <div class="small fw-bold text-dark mb-2">Tarification à la carte par module :</div>
-                            <ul class="list-unstyled small text-muted mb-2">
-                                <li class="mb-2 pb-1 border-bottom">
-                                    <div class="d-flex justify-content-between align-items-center">
-                                        <strong style="font-size: 0.8rem;"><i class="fas fa-mobile-alt text-success me-1"></i> Module A — Mobile</strong>
-                                        <span class="badge bg-light text-dark border">250 000 DZD/an</span>
-                                    </div>
-                                    <span class="text-muted d-block" style="font-size: 0.74rem;">Signalement terrain (GPS, photos), fiches d'inspection & mode déconnecté.</span>
-                                </li>
-                                <li class="mb-2 pb-1 border-bottom">
-                                    <div class="d-flex justify-content-between align-items-center">
-                                        <strong style="font-size: 0.8rem;"><i class="fas fa-tachometer-alt text-success me-1"></i> Module B — Curage</strong>
-                                        <span class="badge bg-light text-dark border">200 000 DZD/an</span>
-                                    </div>
-                                    <span class="text-muted d-block" style="font-size: 0.74rem;">Diagnostic autocurage & repérage des zones d'ensablement.</span>
-                                </li>
-                                <li class="mb-2 pb-1 border-bottom">
-                                    <div class="d-flex justify-content-between align-items-center">
-                                        <strong style="font-size: 0.8rem;"><i class="fas fa-water text-success me-1"></i> Module C — SWMM/MNT</strong>
-                                        <span class="badge bg-light text-dark border">350 000 DZD/an</span>
-                                    </div>
-                                    <span class="text-muted d-block" style="font-size: 0.74rem;">Simulations Saint-Venant 1D sous pluie et bassins versants sur MNT.</span>
-                                </li>
-                            </ul>
-
-                            <div class="p-2 mb-3 rounded bg-light border" style="font-size: 0.78rem;">
-                                <div class="d-flex justify-content-between align-items-center mb-1">
-                                    <strong class="text-dark">Pack 3 modules :</strong>
-                                    <span class="fw-bold text-success">650 000 DZD / an</span>
-                                </div>
-                                <span class="text-muted d-block" style="font-size: 0.72rem;">
-                                    Ou sur <strong>convention personnalisée</strong> pour missions spécifiques et cahiers des charges particuliers.
-                                </span>
-                            </div>
-                        </div>
-
-                        <a href="/register?plan=exploitation" class="btn btn-outline-success w-100 fw-semibold">
-                            Composer ma formule
-                        </a>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Modalités de Règlement Spécifiques au Marché Local -->
-            <div class="payment-box mt-5 p-4 rounded-3 border bg-white shadow-sm">
-                <div class="row align-items-center">
-                    <div class="col-lg-8">
-                        <h5 class="fw-bold text-dark mb-2">
-                            <i class="fas fa-university text-primary me-2"></i>
-                            Modalités de règlement et procédures administratives en Algérie
-                        </h5>
-                        <p class="text-muted small mb-3">
-                            DrainPilot SaaS s'aligne rigoureusement sur les circuits comptables et contractuels en vigueur (Dinars Algériens — DZD) :
-                        </p>
-                        <div class="row g-3">
-                            <div class="col-md-4">
-                                <div class="d-flex align-items-center">
-                                    <i class="fas fa-file-signature text-primary fs-5 me-2"></i>
-                                    <span class="small"><strong>Bon de commande</strong><br><span class="text-muted">Marchés publics & régies</span></span>
-                                </div>
-                            </div>
-                            <div class="col-md-4">
-                                <div class="d-flex align-items-center">
-                                    <i class="fas fa-money-check-alt text-success fs-5 me-2"></i>
-                                    <span class="small"><strong>Virement bancaire (RIB)</strong><br><span class="text-muted">Comptes bancaires professionnels</span></span>
-                                </div>
-                            </div>
-                            <div class="col-md-4">
-                                <div class="d-flex align-items-center">
-                                    <i class="fas fa-receipt text-warning fs-5 me-2"></i>
-                                    <span class="small"><strong>Facture proforma officielle</strong><br><span class="text-muted">Conformité fiscale & comptable</span></span>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="col-lg-4 text-lg-end mt-4 mt-lg-0 text-center">
-                        <span class="small text-muted d-block mb-2">Besoin d'une proforma pour votre commission des marchés ?</span>
-                        <a href="/login?next=/api/v1/license/proforma?plan=bet%26duration_months=12" class="btn btn-sm btn-outline-primary fw-semibold">
-                            <i class="fas fa-file-invoice me-1"></i> Demander une facture proforma (PDF)
                         </a>
                     </div>
                 </div>
@@ -408,7 +204,7 @@ Objet : Page d'accueil et présentation des fonctionnalités DrainPilot 5.2
                         </div>
                         <h5 class="fw-bold text-dark mb-2">Propriété exclusive des données</h5>
                         <p class="text-muted small mb-0">
-                            Vos modélisations restent votre propriété intellectuelle exclusive. Vos données peuvent être sauvegardées sur stockage cloud souverain ou sur vos propres serveurs internes en Algérie.
+                            Vos modélisations restent votre propriété intellectuelle exclusive. Pendant l'essai, vous disposez de 14 jours d'accès à votre espace privé ; au-delà, la création est fermée et les résultats de simulation sont purgés.
                         </p>
                     </div>
                 </div>
@@ -420,7 +216,7 @@ Objet : Page d'accueil et présentation des fonctionnalités DrainPilot 5.2
                         </div>
                         <h5 class="fw-bold text-dark mb-2">Gestion granulaire des collaborateurs</h5>
                         <p class="text-muted small mb-0">
-                            Attribuez les rôles adaptés (Directeur, Chef de projet, Ingénieur hydraulique, Observateur). Contrôlez qui peut lancer des simulations SWMM lourdes ou éditer les réseaux.
+                            Invitez un collaborateur (2 comptes maximum pendant l'essai) et attribuez-lui un rôle adapté : ingénieur ou observateur.
                         </p>
                     </div>
                 </div>
@@ -439,13 +235,13 @@ Objet : Page d'accueil et présentation des fonctionnalités DrainPilot 5.2
             <div class="d-flex justify-content-center gap-3 mb-3 flex-wrap">
                 <a href="#objectifs" class="text-white-50 text-decoration-none small">Fonctionnalités métier</a>
                 <span class="text-white-50">•</span>
-                <a href="#tarifs" class="text-white-50 text-decoration-none small">Tarifs et offres (DZD)</a>
+                <a href="#essai" class="text-white-50 text-decoration-none small">Essai gratuit</a>
                 <span class="text-white-50">•</span>
                 <a href="#securite" class="text-white-50 text-decoration-none small">Sécurité et isolation</a>
                 <span class="text-white-50">•</span>
                 <a href="/login" class="text-white-50 text-decoration-none small">Connexion</a>
                 <span class="text-white-50">•</span>
-                <a href="/register?plan=demo" class="text-white-50 text-decoration-none small">Essai démo (14j)</a>
+                <a href="/register" class="text-white-50 text-decoration-none small">Essai démo (14j)</a>
             </div>
             <p class="small mb-2">Plateforme d'intelligence et de modélisation pour l'assainissement et le drainage des eaux pluviales.</p>
             <p class="small text-white-50 mb-0">&copy; 2026 DrainPilot. Tous droits réservés.</p>

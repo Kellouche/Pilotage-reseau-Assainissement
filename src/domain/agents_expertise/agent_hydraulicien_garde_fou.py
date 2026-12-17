@@ -3,6 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-15
+Date de modification : 2026-12-12
 Objet : Agent garde-fou hydraulicien — contrôle qualité du modèle .inp et
        détection des anomalies de modélisation susceptibles de fausser les
        résultats (réseau plat, nœuds sans exutoire, pentes nulles, bilan
@@ -231,17 +232,26 @@ class AgentHydraulicienGardeFou:
             })
 
         # ── 7. Altimétrie synthétique : transparence sur la provenance ───
+        # P2-33 (F-09) : sévérité « majeure » — des cotes inventées rendent
+        # pentes, vitesses et capacités conditionnelles : le modèle est « à
+        # vérifier », jamais « sain ». Couvre aussi les cotes SIG à pente
+        # uniforme (altimétrie générée, cf. src/domain/altimetrie_diagnostic.py).
         _src_alt = str(meta.get("source_altimetrique") or "")
+        _pente_saisie = "Pente moyenne" in _src_alt or "utilisateur" in _src_alt.lower()
+        _pente_uniforme = "pente uniforme" in _src_alt.lower()
         if (self._check_actif(cfg, "ALTIMETRIE_SYNTHETIQUE")
-                and ("Pente moyenne" in _src_alt or "utilisateur" in _src_alt.lower())):
+                and (_pente_saisie or _pente_uniforme)):
             anomalies.append({
                 "code": "ALTIMETRIE_SYNTHETIQUE",
-                "severite": "info",
+                "severite": "majeure",
                 "message": (
-                    f"Cotes radier synthétiques ({_src_alt}) : le réseau ne dispose "
-                    "pas d'altimétrie SIG exploitable ; les résultats sont "
-                    "conditionnels à la pente adoptée."
-                ),
+                    (f"Cotes radier synthétiques ({_src_alt}) : le réseau ne dispose "
+                     "pas d'altimétrie SIG exploitable")
+                    if _pente_saisie else f"{_src_alt}"
+                ) + " ; les résultats (pentes, vitesses, capacités) sont "
+                  "conditionnels à la pente adoptée"
+                  + ("." if "levé" in _src_alt else
+                     " — à confirmer par un levé topographique."),
                 "details": {"source_altimetrique": _src_alt,
                             "pente_moyenne_pct": meta.get("pente_moyenne_pct")},
             })
@@ -328,6 +338,9 @@ class AgentHydraulicienGardeFou:
                 "profil_reseau": cfg.get("profil_reseau"),
                 "source": cfg.get("source"),
                 "seuils": cfg.get("seuils"),
+                # P2-37 : contrôles actifs tracés pour comparer le verdict
+                # stocké à la configuration courante lors d'une restauration.
+                "checks_actives": cfg.get("checks_actives"),
             }
         return {
             "agent": "Agent 0 : Garde-fou hydraulicien (contrôle qualité modèle)",

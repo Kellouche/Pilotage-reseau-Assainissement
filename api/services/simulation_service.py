@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-11
-Date de modification : 2026-12-03
+Date de modification : 2026-12-16
 Objet : Service métier unique de simulation hydraulique SWMM.
 
 Orchestre la résolution du projet/GPKG, la préparation du scénario (BMS inclus),
@@ -313,7 +313,11 @@ def executer_en_async(
             db, proj, dwf_actif=params_exec.get("dwf_actif"),
             version_meta=version_meta, gpkg_path=gpkg_path,
             dwf_compatibles_seulement=bool(params_exec.get("dwf_compatibles_seulement")),
-            user_id=getattr(sim, "user_id", None))
+            user_id=getattr(sim, "user_id", None),
+            # P3-53 : apports filtrés par bassin, comme le chemin synchrone.
+            # Sans ce filtre, un apport hors du bassin (ou d'un réseau
+            # précédent) faisait échouer la simulation du bassin.
+            cluster_id=cluster_id_effectif)
     except Exception:
         sim.status = "failed"
         db.commit()
@@ -387,6 +391,13 @@ def executer_en_async(
             "layer_id": pente_mnt_params.get("layer_id"),
             "grid": pente_mnt_params.get("grid_path"),
         }
+    # P2-44 — couches de la simulation (CouchesNonConfigurees → job en échec
+    # avec le message de configuration) ; un mappage = une clé de cache.
+    from api.services.couches_operation import couches_transmises, resolution_pour_operation
+    _couches, _couches_info = resolution_pour_operation(db, proj, gpkg_path, "simulation")
+    if _couches is not None:
+        _extra_cache_hydro["couches"] = _couches.empreinte
+    params_exec["couches"] = couches_transmises(_couches)
     param_hash, params_dict = generer_cle_cache_simulation(
         gpkg_path, _ns, extra_params=_extra_cache_hydro,
         gpkg_sha256=_sha_gpkg_connu)
@@ -408,6 +419,10 @@ def executer_en_async(
                 "Simulation async restaurée depuis le cache (cluster %s, hash %s)",
                 moteur_cluster_id, param_hash)
             resultat = dict(_cached)
+            # P2-37 : verdict garde-fou aligné sur le paramétrage courant
+            # (persisté avec le résultat de la nouvelle simulation).
+            from api.services.garde_fou_restauration import rafraichir_verdict_garde_fou
+            rafraichir_verdict_garde_fou(resultat, getattr(proj, "garde_fou_config", None))
             # Traçabilité : /resultat distingue un vrai cache-hit d'un
             # calcul frais (évite le bandeau « restauré » intempestif).
             resultat["cache_hit"] = True
@@ -486,10 +501,14 @@ def executer_en_async(
         }
 
     # 9. Cache de calcul + ligne Simulation (même format que le synchrone)
+    from src.domain.moteur_swmm.progression import signaler_etape
+    signaler_etape("Enregistrement des résultats (cache, archives .inp/.rpt, historique)…", 98)
     try:
         cache_file.parent.mkdir(parents=True, exist_ok=True)
+        # P3-49 — sérialisation en un bloc : json.dump vers un fichier
+        # écrit morceau par morceau, nettement plus lent sur 2 à 3 Mo.
         with open(cache_file, "w", encoding="utf-8") as f:
-            json.dump(resultat, f, ensure_ascii=False)
+            f.write(json.dumps(resultat, ensure_ascii=False))
     except Exception as e:
         logger.error("Cache simulation async non écrit (%s) : %s", cache_file, e)
 

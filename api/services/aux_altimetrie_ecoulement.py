@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-11-27
+Date de modification : 2026-12-12
 Objet : Analyse écoulement vs terrain : inversions pente, azimut, contexte projet (extrait de services/aux_altimetrie_service.py)
 ================================================================================
 """

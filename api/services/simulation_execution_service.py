@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-11-27
-Date de modification : 2026-12-03
+Date de modification : 2026-12-15
 Objet : Exécution des simulations : sauvegarde/persistance DB, moteur SWMM (PySWMM), réponse métier, contexte de simulation.
 ================================================================================
 """
@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from sqlalchemy.orm import Session
+from src.domain.transformation_pluie_debit import obtenir_morphologie as _obtenir_morphologie
 
 from api.services.duree_adequation_service import evaluer_duree_adequation as _evaluer_duree_adequation
 from api.services.simulation_cache_service import (
@@ -438,17 +439,16 @@ def executer_moteur_swmm(
     garde_fou_config: Optional[Dict[str, Any]] = None,
     controle_interruption=None,
 ) -> Dict[str, Any]:
-    """
-    Point d'entrée métier unique : prépare le scénario (BMS) puis exécute
+    """Point d'entrée métier unique : prépare le scénario (BMS) puis exécute
     MoteurSWMM (EPA SWMM via PySWMM) et applique la correction de pic.
-    `params` est un mapping aux noms de champs de SimulationRunRequest.
-    """
+    `params` est un mapping aux noms de champs de SimulationRunRequest."""
+    from src.domain.couches.resolution import resolution_depuis_transmission
     from src.domain.moteur_swmm import MoteurSWMM
 
     scenario_bms_dict, eff = preparer_scenario_bms(params)
-
     moteur = MoteurSWMM()
     resultat = moteur.executer_simulation(
+        couches=resolution_depuis_transmission(gpkg_path, params.get("couches")),  # P2-44
         gpkg_path=gpkg_path,
         scenario_key=eff["scenario_key"],
         duree_heures=eff["duree_heures"],
@@ -516,11 +516,8 @@ def executer_moteur_swmm(
 def construire_reponse_simulation(resultat: Dict[str, Any], cached: bool = False,
                                   simulation_id: Optional[str] = None) -> Dict[str, Any]:
     """Structure la réponse standardisée renvoyée au frontend."""
-    message = (
-        "Résultats restaurés instantanément depuis la sauvegarde (paramètres de simulation inchangés)."
-        if cached
-        else "Simulation hydrodynamique SWMM 5.2 exécutée avec succès."
-    )
+    message = ("Résultats restaurés instantanément depuis la sauvegarde (paramètres de simulation inchangés)."
+               if cached else "Simulation hydrodynamique SWMM 5.2 exécutée avec succès.")
     node_res = resultat.get("node_results", {})
     inp_txt = resultat.get("inp_content")
     if inp_txt and node_res:
@@ -594,9 +591,10 @@ def construire_reponse_simulation(resultat: Dict[str, Any], cached: bool = False
         "buffer_sensitivity": resultat.get("buffer_sensitivity", {}),
         "agents_expertise": resultat.get("agents_expertise", {}),
         # Raccourci de fiabilité du modèle (agent garde-fou hydraulicien)
-        "fiabilite_modele": (
-            ((resultat.get("agents_expertise") or {}).get("controle_modele_hydraulique") or {}).get("fiabilite_modele")
-        ),
+        "fiabilite_modele": ((resultat.get("agents_expertise") or {}).get("controle_modele_hydraulique") or {}).get(
+            "fiabilite_modele"),
+        # P2-39 — morphologie et transformation pluie-débit (stockée, sinon calculée depuis le .inp)
+        "morphologie_bassin": _obtenir_morphologie(resultat),
         "node_results": node_res,
         "conduit_results": resultat.get("conduit_results", {}),
         # Séries temporelles jointes UNIQUEMENT en mode instantané (cached) :
@@ -633,5 +631,5 @@ class ContexteSimulation:
     project: Any = None                       # projet ORM propriétaire
     data: Optional[Dict[str, Any]] = None     # JSON résultat complet
     gpkg_path: Optional[Path] = None          # snapshot GPKG résolu (3C.0)
-    meta_version: Dict[str, Any] = None       # métadonnées de version GPKG
+    meta_version: Optional[Dict[str, Any]] = None  # métadonnées de version GPKG
     resolution: str = ""                      # "simulation_id" | "derniere" | "bassin"

@@ -37,8 +37,8 @@ def matrix_setup():
         db.commit()
 
         # Organisations
-        org_a = Organization(id="org_mat_a", name="Org Matrice A", slug="org-mat-a", billing_plan="pro", is_active=True)
-        org_b = Organization(id="org_mat_b", name="Org Matrice B", slug="org-mat-b", billing_plan="pro", is_active=True)
+        org_a = Organization(id="org_mat_a", name="Org Matrice A", slug="org-mat-a", billing_plan="exploitation", billing_status="active", is_active=True)
+        org_b = Organization(id="org_mat_b", name="Org Matrice B", slug="org-mat-b", billing_plan="exploitation", billing_status="active", is_active=True)
         db.add_all([org_a, org_b])
         db.commit()
 

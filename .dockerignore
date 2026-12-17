@@ -31,7 +31,8 @@ package-lock.json
 *.db
 *.db-journal
 *.sqlite3
-data/
+data/*
+!data/referentiel_pluviometrie_algerie.json
 uploads/
 output/
 logs/
@@ -70,3 +71,11 @@ _*_tmp.py
 
 # Artefacts transitoires pytest (basetemp)
 pytest-cache-files-*/
+
+# Configuration Claude Code (inutile dans l'image)
+.claude/
+.mcp.json
+CLAUDE.md
+
+# P6-07 : réseau d'exemple du mode Démo, attaché aux nouveaux comptes
+!data/demo_reseau.gpkg

@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-12-04
+Date de modification : 2026-12-16
 Objet : Endpoints de gestion du réseau physique (nœuds, conduites, regards, exutoires)
 ================================================================================
 """
@@ -18,11 +18,11 @@ from sqlalchemy.orm import Session
 from api import crud, schemas
 from api.core.security import (
     TenantContext,
-    get_tenant_context,
     require_role,
 )
 from api.database import get_db
 from api.models import Project
+from api.services.invalidation_graphe_service import chemins_gpkg_projet, invalider_caches_org
 
 logger = logging.getLogger(__name__)
 
@@ -30,18 +30,18 @@ router = APIRouter(prefix="/network", tags=["Réseau"])
 
 
 def _enregistrer_version_gpkg(db: Session, project, gpkg_path, filename_original=None,
-                              created_by_id=None, strict: bool = False):
-    """
-    Enregistre le GeoPackage comme version immuable (étape 3B).
-    strict=True : un GPKG invalide fait échouer la requête (HTTP 400).
-    Les erreurs de stockage sont journalisées sans bloquer le flux legacy.
-    """
+                              created_by_id=None, strict: bool = False, producteur=None):
+    """Enregistre le GeoPackage comme version immuable (étape 3B) puis sa
+    configuration de couches (P2-44 M4, `producteur` = noms fixes → valide).
+    strict=True : GPKG invalide → HTTP 400 ; erreurs de stockage journalisées."""
+    from api.services.couches_config_cycle import assurer_configuration_version
     from api.services.gpkg_versions import GpkgInvalide, enregistrer_version_gpkg
     try:
-        return enregistrer_version_gpkg(
-            db, project, gpkg_path,
-            filename_original=filename_original, created_by_id=created_by_id,
-        )
+        version = enregistrer_version_gpkg(db, project, gpkg_path, filename_original=filename_original,
+                                           created_by_id=created_by_id)
+        version._couches_config_resume = assurer_configuration_version(
+            db, project, version, gpkg_path, producteur)
+        return version
     except GpkgInvalide as e:
         if strict:
             raise HTTPException(status_code=400, detail=f"GeoPackage invalide : {e}")
@@ -290,7 +290,7 @@ def create_rejet(
 
 @router.post("/reset")
 def reset_project_network(
-    tenant_ctx: TenantContext = Depends(get_tenant_context),
+    tenant_ctx: TenantContext = Depends(require_role("engineer")),
     db: Session = Depends(get_db)
 ):
     """Réinitialise le projet actif vers un espace vierge (Option B)."""
@@ -298,6 +298,8 @@ def reset_project_network(
         Project.org_id == tenant_ctx.org_id,
         Project.is_archived.is_(False)
     ).first()
+    # P3-31 — chemins GPKG quittés : invalidation ciblée après modification
+    anciens_gpkg = chemins_gpkg_projet(db, project)
 
     if project:
         # P2-08 — purge des statuts qualité de la version déliée
@@ -322,11 +324,9 @@ def reset_project_network(
         reset_layers_cache()
     except Exception:
         pass
-    try:
-        from api.routes.clusters import _reset_graph_cache
-        _reset_graph_cache()
-    except Exception:
-        pass
+    # P3-31 — invalidation ciblée : seuls les GPKG de cette organisation ;
+    # l'ancien _reset_graph_cache() purgeait les graphes de toutes.
+    invalider_caches_org(db, tenant_ctx.org_id, anciens_gpkg)
 
     return {"status": "ok", "message": "Projet réinitialisé vers un espace vierge."}
 
@@ -337,7 +337,7 @@ async def upload_network_gpkg(
     crs: Optional[str] = Form(None),
     crs_mode: Optional[str] = Form(None),
     unite: Optional[str] = Form(None),
-    tenant_ctx: TenantContext = Depends(get_tenant_context),
+    tenant_ctx: TenantContext = Depends(require_role("engineer")),
     db: Session = Depends(get_db)
 ):
     # P1-44 — anti-abus upload : 10 envois GPKG/INP / 10 min par organisation.
@@ -534,6 +534,8 @@ async def upload_network_gpkg(
         Project.org_id == tenant_ctx.org_id,
         Project.is_archived.is_(False)
     ).first()
+    # P3-31 — chemins GPKG quittés : invalidation ciblée après modification
+    anciens_gpkg = chemins_gpkg_projet(db, project)
 
     if not project:
         project = Project(
@@ -563,7 +565,7 @@ async def upload_network_gpkg(
         db, project, target_path,
         filename_original=file.filename,
         created_by_id=getattr(tenant_ctx.user, "id", None) if tenant_ctx else None,
-        strict=True,
+        strict=True, producteur="inp" if fname_lower.endswith(".inp") else None,
     )
 
     # Provenance CRS de la version : 'local' (sans projection), 'utilisateur',
@@ -634,7 +636,8 @@ async def upload_network_gpkg(
     from api.core.quotas import check_network_size_quota
     inventaire = getattr(version, "_inventaire_meta", None) or {}
     nb_regards = inventaire.get("nb_regards") or getattr(project, "nodes_count", 0) or 0
-    autorise, motif_quota = check_network_size_quota(tenant_ctx.org, int(nb_regards))
+    autorise, motif_quota = check_network_size_quota(
+        tenant_ctx.org, int(nb_regards), inventaire.get("couche_quota"), inventaire.get("origine_quota"))
     if not autorise:
         db.rollback()
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=motif_quota)
@@ -651,8 +654,8 @@ async def upload_network_gpkg(
         "nb_regards": inventaire.get("nb_regards"),
         "nb_conduites": inventaire.get("nb_conduites"),
         "nb_rejets": inventaire.get("nb_rejets"),
+        "couches_config": getattr(version, "_couches_config_resume", None),
     }
-
 
     try:
         from api.routes.qualite import reinitialiser_cache_qualite
@@ -664,11 +667,9 @@ async def upload_network_gpkg(
         reset_layers_cache()
     except Exception:
         pass
-    try:
-        from api.routes.clusters import _reset_graph_cache
-        _reset_graph_cache()
-    except Exception:
-        pass
+    # P3-31 — invalidation ciblée : seuls les GPKG de cette organisation ;
+    # l'ancien _reset_graph_cache() purgeait les graphes de toutes.
+    invalider_caches_org(db, tenant_ctx.org_id, anciens_gpkg)
 
     msg = conv_summary.get("message") if (conv_summary and "message" in conv_summary) else f"Fichier {file.filename} téléversé et associé à votre projet avec succès."
 

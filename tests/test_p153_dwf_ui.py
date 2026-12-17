@@ -14,7 +14,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
-MODAL_HTML = (ROOT / "templates" / "partials" / "modal_simulation.html").read_text(encoding="utf-8")
+# P6-05 : la modale est répartie en coque + volets de réglages.
+MODAL_HTML = chr(10).join(
+    (ROOT / "templates" / "partials" / nom).read_text(encoding="utf-8")
+    for nom in ("modal_simulation.html", "modal_simulation_volets.html")
+)
 SIM_UI_JS = chr(10).join(
     f.read_text(encoding="utf-8")
     for f in sorted((ROOT / "static" / "js" / "app").glob("simulation_ui*.js"))

@@ -3,12 +3,11 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-12-03
+Date de modification : 2026-12-15
 Objet : Compilation et assemblage du modèle hydrodynamique au format standard EPA SWMM 5.2 (.INP)
 ================================================================================
 """
 
-import json
 import logging
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple, Union
@@ -17,11 +16,25 @@ import geopandas as gpd
 from src.domain.hydrologie import GenerateurHydrologie
 from src.domain.moteur_swmm.assainissement_topologique import _assainir_topologie_swmm
 from src.domain.moteur_swmm.constants import (
-    SCENARIOS_PLUIE,
     TYPOLOGIES_OCCUPATION_SOL,
 )
 from src.domain.moteur_swmm.filtrage_bassin import extraire_sous_reseau_bassin
+from src.domain.moteur_swmm.progression import nombre_fr, signaler_etape
 from src.domain.moteur_swmm.sections_inp import generer_lignes_sections_inp
+from src.domain.moteur_swmm.sous_bassins_gpkg import (
+    SOURCE_GPKG,
+    SOURCE_VORONOI,
+    charger_sous_bassins_valides,
+    filtrer_sur_bassin,
+    ids_noeuds_reseau,
+)
+from src.domain.moteur_swmm.sous_bassins_trace import (
+    completer_et_tracer_gpkg,
+    provenance_voronoi,
+    tracer_sous_bassins,
+    verifier_exutoires_dans_inp,
+)
+from src.domain.moteur_swmm.sous_bassins_voronoi_bassin import lire_couches_reseau, voronoi_du_bassin
 
 logger = logging.getLogger("swmm_platform.moteur_swmm.assemblage_inp")
 
@@ -55,6 +68,7 @@ def assembler_modele_inp_impl(
     hydro_provenance: Optional[Dict[str, Any]] = None,
     occupation_sol: Optional[Dict[str, Any]] = None,
     pente_mnt: Optional[Dict[str, Any]] = None,
+    couches: Optional[Any] = None,
 ) -> Tuple[str, Dict[str, Any], gpd.GeoDataFrame, gpd.GeoDataFrame]:
     """
     Génère l'intégralité du contenu textuel conforme au standard EPA SWMM 5.2 .inp.
@@ -71,10 +85,12 @@ def assembler_modele_inp_impl(
     n_imp, n_perv = 0.015, 0.25
     d_store_imp, d_store_perv = 2.0, 5.0
     typ_nom = "Habitat mixte / Tissu intermédiaire (65%)"
+    source_imperv = "defaut"
 
     if typologie_sol and typologie_sol in TYPOLOGIES_OCCUPATION_SOL:
         typ_cfg = TYPOLOGIES_OCCUPATION_SOL[typologie_sol]
         typ_nom = typ_cfg["nom"]
+        source_imperv = "requete" if (active_imperv is not None and active_imperv > 0) else "typologie_sol"
         if active_imperv is None or active_imperv <= 0:
             active_imperv = typ_cfg["imperv_pct"]
         n_imp = typ_cfg.get("n_imperv", 0.015)
@@ -83,6 +99,7 @@ def assembler_modele_inp_impl(
         d_store_perv = typ_cfg.get("d_store_perv", 5.0)
     elif active_imperv is not None and active_imperv > 0:
         typ_nom = f"Personnalisé ({active_imperv:.1f}%)"
+        source_imperv = "requete"
     elif (hp.get("imperv_pct") is not None
           and (hydro_provenance or {}).get("imperv_pct") in ("projet", "requete")):
         # P2-14 — imperméabilisation issue de la config projet / surcharge
@@ -90,6 +107,7 @@ def assembler_modele_inp_impl(
         # prioritaires, le défaut moteur (65 %) garde son libellé historique.
         active_imperv = float(hp["imperv_pct"])
         typ_nom = f"Config projet ({active_imperv:.1f}%)"
+        source_imperv = str(hydro_provenance["imperv_pct"])
     else:
         active_imperv = 65.0
 
@@ -126,17 +144,19 @@ def assembler_modele_inp_impl(
         **gh_kwargs,
     )
     st_id = station_id or "chlef_anrh_siege"
-    try:
-        from src.domain.referentiel_pluvio import generer_scenarios_swmm_pour_station
-        scenarios_actifs = generer_scenarios_swmm_pour_station(st_id)
-    except Exception:
-        scenarios_actifs = dict(SCENARIOS_PLUIE)
+    from src.domain.referentiel_pluvio import generer_scenarios_swmm_pour_station
+    scenarios_actifs = generer_scenarios_swmm_pour_station(st_id)
 
     if scenario_personnalise and isinstance(scenario_personnalise, dict):
         scenarios_actifs[scenario_key] = scenario_personnalise
 
-    if scenario_key not in scenarios_actifs:
+    if scenario_key == "decennale_chlef_orage":
         scenario_key = "pluie_decennale"
+
+    if scenario_key not in scenarios_actifs:
+        raise ValueError(
+            f"Scénario {scenario_key} indisponible pour la station {st_id}"
+        )
 
     scen = scenarios_actifs[scenario_key]
     duree_sim = duree_heures if (duree_heures and duree_heures > 0) else scen["duree_heures"]
@@ -149,21 +169,12 @@ def assembler_modele_inp_impl(
         canalisations = canalisations_gdf.copy()
         rejets = gpd.GeoDataFrame()
     else:
-        layers = gpd.list_layers(str(gpkg_path))["name"].tolist()
-        regard_layer = next((l for l in layers if "regard" in l.lower()), None)
-        pipe_layer = next((l for l in layers if any(k in l.lower() for k in ["canalisat", "conduit", "pipe", "troncon"]) and "désaffect" not in l.lower() and "desaffect" not in l.lower()), None)
-        rejet_layer = next((l for l in layers if any(k in l.lower() for k in ["rejet", "exutoire", "outfall"])), None)
-        station_layer = next((l for l in layers if any(k in l.lower() for k in ["station", "pompe", "relevage"])), None)
-        ouvrages_layer = next((l for l in layers if any(k in l.lower() for k in ["ouvrage", "special", "speciaux"])), None)
-
-        if not regard_layer or not pipe_layer:
-            raise ValueError("Le fichier GeoPackage doit contenir les couches regards et canalisations.")
-
-        regards = gpd.read_file(str(gpkg_path), layer=regard_layer)
-        canalisations = gpd.read_file(str(gpkg_path), layer=pipe_layer)
-        rejets = gpd.read_file(str(gpkg_path), layer=rejet_layer) if rejet_layer else gpd.GeoDataFrame()
-        stations_relevage = gpd.read_file(str(gpkg_path), layer=station_layer) if station_layer else gpd.GeoDataFrame()
-        ouvrages_speciaux = gpd.read_file(str(gpkg_path), layer=ouvrages_layer) if ouvrages_layer else gpd.GeoDataFrame()
+        # Détection des couches partagée avec la carte (/network/subcatchments).
+        _couches = lire_couches_reseau(gpkg_path, couches)  # P2-44 : None → historique
+        regards, canalisations = _couches["regards"], _couches["canalisations"]
+        rejets = _couches["rejets"]
+        stations_relevage = _couches["stations_relevage"]
+        ouvrages_speciaux = _couches["ouvrages_speciaux"]
 
     # Inventaire initial SIG pour le bilan de réconciliation 1:1 (Chantier 2)
     repart_mat = canalisations["MATERIAU"].value_counts().to_dict() if "MATERIAU" in canalisations.columns else {}
@@ -185,7 +196,17 @@ def assembler_modele_inp_impl(
         "repartition_diametres": {str(k): int(v) for k, v in repart_diam.items()},
     }
 
+    # Couche GPKG 'sous_bassins' prioritaire sur Voronoï : validée sur le
+    # réseau complet avant filtrage (cas C → SousBassinsInvalidesError,
+    # jamais de bascule silencieuse vers Voronoï).
+    sb_couche = charger_sous_bassins_valides(
+        gpkg_path, regards, ids_noeuds_reseau(regards, rejets, stations_relevage), couches)
+    regards_complets, canalisations_completes = regards, canalisations
+
     # Filtrage du sous-réseau par bassin
+    signaler_etape(
+        f"Extraction du bassin dans le réseau ({nombre_fr(len(canalisations))} conduites, "
+        f"{nombre_fr(len(regards))} regards) et raccordement à son exutoire…", 70)
     (
         regards,
         canalisations,
@@ -203,46 +224,42 @@ def assembler_modele_inp_impl(
         G_topo=G_topo,
         exutoires_map=exutoires_map,
         valider_raccordement_deporte=valider_raccordement_deporte,
-        pente_moyenne_pct=pente_moyenne_pct
+        pente_moyenne_pct=pente_moyenne_pct,
+        couches=couches,
     )
 
-    # Découpage hydrologique
-    sb_gdf = None
-    cache_sub_path = Path(str(gpkg_path)).with_suffix(".subcatchments_cache.json")
-    if cluster_id is None and cache_sub_path.exists():
-        try:
-            with open(cache_sub_path, encoding="utf-8") as f_sub:
-                cached_sub = json.load(f_sub)
-            features_sub = cached_sub.get("features", [])
-            if len(features_sub) == len(regards):
-                sb_gdf = gpd.GeoDataFrame.from_features(features_sub)
-        except Exception as e_csub:
-            logger.warning(f"Impossible de réutiliser subcatchments_cache.json: {e_csub}")
-            sb_gdf = None
+    # Découpage hydrologique — cas A : couche GPKG 'sous_bassins' ;
+    # cas B : génération Voronoï (comportement historique inchangé).
+    sb_trace: Dict[str, Any]
+    if sb_couche is not None:
+        sb_gdf, _avert_couche = sb_couche
+        _ids_regards = ids_noeuds_reseau(regards)
+        sb_gdf, _avert_bassin, _comptes = filtrer_sur_bassin(
+            sb_gdf, _ids_regards | {str(n) for n in (outfall_code, target_ex_id) if n},
+            _ids_regards)
+        signaler_etape(
+            f"Sous-bassins versants (couche GPKG) : {nombre_fr(len(sb_gdf))} polygones importés "
+            f"retenus pour {nombre_fr(len(regards))} regards…", 73)
+        sb_gdf, sb_trace = completer_et_tracer_gpkg(
+            sb_gdf, gh_local, active_imperv, source_imperv, hydro_provenance,
+            _avert_couche + _avert_bassin, _comptes)
+        if couches is not None:  # P2-44 : nom réel de la couche affectée au rôle
+            sb_trace["couche"] = couches.nom("sous_bassins")
+    else:
+        signaler_etape(
+            f"Sous-bassins versants (Voronoï) : {nombre_fr(len(regards))} regards et "
+            f"{nombre_fr(len(canalisations))} conduites retenus pour le modèle (bassin et zone tampon)…", 73)
+        # Même mécanisme que la carte (/network/subcatchments?cluster_id=) :
+        # Voronoï du réseau complet, sélectionnés pour le bassin puis découpés
+        # par l'enveloppe urbaine propre au bassin (P2-43 option 2). Sans
+        # bassin, aucune découpe : comportement historique (Golden Master).
+        sb_gdf, _avert_voronoi = voronoi_du_bassin(
+            gpkg_path, regards_complets, canalisations_completes, regards, canalisations,
+            gh_local, decouper=cluster_id is not None, couches=couches)
 
-    if sb_gdf is None or sb_gdf.empty:
-        # Projets issus d'une extraction par pochoir : clipper les
-        # sous-bassins Voronoï à la couche 'pochoir' (bassin versant
-        # étudié) plutôt qu'à l'enveloppe de buffers, qui déborde du
-        # bassin puisque les objets sont exportés entiers.
-        emprise_bassin = None
-        try:
-            _layers = gpd.list_layers(str(gpkg_path))["name"].tolist()
-            _pochoir_layer = next((l for l in _layers if "pochoir" in l.lower()), None)
-            if _pochoir_layer:
-                _pg = gpd.read_file(str(gpkg_path), layer=_pochoir_layer)
-                if isinstance(_pg, gpd.GeoDataFrame) and not _pg.empty:
-                    _crs_ref = regards.crs if regards.crs is not None else _pg.crs
-                    if _pg.crs is None:
-                        _pg = _pg.set_crs(_crs_ref)
-                    elif _crs_ref is not None and str(_pg.crs) != str(_crs_ref):
-                        _pg = _pg.to_crs(_crs_ref)
-                    emprise_bassin = _pg.union_all()
-        except Exception as e_emp:
-            logger.warning(f"[assemblage_inp] Emprise pochoir illisible: {e_emp}")
-            emprise_bassin = None
-        sb_gdf = gh_local.generer_sous_bassins(
-            regards, canalisations, emprise_bassin=emprise_bassin)
+        sb_trace = {"source": SOURCE_VORONOI, "couche": None,
+                    "provenance": provenance_voronoi(gh_local, source_imperv, hydro_provenance),
+                    "avertissements": _avert_voronoi}
 
     # P2-15 — imperméabilisation par occupation du sol : recouvrement
     # surfacique des sous-bassins avec la couche auxiliaire. Le % imperv
@@ -313,6 +330,7 @@ def assembler_modele_inp_impl(
         conventions_inp = None
 
     # Génération des sections
+    signaler_etape("Écriture du modèle SWMM (.inp) : cotes, sections, pluie de projet…", 76)
     lines, meta = generer_lignes_sections_inp(
         regards=regards,
         canalisations=canalisations,
@@ -360,6 +378,10 @@ def assembler_modele_inp_impl(
         if pente_mnt_meta:
             meta["pente_mnt"] = pente_mnt_meta
 
+    meta = tracer_sous_bassins(meta, sb_gdf, sb_trace, occupation_meta, pente_mnt_meta)
+
     contenu_inp = "\n".join(lines)
     contenu_inp = _assainir_topologie_swmm(contenu_inp)
+    if sb_trace["source"] == SOURCE_GPKG:
+        verifier_exutoires_dans_inp(contenu_inp)
     return contenu_inp, meta, regards, canalisations

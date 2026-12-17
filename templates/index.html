@@ -3,13 +3,15 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-12-03
+Date de modification : 2026-12-16
 Objet : Cockpit cartographique et SIG modulaire de simulation hydraulique SWMM 5.2
 ================================================================================
 -->
 <!DOCTYPE html>
 <html lang="fr">
 <head>
+    <link rel="stylesheet" href="/static/css/tokens.css?v=5.2.16">
+    <link rel="stylesheet" href="/static/css/components.css?v=5.2.16">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>DrainPilot 5.2 — Cockpit cartographique et simulation SWMM</title>
@@ -22,11 +24,14 @@ Objet : Cockpit cartographique et SIG modulaire de simulation hydraulique SWMM 5
     <!-- Leaflet CSS -->
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <!-- Cockpit Custom CSS Dédié (découpé par domaine, ordre de cascade préservé) -->
-    <link rel="stylesheet" href="/static/css/cockpit.css?v=5.2.15">
+    <link rel="stylesheet" href="/static/css/cockpit.css?v=5.2.17">
     <link rel="stylesheet" href="/static/css/cockpit_outils.css?v=5.2.15">
     <link rel="stylesheet" href="/static/css/cockpit_profils.css?v=5.2.15">
     <link rel="stylesheet" href="/static/css/cockpit_temporel.css?v=5.2.15">
     <link rel="stylesheet" href="/static/css/cockpit_badges.css?v=5.2.15">
+    <link rel="stylesheet" href="/static/css/modal_simulation.css?v=5.2.18">
+    <link rel="stylesheet" href="/static/css/configuration_couches.css?v=1.1.0">
+    <link rel="stylesheet" href="/static/css/panneau_expertise.css?v=5.3.1">
 </head>
 <body>
     <!-- Overlay de verrouillage simulation -->
@@ -118,22 +123,25 @@ Objet : Cockpit cartographique et SIG modulaire de simulation hydraulique SWMM 5
     <script src="/static/js/app/profil_saas.js?v=5.2.5"></script>
     <script src="/static/js/app/resultats_couches.js?v=5.2.18"></script>
     <script src="/static/js/app/resultats_couches_zone.js?v=5.2.19"></script>
-    <script src="/static/js/app/resultats_statistiques.js?v=5.2.6"></script>
+    <script src="/static/js/app/resultats_statistiques.js?v=5.2.10"></script>
     <script src="/static/js/app/resultats_statistiques_onglets.js?v=5.2.7"></script>
-    <script src="/static/js/app/resultats_statistiques_remplir.js?v=5.2.6"></script>
+    <script src="/static/js/app/chiffres_resultats.js?v=1.0.0"></script>
+    <script src="/static/js/app/resultats_statistiques_remplir.js?v=5.2.8"></script>
     <script src="/static/js/app/resultats_dwf.js?v=5.2.14"></script>
-    <script src="/static/js/app/resultats_affichage.js?v=5.2.25"></script>
-    <script src="/static/js/app/resultats_affichage_couches.js?v=5.2.24"></script>
-    <script src="/static/js/app/resultats_actions.js?v=5.2.14"></script>
-    <script src="/static/js/app/simulation_ui.js?v=5.2.10"></script>
-    <script src="/static/js/app/simulation_ui_bms.js?v=5.2.10"></script>
-    <script src="/static/js/app/simulation_ui_lancement.js?v=5.2.13"></script>
-    <script src="/static/js/app/simulation_ui_async.js?v=5.2.3"></script>
+    <script src="/static/js/app/resultats_affichage.js?v=5.2.26"></script>
+    <script src="/static/js/app/resultats_affichage_couches.js?v=5.2.26"></script>
+    <script src="/static/js/app/resultats_actions.js?v=5.2.15"></script>
+    <script src="/static/js/app/simulation_ui.js?v=5.2.13"></script>
+    <script src="/static/js/app/simulation_ui_bms.js?v=5.2.11"></script>
+    <script src="/static/js/app/simulation_ui_lancement.js?v=5.2.16"></script>
+    <script src="/static/js/app/simulation_express_dwf.js?v=1.0.0"></script>
+    <script src="/static/js/app/simulation_ui_async.js?v=5.2.4"></script>
     <script src="/static/js/app/simulation_ui_etat.js?v=5.2.10"></script>
+    <script src="/static/js/app/simulation_onglets.js?v=5.2.18"></script>
     <script src="/static/js/app/apports_dwf.js?v=5.2.27"></script>
     <script src="/static/js/app/apports_dwf_liste.js?v=5.2.27"></script>
     <script src="/static/js/app/apports_dwf_soumission.js?v=5.2.27"></script>
-    <script src="/static/js/app/garde_fou_config.js?v=5.2.1"></script>
+    <script src="/static/js/app/garde_fou_config.js?v=5.2.2"></script>
     <script src="/static/js/app/simulation_hydro_config.js?v=5.2.5"></script>
     <script src="/static/js/app/profil_long.js?v=5.2.28"></script>
     <script src="/static/js/app/profil_long_rendu.js?v=5.2.27"></script>
@@ -141,7 +149,8 @@ Objet : Cockpit cartographique et SIG modulaire de simulation hydraulique SWMM 5
     <script src="/static/js/app/cotes_suspectes_ui.js?v=5.2.5"></script>
     <script src="/static/js/app/time_slider.js?v=5.2.17"></script>
     <script src="/static/js/app/time_slider_rendu.js?v=5.2.17"></script>
-    <script src="/static/js/app/hyeto_hydro.js?v=5.2.16"></script>
+    <script src="/static/js/app/fiche_pluie_debit.js?v=5.2.2"></script>
+    <script src="/static/js/app/hyeto_hydro.js?v=5.2.18"></script>
     <script src="/static/js/app/hyeto_hydro_lecture.js?v=5.2.16"></script>
     <script src="/static/js/app/aux_layers.js?v=5.3.8"></script>
     <script src="/static/js/app/aux_layers_import.js?v=5.3.8"></script>

@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-08
+Date de modification : 2026-12-11
 Objet : Schémas Pydantic d'authentification, utilisateurs et organisations
 ================================================================================
 """
@@ -22,6 +22,10 @@ class RegisterRequest(BaseModel):
     org_name: Optional[str] = Field(default=None, max_length=150, description="Nom de l'organisation ou du bureau d'études")
     billing_plan: str = Field(default="demo", description="Plan initial (demo, education, bet, exploitation)")
     org_type: str = Field(default="bet", description="Type d'entité (bet, regie, academie, commune)")
+    modules: Optional[List[str]] = Field(
+        default=None,
+        description="P0-22 — modules souscrits du plan exploitation (A, B, C) ; absent = tous",
+    )
 
     @field_validator("email")
     @classmethod
@@ -51,6 +55,7 @@ class UserSummary(BaseModel):
     is_active: bool
     is_superadmin: bool
     email_verified: bool = False
+    mot_de_passe_provisoire: bool = False  # P0-21 : changement imposé
 
 
 class OrgSummary(BaseModel):
@@ -118,5 +123,6 @@ class UserMeResponse(BaseModel):
     user: UserSummary
     active_organization: OrgSummary
     memberships: List[Dict[str, Any]]
+    invitations_en_attente: List[Dict[str, Any]] = []  # P0-21
     features: Dict[str, Any]
     trial_status: Dict[str, Any]

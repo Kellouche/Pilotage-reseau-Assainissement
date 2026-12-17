@@ -3,12 +3,18 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-04-20
-Date de modification : 2026-11-08
+Date de modification : 2026-12-11
 Objet : Agent Expert 6 : Synthèse décisionnelle et génération de rapport d'expertise
+        P3-40 — score de résilience calculé sur la simulation (regards sans
+        débordement, tronçons hors charge, volume contenu) au lieu de
+        92/100 ou 98/100 selon la seule présence d'actions P1.
 ================================================================================
 """
 
 from typing import Any, Dict, Optional
+
+from .common import formater_nombre_fr
+from .indicateurs_performance import score_resilience_reseau
 
 
 class AgentSyntheseExecutive:
@@ -29,26 +35,32 @@ class AgentSyntheseExecutive:
     ) -> Dict[str, Any]:
         p1_count = risques["synthese"]["nb_p1_critique"]
         p2_count = risques["synthese"]["nb_p2_majeur"]
+        # P3-32 — les points de débordement sont des REGARDS débordants ; les
+        # actions P1 (recalibrages compris) n'en sont pas le décompte.
+        nb_debordements = int((diag or {}).get("nb_debordements")
+                              or kpis.get("flooded_nodes_count") or 0)
+        nb_troncons_charge = int((diag or {}).get("nb_surcharges") or 0)
 
-        if p1_count > 0:
+        if nb_debordements > 0:
             verdict = "VULNÉRABILITÉ ÉLEVÉE — DÉBORDEMENTS DÉTECTÉS"
             couleur = "#ef4444"
             recommandation_cle = (
-                f"Le réseau présente {p1_count} point(s) noir(s) d'inondation nécessitant une intervention prioritaire. "
-                f"La modélisation hydrodynamique Saint-Venant démontre que la combinaison concertée d'un bassin d'écrêtement "
-                f"de {lid['volume_tampon_requis_m3']} m³ en amont et du recalibrage de {gc['metres_lineaires_totaux']} m "
-                f"de collecteurs structurants assure la résorption théorique intégrale des débordements pour l'événement "
-                f"pluviométrique de dimensionnement analysé."
+                f"Le réseau présente {nb_debordements} point(s) de débordement en surface et {nb_troncons_charge} "
+                f"tronçon(s) en charge ; {p1_count} intervention(s) prioritaire(s) P1 sont programmées. "
+                f"La combinaison d'un bassin d'écrêtement de {formater_nombre_fr(lid.get('volume_tampon_requis_m3', 0), 0)} m³ en amont et du "
+                f"recalibrage de {formater_nombre_fr(gc.get('metres_lineaires_totaux', 0), 1)} m de collecteurs structurants vise la résorption théorique "
+                f"intégrale des débordements pour l'événement pluviométrique de dimensionnement analysé (à confirmer par une "
+                f"simulation de vérification)."
             )
             avis_direction_generale = (
                 "Engager sans délai le programme d'interventions P1 (recalibrage des collecteurs structurants et mise en place "
                 "du bassin d'écrêtement amont) et l'inscrire au budget pluriannuel de la collectivité."
             )
-        elif p2_count > 0:
+        elif p1_count > 0 or p2_count > 0 or nb_troncons_charge > 0:
             verdict = "CAPACITÉ LIMITE — MISE EN CHARGE HYDRAULIQUE"
             couleur = "#f59e0b"
             recommandation_cle = (
-                f"Aucun débordement en surface, mais {p2_count} tronçon(s) travaillent en charge. "
+                f"Aucun débordement en surface, mais {nb_troncons_charge} tronçon(s) travaillent en charge. "
                 "Le réseau est à saturation pour cet événement pluvial : des techniques alternatives d'infiltration "
                 "sont vivement recommandées pour préserver la marge de sécurité."
             )
@@ -101,9 +113,10 @@ class AgentSyntheseExecutive:
         if q_derive > 0:
             note_technique += (
                 f"\n\nBilan de transfert hydraulique : "
-                f"Sur les {q_genere:.3f} m³/s générés par le bassin versant, {q_derive:.3f} m³/s ({taux_derive_pct:.1f}%) "
-                f"sont captés par {nb_ouvrages_actifs} ouvrage(s) spécial(aux) mobilisé(s), assurant un soulagement "
-                f"de {taux_derive_pct:.1f}% du collecteur principal et réduisant le flux résiduel à l'exutoire à {q_exutoire:.3f} m³/s."
+                f"Sur les {formater_nombre_fr(q_genere, 3)} m³/s générés par le bassin versant, {formater_nombre_fr(q_derive, 3)} m³/s "
+                f"({formater_nombre_fr(taux_derive_pct, 1)} %) sont captés par {nb_ouvrages_actifs} ouvrage(s) spécial(aux) mobilisé(s), "
+                f"assurant un soulagement de {formater_nombre_fr(taux_derive_pct, 1)} % du collecteur principal et réduisant le flux "
+                f"résiduel à l'exutoire à {formater_nombre_fr(q_exutoire, 3)} m³/s."
             )
 
         indicateurs = {
@@ -122,6 +135,9 @@ class AgentSyntheseExecutive:
             "volume_tampon_lid_requis_m3": lid.get("volume_tampon_requis_m3", 0.0)
         }
 
+        score_resilience, detail_resilience = score_resilience_reseau(kpis, meta, diag)
+        indicateurs["score_resilience_reseau"] = score_resilience
+
         if finance:
             ratios = finance.get("ratios_directeurs", {})
             indicateurs["cout_par_habitant_dzd"] = ratios.get("cout_par_habitant_protege_dzd", 0.0)
@@ -138,7 +154,8 @@ class AgentSyntheseExecutive:
             "recommandation_cle": recommandation_cle,
             "note_technique": note_technique,
             "avis_direction_generale": avis_direction_generale,
-            "score_resilience_reseau": 92 if p1_count > 0 else 98,
+            "score_resilience_reseau": score_resilience,
+            "detail_resilience": detail_resilience,
             "indicateurs_marquants": indicateurs,
             "bilan_hydraulique": {
                 "bassin_nom": nom_bv,

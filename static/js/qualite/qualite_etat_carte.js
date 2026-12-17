@@ -3,7 +3,7 @@
  * Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
  * Auteur : Dr Abdelhakim KELLOUCHE
  * Date de création : 2026-11-24
- * Date de modification : 2026-12-05 (tri alpha + compteur bassins visibles/total)
+ * Date de modification : 2026-12-16 (P2-44 M6 : message lisible et lien de configuration sur 409 couches_a_configurer)
  * Objet : État global, initialisation carte Leaflet, chargement données et synthèse — extrait de templates/qualite.html (découpage 600 lignes)
  * ================================================================================
  */
@@ -38,6 +38,7 @@ function libelleCategorie(cat) {
         'orphelins_troncons': 'Tronçon isolé (hors réseau / sans exutoire)',
         'donnees_manquantes': 'Altimétrie incomplète (cotes/points topo)',
         'identifiants_dupliques': 'Identifiants dupliqués (pollution de données)',
+        'regards_isoles': 'Regard isolé (aucune conduite raccordée)',
         'discontinuites_pose': 'Discontinuité de pose (PROF_FE)',
         'incoherences_amont_aval': 'Incohérence radier NGF amont/aval',
         'geometries_invalides': 'Géométrie invalide',
@@ -63,7 +64,8 @@ const ACTION_PAR_CATEGORIE = {
     'discontinuites_pose': 'Vérifier la continuité de pose (profondeurs PROF_FE)',
     'capacite_debit': 'Contrôler la capacité de débit des tronçons',
     'donnees_manquantes': 'Compléter l\'altimétrie (campagne topo / récolement)',
-    'identifiants_dupliques': 'Dédupliquer les codes d\'identification des nœuds'
+    'identifiants_dupliques': 'Dédupliquer les codes d\'identification des nœuds',
+    'regards_isoles': 'Raccorder les regards isolés (aucune conduite connectée)'
 };
 let _topActionGlobalHtml = null;
 
@@ -192,6 +194,14 @@ async function chargerDonneesQualite(forceRefresh = false) {
         const token = localStorage.getItem('swmm_access_token');
         const headers = token ? { 'Authorization': `Bearer ${token}` } : {};
 
+        // P0-19 : une organisation sans réseau actif n'a pas d'audit qualité
+        // (le serveur répond 404, sans jamais servir celui d'une autre
+        // organisation) — état vide explicite au lieu de 3 requêtes en échec.
+        if (!(await organisationAReseauActif(headers))) {
+            afficherEtatSansReseau();
+            return;
+        }
+
         // Les 3 requêtes sont indépendantes : on les lance EN PARALLÈLE
         // (avant, elles étaient séquentielles → temps d'attente doublé
         // sur un réseau de plusieurs milliers d'anomalies).
@@ -207,9 +217,10 @@ async function chargerDonneesQualite(forceRefresh = false) {
         // A. Synthèse immédiate (KPIs affichés sans attendre la cartographie)
         const respSyn = await promesseSynthese;
         if (!respSyn.ok) {
-            const errPayload = await respSyn.json().catch(() => ({}));
-            const detail = errPayload.detail || `HTTP ${respSyn.status}`;
-            throw new Error(`Erreur synthèse (${detail})`);
+            const d = (await respSyn.json().catch(() => ({}))).detail;  // P2-44 M6 : detail objet (409)
+            const err = new Error(`Erreur synthèse (${(d && d.message) || (typeof d === 'string' && d) || `HTTP ${respSyn.status}`})`);
+            err.couchesAConfigurer = !!(d && d.code === 'couches_a_configurer');
+            throw err;
         }
         currentSynthese = await respSyn.json();
         afficherSynthese(currentSynthese);
@@ -239,7 +250,7 @@ async function chargerDonneesQualite(forceRefresh = false) {
         filtrerEtMettreAJourCarte();
 
     } catch (err) {
-        console.error('[QUALITE] Erreur chargement:', err);
+        (err.couchesAConfigurer ? console.warn : console.error)('[QUALITE] Erreur chargement:', err);
         const ficheEl = document.getElementById('fiche-container');
         if (ficheEl) {
             ficheEl.innerHTML = `
@@ -247,6 +258,7 @@ async function chargerDonneesQualite(forceRefresh = false) {
                     <div style="font-size: 1.5rem; margin-bottom: 8px;">⚠️</div>
                     <h4 style="color: #f87171; margin-bottom: 8px; font-size: 1rem;">Impossible de charger les données qualité</h4>
                     <p style="color: var(--text-muted); font-size: 0.85rem; margin-bottom: 15px;">${err.message}</p>
+                    ${err.couchesAConfigurer ? '<p style="margin-bottom: 15px;"><a href="/" style="color: #7dd3fc;">Configurer les couches du GPKG dans le cockpit (bouton « Couches GPKG »)</a></p>' : ''}
                     <button onclick="chargerDonneesQualite(true)" class="btn-refresh" style="display: inline-flex; margin: 0 auto;">
                         <span>↻</span> Réessayer l'analyse
                     </button>
@@ -278,9 +290,12 @@ async function chargerEtFusionnerOrphelins(headers, orpFournie) {
         // Compteur topologique : orphelins visibles dans le KPI dédié
         const topoEl = document.getElementById('kpi-topo-detail');
         if (topoEl && _orphelinsStats) {
+            const dTopo = ((currentSynthese || {}).scores_detail || {}).topologie || {};
             const resolu = currentSynthese && currentSynthese.connectivite
                 ? `Résolu: ${currentSynthese.connectivite.taux_resolution_pct ?? 0}% · ` : '';
-            topoEl.textContent = `${resolu}Orphelins: ${_orphelinsStats.noeuds_orphelins ?? 0} nœuds / ${_orphelinsStats.troncons_orphelins ?? 0} tronçons`;
+            // Deux populations, deux dénominateurs (P2-32).
+            topoEl.textContent = `${resolu}Conduites : ${dTopo.conduites_penalisees ?? 0}/${dTopo.conduites_evaluees ?? '--'}`
+                + ` · Regards isolés : ${_orphelinsStats.regards_isoles ?? 0}/${_orphelinsStats.regards_total ?? 0}`;
         }
         if (!currentAnomaliesGeoJSON || !Array.isArray(currentAnomaliesGeoJSON.features)) return;
 
@@ -388,12 +403,20 @@ function afficherSynthese(syn) {
         if (d.elements_penalises == null || d.elements_evalues == null) return '';
         return ` — ${_fmt(d.elements_penalises)} pénalisés / ${_fmt(d.elements_evalues)} évalués`;
     };
+    // Topologie : deux populations distinctes (conduites et regards isolés),
+    // chacune rapportée à son propre dénominateur (P2-32).
+    const _fmtTopo = () => {
+        const d = detail.topologie || {};
+        if (d.conduites_evaluees == null && d.regards_evalues == null) return '';
+        return ` · Conduites : ${_fmt(d.conduites_penalisees ?? 0)}/${_fmt(d.conduites_evaluees ?? 0)}`
+            + ` · Regards isolés : ${_fmt(d.regards_penalises ?? 0)}/${_fmt(d.regards_evalues ?? 0)}`;
+    };
     document.getElementById('kpi-score-topo').textContent = `${scores.topologie ?? '--'}%`;
     const topoDetail = document.getElementById('kpi-topo-detail');
     if (syn.connectivite) {
-        topoDetail.textContent = `Résolu: ${syn.connectivite.taux_resolution_pct ?? 0}%` + _fmtDenom('topologie');
+        topoDetail.textContent = `Résolu: ${syn.connectivite.taux_resolution_pct ?? 0}%` + _fmtTopo();
     } else {
-        topoDetail.textContent = _fmtDenom('topologie').trim();
+        topoDetail.textContent = _fmtTopo().replace(/^ · /, '');
     }
 
     const alti = syn.altimetrie || {};
