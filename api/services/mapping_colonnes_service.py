@@ -3,7 +3,7 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-12-07
-Date de modification : 2026-12-16
+Date de modification : 2026-12-07
 Objet : Service de mapping sémantique des colonnes GPKG (P-map).
         Propose la signification des champs détectés (src/domain/
         colonnes_semantiques.py), persiste le choix utilisateur dans les
@@ -148,15 +148,13 @@ def _themes_effectifs(nom_couche: str, geom: Optional[str],
     for t in themes:
         cle = t["cle"]
         p = propose.get(cle) or {}
-        # P3-54 : un thème présent dans le mapping fait foi, y compris
-        # « non mappé » (None) ; seul un thème absent reprend la proposition.
-        choisi = cle in enregistre
+        choix = enregistre.get(cle)
         out[cle] = {
             "label": t["label"], "numerique": t["numerique"],
-            "colonne": (enregistre.get(cle) or None) if choisi else p.get("colonne"),
+            "colonne": choix if choix else p.get("colonne"),
             "propose": p.get("colonne"),
             "confiance": p.get("confiance"),
-            "choix_utilisateur": choisi,
+            "choix_utilisateur": choix is not None,
         }
     return out
 
@@ -234,10 +232,9 @@ def enregistrer_payload(db: Session, ctx: TenantContext,
             erreurs.append(f"Couche inconnue : {nom_couche}")
             continue
         valides = set(c["colonnes"])
-        entree: Dict[str, Optional[str]] = {}
+        entree = {}
         for theme_cle, colonne in (themes or {}).items():
             if colonne in (None, ""):
-                entree[theme_cle] = None  # P3-54 : « non mappé » choisi par l'utilisateur
                 continue
             if colonne not in valides:
                 erreurs.append(f"{nom_couche}.{theme_cle} : colonne « {colonne} » inexistante")
@@ -270,16 +267,11 @@ def enregistrer_payload(db: Session, ctx: TenantContext,
 def resoudre_colonne_theme(gpkg_path: Any, nom_couche: str,
                            theme: str) -> Optional[str]:
     """Colonne effective pour un thème : choix utilisateur > proposition
-    automatique sûre (confiance haute ou moyenne) > None.
-
-    Une proposition de confiance « basse » n'alimente aucun calcul tant que
-    l'utilisateur ne l'a pas validée (ex. relevé sur le réseau Ville :
-    ``cote_radier_ngf`` proposé sur la colonne ``Code``) — le consommateur
-    retombe alors sur ses colonnes par défaut."""
+    automatique > None. Retourne None si rien n'est résolu."""
     mapping = charger_mapping_colonnes(gpkg_path)
-    enregistre = (mapping.get("couches") or {}).get(nom_couche) or {}
-    if theme in enregistre:  # P3-54 : choix utilisateur, « non mappé » compris
-        return enregistre[theme] or None
+    choisi = ((mapping.get("couches") or {}).get(nom_couche) or {}).get(theme)
+    if choisi:
+        return choisi
     # Proposition à la volée : nécessite le schéma de la couche.
     try:
         p = Path(gpkg_path)
@@ -292,10 +284,7 @@ def resoudre_colonne_theme(gpkg_path: Any, nom_couche: str,
         info = _info_couche(p, nom_couche)
         prop = proposer_mapping_couche(nom_couche, info.get("geom"),
                                        info["colonnes"], info["types"])
-        proposition = prop.get(theme) or {}
-        if proposition.get("confiance") == "basse":
-            return None
-        return proposition.get("colonne")
+        return (prop.get(theme) or {}).get("colonne")
     except Exception:
         return None
 

@@ -3,14 +3,11 @@
 Projet : DrainPilot 5.2 - Plateforme d'Assainissement Urbain & Calcul SWMM
 Auteur : Dr Abdelhakim KELLOUCHE
 Date de création : 2026-12-07
-Date de modification : 2026-12-16
+Date de modification : 2026-12-07
 Objet : Mapping sémantique des colonnes GPKG — chaque export SIG nomme
         différemment ses champs (PROFRADI, Profondeur, COT_RADIER…). Ce
         module propose automatiquement la signification de chaque colonne
         détectée, que l'utilisateur peut corriger une fois puis persister.
-        P2-44, correctif D3 (épreuves) : une colonne ne porte qu'un thème
-        (« Code » n'est plus aussi la cote radier) et l'inclusion exige
-        3 caractères des deux côtés (« id » n'est plus « id_amont »).
 ================================================================================
 
 Trois niveaux de résolution, par ordre de confiance :
@@ -67,12 +64,11 @@ THEMES_CONDUITES = [
     {"cle": "id_amont", "label": "Nœud amont", "numerique": False,
      "aliases": ["idamont", "amont", "noeudamont", "noeudam", "ndamont",
                  "fromnode", "upstream", "noamel", "noeamont", "idnoeudamont",
-                 "debut", "entree", "originedepart", "nodeamont",
-                 "ndeb", "ndebut", "noeuddeb", "noeuddebut"]},
+                 "debut", "entree", "originedepart", "nodeamont"]},
     {"cle": "id_aval", "label": "Nœud aval", "numerique": False,
      "aliases": ["idaval", "aval", "noeudaval", "ndaval", "tonode",
                  "downstream", "noaval", "idnoeudaval", "fin", "sortie",
-                 "destination", "nodeaval", "nfin", "noeudfin"]},
+                 "destination", "nodeaval"]},
     {"cle": "longueur", "label": "Longueur (m)", "numerique": True,
      "aliases": ["longueur", "longeur", "length", "lng", "dist", "long",
                  "longtot", "longeurtot", "developpement", "mesure"]},
@@ -124,10 +120,9 @@ def _score_alias(col_norm: str, alias: str) -> float:
         return 0.0
     if col_norm == alias:
         return 1.0
-    # Containment : 'profrad' ⊂ 'profradi'. Réservé aux chaînes de 3
-    # caractères au moins, des deux côtés : sinon 'z' matcherait 'baz' et
-    # une colonne 'id' serait prise pour 'idamont' (correctif D3).
-    if min(len(alias), len(col_norm)) >= 3 and (alias in col_norm or col_norm in alias):
+    # Containment : 'profrad' ⊂ 'profradi'. Réservé aux alias ≥3 car.
+    # — sinon 'z' matcherait 'baz', 'id' n'importe quel identifiant.
+    if len(alias) >= 3 and (alias in col_norm or col_norm in alias):
         return 0.85
     return SequenceMatcher(None, col_norm, alias).ratio()
 
@@ -146,7 +141,7 @@ def proposer_mapping_couche(nom_couche: str, geom_type: Optional[str],
         return {}
     types_colonnes = types_colonnes or {}
 
-    classements: Dict[str, List[tuple]] = {}
+    resultat: Dict[str, Dict[str, Any]] = {}
     for theme in THEMES[genre]:
         # Meilleur score par colonne ; départage : alias le plus prioritaire
         # (les aliases sont ordonnés du plus spécifique au plus générique),
@@ -163,7 +158,8 @@ def proposer_mapping_couche(nom_couche: str, geom_type: Optional[str],
                 if s > 0:
                     candidats.append((s, idx_alias, idx_col, col))
         if not candidats:
-            classements[theme["cle"]] = []
+            resultat[theme["cle"]] = {"colonne": None, "score": 0.0,
+                                      "confiance": None}
             continue
         # Regroupe par colonne : ne garder que le meilleur alias de chacune
         # (priorité à l'alias le plus spécifique = plus petit index).
@@ -171,46 +167,31 @@ def proposer_mapping_couche(nom_couche: str, geom_type: Optional[str],
         for s, ia, ic, col in candidats:
             if col not in par_col or (s, -ia, -ic) > par_col[col][0]:
                 par_col[col] = ((s, -ia, -ic), s)
-        classements[theme["cle"]] = sorted(
+        tries = sorted(
             par_col.items(),
             key=lambda kv: (-kv[1][0][0], -kv[1][0][1], -kv[1][0][2]))
+        meilleure_col = tries[0][0]
+        meilleur_score = tries[0][1][1]
+        second_score = tries[1][1][1] if len(tries) > 1 else 0.0
 
-    # Une colonne ne porte qu'un thème : les thèmes sont servis par meilleur
-    # score décroissant (ordre du catalogue en cas d'égalité), chacun parmi
-    # les colonnes que les précédents n'ont pas retenues.
-    ordre = [t["cle"] for t in THEMES[genre]]
-    servis = sorted(ordre, key=lambda c: (-(classements[c][0][1][1] if classements[c] else 0.0),
-                                          ordre.index(c)))
-    prises: set = set()
-    resultat: Dict[str, Dict[str, Any]] = {}
-    for cle in servis:
-        tries = [kv for kv in classements[cle] if kv[0] not in prises]
-        resultat[cle] = _decider(tries)
-        if resultat[cle]["colonne"]:
-            prises.add(resultat[cle]["colonne"])
-    return {c: resultat[c] for c in ordre}
-
-
-def _decider(tries: List[tuple]) -> Dict[str, Any]:
-    """Colonne retenue pour un thème parmi ses candidates classées, avec sa
-    confiance ; aucune si le meilleur score est trop bas ou trop disputé."""
-    aucune = {"colonne": None, "score": 0.0, "confiance": None}
-    if not tries:
-        return aucune
-    meilleure_col = tries[0][0]
-    meilleur_score = tries[0][1][1]
-    second_score = tries[1][1][1] if len(tries) > 1 else 0.0
-    if not (meilleur_score >= SEUIL_MATCH_FAIBLE
-            and (meilleur_score - second_score >= MARGE_MATCH
+        if meilleur_score >= SEUIL_MATCH_FAIBLE and \
+                (meilleur_score - second_score >= MARGE_MATCH
                  or second_score < SEUIL_MATCH_FAIBLE
-                 or meilleur_score >= 0.99)):
-        return aucune
-    confiance = ("haute" if meilleur_score >= 0.95 else
-                 "moyenne" if meilleur_score >= 0.8 else "basse")
-    # Ex æquo entre deux colonnes : proposition ambiguë -> basse.
-    if second_score >= SEUIL_MATCH_FAIBLE and meilleur_score - second_score < 0.01:
-        confiance = "basse"
-    return {"colonne": meilleure_col, "score": round(meilleur_score, 3), "confiance": confiance}
+                 or meilleur_score >= 0.99):
+            confiance = ("haute" if meilleur_score >= 0.95 else
+                         "moyenne" if meilleur_score >= 0.8 else "basse")
+            # Ex æquo entre deux colonnes : proposition ambiguë -> basse.
+            if second_score >= SEUIL_MATCH_FAIBLE and \
+                    meilleur_score - second_score < 0.01:
+                confiance = "basse"
+            resultat[theme["cle"]] = {
+                "colonne": meilleure_col, "score": round(meilleur_score, 3),
+                "confiance": confiance,
+            }
+        else:
+            resultat[theme["cle"]] = {"colonne": None, "score": 0.0,
+                                      "confiance": None}
+    return resultat
 
 
 def themes_pour_couche(nom_couche: str, geom_type: Optional[str]) -> List[Dict[str, Any]]:

@@ -102,7 +102,7 @@ def calculer_apercu_terrain(regards_gdf, canalisations_gdf, artefact) -> Dict[st
     regards = {}
     for _, r in regards_gdf.iterrows():
         codes = _normaliser_code_regard([r.get(col_id)] if col_id else [])
-        code: str = str(codes[0]) if len(codes) else ""
+        code = codes[0] if len(codes) else ""
         if not code:
             continue
         try:

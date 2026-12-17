@@ -761,7 +761,6 @@ app.include_router(garde_fou.router, prefix="/api/v1", tags=["Garde-fou hydrauli
 app.include_router(aux_layers.router, prefix="/api/v1", tags=["Couches SIG satellite"])
 app.include_router(extractions.router, prefix="/api/v1", tags=["Extraction par pochoir"])
 app.include_router(mapping_colonnes.router, prefix="/api/v1", tags=["Réseau — mapping colonnes"])
-app.include_router(couches_config.router, prefix="/api/v1", tags=["Réseau — configuration des couches"])
 
 # Compat : reset_layers_cache est defini dans api/routes/layers.py
 from api.routes.layers import reset_layers_cache  # noqa: F401,E402
